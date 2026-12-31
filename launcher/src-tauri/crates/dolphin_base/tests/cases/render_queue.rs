@@ -117,7 +117,10 @@ impl RenderDolphin for FakeDolphin {
                     steps.push(json!({ "commandId": id, "state": "seeking", "index": i, "frame": 10, "seekFrom": 0, "clipStart": 20, "rendered": i }));
                     steps.push(json!({ "commandId": id, "state": "playing", "index": i, "frame": 25, "clipStart": 20, "clipEnd": 30, "rendered": i }));
                 }
+                // (A clip that starts at frame 666 is one the game crashes in: done, and the last.)
+                let crash = state.requests.last().unwrap().queue.iter().flatten().position(|q| q.start_frame == Some(666.into()));
                 steps.push(match self.kind.as_str() {
+                    "ok" if crash.is_some() => json!({ "commandId": id, "state": "ended", "rendered": crash.unwrap() + 1, "hung": true }),
                     "error" => json!({ "commandId": id, "state": "error", "error": self.fail }),
                     "error-empty" => json!({ "commandId": id, "state": "error", "error": "" }),
                     _ => json!({ "commandId": id, "state": "ended", "rendered": n }),
@@ -143,7 +146,8 @@ impl RenderDolphin for FakeDolphin {
             }
             if let Some(next) = state.steps.pop_front() {
                 let ended = next.state == Some(ReplayPlaybackState::Ended);
-                if ended && next.command_id.as_deref() != Some("other") && self.kind != "no-file" {
+                let ended = ended && next.command_id.as_deref() != Some("other");
+                if ended && self.kind != "no-file" {
                     let output = state.requests.last().unwrap().output.clone().unwrap();
                     std::fs::write(output, if self.kind == "empty-file" { "" } else { "mp4" }).unwrap();
                 }
@@ -321,6 +325,40 @@ async fn renders_a_combo_of_two_project_plus_releases_in_pieces_and_joins_them_i
     // One movie, nothing else left.
     assert_eq!(list(&s.folder.str()), ["combo.mp4"]);
     assert_eq!(node_path::basename(&added[0].name), "combo");
+}
+
+#[tokio::test]
+async fn a_game_that_crashed_ends_its_clip_and_another_dolphin_renders_the_rest() {
+    let joined: Arc<Mutex<Vec<Vec<String>>>> = Arc::default();
+    let concat: RenderConcatFn = {
+        let joined = joined.clone();
+        Arc::new(move |pieces, output| {
+            assert!(pieces.iter().all(|p| std::path::Path::new(p).exists()));
+            joined.lock().unwrap().push(pieces.iter().map(|p| node_path::basename(p)).collect());
+            Box::pin(async move {
+                std::fs::write(output, "joined").unwrap();
+                Ok(())
+            })
+        })
+    };
+    let s = setup(None, Some(concat));
+    // A whole match that ended in a crash, a combo with such a clip in its middle, one after it.
+    s.queue.add(vec![
+        job("match", true, vec![(None, vec![item(666)])]),
+        job("combo", true, vec![(None, vec![item(100), item(666), item(300)])]),
+        job("last", true, vec![(None, vec![item(400)])]),
+    ])
+    .unwrap();
+    s.done.notified().await;
+    let jobs = s.queue.jobs();
+    assert_eq!(states(&jobs), vec![RenderJobState::Done; 3]);
+    assert_eq!(jobs[1].clip.get(), 3.0);
+    assert_eq!(*joined.lock().unwrap(), [["combo.mp4.piece1.mp4", "combo.mp4.piece2.mp4"]]);
+    assert_eq!(list(&s.folder.str()), ["combo.mp4", "last.mp4", "match.mp4"]);
+    // A crashed game's Dolphin plays nothing more: the match, the combo, then its rest and "last".
+    let dolphins = s.dolphins.lock().unwrap().clone();
+    let used: Vec<Vec<usize>> = dolphins.iter().map(|d| d.requests().iter().map(|r| r.queue.as_ref().unwrap().len()).collect()).collect();
+    assert_eq!(used, [vec![1], vec![3], vec![1, 1]]);
 }
 
 // The golden file: the recorded answers.

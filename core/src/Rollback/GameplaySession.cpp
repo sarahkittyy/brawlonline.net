@@ -1093,6 +1093,9 @@ struct State
     bool seek_ff = false;
     bool clip_record = false;
     bool clip_recording = false;
+    // The game never came back from a frame while clips were rendered (RenderedGameHung): nothing
+    // more of this match can be played.
+    bool hung = false;
     // The highlights marked on the seek bar (SetPlaybackMarks), and the clicks on them: how many,
     // and the queue item of the last one.
     std::vector<PlaybackMark> marks;
@@ -11723,6 +11726,7 @@ picojson::object PlaybackStatus()
   o["clip_start"] = picojson::value(static_cast<double>(s.pb.clip_start));
   o["clip_end"] = picojson::value(static_cast<double>(s.pb.clip_end));
   o["clip_done"] = picojson::value(s.pb.clip_done);
+  o["hung"] = picojson::value(s.pb.hung);
   o["clip_armed"] = picojson::value(s.pb.clip_armed);
   o["stop_end"] = picojson::value(static_cast<double>(s.pb.stop_end));
   o["seek_redraws"] =
@@ -12991,6 +12995,33 @@ void NoteLoopTop(Core::System& system)
   s.loop_stall_reports = 0;
 }
 
+// A replay being rendered whose game does not come back from a frame. A game that crashed for its
+// players crashes again in the last frame they recorded, and a clip only ended at the loop top after
+// its last frame: the video stood at 99% until the launcher gave it up and deleted it (bug report
+// #1212). The clip ends here instead, with the crash's stopped picture as its last. After the first
+// report's time when no frame was left to come, else after the second's (a long load may still end).
+void RenderedGameHung(Core::System& system)
+{
+  std::lock_guard<std::recursive_timed_mutex> lk(s.mutex);
+  auto& pb = s.pb;
+  if (s.mode != Mode::Playback || s.phase != Phase::Running || !pb.file || !pb.clip_record || pb.hung)
+    return;
+  const bool last_frame = s.current_frame >= PlaybackLast() ||
+                          (pb.clip_end >= 0 && s.current_frame >= pb.clip_end);
+  if (!last_frame && s.loop_stall_reports < 2)
+    return;
+  pb.hung = true;
+  if (pb.clip_recording)
+  {
+    pb.clip_armed = false;
+    pb.clip_done = true;
+    EndClipSegment(system);
+  }
+  WARN_LOG_FMT(BRAWLBACK, "replay: the game crashed at frame {} of {} while rendered: {}",
+               s.current_frame, PlaybackLast(),
+               pb.clip_done ? "the clip ends there" : "its clip was not reached");
+}
+
 void OnField(Core::System& system)
 {
   if (s.mode == Mode::None || !DrivesLoop() || s.loop_top_ticks == 0 || s.loop_stall_reports >= 2)
@@ -13021,6 +13052,7 @@ void OnField(Core::System& system)
                GuestBacktrace(guard, ppc.gpr[1], 16));
   for (const auto& t : system.GetPowerPC().GetDebugInterface().GetThreads(guard))
     WARN_LOG_FMT(BRAWLBACK, "gprb:   thread {}", ThreadReport(guard, t->GetAddress()));
+  RenderedGameHung(system);
 }
 
 // After a recorded game's end, while the game still shows it (GAME!; online it then goes straight

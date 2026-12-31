@@ -228,6 +228,9 @@ clip, its fast-forward weighted at a third of a rendered frame (they run ~600 ag
 here) and the clip itself. A job fails when Dolphin says so, closes, finishes without a file, or
 says nothing new for 3 minutes; Cancel (and a failure) closes the render Dolphin and deletes the
 file.
+A game that crashed crashes again in its last frame (bug report #1212): Dolphin ends the clip there and
+its status says `hung`. The launcher then closes that Dolphin and renders the clips left in another, as
+one more piece.
 
 ## 5. Rendering, Dolphin (comm file `render`)
 

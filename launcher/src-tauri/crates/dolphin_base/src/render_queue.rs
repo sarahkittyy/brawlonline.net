@@ -17,7 +17,7 @@ use crate::types::{
 };
 use futures::future::BoxFuture;
 use ppo_core::Scope;
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 const LOG: Scope = Scope::new("dolphin/render");
@@ -239,6 +239,16 @@ fn to_base36(mut n: u64) -> String {
     }
     out.reverse();
     String::from_utf8(out).expect("ASCII")
+}
+
+/// How the rendering of a piece ended.
+enum PieceEnd {
+    Done,
+    /// The game crashed, as it did for the replay's players, with clips left: the file holds the first
+    /// so many, and the rest need another Dolphin.
+    Crashed(usize),
+    /// The job was cancelled meanwhile; its Dolphin is closed.
+    Cancelled,
 }
 
 struct OpenDolphin {
@@ -508,24 +518,41 @@ impl Inner {
         let output = self.unique_output(name).await?;
         *output_slot = Some(output.clone());
         self.update(i, |info| info.output = Some(output.clone()));
+        let log = |m: String| LOG.warn(m);
         let mut before = 0;
-        for (p, piece) in job.pieces.iter().enumerate() {
-            let file = if job.pieces.len() > 1 { piece_file(&output, p) } else { output.clone() };
-            if job.pieces.len() > 1 {
+        let mut left: VecDeque<RenderJobPiece> = job.pieces.iter().cloned().collect();
+        let mut several = left.len() > 1;
+        let mut p = 0;
+        while let Some(piece) = left.pop_front() {
+            let file = if several { piece_file(&output, p) } else { output.clone() };
+            if several {
                 pieces.push(file.clone());
             }
             let key = RenderKey { release: piece.release.clone(), music: job.music, play_anyway: job.play_anyway, resolution: job.resolution };
-            let command_id = format!("{job_id}-{}", p + 1);
-            if !self.render_piece(i, job_id, key, &piece.items, &file, &command_id, before, items.len()).await? {
-                // Cancelled: its Dolphin is closed.
-                remove_output(&output).await;
-                for piece in pieces.iter() {
-                    remove_output(piece).await;
+            p += 1;
+            let command_id = format!("{job_id}-{p}");
+            match self.render_piece(i, job_id, key, &piece.items, &file, &command_id, before, items.len()).await? {
+                PieceEnd::Done => before += piece.items.len(),
+                PieceEnd::Crashed(done) => {
+                    // The clips left are a piece of their own, joined to this one below.
+                    if !several {
+                        several = true;
+                        let first = piece_file(&output, 0);
+                        pieces.push(first.clone());
+                        move_tree(&output, &first, MoveTreeOptions { copy_fallback: true, log: Some(&log), ..MoveTreeOptions::default() }).await?;
+                    }
+                    before += done;
+                    left.push_front(RenderJobPiece { release: piece.release.clone(), items: piece.items[done..].to_vec() });
                 }
-                self.update(i, |info| info.state = RenderJobState::Cancelled);
-                return Ok(());
+                PieceEnd::Cancelled => {
+                    remove_output(&output).await;
+                    for piece in pieces.iter() {
+                        remove_output(piece).await;
+                    }
+                    self.update(i, |info| info.state = RenderJobState::Cancelled);
+                    return Ok(());
+                }
             }
-            before += piece.items.len();
         }
         if !pieces.is_empty() {
             // One movie: the pieces joined (written as .part, then named), then gone.
@@ -535,7 +562,6 @@ impl Inner {
                 None => concat_mp4(pieces.as_slice(), &part).await?,
             }
             // An antivirus scanning the new file holds it for a while (bug report #499).
-            let log = |m: String| LOG.warn(m);
             move_tree(&part, &output, MoveTreeOptions { copy_fallback: true, log: Some(&log), ..MoveTreeOptions::default() }).await?;
             for piece in pieces.iter() {
                 remove_output(piece).await;
@@ -550,12 +576,12 @@ impl Inner {
             info.progress = JsNumber(1.0);
             info.clip = JsNumber(items.len() as f64);
         });
-        LOG.info(format!("Rendered {output} ({} clips in {} pieces, {size} bytes)", items.len(), job.pieces.len()));
+        LOG.info(format!("Rendered {output} ({} clips in {p} pieces, {size} bytes)", items.len()));
         Ok(())
     }
 
     /// Renders `items` to `file` in the render Dolphin for `key` (`before` of the job's `total` clips
-    /// done already, for the progress). False when the job was cancelled meanwhile.
+    /// done already, for the progress).
     #[allow(clippy::too_many_arguments)]
     async fn render_piece(
         &self,
@@ -567,7 +593,7 @@ impl Inner {
         command_id: &str,
         before: usize,
         total: usize,
-    ) -> DolphinResult<bool> {
+    ) -> DolphinResult<PieceEnd> {
         let now = self.deps.now.clone().unwrap_or_else(default_now);
         let sleep = self.deps.sleep.clone().unwrap_or_else(default_sleep);
         let same = self.lock().dolphin.as_ref().and_then(|open| (open.d.is_open() && open.key == key).then(|| open.d.clone()));
@@ -608,7 +634,7 @@ impl Inner {
             if self.cancelled(i) {
                 // A render is only given up with its Dolphin.
                 self.close_dolphin().await;
-                return Ok(false);
+                return Ok(PieceEnd::Cancelled);
             }
             if !dolphin.is_open() {
                 return Err(DolphinError::new("Dolphin closed while rendering."));
@@ -630,7 +656,16 @@ impl Inner {
                     return Err(DolphinError::new(error.map_or_else(|| "Dolphin could not render it.".to_string(), |e| crate::types::js_string_of(&e))));
                 }
                 if status.state == Some(ReplayPlaybackState::Ended) {
-                    return Ok(true);
+                    if status.raw_field("hung").is_some_and(|h| h == serde_json::Value::Bool(true)) {
+                        // Its game stands still for good: whatever comes next needs a new one.
+                        self.close_dolphin().await;
+                        let done = status_number(status, "rendered").unwrap_or(0.0).max(0.0) as usize;
+                        if done > 0 && done < items.len() {
+                            LOG.warn(format!("Render {job_id}: the game crashed in clip {done} of {}; the rest in another Dolphin", items.len()));
+                            return Ok(PieceEnd::Crashed(done));
+                        }
+                    }
+                    return Ok(PieceEnd::Done);
                 }
                 let progress = (before as f64 + render_progress(Some(status), count) * count) / total as f64;
                 let index = status_number(status, "index").unwrap_or(0.0);

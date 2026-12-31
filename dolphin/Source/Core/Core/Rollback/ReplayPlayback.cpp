@@ -161,6 +161,8 @@ u64 s_mark_picks = 0;
 // had come; clips written.
 bool s_render_open = false;
 bool s_render_draining = false;
+// The game crashed in the clip being rendered: this Dolphin plays nothing more.
+bool s_render_hung = false;
 std::chrono::steady_clock::time_point s_drain_since;
 u64 s_drain_frames = 0;
 size_t s_rendered = 0;
@@ -755,6 +757,8 @@ picojson::object StatusLocked()
     o["render"] = picojson::value(true);
     o["output"] = picojson::value(s_request.output);
     o["rendered"] = picojson::value(static_cast<double>(s_rendered));
+    if (s_render_hung)
+      o["hung"] = picojson::value(true);
     o["framesWritten"] = picojson::value(static_cast<double>(Clip::FramesWritten()));
   }
   // Spectator chat (Online/SpectatorChat.h): what the spectator typed, ignored or reported.
@@ -899,6 +903,7 @@ void MirrorAtEnd(const picojson::object& st)
 }
 
 void NextHighlight();
+void RenderHung();
 
 // Rendering (under s_mutex): the output file is written out (or deleted, `error`), and the state
 // says how it went.
@@ -1050,6 +1055,17 @@ void StepHighlights(const picojson::object& st)
       RenderFinish("the replay ended before its clip");
     return;
   }
+  // Rendering, the game crashed as it did for its players: the clip it was in is done, with what
+  // there was of it. One it had not come to cannot be.
+  if (s_request.render && get_bool("hung"))
+  {
+    s_render_hung = true;
+    if (!get_bool("clip_done"))
+    {
+      RenderHung();
+      return;
+    }
+  }
   const bool started = get_bool("started");
   const bool seeking = get_bool("seeking");
   const s64 frame = get_num("frame");
@@ -1086,6 +1102,13 @@ void StepHighlights(const picojson::object& st)
   NextHighlight();
 }
 
+// Rendering (under s_mutex): the game crashed and clips are left. The file ends with those that are
+// done, and the launcher renders the rest in another Dolphin (`hung`, `rendered`).
+void RenderHung()
+{
+  RenderFinish(s_rendered > 0 ? std::string() : "the game crashes in this replay before the clip");
+}
+
 // Highlights (under s_mutex): the queue's next one, or the end.
 void NextHighlight()
 {
@@ -1094,6 +1117,11 @@ void NextHighlight()
     s_state = "ended";
     if (s_request.render)
       RenderFinish("");
+    return;
+  }
+  if (s_request.render && s_render_hung)
+  {
+    RenderHung();
     return;
   }
   ++s_index;
@@ -1507,6 +1535,7 @@ void Loop()
           }
           s_error.clear();
           s_render_draining = false;
+          s_render_hung = false;
           s_rendered = 0;
           s_state = "seeking";
           if (s_request.render)
@@ -1531,6 +1560,7 @@ void Loop()
             s_render_open = false;
           }
           s_render_draining = false;
+          s_render_hung = false;
           s_rendered = 0;
           s_request = std::move(*r);
           s_index = 0;
