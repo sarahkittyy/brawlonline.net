@@ -287,9 +287,9 @@ type PageProps = { tab?: SkinsTab; view?: CharactersView; width?: number };
 const Page = ({ tab = "characters", view = "install", width = 900 }: PageProps) => {
   useSkinsView.setState({ tab, view });
   return (
-    <div style={{ display: "flex", height: 640, width }}>
+    <main style={{ display: "flex", height: 640, width }}>
       <SkinsPage launch={LAUNCH} />
-    </div>
+    </main>
   );
 };
 

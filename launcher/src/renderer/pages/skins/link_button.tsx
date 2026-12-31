@@ -4,6 +4,7 @@ import CircularProgress from "@mui/material/CircularProgress";
 import Popover from "@mui/material/Popover";
 import { useState } from "react";
 
+import { HeadIcon } from "./head_icon";
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
 
@@ -29,16 +30,13 @@ export const LinkButton = ({ onInstall }: { onInstall: (url: string) => Promise<
   };
   return (
     <>
-      <Button
-        size="small"
-        variant="outlined"
-        className={styles.headButton}
-        startIcon={busy ? <CircularProgress size={16} /> : <LinkIcon />}
+      <HeadIcon
+        label={Messages.link()}
+        icon={<LinkIcon />}
+        busy={busy}
         onClick={(e) => setAnchor(e.currentTarget)}
-        data-testid="skins-link"
-      >
-        {Messages.link()}
-      </Button>
+        testId="skins-link"
+      />
       <Popover
         open={anchor !== null}
         anchorEl={anchor}

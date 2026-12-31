@@ -33,7 +33,6 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  min-width: 0;
 }
 
 .spacer {
@@ -51,7 +50,29 @@
 
 .headButtons {
   display: flex;
-  gap: 8px;
+  align-items: center;
+  gap: 12px;
+}
+
+.headIcons {
+  display: flex;
+  gap: 2px;
+}
+
+.headIcon {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px !important;
+  color: var(--text-secondary) !important;
+}
+
+.headIcon:hover {
+  color: var(--text-primary) !important;
+  background: var(--raised) !important;
+}
+
+.headIcon svg {
+  font-size: 21px;
 }
 
 .headButton {
@@ -1825,7 +1846,7 @@
 }
 
 /* ---- narrower ---- */
-@container (max-width: 1520px) {
+@container (max-width: 1430px) {
   .headMarkText {
     display: none;
   }
@@ -1833,10 +1854,10 @@
 
 /* The tabs under the title, once, before the row is too full: nothing in the head wraps by itself as it narrows, so the
    buttons stay where they are, with their words. */
-@container (min-width: 650.02px) and (max-width: 1350px) {
+@container (min-width: 650.02px) and (max-width: 1200px) {
   .head {
     display: grid;
-    grid-template-columns: minmax(0, auto) auto 1fr auto;
+    grid-template-columns: auto auto 1fr auto;
   }
 
   .tabs {
@@ -1935,12 +1956,8 @@
 
 /* The tabs across the page. (The buttons have a line of their own where the title leaves them no room.) */
 @container (max-width: 650px) {
-  .titles {
-    width: 100%;
-  }
-
   .headButtons {
-    flex-wrap: wrap;
+    margin-left: auto;
   }
 
   .tabs {

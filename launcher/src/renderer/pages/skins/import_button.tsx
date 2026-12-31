@@ -1,15 +1,13 @@
 import CreateNewFolderOutlinedIcon from "@mui/icons-material/CreateNewFolderOutlined";
 import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
-import Button from "@mui/material/Button";
-import CircularProgress from "@mui/material/CircularProgress";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import { useRef, useState } from "react";
 
 import { SONGS } from "../music/song_picker";
+import { HeadIcon } from "./head_icon";
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
-import styles from "./skins_page.module.css";
 
 const FILES = `.json,.zip,.rar,.7z,.pac,.pcs,${SONGS}`;
 
@@ -25,17 +23,14 @@ export const ImportButton = ({ busy, onFiles, onFolder }: Props) => {
   };
   return (
     <>
-      <Button
-        size="small"
-        variant="outlined"
-        className={styles.headButton}
-        startIcon={busy ? <CircularProgress size={16} /> : <UploadFileOutlinedIcon />}
+      <HeadIcon
+        label={Messages.import()}
+        icon={<UploadFileOutlinedIcon />}
+        busy={busy}
         disabled={busy}
         onClick={(e) => setAnchor(e.currentTarget)}
-        data-testid="skins-import"
-      >
-        {Messages.import()}
-      </Button>
+        testId="skins-import"
+      />
       <Menu
         open={anchor !== null}
         anchorEl={anchor}

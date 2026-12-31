@@ -5,7 +5,6 @@ import MusicNoteIcon from "@mui/icons-material/MusicNote";
 import TextureIcon from "@mui/icons-material/Texture";
 import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
 import Alert from "@mui/material/Alert";
-import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import type { ImportedProfile, Profile, ProfilesChanged } from "@profiles/types";
 import type { BrawlBuild, Imported, ImportResult, Library, LibrarySkin, ListingItem, SkinsDisk } from "@skins/types";
@@ -22,6 +21,7 @@ import { isOn, PPLUS, turnOn } from "./builds";
 import type { PlaceSide } from "./costume_picker";
 import { CostumePicker } from "./costume_picker";
 import { Downloaded } from "./downloaded";
+import { HeadIcon } from "./head_icon";
 import { ImportButton } from "./import_button";
 import { InstallList } from "./install_list";
 import { LinkButton } from "./link_button";
@@ -461,20 +461,18 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
         </span>
         <span className={styles.spacer} />
         <div className={styles.headButtons}>
-          <LinkButton
-            onInstall={(url) => window.launcher.skins.importLink(url, buildFor, from).then(broughtIn).catch(failed)}
-          />
-          <ImportButton busy={importing} onFiles={importFiles} onFolder={() => void importFolder().catch(failed)} />
-          <Button
-            size="small"
-            variant="outlined"
-            className={styles.headButton}
-            startIcon={<FileDownloadOutlinedIcon />}
-            onClick={() => setExporting(currentProfile(useProfiles.getState().state) ?? null)}
-            data-testid="skins-export"
-          >
-            {Messages.export()}
-          </Button>
+          <div className={styles.headIcons}>
+            <LinkButton
+              onInstall={(url) => window.launcher.skins.importLink(url, buildFor, from).then(broughtIn).catch(failed)}
+            />
+            <ImportButton busy={importing} onFiles={importFiles} onFolder={() => void importFolder().catch(failed)} />
+            <HeadIcon
+              label={Messages.export()}
+              icon={<FileDownloadOutlinedIcon />}
+              onClick={() => setExporting(currentProfile(useProfiles.getState().state) ?? null)}
+              testId="skins-export"
+            />
+          </div>
           {launch}
         </div>
       </div>

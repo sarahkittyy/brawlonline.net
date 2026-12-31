@@ -6,9 +6,8 @@
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
+  flex: none;
   gap: 9px;
-  min-width: 0;
-  max-width: 230px;
   height: 38px;
   padding: 0 8px 0 4px;
   border: 1px solid var(--line-soft);
@@ -32,11 +31,18 @@
   outline: 2px solid var(--accent-primary);
 }
 
+/* (Only a long name is cut: the button keeps its size as the page narrows.) */
 .switcherName {
-  min-width: 0;
+  max-width: 150px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@container (max-width: 760px) {
+  .switcherName {
+    max-width: 90px;
+  }
 }
 
 .switcherArrow {
