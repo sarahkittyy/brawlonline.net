@@ -83,4 +83,7 @@ export type ControllerState = {
   controllers: number;
   /** What is held on any of them (lib/controller/controller_pads.ts readAdapter). */
   buttons: number;
+  /** The main stick tilted furthest, -100 to 100 (right and up are positive); 0 near its middle. */
+  stickX: number;
+  stickY: number;
 };

@@ -20,6 +20,12 @@
   overflow: hidden;
 }
 
+/* Opening (use_fold_motion.ts): what is in it has its full width from the start. */
+.side[data-opening] > .top,
+.side[data-opening] > .group {
+  width: var(--open-content);
+}
+
 /* The pages (with the logo and the update) over the spacer, and the bottom group under it. Folded, the bottom group
    always shows and only the pages scroll when the window is too short, faded where they are cut off. */
 .top,

@@ -17,12 +17,15 @@ list. Names under it do not open their hover card, which would cover the rows be
 | --- | --- |
 | Stick, D-pad | Moves to the nearest control in that direction, down from the page's last one to the bar; changes a slider |
 | Right stick / C-stick | Scrolls the list the ring is in, else the page's largest; the next move goes on from what is on the screen |
-| A | Clicks it (a highlight: plays it, as a double click does); takes hold of the theme's colour wheel, whose marker the stick then moves, and lets go of it |
+| A | Clicks it (a highlight: plays it, as a double click does); takes hold of the theme's colour wheel, whose marker the stick then moves any way, faster the further it is tilted, and lets go of it |
 | B | Lets go of the colour wheel; else Escape: closes the pop-up on top, else goes back, else to the bar |
 | X | Right click: the row's own menu (a replay's: Launch replay, Reveal location, Delete), else its player menu |
 | Y | To the players' column and back |
-| LB, RB / L, R | The page before, the page after |
+| LB, RB or LT, RT / L, R or Z | The page before, the page after (Z: after) |
 | Start | Settings and back |
+
+Two fingers sideways on a trackpad turn the page too (`trackpad_swipe.ts`), once a swipe, except over what scrolls
+sideways itself.
 
 Text is typed on the keyboard.
 

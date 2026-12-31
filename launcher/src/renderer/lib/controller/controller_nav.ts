@@ -218,8 +218,12 @@ export const move = (dir: PadDirection) => {
     stepSlider(from, dir === "right");
     return;
   }
+  if (grabbed === from && from.matches("[data-color-wheel]")) {
+    // It follows the stick itself, smoothly (theme_color_picker.tsx).
+    return;
+  }
   if (from.matches("[role=slider]") && (grabbed === from || dir === "left" || dir === "right")) {
-    // One of our own (the theme's colour wheel): it hears the arrow keys itself, up and down once A has hold of it.
+    // One of our own (the theme's colour wheel): it hears the arrow keys itself, left and right before A has hold of it.
     const [key, code] = ARROWS[dir];
     pressKey(from, key, code);
     return;

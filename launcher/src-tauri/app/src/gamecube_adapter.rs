@@ -39,6 +39,17 @@ struct State {
     controllers: u32,
     /// What is held on any of them ([`buttons_of`]).
     buttons: u32,
+    /// The main stick tilted furthest ([`tilt_of`]).
+    stick_x: i8,
+    stick_y: i8,
+}
+
+impl State {
+    /// Nothing is read from the adapter.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    fn clear(&mut self) {
+        *self = State { game_open: self.game_open, ..State::default() };
+    }
 }
 
 #[derive(Clone, Copy, Default)]
@@ -144,6 +155,8 @@ const REPORT_LEN: usize = 37;
 /// A stick's direction starts this far from its middle, and lasts until it is this near again.
 const STICK_ON: i32 = 48;
 const STICK_OFF: i32 = 32;
+/// Nearer to its middle than this, a stick is at rest.
+const STICK_REST: i32 = 18;
 /// A trigger pressed this far counts as its click.
 const TRIGGER: u8 = 160;
 
@@ -186,6 +199,25 @@ fn buttons_of(report: &[u8], before: &mut [u32; 4]) -> Option<(u32, u32)> {
     Some((controllers, all))
 }
 
+/// The main stick tilted furthest of all ports, -100 to 100 (right and up are positive), for what moves smoothly (the
+/// theme's colour wheel). Zero near its middle, so that a stick at rest tells the page nothing.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn tilt_of(report: &[u8]) -> (i8, i8) {
+    if report.len() < REPORT_LEN || report[0] != 0x21 {
+        return (0, 0);
+    }
+    let from_middle = |raw: u8| (i32::from(raw) - 128).clamp(-100, 100);
+    let far = |(x, y): (i32, i32)| x * x + y * y;
+    let (x, y) = report[1..REPORT_LEN]
+        .chunks_exact(9)
+        .filter(|port| port[0] & 0x30 != 0)
+        .map(|port| (from_middle(port[3]), from_middle(port[4])))
+        .max_by_key(|&stick| far(stick))
+        .filter(|&stick| far(stick) >= STICK_REST * STICK_REST)
+        .unwrap_or_default();
+    (x as i8, y as i8)
+}
+
 #[cfg(windows)]
 mod reader {
     use super::*;
@@ -195,13 +227,14 @@ mod reader {
     use nusb::{DeviceInfo, Interface};
     use ppo_common::controller_gate::AdapterHeld;
     use ppo_core::Scope;
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     const LOG: Scope = Scope::new("controllers");
     /// A program that just closed may still have the adapter: it is asked for this often after it was in use, this many
     /// times; then only when the launcher comes to the front again, or the adapter is plugged in again.
     const ASK_AGAIN: Duration = Duration::from_secs(1);
     const ASK_TIMES: u32 = 3;
+    const TILT_EVERY: Duration = Duration::from_millis(8);
 
     fn is_adapter(device: &DeviceInfo) -> bool {
         device.vendor_id() == 0x057e && device.product_id() == 0x0337
@@ -224,7 +257,7 @@ mod reader {
             }
             CONTROLLERS.until_game_open(false).await;
             session().await;
-            tell(|state| (state.adapter, state.controllers, state.buttons) = Default::default());
+            tell(|state| state.clear());
         }
     }
 
@@ -252,7 +285,7 @@ mod reader {
             let found = tokio::task::spawn_blocking(|| nusb::list_devices().ok().and_then(|mut all| all.find(is_adapter))).await.ok().flatten();
             let Some(device) = found else {
                 note("no GameCube adapter in Wii U mode is plugged in".to_owned());
-                tell(|state| (state.adapter, state.controllers, state.buttons) = Default::default());
+                tell(|state| state.clear());
                 asked = 0;
                 tokio::select! {
                     () = &mut stop => return,
@@ -270,7 +303,7 @@ mod reader {
                     if stopped {
                         return;
                     }
-                    tell(|state| (state.adapter, state.controllers, state.buttons) = Default::default());
+                    tell(|state| state.clear());
                     // Unplugged, most likely: Windows takes a moment to say so.
                     tokio::select! {
                         () = &mut stop => return,
@@ -357,6 +390,7 @@ mod reader {
         }
         let mut before = [0; 4];
         let mut seen = None;
+        let mut tilt_told = Instant::now();
         let stopped = loop {
             tokio::select! {
                 biased;
@@ -376,7 +410,17 @@ mod reader {
                         if seen.replace(controllers) != Some(controllers) {
                             note(format!("reading the GameCube adapter, {controllers} controller(s) in it"));
                         }
-                        tell(|state| (state.controllers, state.buttons) = (controllers, buttons));
+                        // (The tilt at most every 8 ms: an overclocked adapter reports a thousand times a second.)
+                        let tilt = (tilt_told.elapsed() >= TILT_EVERY).then(|| tilt_of(&report.data));
+                        tell(|state| {
+                            (state.controllers, state.buttons) = (controllers, buttons);
+                            if let Some(tilt) = tilt {
+                                (state.stick_x, state.stick_y) = tilt;
+                            }
+                        });
+                        if tilt.is_some() {
+                            tilt_told = Instant::now();
+                        }
                     }
                     ins.submit(RequestBuffer::reuse(report.data, REPORT_LEN));
                 }
@@ -446,6 +490,15 @@ mod tests {
         assert_eq!(hold(128 + 40, 128), bits::RIGHT);
         assert_eq!(hold(128 + 20, 128), 0);
         assert_eq!(hold(128, 128 - 90), bits::DOWN);
+    }
+
+    #[test]
+    fn the_tilt_is_the_furthest_sticks_and_none_at_rest() {
+        assert_eq!(tilt_of(&report([REST, EMPTY, EMPTY, EMPTY])), (0, 0));
+        assert_eq!(tilt_of(&report([with(&[(3, 128 + 12), (4, 128 - 12)]), EMPTY, EMPTY, EMPTY])), (0, 0));
+        assert_eq!(tilt_of(&report([with(&[(3, 128 + 30), (4, 128)]), with(&[(3, 128 - 60), (4, 128 + 50)]), EMPTY, EMPTY])), (-60, 50));
+        assert_eq!(tilt_of(&report([with(&[(3, 0), (4, 255)]), EMPTY, EMPTY, EMPTY])), (-100, 100));
+        assert_eq!(tilt_of(&[0; 37]), (0, 0));
     }
 
     #[test]

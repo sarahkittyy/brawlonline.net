@@ -1,6 +1,7 @@
 // What is held on the controllers, as the launcher's menus use it: the browser's Gamepad API has every controller but
 // the GameCube adapter in Wii U mode, which the app reads (src-tauri/app/src/gamecube_adapter.rs).
 import { GC_BUTTONS } from "@common/clip_hotkey";
+import type { ControllerState } from "main/types";
 
 export type PadDirection = "up" | "down" | "left" | "right";
 export type PadAction = "confirm" | "back" | "menu" | "friends" | "settings" | "prevPage" | "nextPage";
@@ -74,8 +75,8 @@ const STANDARD: PadLayout = {
   menu: [2],
   friends: [3],
   settings: [9],
-  prevPage: [4],
-  nextPage: [5],
+  prevPage: [4, 6],
+  nextPage: [5, 7],
 };
 const LAYOUTS: Record<PadKind, PadLayout> = {
   standard: STANDARD,
@@ -90,11 +91,16 @@ const LAYOUTS: Record<PadKind, PadLayout> = {
     menu: [0],
     friends: [3],
     settings: [9],
-    prevPage: [4],
-    nextPage: [5],
+    prevPage: [4, 6],
+    nextPage: [5, 7],
   },
 };
 const ACTIONS = Object.keys(STANDARD).filter((key): key is PadAction => key !== "dpad");
+
+/** A trigger counts from half of its way: the browser has it pressed at a touch. */
+const TRIGGER = 0.5;
+const isPressed = (button: GamepadButton | undefined) =>
+  button?.pressed === true && (button.value === 0 || button.value >= TRIGGER);
 
 /** What is held on a controller of the browser's. */
 export const readPad = (pad: Gamepad): Held => {
@@ -102,7 +108,7 @@ export const readPad = (pad: Gamepad): Held => {
   const standard = pad.mapping === "standard";
   // A GameCube controller that the browser gives the standard layout to has it.
   const layout = LAYOUTS[kind === "gamecube" && standard ? "standard" : kind];
-  const pressed = (button: number) => pad.buttons[button]?.pressed === true;
+  const pressed = (button: number) => isPressed(pad.buttons[button]);
   const deadzone = kind === "switch" ? SWITCH_DEADZONE : DEADZONE;
   const { axes } = pad;
 
@@ -137,6 +143,7 @@ const GC_ACTIONS: readonly (readonly [number, PadAction])[] = [
   [gcBit("Start"), "settings"],
   [gcBit("L"), "prevPage"],
   [gcBit("R"), "nextPage"],
+  [gcBit("Z"), "nextPage"],
 ];
 /** The C-stick's directions are the D-pad's bits, this far up. */
 const C_STICK_SHIFT = 16;
@@ -156,6 +163,51 @@ export const browserPads = (): Gamepad[] =>
   typeof navigator.getGamepads === "function"
     ? Array.from(navigator.getGamepads()).filter((pad): pad is Gamepad => pad != null && pad.connected)
     : [];
+
+/** How far a stick is tilted: right and up are positive, 1 all the way. */
+export type Tilt = { x: number; y: number };
+const VECTORS: Record<PadDirection, Tilt> = {
+  up: { x: 0, y: 1 },
+  down: { x: 0, y: -1 },
+  left: { x: -1, y: 0 },
+  right: { x: 1, y: 0 },
+};
+const NO_TILT: Tilt = { x: 0, y: 0 };
+const TILT_DEADZONE = 0.2;
+
+/** Any direction at any speed, from the dead zone on. */
+const tiltOf = (x: number, y: number): Tilt => {
+  const far = Math.hypot(x, y);
+  if (!(far > TILT_DEADZONE)) {
+    return NO_TILT;
+  }
+  const speed = Math.min(1, (far - TILT_DEADZONE) / (1 - TILT_DEADZONE));
+  return { x: (x / far) * speed, y: (y / far) * speed };
+};
+
+/** The main stick (or D-pad) in use, the adapter's controllers first, for what moves smoothly: the colour wheel. */
+export const readTilt = (state: ControllerState): Tilt => {
+  const adapter = tiltOf(state.stickX / 100, state.stickY / 100);
+  if (adapter !== NO_TILT) {
+    return adapter;
+  }
+  const { dir } = readAdapter(state.buttons);
+  if (dir !== null) {
+    return VECTORS[dir];
+  }
+  for (const pad of browserPads()) {
+    const stick = tiltOf(pad.axes[0] ?? 0, -(pad.axes[1] ?? 0));
+    if (stick !== NO_TILT) {
+      return stick;
+    }
+    // (A stick this near its middle has no direction of its own: the D-pad.)
+    const held = readPad(pad).dir;
+    if (held !== null) {
+      return VECTORS[held];
+    }
+  }
+  return NO_TILT;
+};
 
 const REPEAT = { first: 320, next: 120 };
 /** The longest time one scroll is for: a page that was busy goes on from where it was, it does not leap. */

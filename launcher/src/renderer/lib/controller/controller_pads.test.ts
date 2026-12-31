@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import type { Held, PadAction, PadDirection } from "./controller_pads";
-import { NOTHING_HELD, padKind, PadPresses, readAdapter, readPad } from "./controller_pads";
+import { NOTHING_HELD, padKind, PadPresses, readAdapter, readPad, readTilt } from "./controller_pads";
+import { NO_CONTROLLERS } from "./use_controller_mode";
 
 const pad = (id: string, mapping: string, pressed: number[], axes: number[] = [0, 0, 0, 0]) =>
   ({
@@ -17,6 +18,49 @@ const SWITCH = "Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)";
 const MAYFLASH = "MAYFLASH GameCube Controller Adapter (Vendor: 0079 Product: 1843)";
 
 const held = ({ dir, scroll, actions }: Held) => [dir, scroll, [...actions]];
+
+describe("the triggers and Z", () => {
+  it("turn the page as the shoulder buttons do", () => {
+    for (const id of [XBOX, SWITCH]) {
+      expect(held(readPad(pad(id, "standard", [6])))).toEqual([null, null, ["prevPage"]]);
+      expect(held(readPad(pad(id, "standard", [7])))).toEqual([null, null, ["nextPage"]]);
+    }
+    expect(held(readPad(pad(MAYFLASH, "", [7])))).toEqual([null, null, ["nextPage"]]);
+    expect(held(readAdapter(0x0010))).toEqual([null, null, ["nextPage"]]);
+  });
+
+  it("count from half of a trigger's way", () => {
+    const pulled = (value: number) => {
+      const xbox = pad(XBOX, "standard", [7]);
+      (xbox.buttons[7] as { value: number }).value = value;
+      return held(readPad(xbox))[2];
+    };
+    expect([0.2, 0.6, 1].map(pulled)).toEqual([[], ["nextPage"], ["nextPage"]]);
+  });
+});
+
+describe("the main stick's tilt", () => {
+  const browserHas = (...pads: Gamepad[]) => ((navigator as any).getGamepads = () => pads);
+  afterEach(() => browserHas());
+
+  it("goes any way, at a speed of its own, from the dead zone on", () => {
+    browserHas(pad(XBOX, "standard", [], [0.1, 0.1, 0, 0]));
+    expect(readTilt(NO_CONTROLLERS)).toEqual({ x: 0, y: 0 });
+    browserHas(pad(XBOX, "standard", [], [0.36, -0.48, 0, 0]));
+    const { x, y } = readTilt(NO_CONTROLLERS);
+    expect([x, y].map((v) => Math.round(v * 1000))).toEqual([300, 400]);
+    browserHas(pad(XBOX, "standard", [], [1, 1, 0, 0]));
+    const far = readTilt(NO_CONTROLLERS);
+    expect(Math.hypot(far.x, far.y)).toBeCloseTo(1);
+  });
+
+  it("is the adapter's first, and the D-pad's where no stick is tilted", () => {
+    browserHas(pad(XBOX, "standard", [12]));
+    expect(readTilt(NO_CONTROLLERS)).toEqual({ x: 0, y: 1 });
+    expect(readTilt({ ...NO_CONTROLLERS, buttons: 0x0001 })).toEqual({ x: -1, y: 0 });
+    expect(readTilt({ ...NO_CONTROLLERS, buttons: 0x0001, stickX: 100 })).toEqual({ x: 1, y: 0 });
+  });
+});
 
 describe("the controllers' buttons", () => {
   it("knows the kinds by their names", () => {

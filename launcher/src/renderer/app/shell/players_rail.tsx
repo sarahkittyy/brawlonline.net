@@ -5,7 +5,7 @@ import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import type { SocialPlayer } from "@social/types";
-import React, { useMemo } from "react";
+import React, { useMemo, useRef } from "react";
 
 import { MainPicture } from "@/components/main_picture/main_picture";
 import { useMainPictureUrl } from "@/components/profile/character_icon";
@@ -23,6 +23,7 @@ import { type PanelTab, OnlinePlayers, TAB_KEY } from "@/pages/home/overview/onl
 import styles from "./players_rail.module.css";
 import { type EdgeSizes, clampWidth, ResizeEdge } from "./resize_edge";
 import { ShellMessages as Messages } from "./shell.messages";
+import { useFoldMotion } from "./use_fold_motion";
 import { WindowDragStrip } from "./window_drag_strip";
 
 /** The player's choice, remembered on this computer: `auto` folds the rail in a narrow window. */
@@ -47,6 +48,8 @@ export const PlayersRail = React.memo(function PlayersRail() {
   const folded = choice === "folded" || (choice === "auto" && narrow);
   const [storedWidth, setWidth] = useLocalStorage(RAIL_WIDTH_KEY, RAIL_SIZES.min);
   const width = clampWidth(storedWidth, RAIL_SIZES);
+  const asideRef = useRef<HTMLElement>(null);
+  useFoldMotion(asideRef, folded, { open: width, folded: RAIL_SIZES.folded });
   // Before the rail in both its forms, so a drag goes on when the rail folds or opens under it.
   const edge = (
     <ResizeEdge
@@ -81,6 +84,7 @@ export const PlayersRail = React.memo(function PlayersRail() {
       <>
         {edge}
         <FoldedRail
+          asideRef={asideRef}
           onOpen={() => setChoice("open")}
           onOpenFriends={() => openOn("friends")}
           onOpenChat={
@@ -102,7 +106,7 @@ export const PlayersRail = React.memo(function PlayersRail() {
   return (
     <>
       {edge}
-      <aside className={styles.rail} style={{ width }} data-testid="players-rail">
+      <aside ref={asideRef} className={styles.rail} style={{ width }} data-testid="players-rail">
         <OnlinePlayers
           className={styles.block}
           trailing={
@@ -128,10 +132,12 @@ export const PlayersRail = React.memo(function PlayersRail() {
 });
 
 const FoldedRail = ({
+  asideRef,
   onOpen,
   onOpenFriends,
   onOpenChat,
 }: {
+  asideRef: React.RefObject<HTMLElement>;
   onOpen: () => void;
   onOpenFriends: () => void;
   /** Opens the rail with the global chat unfolded (none while the chat isn't there). */
@@ -148,7 +154,7 @@ const FoldedRail = ({
   const unread = Object.values(conversations).reduce((n, c) => n + c.unread, 0);
   const chatUnread = useGlobalUnread();
   return (
-    <aside className={styles.folded} data-testid="players-rail-folded">
+    <aside ref={asideRef} className={styles.folded} data-testid="players-rail-folded">
       <Tooltip title={Messages.showPlayers()} placement="left">
         <IconButton
           size="small"
