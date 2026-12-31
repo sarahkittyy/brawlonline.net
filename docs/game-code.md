@@ -1025,6 +1025,18 @@ The plugin wraps `setFrameTexSrt`: an object without the animation returns at on
 
 - **Tests** (2026-12-22, R+ -0½, a NoGUI Dolphin). Offline Training, nothing in the rules changed: with the plugin of the installed card Rival Arena froze with the report's fault, Battlefield played. With this one Rival Arena runs at 60 frames a second with the meter on, and a meter filled by hand went to its ready state. P+ in Training with this plugin and the meter on: the bar is drawn, a filled meter gave Mario's Final Smash. `harness/tests/test_training_meter.py` (Training on Battlefield with the byte at 1). Not checked: REX 0.5 itself, EmissaryRecomp.
 
+### Sheik's Chain froze Brawl (`attack_guard.cpp`, found in bug report #1212's replay, 2026-12-31)
+
+A vBrawl match (Kirby and Sheik, Pokemon Stadium 2) stopped for good 5 seconds in, at the same frame each time its replay is played. The game called through a null pointer at `0x80760524` (sora_melee, a hitbox part's update) and ran the disc header at address 0. Neither the stage nor Kirby has a part in it, and all the code is Brawl's own: Sheik's files on vBrawl's card and her module in memory are the disc's.
+
+- The Chain has four hitboxes, one per link. Her script makes them once: at frame 21 of `SpecialAirSStart`, at frame 20 of `SpecialSStart`. After that her code (`ft_zelda` text+0x1E7DC) clears them when the links go slack and switches them back on when the links are fast, with `soCollisionAttackModule::set(index, group)`, the one without hitbox data.
+- She started the Chain in the air and landed at frame 20. The ground's animation goes on at frame 20, and its script's line for frame 20 is not run. So neither script made the hitboxes.
+- A group keeps the shapes of the hitboxes it has had, so an earlier move with four hitboxes hides this: the Chain then hits with that move's data. Here her only move had been a forward air, with one hitbox. Links 2 to 4 had no shape, and `List_GetNth` (`0x8015C1EC`) gave null for the second.
+
+The plugin wraps `set(index, group)` (`0x80744AD8`, text+0x3A0C4): a hitbox whose group has no shape for it was never made, and the call returns. With a shape nothing changes, so a match against a version without this stays the same.
+
+- **Tests** (2026-12-31, vBrawl 0.0.7, a NoGUI Dolphin). The match's replay stopped at frame 285 with the plugin before and plays to its last frame with this one. Three archived vBrawl games with a Sheik who held the Chain out 6 to 13 times (41,781 frames) play to their end with no checksum different. `harness/tests/test_sheik_chain.py` (Sheik and Mario on Battlefield, the script's hitbox lines cut off in memory): vBrawl froze with the plugin before and plays on with this one. Project+ has the same script lines and the same Chain code, but did not freeze in this test with either plugin; why was not looked into, so it is not ruled out there. Not checked: EmissaryRecomp, a Wii, an online match.
+
 ### Verified
 
 `harness/tests/test_online_game.py` (plugin with PPOM v3, Dolphin `rollback-fixes` with this change, 2026-10-07):
