@@ -7,7 +7,7 @@ import styles from "./leaderboard_page.module.css";
 export const PLACE_PAUSE_MS = 500;
 
 /**
- * The "#" head as a box: a place typed in it is gone to after a pause, or at once with Enter. It says "#" again when
+ * The "#" head as a button that opens into a text box: a place typed in it is gone to after a pause, or at once with Enter. It is the "#" button again when
  * it is left.
  */
 export const PlaceBox = React.memo(function PlaceBox({ onPlace }: { onPlace: (place: number) => void }) {
@@ -30,7 +30,7 @@ export const PlaceBox = React.memo(function PlaceBox({ onPlace }: { onPlace: (pl
       type="text"
       inputMode="numeric"
       autoComplete="off"
-      maxLength={6}
+      maxLength={5}
       className={styles.placeBox}
       placeholder={Messages.position()}
       title={Messages.goToPlace()}

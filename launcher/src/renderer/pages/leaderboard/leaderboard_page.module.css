@@ -136,44 +136,50 @@
   }
 }
 
-/* The "#" head: the "#" as the other heads have their words, over the places' last digit, with a short line under it.
-   Clicked, the line grows to the left into room for a place. */
+/* The "#" head: a small button over the places' last digit. Clicked, it opens to the left into a text box for a
+   place. Both are taller than the head's words, which the margins make up for: the head's height stays the same. */
 .placeBox {
   box-sizing: border-box;
-  width: 20px;
-  margin: 0 0 0 19px;
-  height: 20px;
-  padding: 0 5px;
-  border: 0;
-  border-bottom: 2px solid color-mix(in srgb, currentcolor 35%, transparent);
-  border-radius: 0;
+  width: 28px;
+  height: 24px;
+  margin: -2px 0 -2px 15px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 5px;
   font: inherit;
-  line-height: 18px;
-  text-align: right;
+  line-height: 22px;
+  text-align: center;
   color: inherit;
-  background-color: transparent;
+  background-color: color-mix(in srgb, currentcolor 16%, transparent);
   cursor: pointer;
   transition:
-    width 0.15s ease,
-    margin-left 0.15s ease,
-    border-color 0.15s ease;
+    width 0.18s ease,
+    margin-left 0.18s ease,
+    background-color 0.18s ease,
+    border-color 0.18s ease;
 }
 
 .placeBox::placeholder {
   color: inherit;
   opacity: 1;
+  transition: opacity 0.18s ease;
 }
 
 .placeBox:hover {
-  border-bottom-color: currentcolor;
+  background-color: color-mix(in srgb, currentcolor 28%, transparent);
 }
 
 .placeBox:focus {
-  width: 54px;
+  width: 58px;
   margin-left: -15px;
   outline: none;
-  border-bottom-color: var(--accent-primary);
+  border-color: var(--accent-primary);
+  background-color: rgb(0 0 0 / 35%);
   cursor: text;
+}
+
+.placeBox:focus::placeholder {
+  opacity: 0;
 }
 
 /* In the list it is sticky: under the column heads when the list is below it, at the foot when it is above; a line
@@ -305,8 +311,6 @@
   .placeBox,
   .placeBox:focus {
     margin-left: 0;
-    padding-inline: 0;
-    text-align: center;
   }
 
   .placeBox:focus {
