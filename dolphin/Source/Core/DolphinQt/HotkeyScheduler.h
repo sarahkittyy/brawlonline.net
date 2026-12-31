@@ -9,6 +9,7 @@
 
 #include "Common/CommonTypes.h"
 #include "Common/Flag.h"
+#include "Core/StopKeyGuard.h"
 #include "InputCommon/InputProfile.h"
 
 class HotkeyScheduler : public QObject
@@ -77,6 +78,7 @@ private:
   void CheckGBAHotkeys();
 
   Common::Flag m_stop_requested;
+  StopKeyGuard m_stop_key_guard;
   std::thread m_thread;
 
   InputProfile::ProfileCycler m_profile_cycler;

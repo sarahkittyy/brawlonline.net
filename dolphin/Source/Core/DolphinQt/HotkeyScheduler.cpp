@@ -15,6 +15,7 @@
 #include "AudioCommon/AudioCommon.h"
 
 #include "Common/Config/Config.h"
+#include "Common/Logging/Log.h"
 #include "Common/Thread.h"
 
 #include "Core/AchievementManager.h"
@@ -74,6 +75,17 @@ void HotkeyScheduler::Stop()
 static bool IsHotkey(int id, bool held = false)
 {
   return HotkeyManagerEmu::IsPressed(id, held);
+}
+
+// A controller's own Start, whatever the game has on it.
+static bool IsControllerStartHeld()
+{
+  return std::ranges::any_of(g_controller_interface.GetAllDevices(), [](const auto& device) {
+    if (device->IsKeyboardAndMouse())
+      return false;
+    const auto* const start = device->FindInput("Start");
+    return start && start->GetState() > 0.5;
+  });
 }
 
 static void HandleFrameStepHotkeys()
@@ -201,6 +213,7 @@ void HotkeyScheduler::Run()
         if (IsHotkey(HK_PLAY_RECORDING))
           emit PlayRecording();
 
+        m_stop_key_guard.Reset();
         continue;
       }
 
@@ -226,8 +239,28 @@ void HotkeyScheduler::Run()
         emit TogglePauseHotkey();
 
       // Stop
-      if (IsHotkey(HK_STOP))
-        emit StopHotkey();
+      const bool stop_pressed = IsHotkey(HK_STOP);
+      if (!HotkeyManagerEmu::IsStopOnEscape())
+      {
+        if (stop_pressed)
+          emit StopHotkey();
+      }
+      else
+      {
+        switch (m_stop_key_guard.Update(stop_pressed, IsControllerStartHeld(),
+                                        StopKeyGuard::Clock::now()))
+        {
+        case StopKeyGuard::Result::Stop:
+          emit StopHotkey();
+          break;
+        case StopKeyGuard::Result::FromController:
+          NOTICE_LOG_FMT(CORE, "Esc came together with a controller's Start: not stopping the game "
+                               "(a program on this PC, such as Steam, turns buttons into keys)");
+          break;
+        case StopKeyGuard::Result::None:
+          break;
+        }
+      }
 
       // Reset
       if (IsHotkey(HK_RESET))

@@ -666,6 +666,7 @@ add_library(core
   Brawlback/include/gekkonet/GekkoLib/src/sync.cpp
   State.cpp
   State.h
+  StopKeyGuard.h
   SyncIdentifier.h
   SysConf.cpp
   SysConf.h

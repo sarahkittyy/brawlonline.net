@@ -274,4 +274,6 @@ void GetStatus(bool ignore_focus);
 bool IsEnabled();
 void Enable(bool enable_toggle);
 bool IsPressed(int Id, bool held);
+// Whether the Stop hotkey is on Esc, its default, which other programs press too (StopKeyGuard.h).
+bool IsStopOnEscape();
 }  // namespace HotkeyManagerEmu

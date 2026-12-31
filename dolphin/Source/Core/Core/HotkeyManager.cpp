@@ -14,6 +14,7 @@
 #include "Common/Assert.h"
 #include "Common/Common.h"
 #include "Common/CommonTypes.h"
+#include "Common/StringUtil.h"
 
 #include "BrawlOnline/Config/OnlineSettings.h"
 
@@ -281,14 +282,27 @@ void Initialize()
   s_enabled = true;
 }
 
+static ControlReference& HotkeyBinding(int id)
+{
+  auto* const manager = static_cast<HotkeyManager*>(s_config.GetController(0));
+  const int group = manager->FindGroupByID(id);
+  return *manager->GetHotkeyGroup(static_cast<HotkeyGroup>(group))
+              ->controls[manager->GetIndexForGroup(group, id)]
+              ->control_ref;
+}
+
 // The "Activate NetPlay Chat" binding.
 static ControlReference& ChatHotkey()
 {
-  auto* const manager = static_cast<HotkeyManager*>(s_config.GetController(0));
-  const int group = manager->FindGroupByID(HK_ACTIVATE_CHAT);
-  return *manager->GetHotkeyGroup(static_cast<HotkeyGroup>(group))
-              ->controls[manager->GetIndexForGroup(group, HK_ACTIVATE_CHAT)]
-              ->control_ref;
+  return HotkeyBinding(HK_ACTIVATE_CHAT);
+}
+
+bool IsStopOnEscape()
+{
+  const auto lock = ControllerEmu::EmulatedController::GetStateLock();
+  std::string binding = HotkeyBinding(HK_STOP).GetExpression();
+  Common::ToLower(&binding);
+  return binding == "escape" || binding == "`escape`";
 }
 
 void LoadConfig()
