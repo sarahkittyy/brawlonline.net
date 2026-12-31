@@ -72,6 +72,8 @@ describe("saved chat tabs", () => {
       ["amy", true, "Amy"],
       ["bob", false, "Bob"],
     ]);
+    // Nothing was sent to Amy, so her window's minus still closes the tab.
+    expect(tabs.map((t) => t.fresh === true)).toEqual([true, false]);
 
     // Closed stays closed.
     useSocial.getState().closeTab("amy");

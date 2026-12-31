@@ -7,9 +7,10 @@ import { combine } from "zustand/middleware";
  * A chat tab in the bar along the bottom of the window. `z` orders the open windows where they
  * overlap: the one raised last (opened or clicked) is drawn over the others. `player` is who it
  * was opened for, when that came from elsewhere (a profile's Message): someone offline with no
- * conversation yet is in neither the online list nor the conversations.
+ * conversation yet is in neither the online list nor the conversations. `fresh`: opened by a click on
+ * the player, who has been sent nothing from it yet, so its window's minus closes the tab.
  */
-export type ChatTab = { uid: string; open: boolean; z: number; player?: SocialPlayer };
+export type ChatTab = { uid: string; open: boolean; z: number; player?: SocialPlayer; fresh?: true };
 
 /** The open window drawn over the others, if any. */
 export function frontTab(tabs: ChatTab[]): string | null {
@@ -114,9 +115,26 @@ export const useSocial = create(
           }
           return;
         }
-        set({ tabs: [...tabs, { uid, open: expand, z: topZ(tabs), ...(player && { player }) }] });
+        set({
+          tabs: [
+            ...tabs,
+            { uid, open: expand, z: topZ(tabs), ...(player && { player }), ...(expand && { fresh: true }) },
+          ],
+        });
       },
-      toggleTab: (uid: string) => set({ tabs: toggled(get().tabs, uid) }),
+      /** A window's minus and Esc: minimizes it, or closes the whole tab while nothing was sent from it. */
+      minimizeTab: (uid: string) => {
+        const tabs = get().tabs;
+        const fresh = tabs.some((t) => t.uid === uid && t.fresh);
+        set({
+          tabs: fresh
+            ? tabs.filter((t) => t.uid !== uid)
+            : tabs.map((t) => (t.uid === uid ? { ...t, open: false } : t)),
+        });
+      },
+      /** A message was sent from the tab: from now on its minus minimizes. */
+      keepTab: (uid: string) =>
+        set({ tabs: get().tabs.map((t) => (t.uid === uid && t.fresh ? { ...t, fresh: undefined } : t)) }),
       /** Draws an open window over the others. */
       raiseTab: (uid: string) => set({ tabs: raised(get().tabs, uid) }),
       /** A tab's header: brings its window to the front if another covers it, else opens or minimizes it. */

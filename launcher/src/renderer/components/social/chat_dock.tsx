@@ -90,6 +90,7 @@ export const ChatDock = React.memo(function ChatDock() {
             left={lefts[tab.uid] ?? EDGE}
             z={tab.z}
             front={tab.uid === front}
+            fresh={tab.fresh === true}
             onMenu={setMenu}
           />
         );
@@ -355,6 +356,7 @@ const ChatWindowImpl = ({
   left,
   z,
   front,
+  fresh,
   onMenu,
 }: {
   player: SocialPlayer;
@@ -364,6 +366,8 @@ const ChatWindowImpl = ({
   left: number;
   z: number;
   front: boolean;
+  /** Nothing was sent from the tab yet: the minus closes it. */
+  fresh: boolean;
   /** A right click on one of the player's lines: the menu, with Report message for it. */
   onMenu: (t: PlayerMenuTarget) => void;
 }) => {
@@ -426,6 +430,7 @@ const ChatWindowImpl = ({
       const result = await window.launcher.social.sendMessage(player.uid, text);
       if (result.ok) {
         setDraft("");
+        useSocial.getState().keepTab(player.uid);
       } else {
         showError(result.message);
       }
@@ -435,6 +440,8 @@ const ChatWindowImpl = ({
       requestAnimationFrame(() => inputRef.current?.focus());
     }
   };
+
+  const minusLabel = fresh ? Messages.closeChat() : Messages.minimize();
 
   return (
     <div
@@ -473,12 +480,12 @@ const ChatWindowImpl = ({
           </span>
         )}
         <FriendPill player={player} />
-        <Tooltip title={Messages.minimize()} placement="top" disableInteractive={true}>
+        <Tooltip title={minusLabel} placement="top" disableInteractive={true}>
           <button
             type="button"
             className={styles.iconButton}
-            aria-label={Messages.minimize()}
-            onClick={() => useSocial.getState().toggleTab(player.uid)}
+            aria-label={minusLabel}
+            onClick={() => useSocial.getState().minimizeTab(player.uid)}
           >
             <RemoveRoundedIcon style={{ fontSize: 16 }} />
           </button>
@@ -529,7 +536,7 @@ const ChatWindowImpl = ({
               void send();
             } else if (e.key === "Escape") {
               e.preventDefault();
-              useSocial.getState().toggleTab(player.uid);
+              useSocial.getState().minimizeTab(player.uid);
             } else if ((e.key === "w" || e.key === "W") && e.ctrlKey && !e.altKey && !e.shiftKey) {
               e.preventDefault();
               const el = e.currentTarget;

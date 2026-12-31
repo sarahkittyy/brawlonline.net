@@ -52,6 +52,7 @@ export function parseSavedTabs(raw: string | null): ChatTab[] {
       open: t.open === true,
       z: Number.isFinite(t.z) ? Math.max(0, Math.floor(t.z)) : 0,
       ...(isPlayer(t.player, t.uid) && { player: t.player }),
+      ...(t.fresh === true && { fresh: true }),
     });
   }
   return out;
@@ -62,7 +63,7 @@ export function savedTabsJson(tabs: ChatTab[], find: (uid: string) => SocialPlay
   return JSON.stringify(
     tabs.slice(0, MAX_TABS).map((t) => {
       const player = find(t.uid) ?? t.player;
-      return { uid: t.uid, open: t.open, z: t.z, ...(player && { player }) };
+      return { uid: t.uid, open: t.open, z: t.z, ...(player && { player }), ...(t.fresh && { fresh: true }) };
     }),
   );
 }
