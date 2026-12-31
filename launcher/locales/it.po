@@ -7,7 +7,7 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0\n"
 "x-generator: i18next-auto-keys CLI\n"
 "Language: it\n"
-"PO-Revision-Date: 2026-12-31T21:11:07.861Z\n"
+"PO-Revision-Date: 2026-12-31T21:23:19.438Z\n"
 
 #: src/renderer/pages/quick_start/steps/iso_selection_step/iso_selection_step.messages.ts:12:26
 msgid " if you're not here for Project Plus."
@@ -208,8 +208,8 @@ msgid ""
 "Against Ice Climbers (not as Meta Knight), Final Destination takes their "
 "first strike or ban."
 msgstr ""
-"Contro gli Ice Climbers (non con Meta Knight), Destinazione finale occupa "
-"la prima eliminazione o il primo ban dell'avversario."
+"Contro gli Ice Climbers (non con Meta Knight), Final Destination occupa la "
+"prima eliminazione o il primo ban dell'avversario."
 
 #: src/renderer/pages/settings/game_settings/game_settings.messages.ts:27:31
 msgid "Aggressive"
@@ -4469,7 +4469,7 @@ msgstr "Ha effetto al riavvio del launcher."
 
 #: src/renderer/pages/replays/replay_file_stats/game_profile_header/game_profile_header.messages.ts:4:21
 msgid "Target Test"
-msgstr "Rompi i bersagli"
+msgstr "Target Test"
 
 #: src/renderer/pages/rulesets/rulesets_page.messages.ts:116:21
 #: src/renderer/pages/rulesets/rulesets_page.messages.ts:175:21
