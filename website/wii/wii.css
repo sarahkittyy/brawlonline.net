@@ -1,4 +1,4 @@
-/* /wii/: one SD card for a real Wii and the two switches that say what is on it. The palette, buttons and card are
+/* /wii/: the steps to an SD card for a real Wii, and the two switches that say what is on it. The palette, buttons and card are
    auth/auth.css's; the logo's plates are the home page's (style.css ".plate"). */
 
 .backdrop {
@@ -126,34 +126,77 @@
     0 0.2em 0.8em rgba(0, 0, 0, 0.6);
 }
 
-/* ---- The panel: the SD card, the switches and the button beside it, the steps below ---- */
+/* ---- The panel: a row for each step, with its number, the SD card after it, what to do and the button ---- */
 .picker {
-  display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  width: min(820px, 100%);
+  width: min(1060px, 100%);
+  margin: 0;
+  padding: 0;
   overflow: hidden;
-  background:
-    radial-gradient(circle at 168px 165px, rgba(116, 222, 85, 0.17), transparent 230px),
-    rgba(17, 17, 22, 0.92);
+  background: rgba(17, 17, 22, 0.92);
+  list-style: none;
+  counter-reset: step;
 }
 
-.art {
+.step {
   display: grid;
-  place-items: center;
-  padding: 34px 0 34px 28px;
+  grid-template-columns: 58px 124px minmax(0, 1fr) 352px;
+  align-items: center;
+  gap: 0 28px;
+  padding: 26px 36px;
+  counter-increment: step;
 }
 
-.choose {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 28px;
-  padding: 34px 36px 30px;
+.step + .step {
+  border-top: 1px solid var(--line);
+}
+
+.step::before {
+  content: counter(step);
+  font: italic 900 104px/0.8 "Barlow Condensed", system-ui, sans-serif;
+  font-synthesis: none;
+  text-align: center;
+  color: var(--pm-hi);
+}
+
+.step.last {
+  grid-template-columns: 58px minmax(0, 1fr);
+  padding-block: 20px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.step.last::before {
+  font-size: 56px;
+}
+
+.do {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+.do a {
+  color: var(--pm-hi);
+  text-underline-offset: 3px;
+}
+
+.do code {
+  font-size: 0.93em;
+  color: var(--pm-edge);
+}
+
+.do + .switches {
+  margin-top: 18px;
+}
+
+/* Both off: no line above them to be parted from. */
+.picker:has(#online:not(:checked)):has(#less:not(:checked)) .switch:first-child {
+  border-top: 0;
 }
 
 /* ---- The SD card. Sizes in em, so it scales with its font-size ---- */
 .sd {
-  font-size: 10px;
+  font-size: 6.2px;
   width: 20em;
   height: 26em;
   transform: rotate(-5deg);
@@ -240,22 +283,29 @@
   text-align: right;
 }
 
+/* Step 1's card: Project+ alone. */
+.wordmark.pplus {
+  top: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  padding-right: 0.08em;
+  font-size: 11em;
+  -webkit-text-stroke-width: 0.09em;
+}
+
 /* ---- The switches ---- */
 .switch {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  padding: 16px 0;
+  padding: 12px 0;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
-.switch:first-child {
-  padding-top: 0;
-}
-
-.switch + .switch {
+.switch {
   border-top: 1px solid var(--line);
 }
 
@@ -269,7 +319,7 @@
   font-style: italic;
   font-weight: 900;
   font-synthesis: none;
-  font-size: 28px;
+  font-size: 24px;
   line-height: 1;
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -367,19 +417,18 @@
   margin-top: 4px;
 }
 
-/* ---- The button, and a line beside it: the version, or how the visitor's file went ---- */
+/* ---- The button, and under it the version, or how the visitor's file went ---- */
 .get {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 20px;
-  min-height: 54px;
+  display: grid;
+  gap: 12px;
+  text-align: center;
 }
 
 .get .btn {
   gap: 0.5em;
-  height: 2.45em;
-  font-size: 22px;
+  height: 2.7em;
+  padding: 0 0.6em;
+  font-size: 27px;
   text-decoration: none;
 }
 
@@ -392,10 +441,6 @@
 .get .note {
   font-size: 14px;
   font-variant-numeric: tabular-nums;
-}
-
-.get .whole {
-  width: 100%;
 }
 
 .get .btn:disabled,
@@ -411,89 +456,55 @@
   filter: grayscale(0.85) brightness(0.6);
 }
 
-/* ---- The steps ---- */
-.steps {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px 28px;
-  min-height: 121px;
-  margin: 0;
-  padding: 24px 36px 26px;
-  border-top: 1px solid var(--line);
-  background: rgba(0, 0, 0, 0.22);
-  list-style: none;
-  counter-reset: step;
-}
+@media (max-width: 960px) {
+  .step {
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 18px 20px;
+    padding: 24px;
+  }
 
-.steps li {
-  display: flex;
-  gap: 14px;
-  counter-increment: step;
-}
+  .step.last {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
 
-.steps li::before {
-  content: counter(step);
-  flex: none;
-  height: 1em;
-  min-width: 0.55em;
-  font: italic 900 34px/1 "Barlow Condensed", system-ui, sans-serif;
-  font-synthesis: none;
-  color: var(--pm-hi);
-}
+  .step::before,
+  .step.last::before {
+    align-self: start;
+    padding-top: 5px;
+    font-size: 64px;
+  }
 
-.steps li > span {
-  text-wrap: balance;
-  padding-top: 4px;
-}
-
-.steps a {
-  color: var(--pm-hi);
-  text-underline-offset: 3px;
-}
-
-.steps code {
-  font-size: 0.93em;
-  color: var(--pm-edge);
-}
-
-@media (max-width: 760px) {
   .picker {
-    grid-template-columns: minmax(0, 1fr);
-    max-width: 440px;
-    background:
-      radial-gradient(circle at 50% 130px, rgba(116, 222, 85, 0.17), transparent 200px),
-      rgba(17, 17, 22, 0.92);
+    max-width: 520px;
   }
 
   .art {
-    padding: 26px 0 4px;
+    display: none;
   }
 
-  .sd {
-    font-size: 7.6px;
-  }
-
-  .choose {
-    gap: 18px;
-    padding: 22px 24px 24px;
+  .do + .switches {
+    margin-top: 14px;
   }
 
   .get {
-    flex-direction: column;
-    text-align: center;
-  }
-
-  .steps {
-    grid-template-columns: minmax(0, 1fr);
-    min-height: 0;
-    padding: 20px 24px 24px;
+    grid-column: 1 / -1;
   }
 }
 
-@media (max-width: 360px) {
-  .on-card {
-    font-size: 24px;
+@media (max-width: 400px) {
+  .get .btn {
+    font-size: 23px;
+  }
+}
+
+@media (max-width: 370px) {
+  .step {
+    padding-inline: 16px;
+    column-gap: 12px;
+  }
+
+  .get .btn {
+    font-size: 19px;
   }
 }
 

@@ -32,58 +32,81 @@
     <p>1-2 frames less input lag than vanilla P+, and you can include any skins from the launcher.</p>
   </div>
 
-  <!-- One card for a Wii, with two switches: Brawl Online on it or not, less input lag or not. Which of the four it is
-       picks the parts marked .if-* (wii.css, by :has(), so the switches work without the script too). -->
-  <section class="card picker">
-    <div class="art" aria-hidden="true">
-      <div class="sd">
-        <div class="sd-body">
-          <div class="pins"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-          <div class="label">
-            <img src="/assets/icon-180.png" width="180" height="180" alt="">
-            <span class="wordmark"><span>Brawl</span><span>Online</span></span>
+  <!-- What to do, in order: a row for each step, with the two downloads as the same big button in the same place. Step 2
+       has two switches: Brawl Online or not, less input lag or not. Which of the four it is picks the parts marked
+       .if-* (wii.css, by :has(), so the switches work without the script too). -->
+  <ol class="card picker">
+    <li class="step">
+      <div class="art" aria-hidden="true">
+        <div class="sd">
+          <div class="sd-body">
+            <div class="pins"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="label"><span class="wordmark pplus">P+</span></div>
           </div>
         </div>
       </div>
-    </div>
+      <div class="choose">
+        <p class="do">Put <strong>Vanilla P+</strong> on your SD card (<a href="https://wiki.hacks.guide/wiki/Wii:Super_Smash_Bros_Brawl/Project_Plus" target="_blank" rel="noopener">guide</a>).</p>
+      </div>
+      <div class="get">
+        <!-- Project+'s own zip, from its download page. The app takes this version only (docs/wii.md). -->
+        <!-- Font Awesome Free 7.3.1 "download" (solid), CC BY 4.0, https://fontawesome.com -->
+        <a class="btn" href="https://github.com/Project-Plus-Development-Team/PPlusReleases/releases/download/v3.2.1/Project+.v3.2.1.Wii.zip" rel="noopener"><svg viewBox="0 0 448 512" aria-hidden="true"><path fill="currentColor" d="M256 32c0-17.7-14.3-32-32-32s-32 14.3-32 32l0 210.7-41.4-41.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l96 96c12.5 12.5 32.8 12.5 45.3 0l96-96c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L256 242.7 256 32zM64 320c-35.3 0-64 28.7-64 64l0 32c0 35.3 28.7 64 64 64l320 0c35.3 0 64-28.7 64-64l0-32c0-35.3-28.7-64-64-64l-46.9 0-56.6 56.6c-31.2 31.2-81.9 31.2-113.1 0L110.9 320 64 320zm304 56a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/></svg>Download P+</a>
+        <p class="note">v3.2.1 · 1.8 GB</p>
+      </div>
+    </li>
 
-    <div class="choose">
-      <div class="switches">
-        <label class="switch">
-          <span class="text">
-            <span class="on-card">Brawl Online</span>
-            <span class="note if-online">Online play</span>
-            <span class="note if-offline">Offline only</span>
-          </span>
-          <input type="checkbox" role="switch" id="online" autocomplete="off" checked>
-          <span class="track" aria-hidden="true"></span>
-        </label>
-        <label class="switch">
-          <span class="text">
-            <span class="on-card">Less input lag</span>
-            <span class="note if-less">1-2f less lag</span>
-            <span class="note if-stock">Project+'s own input lag</span>
-          </span>
-          <input type="checkbox" role="switch" id="less" autocomplete="off" checked>
-          <span class="track" aria-hidden="true"></span>
-        </label>
-        <!-- Optional: the download comes logged in (account.js). -->
-        <div class="switch account if-online" id="account" hidden>
-          <span class="text">
-            <span class="on-card">Your account</span>
-            <span class="note" id="who">Optional - Skips signup on an actual Wii</span>
-          </span>
-          <button class="pill" id="log-in" type="button">Log in</button>
-          <button class="pill" id="log-out" type="button" hidden>Log out</button>
+    <li class="step">
+      <div class="art" aria-hidden="true">
+        <div class="sd">
+          <div class="sd-body">
+            <div class="pins"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="label if-online">
+              <img src="/assets/icon-180.png" width="180" height="180" alt="">
+              <span class="wordmark"><span>Brawl</span><span>Online</span></span>
+            </div>
+            <div class="label if-offline"><span class="wordmark pplus">P+</span></div>
+          </div>
         </div>
       </div>
-
+      <div class="choose">
+        <p class="do if-online">Extract the <strong>Brawl Online</strong> Wii files on top of that same SD card.</p>
+        <p class="do if-offline if-less">Choose <code>RSBE01.GCT</code> from the card's <code>Project+</code> folder.</p>
+        <div class="switches">
+          <label class="switch">
+            <span class="text">
+              <span class="on-card">Brawl Online</span>
+              <span class="note if-online">Online play</span>
+              <span class="note if-offline">Offline only</span>
+            </span>
+            <input type="checkbox" role="switch" id="online" autocomplete="off" checked>
+            <span class="track" aria-hidden="true"></span>
+          </label>
+          <label class="switch">
+            <span class="text">
+              <span class="on-card">Less input lag</span>
+              <span class="note if-less">1-2f less lag</span>
+              <span class="note if-stock">Project+'s own input lag</span>
+            </span>
+            <input type="checkbox" role="switch" id="less" autocomplete="off" checked>
+            <span class="track" aria-hidden="true"></span>
+          </label>
+          <!-- Optional: the download comes logged in (account.js). -->
+          <div class="switch account if-online" id="account" hidden>
+            <span class="text">
+              <span class="on-card">Your account</span>
+              <span class="note" id="who">Optional - Skips signup on an actual Wii</span>
+            </span>
+            <button class="pill" id="log-in" type="button">Log in</button>
+            <button class="pill" id="log-out" type="button" hidden>Log out</button>
+          </div>
+        </div>
+      </div>
       <div class="get">
-        <!-- Our files only: Project+'s own SD card comes from its site. The feed says if there is a release yet. The two
+        <!-- Our files only: Project+'s are step 1. The feed says if there is a release yet. The two
              differ in how the app's "Less input lag" starts. -->
-        <!-- Font Awesome Free 7.3.1 "download" (solid), CC BY 4.0, https://fontawesome.com -->
-        <a class="btn feed if-online if-less" href="/downloads/BrawlOnline-Wii.zip" download><svg viewBox="0 0 448 512" aria-hidden="true"><path fill="currentColor" d="M256 32c0-17.7-14.3-32-32-32s-32 14.3-32 32l0 210.7-41.4-41.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l96 96c12.5 12.5 32.8 12.5 45.3 0l96-96c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L256 242.7 256 32zM64 320c-35.3 0-64 28.7-64 64l0 32c0 35.3 28.7 64 64 64l320 0c35.3 0 64-28.7 64-64l0-32c0-35.3-28.7-64-64-64l-46.9 0-56.6 56.6c-31.2 31.2-81.9 31.2-113.1 0L110.9 320 64 320zm304 56a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/></svg>Download</a>
-        <a class="btn feed if-online if-stock" href="/downloads/BrawlOnline-Wii-Stock-Lag.zip" download><svg viewBox="0 0 448 512" aria-hidden="true"><path fill="currentColor" d="M256 32c0-17.7-14.3-32-32-32s-32 14.3-32 32l0 210.7-41.4-41.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l96 96c12.5 12.5 32.8 12.5 45.3 0l96-96c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L256 242.7 256 32zM64 320c-35.3 0-64 28.7-64 64l0 32c0 35.3 28.7 64 64 64l320 0c35.3 0 64-28.7 64-64l0-32c0-35.3-28.7-64-64-64l-46.9 0-56.6 56.6c-31.2 31.2-81.9 31.2-113.1 0L110.9 320 64 320zm304 56a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/></svg>Download</a>
+        <a class="btn feed if-online if-less" href="/downloads/BrawlOnline-Wii.zip" download><svg viewBox="0 0 448 512" aria-hidden="true"><path fill="currentColor" d="M256 32c0-17.7-14.3-32-32-32s-32 14.3-32 32l0 210.7-41.4-41.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l96 96c12.5 12.5 32.8 12.5 45.3 0l96-96c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L256 242.7 256 32zM64 320c-35.3 0-64 28.7-64 64l0 32c0 35.3 28.7 64 64 64l320 0c35.3 0 64-28.7 64-64l0-32c0-35.3-28.7-64-64-64l-46.9 0-56.6 56.6c-31.2 31.2-81.9 31.2-113.1 0L110.9 320 64 320zm304 56a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/></svg>Download Brawl Online</a>
+        <a class="btn feed if-online if-stock" href="/downloads/BrawlOnline-Wii-Stock-Lag.zip" download><svg viewBox="0 0 448 512" aria-hidden="true"><path fill="currentColor" d="M256 32c0-17.7-14.3-32-32-32s-32 14.3-32 32l0 210.7-41.4-41.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l96 96c12.5 12.5 32.8 12.5 45.3 0l96-96c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L256 242.7 256 32zM64 320c-35.3 0-64 28.7-64 64l0 32c0 35.3 28.7 64 64 64l320 0c35.3 0 64-28.7 64-64l0-32c0-35.3-28.7-64-64-64l-46.9 0-56.6 56.6c-31.2 31.2-81.9 31.2-113.1 0L110.9 320 64 320zm304 56a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/></svg>Download Brawl Online</a>
         <p class="note if-online" id="version" role="status"></p>
         <p class="note if-online whole" id="private" hidden>This download is logged in as you. Don't share it.</p>
         <p class="error if-online whole" id="get-error" role="alert" hidden></p>
@@ -99,17 +122,15 @@
         <!-- Both off: nothing of ours to download. -->
         <button class="btn if-offline if-stock" type="button" disabled><svg viewBox="0 0 448 512" aria-hidden="true"><path fill="currentColor" d="M256 32c0-17.7-14.3-32-32-32s-32 14.3-32 32l0 210.7-41.4-41.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l96 96c12.5 12.5 32.8 12.5 45.3 0l96-96c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L256 242.7 256 32zM64 320c-35.3 0-64 28.7-64 64l0 32c0 35.3 28.7 64 64 64l320 0c35.3 0 64-28.7 64-64l0-32c0-35.3-28.7-64-64-64l-46.9 0-56.6 56.6c-31.2 31.2-81.9 31.2-113.1 0L110.9 320 64 320zm304 56a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/></svg>Download</button>
       </div>
-    </div>
+    </li>
 
-    <ol class="steps">
-      <!-- Project+'s own zip, from its download page. The app takes this version only (docs/wii.md). -->
-      <li><span>Put <a href="https://github.com/Project-Plus-Development-Team/PPlusReleases/releases/download/v3.2.1/Project+.v3.2.1.Wii.zip" rel="noopener">Vanilla P+</a> on your SD card (<a href="https://wiki.hacks.guide/wiki/Wii:Super_Smash_Bros_Brawl/Project_Plus" target="_blank" rel="noopener">guide</a>).</span></li>
-      <li class="if-online"><span>Extract the Brawl Online Wii files on top of that same SD card.</span></li>
-      <li class="if-online"><span>Open Brawl Online in the Homebrew Channel<span id="then-log-in"> and log in</span>.</span></li>
-      <li class="if-offline if-less"><span>Choose <code>RSBE01.GCT</code> from the card's <code>Project+</code> folder.</span></li>
-      <li class="if-offline if-less"><span>Replace it with the file you get back. Keep the old one to undo it.</span></li>
-    </ol>
-  </section>
+    <li class="step last if-online">
+      <p class="do">Open Brawl Online in the Homebrew Channel<span id="then-log-in"> and log in</span>.</p>
+    </li>
+    <li class="step last if-offline if-less">
+      <p class="do">Replace it with the file you get back. Keep the old one to undo it.</p>
+    </li>
+  </ol>
 
 </main>
 
