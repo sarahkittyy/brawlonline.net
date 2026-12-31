@@ -2252,3 +2252,15 @@ The permissions message is most likely Dolphin's Controllers window, which they 
 On a fixed-rate 165 Hz screen, 60 frames are shown for 2 or 3 refreshes each (12 or 18 ms), a little uneven but without whole-frame hitches.
 
 **Checked:** `exclusive_mode_test.cpp` has the case (it fails with the old rule), and `window.cpp` compiles with the build's flags. Not checked: the whole program, and a real 165 Hz screen; the stutter was not reproduced here.
+
+## 101. A drive that stopped answering cost a Ranked set (bug report #1193, 2026-12-31)
+
+**Report:** REIN#636 (launcher 0.2.78, v0.7.41, Windows 10, i5-7500, GTX 1660 SUPER; #768 in §74 was the same PC): "laggy player disconnected but somehow i lost? i was up 1-0".
+
+**What the logs show:** it was the reporter's own game that stopped. Game 2 passed the start barrier at 43:45.6, then its window did not respond for about 18 s. The opponent's game gave up after 10 s ("the countdown's input never came"), and the server heard nothing from the reporter's game for 8 s, so the set counted as theirs to lose. The stack logged during the stop is `IsoDisc::Read` under `DVDReadPrio_HLE`; the file is `item/littlemac/ItmLittlemacParam.pac`, 13 KB. The disc image is on C:. The same drive took 16.1 s for one line of dolphin.log in the session before, with nothing waiting for it that time.
+
+**Cause:** the drive stops answering for about 16 s at a time, which is not ours. But the game should not have needed it then. Brawl picks an Assist Trophy and Pokemon for each match and reads their files from the disc in the match's first frames, on the thread the game runs on. In 23 matches in the report's logs, `item/` and `info/portrite/` are all the game read from the disc once a match ran, beside songs already in memory (§68). The read cache (§43) never had them: it fills its 1 GiB in disc order, 397 MiB of it with `dummy1.dat`, `dummy2.dat` and `border.dat`, the disc's padding, and ends inside `fighter/`.
+
+**Fix (recomp `brawlonline/windows-build` 91d5d72, `dvd.cpp` `PreloadRank`):** the cache takes `item/` and `info/portrite/` first (977 files, 20 MB) and leaves the padding out, so all of `fighter/` and the menus fit too. A PC with little free memory, whose cache is small, has the items as well. Windows only, as the cache is.
+
+**Checked:** built with rbuild.cmd and booted with a Rev 1 ISO: `read cache: 2901 file(s), 1023 MiB`, the number worked out from the disc's file list for the new order (1216 before, as in the report's logs). Not checked: a match, a drive that stalls, the reporter's PC. A song or a mod's file on the SD card still waits for the drive, and so does the thread that talks to the server (its silences count against a player in Ranked).
