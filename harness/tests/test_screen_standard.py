@@ -19,6 +19,8 @@ run/artifacts/screen-standard/.
 
 ``test_a_choice_wins_over_the_save``: Wide kept in Dolphin.ini (Config > Wii > Aspect Ratio 16:9), the
 save at Standard: Wide.
+
+``test_the_screen_page_shows_both_shapes``: the real Options > Screen, whose cameras follow the cursor.
 """
 
 from __future__ import annotations
@@ -307,3 +309,51 @@ def test_a_choice_wins_over_the_save(dolphin: Callable[..., DolphinInstance], gp
     print(json.dumps(seen), flush=True)
     assert seen["screen"] & 0x80 and abs(seen["camera"] - 16 / 9) < 0.001, seen
     assert seen["kept"] == "False" and abs(seen["local"] - PM_WIDE) < 0.005, seen
+
+
+@pytest.mark.dolphin
+@pytest.mark.gpu
+@pytest.mark.slow
+def test_the_screen_page_shows_both_shapes(dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
+    """Options > Screen itself ("Pick the option with the circular background shape."): the cameras take
+    each option's shape as the cursor is on it, so the ring behind them changes, and the setting is
+    written as the page is left. The plugin put them back to the setting every frame, so the two looked
+    the same (seen on a Wii, 2026-12-31)."""
+    import patch_sd
+
+    if not PLUGIN.exists():
+        pytest.skip(f"{PLUGIN} not built (game-code/build.sh)")
+    inst = dolphin("screen-page", config=InstanceConfig(cpu_thread=True, video_backend=gpu_backend,
+                                                        standard_controllers=(0, 1)), client_timeout=60.0)
+    d = inst.create()
+    patch_sd.patch_image(d / "Wii" / "sd.raw", [(PLUGIN.read_bytes(), patch_sd.plugin_sd_path(PLUGIN))])
+    inst.launch()
+    c = inst.connect()
+    c.wait_state("running", timeout=120)
+    _to_main_menu(c)
+    # The top page's OPTIONS, then its first button, SCREEN.
+    for button, release in (("DRIGHT", 40), ("DRIGHT", 40), ("A", 90), ("A", 90)):
+        B.tap(c, 0, [button], hold=4, release=release)
+    seen: Dict[str, Any] = {}
+
+    def look(name: str) -> None:
+        _shot(c, f"page-{name}")
+        seen[name] = {"wide": bool(_screen(c) & 0x80), "camera": round(_camera_aspect(c), 3)}
+
+    look("opened")
+    for name, button in (("on-standard", "DLEFT"), ("on-wide", "DRIGHT"), ("on-standard-again", "DLEFT"),
+                         ("left-on-standard", "B"), ("reopened", "A"), ("on-wide-again", "DRIGHT"),
+                         ("left-on-wide", "B")):
+        B.tap(c, 0, [button], hold=4, release=70)
+        look(name)
+    print(json.dumps(seen, indent=1), flush=True)
+    assert seen == {
+        "opened": {"wide": True, "camera": 1.778},
+        "on-standard": {"wide": True, "camera": 1.333},
+        "on-wide": {"wide": True, "camera": 1.778},
+        "on-standard-again": {"wide": True, "camera": 1.333},
+        "left-on-standard": {"wide": False, "camera": 1.333},
+        "reopened": {"wide": False, "camera": 1.333},
+        "on-wide-again": {"wide": False, "camera": 1.778},
+        "left-on-wide": {"wide": True, "camera": 1.778},
+    }, seen

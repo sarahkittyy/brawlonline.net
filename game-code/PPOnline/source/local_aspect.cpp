@@ -250,14 +250,24 @@ namespace LocalAspect {
     // kept choice, as the menu comes up). Left at the boot's 16:9, the menus, the character select
     // and offline matches of a player on Standard were the 16:9 ones pressed into a 4:3 picture
     // after every start of the game (bug report #1108).
+    // Only as the main menu comes up and as the setting changes: on Options > Screen the cameras
+    // follow the cursor, so the player sees both shapes, and the setting is written as they leave
+    // (sora_menu_main+0x16DC8, +0x16EDC). Done every frame, the cameras went back to the setting at
+    // once and neither choice changed anything on the screen.
     static void cameraAsSetting()
     {
-        if (!Online::inScene("muMenuMain")) return;
+        static int s_setting = -1;   // the setting the cameras were last made for; -1: not on the main menu
+        if (!Online::inScene("muMenuMain")) {
+            s_setting = -1;
+            return;
+        }
         u8* manager = *(u8**)CAMERA_MANAGER;
         const u8* gg = *(const u8**)GAME_GLOBAL;
         const u8* record = gg ? *(const u8**)(gg + GG_RECORD) : NULL;
         if (!manager || !record) return;
         const bool wide = (record[RECORD_SCREEN] & SCREEN_WIDE) != 0;
+        if (s_setting == (int)wide) return;
+        s_setting = (int)wide;
         if ((*(const float*)(manager + MANAGER_ASPECT) > 1.5f) != wide) SET_CAMERA_ASPECT(manager, !wide);
     }
 
