@@ -52,7 +52,7 @@ DIR = MAIN / "run" / "staging" / "wii"
 FEED, REPORTS, STATE, SEEN, PLAY = DIR / "feed", DIR / "reports", DIR / "state.json", DIR / "seen.json", DIR / "play"
 KEY, CERT, CERT_KEY, INCLUDE = DIR / "key.pem", DIR / "cert.pem", DIR / "cert-key.pem", DIR / "include"
 TLS_PORT, WIILOAD, WRITER = 18443, 4299, 18444   # WRITER: wii/writer/main.cpp Port
-MM_PORT, MM_STATUS = 43214, 43282               # the bench's own matchmaker (matchmaker())
+MM_PORT, MM_STATUS = 43214, 43282               # the bench's own matchmaker (matchmaker()), for publish --own-mm
 HOST = "brawlonline.net"                        # direct.h `host`: the name its certificate has to have
 FIRST = 1000                                    # the bench's numbers start above: nobody takes 1007 for a release
 TASK = "BrawlOnlineWiiBench"
@@ -245,8 +245,9 @@ def fresh_matchmaker() -> None:
 
 
 def matchmaker(cfg: dict[str, Any]) -> None:
-    """This branch's mm beside staging's, with staging's accounts: a Wii plays Ranked only through an mm that knows its
-    account calls (docs/wii.md, "Ranked"), and staging's may be of a checkout without them. Started again whenever it ends."""
+    """This checkout's mm beside staging's, with staging's accounts, for a plugin made with `publish --own-mm`: scripted
+    doubles start it again and give it their own stages, which staging's players must not notice. Rooms and searches are
+    in one mm only, so a Wii on this one meets nobody who plays on staging. Started again whenever it ends."""
     built = ROOT / "server" / "target" / "debug" / "mm.exe"
     here, note = DIR / "mm" / "mm.exe", DIR / "mm" / "pid"
     here.parent.mkdir(parents=True, exist_ok=True)
@@ -256,8 +257,7 @@ def matchmaker(cfg: dict[str, Any]) -> None:
         return
     shutil.copy2(built, here)                   # the next build replaces the other
     twos_stages()
-    env = {**staging.server_env(cfg), "MM_RULESETS_FILE": str(DIR / "mm" / "rulesets.json"), "MM_LISTEN": f"0.0.0.0:{MM_PORT}", "MM_STATUS_LISTEN": f"127.0.0.1:{MM_STATUS}",
-           "MM_ACCOUNTS_URL": f"http://127.0.0.1:{cfg['accounts_port']}"}
+    env = {**staging.server_env(cfg), "MM_RULESETS_FILE": str(DIR / "mm" / "rulesets.json"), "MM_LISTEN": f"0.0.0.0:{MM_PORT}", "MM_STATUS_LISTEN": f"127.0.0.1:{MM_STATUS}"}
 
     def keep() -> None:
         while True:
@@ -339,16 +339,16 @@ def sources(*paths: Path) -> str:
     return h.hexdigest()
 
 
-def publish(force: bool = False) -> None:
+def publish(force: bool = False, own_mm: bool = False) -> None:
     cfg = setup()
     was = state()
-    now = dict(was, mm=MM_PORT)                # the port that is in the plugin
+    now = dict(was, mm=MM_PORT if own_mm else cfg["mm_port"])      # the port that is in the plugin
     app_from = sources(ROOT / "wii", ROOT / "game-code/PPOnline/include", INCLUDE)
     newer = force or app_from != was.get("app_from") or not (FEED / f"wii-app-{was['app']}.bwc").exists()
     built = DIR / "build"
     say("building " + ("the plugin and the app..." if newer else "the plugin..."))
     with ThreadPoolExecutor(2) as both:
-        game_built = both.submit(wsl, "game", wsl_path(ROOT), wsl_path(built), VERSION, address(cfg), str(MM_PORT), site_of(cfg))
+        game_built = both.submit(wsl, "game", wsl_path(ROOT), wsl_path(built), VERSION, address(cfg), str(now["mm"]), site_of(cfg))
         if newer:
             now["app"], now["app_from"] = was["app"] + 1, app_from
             both.submit(wsl, "app", wsl_path(ROOT), wsl_path(built), str(now["app"]), wsl_path(INCLUDE)).result()
@@ -373,7 +373,7 @@ def publish(force: bool = False) -> None:
         for f in FEED.glob(f"wii-{kind}-*"):
             if int(re.findall(r"\d+", f.name)[0]) < number - 4:
                 f.unlink()
-    say(", ".join(f"{k} {now[k]}" + (" (new)" if now[k] != was[k] else " (as it was)") for k in ("app", "game")))
+    say(", ".join(f"{k} {now[k]}" + (" (new)" if now[k] != was[k] else " (as it was)") for k in ("app", "game")) + f", matchmaker on {now['mm']}")
 
 
 # ---- the card
@@ -565,6 +565,8 @@ def main() -> None:
                                         "match", "home", "send", "put")}
     s["serve"].add_argument("--log", action="store_true", help="write to serve.log")
     s["publish"].add_argument("--force", action="store_true", help="new numbers even when nothing changed")
+    s["publish"].add_argument("--own-mm", action="store_true", help="the plugin plays through the bench's own matchmaker, not staging's: "
+                              "for match --twos. Rooms made on staging are not found there")
     s["card"].add_argument("out", type=Path)
     s["card"].add_argument("--account", default="Orange", help="the staging account it is signed in to ('' for none)")
     s["put"].add_argument("folder", type=Path)
@@ -595,7 +597,7 @@ def main() -> None:
             sys.stdout = sys.stderr = open(DIR / "serve.log", "a", buffering=1, encoding="utf-8")  # noqa: SIM115
         serve()
     elif a.cmd == "publish":
-        publish(a.force)
+        publish(a.force, a.own_mm)
     elif a.cmd == "card":
         card(a.out, a.account)
     elif a.cmd == "send":

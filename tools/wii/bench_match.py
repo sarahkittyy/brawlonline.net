@@ -377,6 +377,8 @@ def doubles(a: Any, M: Any, cfg: dict[str, Any], wii: Any, address: str, factory
     from ppharness import brawl as B
     G, scene, both = T.online_set.gstatus, T.online_set.scene, T.online_set.both
     only = [int(x, 0) for x in a.stages.split(",")] if a.stages else None   # each once, in any order
+    if bench.state().get("mm") != bench.MM_PORT:            # this starts it again: never staging's, others play there
+        raise SystemExit("--twos needs the bench's own matchmaker: bench.py publish --own-mm (and publish again afterwards)")
     bench.twos_stages(only)
     bench.fresh_matchmaker()
     bench.twos_stages()
