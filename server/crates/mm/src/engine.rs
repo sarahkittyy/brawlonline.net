@@ -1392,10 +1392,14 @@ impl Engine {
 
     /// What a game too old to play is told: [`msg::update_to`], or for a recomp
     /// [`msg::update_emissary_to`] with its latest release's version (not in the Android app,
-    /// which has releases of its own), or on a PlayStation 3 [`msg::update_ps3_to`].
+    /// which has releases of its own), or on a PlayStation 3 [`msg::update_ps3_to`], or on a
+    /// Wii [`msg::UPDATE_WII`].
     fn update_message(&self, client: &ClientBuild, latest: &str) -> String {
         if client.platform == crate::versions::PS3 {
             return msg::update_ps3_to(latest);
+        }
+        if client.wii() {
+            return msg::UPDATE_WII.into();
         }
         if client.engine == common::client_engine::EMISSARY {
             let tag = self.emissary_tag.as_deref().filter(|_| client.platform != crate::versions::ANDROID);
@@ -7113,6 +7117,8 @@ mod tests {
         h.input(Input::AppRelease("ps3", "3.4.0".into()));
         assert_eq!(refusal(&mut h, "dolphin", "ps3", "3.4.0"), None);
         assert_eq!(refusal(&mut h, "emissary", "ps3", "3.3.0"), Some(msg::update_ps3_to("3.4.0")));
+        // A real Wii has no Dolphin to close.
+        assert_eq!(refusal(&mut h, "wii-native", "wii", "3.3.0"), Some(msg::UPDATE_WII.into()));
         assert_eq!(refusal(&mut h, "emissary", "android", "3.5.0"), Some(msg::update_emissary_to(None)));
     }
 

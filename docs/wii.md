@@ -452,6 +452,32 @@ The first release needs the repository secret `WII_SIGNING_KEY` (the PEM of the 
 warns and builds nothing. Losing the key means installed apps can't be updated any more: every player would have to
 download the card's files again.
 
+**A console that is behind** can still open the game and play offline. Online, mm refuses it ("Reopen Brawl Online to
+update"), as it refuses a PC's older Dolphin: the app then updates when it is opened. So a skipped or failed update
+never locks a player out of the game, only out of matches.
+
+**What makes a new number:**
+
+| Change | On a Wii |
+| --- | --- |
+| launcher, Dolphin, website, server | nothing |
+| `game-code/` or what it includes of `core/`, only in code a PC compiles | nothing (the same bytes) |
+| `game-code/`, in code both compile or behind `WII_NATIVE` | a new plugin; older ones are refused online |
+| `NETCODE_VERSION` | a new plugin, always |
+| `wii/app`, or a header of the plugin that it includes | a new app; nobody is refused for an older app |
+| `launcher/src-tauri/crates/wii_card` | nothing: the launcher puts the published zip on the card |
+
+**Before the first release**, once, in this order:
+
+1. `gh secret set WII_SIGNING_KEY < wii-release-key.pem`, on the repository that runs `wii.yml`.
+2. `pp-release` and `pp-cdn-sync` from `server/deploy/sarahvps2` onto the server (`/usr/local/sbin`, root, 0755). No
+   workflow installs them, and the old `pp-release` doesn't know `wii`: the publish job would fail.
+3. A dry run of the branch, which builds the Wii's files with CI's own compiler image and publishes nothing (the branch
+   has to be on GitHub): `gh workflow run client.yml --ref wii -f dry_run=true`. Its artifact `wii-dry-run` has the zips.
+4. The push. `server.yml`, `website.yml` and `client.yml` start together, and the server's part has to be live for Ranked;
+   no console has these files yet, so the order among them doesn't matter this once. Later, a server change that a new
+   plugin needs goes out in a push before it.
+
 ## The test bench
 
 A real Wii that takes its builds, its account and its matches from the staging server on the PC: the card goes in once,

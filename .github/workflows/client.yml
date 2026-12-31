@@ -186,6 +186,10 @@ jobs:
   wii:
     # What a real Wii downloads, when this release changes it (wii.yml). No other job waits for it.
     needs: plugin
+    # With wii.yml's own runs (its header).
+    concurrency:
+      group: wii-release${{ needs.plugin.outputs.publish != 'true' && '-dry-run' || '' }}
+      queue: max
     uses: ./.github/workflows/wii.yml
     with:
       version: ${{ needs.plugin.outputs.version }}

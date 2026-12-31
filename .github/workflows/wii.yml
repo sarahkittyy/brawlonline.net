@@ -7,6 +7,11 @@
 # to update only by releases that change its files. A push that touches only wii/ starts it by itself, for the app
 # alone: that is no release of the launcher, and the plugin keeps its version.
 #
+# One at a time, from reading the feed to publishing (group wii-release, here and at client.yml's wii job). A push that
+# touches both wii/ and the launcher starts both workflows. If both read the feed before one has published, both give
+# their app the same next number, and pp-release refuses the second ("published with other bytes"), with its plugin.
+# None is dropped while it waits (queue: max): the one waiting may be the one with the plugin.
+#
 # It never holds back a release of the launcher: a failed Wii build leaves the Wii's files as they were. (If that
 # release also raised NETCODE_VERSION, consoles and launchers don't meet until it is built.)
 #
@@ -33,6 +38,11 @@ on:
 permissions:
   contents: read
 
+# Called by client.yml, its wii job holds the group: the same one here would wait for itself.
+concurrency:
+  group: ${{ inputs.version && format('wii-called-{0}', github.run_id) || 'wii-release' }}
+  queue: max
+
 env:
   # devkitPPC, libogc and libfat (devkitpro/devkitppc:20261102).
   WII_APP_IMAGE: devkitpro/devkitppc@sha256:f97cca81c09ce3a24ebb34cc3e0eb515a9d0490ae3c8be6f1d8e7f4960f17170
@@ -40,9 +50,6 @@ env:
 
 jobs:
   build:
-    concurrency:
-      group: wii-build${{ inputs.version && inputs.publish != 'true' && '-dry-run' || '' }}
-      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
@@ -72,6 +79,11 @@ jobs:
           echo "$BEARSSL_SHA256  $tgz" | sha256sum -c
           tar -xzf "$tgz" -C "$RUNNER_TEMP"
           docker pull -q "$WII_APP_IMAGE"
+      - name: Tests (releases, and the app's updates on a card in every state)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q pytest==8.4.2
+          "$RUNNER_TEMP/venv/bin/python" -m pytest -q tools/wii
       - name: Build
         id: build
         env:
@@ -103,9 +115,6 @@ jobs:
   publish:
     needs: build
     if: ${{ needs.build.outputs.changed == 'true' && needs.build.outputs.publish == 'true' && github.ref == 'refs/heads/main' }}
-    concurrency:
-      group: wii-publish
-      cancel-in-progress: false
     runs-on: [self-hosted, linux, x64, sarahvps2, brawlonline]
     timeout-minutes: 10
     steps:
