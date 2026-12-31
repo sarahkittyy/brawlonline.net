@@ -487,8 +487,17 @@ void writeVector() {
 // Devices write by physical address, past every protection. Two functions of the game start all such
 // writes into the set's heaps, and say so first (touch): the locked cache's DMA to memory, which the
 // model code uses for its matrices, and IOS requests (disc, SD and USB reads).
+//
+// The game takes the matrices' old lines out of the caches before it works them out; the DMA puts the new ones into
+// memory only. The copy of a page (unlock) in between, here or by a store next to them, reads the old ones back into
+// the caches, and the processor then went on with them: about one write in 17 in a test match, a console's rollback
+// only. So out with them once more, right before the DMA. IOS's answers need nothing: the game drops those lines when
+// the answer is there. Dolphin shows none of it unless AccurateCPUCache is on.
 extern "C" __attribute__((used)) void boRbLcStore(U to,U from,U blocks) {
-    touch(to,(blocks?blocks:128)*32);
+    const U bytes=(blocks?blocks:128)*32;
+    touch(to,bytes);
+    for(U a=0;a<bytes;a+=32) asm volatile("dcbf 0,%0"::"r"(to+a):"memory");
+    asm volatile("sync":::"memory");
     // LCStoreBlocks, 0x801d7974, as the game has it.
     U up=((blocks>>2)&31)|(to&0x1fffffffu),low=((blocks<<2)&12)|from|2;
     asm volatile("mtspr 922,%0\n\tmtspr 923,%1"::"r"(up),"r"(low):"memory");
