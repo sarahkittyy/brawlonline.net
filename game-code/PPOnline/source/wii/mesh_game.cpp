@@ -548,7 +548,7 @@ int MeshRb::frame(MeshGame& g,unsigned f) {
         // Four fighters' snapshots hold one guessed frame (depth above).
         g.tuner.cost(Field,cpu,again,snap,back,g.ports()&8 || a.stats->packed?1:Ahead);
         g.tuner.step(f,m.rollbacks+m.waits!=before && t-newAt>=Field*3/2,behind(g,f));
-        m.delay=g.tuner.now; m.shift=g.tuner.shift; m.fits=g.tuner.fits; m.wants=unsigned(g.tuner.wanted(f)); m.ups=g.tuner.ups; m.downs=g.tuner.downs; m.lates=g.tuner.lates; g.s.behind=g.tuner.slow;
+        m.delay=g.tuner.now; m.shift=g.tuner.shift; m.fits=g.tuner.fits; m.wants=unsigned(g.tuner.wanted()); m.ups=g.tuner.ups; m.downs=g.tuner.downs; m.lates=g.tuner.lates; g.s.behind=g.tuner.slow;
         before=m.rollbacks+m.waits;
         cur=f+1; newAt=t;
         return play(g,*this,f,false)?1:-1;

@@ -56,22 +56,24 @@ A PC runs the game several times faster than the screen and saves its whole stat
 ## Input delay
 
 A player's own delay only smooths their own screen, so a Wii may use more than the PC it plays and costs that player
-nothing. Smooth (the default) on a console aims at the least delay with which no picture comes late, and finds it during
-the match (`include/wii/delay_tuner.h`). A player's own number stays what they chose.
+nothing. Smooth (the default) on a console takes the least delay with which 99 of 100 frames need no more played again
+than the console can do (`include/wii/delay_tuner.h`). A player's own number stays what they chose.
 
-Two things decide it, and both are measured as the match runs:
+Two things decide it, and both are measured in the match:
 
-- **What the connection asks for**: how many frames an input would be late with no delay at all. The fifth latest of the
-  last twenty seconds counts, because most guesses are right and nobody sees those, or the third latest whose picture
-  really came late. One hole in the connection counts once however long it is, so a single bad moment changes nothing.
+- **What the connection asks for**: with how many frames of delay 99 of 100 inputs would have been there. The longest hole
+  in the connection, up to half a second, is left out: no delay covers that, and a single bad moment changes nothing.
   How far the two games' clocks still are apart, at a match's start or after a stall, is taken off: that passes by itself.
 - **How many frames this console can play again within a refresh** (`fits`): the correction, the frames again, the new
   frame and its snapshot have to fit in 16.7 ms. The cost is that of these fighters on this stage, so nothing has to be
   known about either: two Foxes on Final Destination leave time for one, four fighters for none.
 
-The delay is the first less the second. It goes up a frame as soon as inputs ask for it, and down a frame after fifteen
-seconds in which one less would have been enough; each time it had to come back up, that time doubles. The first four
-seconds don't count, nor the four after a change.
+The delay is the first less the second. **It settles once and then stays**: players feel a delay that changes while they
+play, and until 2026-12-31 it followed the connection all match long (one went from 2 to 6 frames). A game starts from the
+ping. Nine seconds in, countdown included, the five seconds before say whether that was right, and it is put right in one
+go. The first four seconds don't count. The next game against the same players starts from what the whole last one asked
+for, and changes only if another fighter or stage leaves time for more or fewer frames. When a connection gets worse
+after that, pictures come late instead.
 
 **The other side runs one frame ahead** as soon as this console would need more than one frame. Each side tells the
 other how far ahead it is, and the Wii adds a frame's worth. The PC's inputs are then here a frame earlier, which saves
@@ -88,7 +90,8 @@ What a match starts with, from the ping alone:
 | 120 ms | 2, other side ahead | 3, other side ahead |
 | 150 ms | 3, other side ahead | 4, other side ahead |
 
-What a console does with it, measured at 40 ms on a real one, desyncs none:
+What a console did with the delay that followed the match, measured at 40 ms on a real one, desyncs none (by the rule
+above, the 80 and 100 ms matches would mostly have settled at 2 and 3):
 
 | | Pictures a second | Delay, with the other side a frame ahead |
 | --- | --- | --- |

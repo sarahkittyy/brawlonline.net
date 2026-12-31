@@ -705,13 +705,14 @@ static void tunerBegin(DelayTuner& t,const InputDelay& d,bool may,unsigned fight
     tuning=&t;
     if(lastMatch.known && lastMatch.fighters==fighters) fits=lastMatch.fits;
     unsigned asks=d.asked();
-    if(room.index && lastMatch.known && lastMatch.asks) asks=lastMatch.asks;
+    const bool sure=room.index && lastMatch.known && lastMatch.asks;
+    if(sure) asks=lastMatch.asks;
     lastMatch.known=false; lastMatch.fighters=fighters;
-    t.begin(may?asks:d.frames(delaySetting,!fits),fits,may);
+    t.begin(may?asks:d.frames(delaySetting,!fits),fits,may,may && sure);
 }
 static void learned() {
     if(!rb::match.cpu || rb::match.frames<1200) return;
-    lastMatch.known=true; lastMatch.fits=tuning->fits; lastMatch.asks=tuning->may?tuning->asks(rb::match.frames):0;
+    lastMatch.known=true; lastMatch.fits=tuning->fits; lastMatch.asks=tuning->may?tuning->asks():0;
 }
 #ifdef WII_ROLLBACK
 #include "rb_match.inc"

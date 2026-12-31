@@ -483,7 +483,7 @@ static bool rollbackFrame(unsigned f,unsigned port,unsigned start) {
         // A refresh without a new picture because of their input, not one given away: the delay learns from it.
         tuner.cost(fieldTicks,m.cpu,m.again,m.snapshot,m.restore,Prediction::Window);
         tuner.step(f,!d.slipped && (counted || m.rollbacks!=d.before) && ticks()-d.newAt>=fieldTicks*3/2,int(f)-int(stream.received)+1,(d.ours-d.theirs)/2);
-        m.delay=tuner.now; m.shift=tuner.shift; m.fits=tuner.fits; m.wants=unsigned(tuner.wanted(f)); m.ups=tuner.ups; m.downs=tuner.downs; m.lates=tuner.lates; room.behind=tuner.slow;
+        m.delay=tuner.now; m.shift=tuner.shift; m.fits=tuner.fits; m.wants=unsigned(tuner.wanted()); m.ups=tuner.ups; m.downs=tuner.downs; m.lates=tuner.lates; room.behind=tuner.slow;
         d.slipped=false; d.before=m.rollbacks;
         noteHitch(f,counted);
         return rollbackPlay(f,false);

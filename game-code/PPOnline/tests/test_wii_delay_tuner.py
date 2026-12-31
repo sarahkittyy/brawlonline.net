@@ -1,5 +1,5 @@
-"""The input delay during a match (delay_tuner.h): what the inputs' lateness asks for, less the frames that can be played
-again within a refresh."""
+"""The input delay of a match (delay_tuner.h): settled once, in the first seconds, so that 99 of 100 frames need no more
+played again than the console can do within a refresh."""
 from pathlib import Path
 import subprocess
 import tempfile
@@ -9,6 +9,7 @@ with tempfile.TemporaryDirectory() as tmp:
     cpp.write_text(r"""
 #include <cassert>
 #include <initializer_list>
+#include <random>
 #include "wii/delay_tuner.h"
 using T=wii::DelayTuner;
 enum { Field=1013513, Ms=60750 };
@@ -18,10 +19,19 @@ static void play(T& t,unsigned from,unsigned to,int usual,unsigned every=0,int r
     for(unsigned f=from;f<to;++f) {
         const int was=int(t.now),late=every && f%every==0?rare:usual;
         const int by=t.step(f,lateEvery && f%lateEvery==0,late-total(t));
-        assert(int(t.now)==was+by && by>=-1 && by<=1 && t.now<=t.top && t.now>=1);
+        assert(int(t.now)==was+by && t.now<=t.top && t.now>=1);
+        assert(!by || f==T::Settled-1);           // once, and early
     }
 }
-static T begun(unsigned frames,unsigned fits) { T t; t.begin(frames,fits,true); return t; }
+static T begun(unsigned frames,unsigned fits,bool sure=false) { T t; t.begin(frames,fits,true,sure); return t; }
+// A real match on the console: how many of its frames asked for 0, 1, 2.. frames of delay (bench_match.py, levels), mixed
+// up. The share of matches like it that settle at each delay, in percent.
+static void settled(std::initializer_list<int> level,unsigned guess,unsigned (&share)[8]) {
+    std::mt19937 dice(1); std::discrete_distribution<int> next(level.begin(),level.end());
+    for(auto& n:share) n=0;
+    for(int i=0;i<2000;++i) { T t=begun(guess,1); for(unsigned f=0;f<4000;++f) t.step(f,false,next(dice)-total(t)); ++share[t.now]; }
+    for(auto& n:share) n/=20;
+}
 int main() {
     T t;
     // A player's own number, or no rollback: nothing changes, and the late pictures are counted all the same.
@@ -30,28 +40,36 @@ int main() {
     // The start: the ping's frames, less those that fit; from two on the other side gives one.
     assert(begun(1,1).now==1 && !begun(1,1).shift && begun(2,1).now==1 && !begun(2,1).shift);
     assert(begun(3,1).now==1 && begun(3,1).shift && begun(6,1).now==4 && begun(3,0).now==2);
-    // It ends at what the connection asks for less what fits, from above and from below, and stays there.
+    // It ends at what the connection asks for less what fits, from above and from below.
     for(unsigned fits:{0u,1u,2u}) for(int usual:{0,1,2,4,6}) for(unsigned guess:{1u,4u,7u}) {
         t=begun(guess,fits); play(t,0,30000,usual);
-        const int want=usual-int(fits)<1?1:usual-int(fits);
-        assert(total(t)==want);
-        const unsigned ups=t.ups,downs=t.downs; play(t,30000,60000,usual); assert(t.ups==ups && t.downs==downs);
+        assert(total(t)==(usual-int(fits)<1?1:usual-int(fits)));
+        assert(int(t.now)==int(t.start)+int(t.ups)-int(t.downs));
     }
     // Never past the top, however late they are.
     t=begun(3,0); play(t,0,60000,14); assert(t.now==t.top);
-    // One long hole, and one now and then, ask for nothing.
-    t=begun(2,1); for(unsigned f=0;f<4000;++f) t.step(f,false,(f>600 && f<640?9:2)-total(t)); assert(!t.ups);
-    t=begun(2,1); play(t,0,20000,2,1300,6); assert(!t.ups);
+    // More than one frame in a hundred counts, fewer don't.
+    t=begun(2,1); play(t,0,6000,2,50,5); assert(total(t)==4);
+    t=begun(2,1); play(t,0,6000,2,150,5); assert(total(t)==1);
+    // One long hole asks for nothing, and neither does whatever comes once the delay is settled.
+    t=begun(2,1); for(unsigned f=0;f<4000;++f) t.step(f,false,(f>300 && f<325?9:2)-total(t)); assert(!t.ups);
+    t=begun(2,1); play(t,0,600,2); play(t,600,20000,6); assert(!t.ups && !t.downs);
     // Our clock three frames ahead, as a match can begin: no matter of the connection, late pictures or not. Behind: neither.
-    t=begun(2,1); for(unsigned f=0;f<4000;++f) { const int off=f<1500?3:0; t.step(f,off && !(f%100),2+off-total(t),off*16+5); } assert(!t.ups);
-    t=begun(4,1); for(unsigned f=0;f<4000;++f) t.step(f,false,4-2-total(t),-2*16); assert(!t.downs && !t.ups);
-    // Again and again they do: enough for the rare ones too.
-    t=begun(2,1); play(t,0,6000,2,200,5); assert(total(t)==4);
+    t=begun(2,1); for(unsigned f=0;f<4000;++f) { const int off=f<1500?3:0; t.step(f,off && !(f%20),2+off-total(t),off*16+5); } assert(!t.ups);
+    t=begun(3,1); for(unsigned f=0;f<4000;++f) t.step(f,false,3-2-total(t),-2*16); assert(!t.downs && !t.ups);
     // Pictures that come late though the costs say they should fit: a frame more.
-    t=begun(2,1); play(t,0,2000,2,0,0,100); assert(t.ups && total(t)>1);
-    // One given back too early comes again, and the next try takes longer.
-    t=begun(5,1); play(t,0,3000,2); assert(t.downs); const unsigned calm=t.calm;
-    play(t,3000,9000,6); assert(t.ups && t.calm>calm);
+    t=begun(2,1); play(t,0,2000,2,0,0,50); assert(total(t)==2);
+    // The next game against the same players starts from what this one's whole length showed, and stays there, whatever
+    // its own first seconds are like. Only what fits can still change it: another fighter, another stage.
+    t=begun(2,1); play(t,0,600,2); play(t,600,10000,4); assert(total(t)==1 && t.asks()==4);
+    t=begun(t.asks(),1,true); assert(total(t)==3); play(t,0,10000,6); assert(!t.ups && !t.downs && t.asks()==6);
+    t=begun(4,1,true); t.fits=0; play(t,0,10000,4); assert(total(t)==4 && t.ups);
+    // Four real matches, 80 and 100 ms: the delay before was 4, 5, 4 and 3 at their ends.
+    unsigned n[8];
+    settled({0,0,147,870,541,5},3,n); assert(n[2]>=95);
+    settled({0,0,12,656,1475,243,3,1},4,n); assert(n[3]>=95);
+    settled({0,0,92,997,737,14,3},3,n); assert(n[2]>=65 && n[2]+n[3]>=99);      // 0.9 in a hundred: at the edge
+    settled({0,0,10,310,538,135,5,1},5,n); assert(n[3]>=80 && n[3]+n[4]>=99);
     // What fits, from the costs: 5.8 ms a frame, 3.5 again, 1.8 a save, 2.8 back leaves time for one; four fighters none.
     t=begun(3,0); for(int i=0;i<400;++i) t.cost(Field,58*Ms/10,35*Ms/10,18*Ms/10,28*Ms/10,7); assert(t.fits==1);
     for(int i=0;i<2000;++i) t.cost(Field,58*Ms/10,35*Ms/10,18*Ms/10,28*Ms/10,7); assert(t.fits==1);

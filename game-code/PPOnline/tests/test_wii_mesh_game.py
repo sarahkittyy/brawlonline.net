@@ -64,7 +64,7 @@ static Toy toyNow() { Console& c=me(); Toy x={c.state,c.alive,c.frames,c.set,{c.
 struct Held8 { unsigned at[8],n; void drop() { for(unsigned i=1;i<n;++i) at[i-1]=at[i]; --n; } }; static Held8 kept[4];     // oldest first, as rb_mem.cpp has them
 static bool fBegin(unsigned f) { auto& k=kept[turn]; if(k.n && k.at[k.n-1]>=f) __builtin_trap(); if(k.n==rb::Span) k.drop(); k.at[k.n++]=f; saved[turn][f%64]=toyNow(); savedFrame[turn][f%64]=f; return true; }
 static bool fRestore(unsigned f) { auto& k=kept[turn]; unsigned i=0; while(i<k.n && k.at[i]!=f) ++i; if(i==k.n || savedFrame[turn][f%64]!=f) return false; k.n=i; const Toy& x=saved[turn][f%64]; Console& c=me(); c.state=x.state; c.alive=x.alive; c.frames=x.frames; c.set=x.set; for(int i=0;i<4;++i) c.gone[i]=x.gone[i]; c.quitPorts=x.quitPorts; c.quitStays=x.quitStays; ++restores[turn]; rstats[turn].restoreTicks=100; return true; }
-static bool fTrue() { return true; } static bool fFalse() { return false; } static void fNone() {} static bool fHas(unsigned) { return true; } static void fConfirm(unsigned f) { auto& k=kept[turn]; while(k.n && k.at[0]<=f) k.drop(); }
+static bool fTrue() { return true; } static bool fStart() { kept[turn].n=0; return true; } static bool fFalse() { return false; } static void fNone() {} static bool fHas(unsigned) { return true; } static void fConfirm(unsigned f) { auto& k=kept[turn]; while(k.n && k.at[0]<=f) k.drop(); }
 static unsigned fBase(unsigned f) { unsigned b=~0u; for(unsigned i=0;i<kept[turn].n;++i) if(kept[turn].at[i]<=f) b=kept[turn].at[i]; return b; }
  static unsigned fRoom() { return plan.ports==15?512:100000; }
 static unsigned fIdle(unsigned) {
@@ -168,7 +168,7 @@ EXPORT int session(unsigned seed,unsigned mask,unsigned host,unsigned games,unsi
     for(unsigned p=0;p<4;++p) if(mask>>p&1) {
         turn=int(p); Console& c=k[p]; t[p]=Transport{}; t[p].phase=Playing; q.localPort=(unsigned char)p; Endpoint to[3]; unsigned n=0; for(unsigned o=0;o<4;++o) if(o!=p && (mask>>o&1)) to[n++]=q.player[o].address;
         t[p].peer=to[0]; t[p].otherCount=n-1; for(unsigned o=1;o<n;++o) t[p].others[o-1]=to[o];
-        fake[p]=rb::Api{rb::Api::Version,&rstats[p],&rerun[p],&render[p],fTrue,fNone,fBegin,fHas,fConfirm,fRestore,fRoom,fStore,fSounds,fNone,fHide,fLoads,fSum,fReport,fZero,nullptr,fPlayers,fIdle,p&1?fTrue:fFalse,nullptr,fBase}; kept[p].n=0;   // every other console has the less-lag codes
+        fake[p]=rb::Api{rb::Api::Version,&rstats[p],&rerun[p],&render[p],fStart,fNone,fBegin,fHas,fConfirm,fRestore,fRoom,fStore,fSounds,fNone,fHide,fLoads,fSum,fReport,fZero,nullptr,fPlayers,fIdle,p&1?fTrue:fFalse,nullptr,fBase}; kept[p].n=0;   // every other console has the less-lag codes
         rstats[p]=rb::Stats{}; rstats[p].images=100000; fakeApi[p]=&fake[p]; rmatch[p]=rb::Match{}; rstats[p].packed=0; rmatch[p].force=mask==15?2:8; heldR[p]=RbPort::Held{}; auditTotal[p]=rbFrames[p]=restores[p]=0;
         rbport[p]=RbPort{&fakeApi[p],rbLoad,rbUnload,rbBack,play,&heldR[p],rbDeliver,&rmatch[p],audit};
         ports[p]={ms,sleep_,capture,apply,held,sample,hold,countdown,play,checksum,lead,setSeen,&c.finished,c.counts,c.gone,&c.quitLeft,&c.desynced,&c.quitPorts,&c.quitStays,&rbport[p]};
