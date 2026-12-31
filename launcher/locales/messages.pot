@@ -8,28 +8,51 @@ msgstr ""
 "x-generator: i18next-auto-keys CLI\n"
 "Language: \n"
 
-#: src/renderer/pages/quick_start/steps/iso_selection_step/iso_selection_step.messages.ts:14:26
+#: src/renderer/pages/quick_start/steps/iso_selection_step/iso_selection_step.messages.ts:12:26
 msgid " if you're not here for Project Plus."
+msgstr ""
+
+#: src/renderer/pages/settings/help_page/common_problems/common_problems.messages.ts:3:22
+msgid "\"Required DLLs for launching Dolphin are missing\""
 msgstr ""
 
 #: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:4:19
 msgid "#"
 msgstr ""
 
-#: src/renderer/pages/home/spectate/spectate.messages.ts:16:14
+#: src/renderer/pages/home/spectate/spectate.messages.ts:26:14
 msgid "&"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:144:5
+#: src/renderer/pages/home/mods/mods.messages.ts:115:5
+msgid ""
+"(!) Joining loads the host's game and codes on your Wii. Only join a friend "
+"you trust, never a stranger."
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:255:5
 msgid ""
 "(!) SD cards can be used to run code on your Wii. Only download from a "
 "friend you trust, never a stranger."
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:105:24
+#: src/renderer/components/profile/profile.messages.ts:34:21
+msgid "(unverified)"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:114:24
 msgid "0 is no time limit (stock only)."
 msgstr ""
 
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:7:19
+msgid "1 highlight"
+msgstr ""
+
+#: src/renderer/lib/queue/queue.messages.ts:3:18
+msgid "10+ min"
+msgstr ""
+
+#: src/renderer/lib/discord/discord.messages.ts:31:19
 #: src/renderer/lib/ranked_format.messages.ts:5:19
 #: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:18:23
 msgid "1v1"
@@ -39,15 +62,18 @@ msgstr ""
 msgid "2-4 uppercase English characters"
 msgstr ""
 
-#: src/renderer/pages/quick_start/steps/iso_selection_step/iso_selection_step.messages.ts:9:40
-msgid "7z files must be uncompressed to be used in Dolphin."
+#: src/renderer/lib/discord/discord.messages.ts:9:15
+#: src/renderer/lib/ranked_format.messages.ts:7:15
+#: src/renderer/pages/home/spectate/spectate.messages.ts:24:19
+#: src/renderer/pages/match_history/match_history_page.messages.ts:7:15
+msgid "2v2"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:9:27
+#: src/renderer/pages/home/mods/mods.messages.ts:11:27
 msgid "A Brawl mod's Dolphin folder, like Brawl Minus or REX."
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:7:26
+#: src/renderer/pages/home/mods/mods.messages.ts:9:26
 msgid "A Wii or GameCube disc image."
 msgstr ""
 
@@ -55,7 +81,7 @@ msgstr ""
 msgid "A confirmation email has been sent to:"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:87:23
+#: src/renderer/pages/home/mods/mods.messages.ts:133:23
 msgid "A mod's .dol or .elf. Leave empty to play the disc."
 msgstr ""
 
@@ -63,62 +89,138 @@ msgstr ""
 msgid "A network error occurred."
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:91:21
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:94:21
 msgid "A random stage every game."
 msgstr ""
 
-#: src/renderer/lib/ranked_format.messages.ts:18:20
+#: src/renderer/pages/home/mods/mods.messages.ts:75:20
+msgid "A-Z"
+msgstr ""
+
+#: src/renderer/lib/ranked_format.messages.ts:22:20
 msgid "Abandoned"
 msgstr ""
 
-#: src/renderer/app/header/user_menu/user_menu.messages.ts:2:29
+#: src/renderer/components/social/social.messages.ts:73:17
+#: src/renderer/components/social/social.messages.ts:92:22
+msgid "Accept"
+msgstr ""
+
+#: src/renderer/components/social/social.messages.ts:97:24
+msgid "Accept friend request"
+msgstr ""
+
+#: src/renderer/pages/home/mods/codes.messages.ts:34:23
+msgid "Action Replay"
+msgstr ""
+
+#: src/renderer/components/profile/profile.messages.ts:41:29
 msgid "Activate online play"
 msgstr ""
 
+#: src/renderer/app/controller/controller.messages.ts:6:23
+msgid "Adapter in use by another program"
+msgstr ""
+
 #: src/renderer/components/multi_path_input/multi_path_input.messages.ts:3:14
-#: src/renderer/pages/home/mods/mods.messages.ts:92:14
+#: src/renderer/components/social/social.messages.ts:88:25
+#: src/renderer/pages/home/mods/codes.messages.ts:36:14
+#: src/renderer/pages/home/mods/mods.messages.ts:144:14
+#: src/renderer/pages/music/music_page.messages.ts:11:14
 msgid "Add"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:78:24
+#: src/renderer/components/social/social.messages.ts:89:24
+msgid "Add Friend"
+msgstr ""
+
+#: src/renderer/components/social/social.messages.ts:62:26
+msgid "Add a friend by code"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:122:24
 #. Adding a build.
 msgid "Add a game"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:20:19
+#: src/renderer/pages/home/mods/mods.messages.ts:12:19
 msgid "Add a game or a mod folder to play."
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:79:22
+#: src/renderer/pages/home/mods/mods.messages.ts:123:22
 msgid "Add a mod"
 msgstr ""
 
-#: src/renderer/app/header/account_switcher/account_switcher.messages.ts:2:28
+#: src/renderer/app/header/account_switcher/account_switcher.messages.ts:3:28
 msgid "Add another account"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:6:19
+#: src/renderer/components/social/social.messages.ts:87:20
+msgid "Add friend"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:8:19
 msgid "Add game"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:8:20
+#: src/renderer/pages/home/mods/mods.messages.ts:10:20
 msgid "Add mod folder"
 msgstr ""
 
-#: src/renderer/pages/settings/replay_settings/replay_settings.messages.ts:12:31
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:35:19
+msgid "Add to favorites"
+msgstr ""
+
+#: src/renderer/pages/music/music_page.messages.ts:44:21
+msgid "Add to queue"
+msgstr ""
+
+#: src/renderer/app/header/header.messages.ts:10:34
+#. Play of a mod the client is switched to (the logo's game menu; new words, for Sarah's review): {0} is the
+#. build's name ("Cobalt 1.34").
+#. {0} name: string
+msgid "Add {0} in Other Games to play it online."
+msgstr ""
+
+#: src/renderer/pages/settings/create.messages.ts:5:17
+msgid "Add-ons"
+msgstr ""
+
+#: src/renderer/pages/skins/skins_page.messages.ts:81:16
+msgid "Added"
+msgstr ""
+
+#: src/renderer/pages/settings/replay_settings/replay_settings.messages.ts:9:31
 msgid "Additional Replay Folders"
 msgstr ""
 
-#: src/renderer/pages/settings/create.messages.ts:10:19
+#: src/renderer/pages/settings/create.messages.ts:9:19
 msgid "Advanced"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:131:5
+msgid ""
+"Against Ice Climbers (not as Meta Knight), Final Destination takes their "
+"first strike or ban."
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:27:31
+msgid "Aggressive"
 msgstr ""
 
 #: src/renderer/components/rosetta_install_dialog/rosetta_install_dialog.messages.ts:12:26
 msgid "Agree and Install"
 msgstr ""
 
-#: src/renderer/pages/profile/profile_page.messages.ts:7:14
+#: src/renderer/pages/home/mods/codes.messages.ts:8:14
+#: src/renderer/pages/match_history/match_history_page.messages.ts:3:14
+#: src/renderer/pages/music/music_page.messages.ts:23:14
+#: src/renderer/pages/skins/skins_page.messages.ts:23:14
 msgid "All"
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:2:24
+msgid "All highlights"
 msgstr ""
 
 #: src/renderer/pages/rulesets/items_section.messages.ts:5:17
@@ -129,58 +231,94 @@ msgstr ""
 msgid "All on"
 msgstr ""
 
-#: src/renderer/pages/replays/replay_browser/file_selection_toolbar/file_selection_toolbar.messages.ts:3:40
-#. {0} count: number
-msgid "All {0, plural, one {# file} other {# files}} selected"
+#: src/renderer/pages/settings/credits_page/credits_page.messages.ts:5:22
+msgid "Also built on"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:103:26
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:192:26
+msgid "Alternate stages"
 msgstr ""
 
 #: src/renderer/pages/quick_start/steps/verify_email_step/verify_email_step.messages.ts:3:27
 msgid "An error occurred. The application does not have a user."
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:84:19
+#: src/renderer/pages/home/mods/mods.messages.ts:211:27
+msgid "Another launcher than the room's."
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:5:14
+msgid "Any"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:87:19
 msgid "Any stage"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:86:23
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:89:23
 msgid "Any stage in game."
+msgstr ""
+
+#: src/renderer/pages/skins/skins_page.messages.ts:82:18
+msgid "Any time"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:95:22
+msgid "Anyone picks"
 msgstr ""
 
 #: src/renderer/pages/settings/appearance_settings/language_selector/language_selector.messages.ts:2:22
 msgid "App Language"
 msgstr ""
 
-#: src/renderer/pages/settings/create.messages.ts:8:22
+#: src/renderer/pages/settings/create.messages.ts:7:22
 msgid "App Settings"
 msgstr ""
 
-#: src/renderer/pages/settings/create.messages.ts:9:21
+#: src/renderer/pages/settings/create.messages.ts:8:21
 msgid "Appearance"
 msgstr ""
 
-#: src/renderer/app/header/user_menu/user_menu.messages.ts:9:36
+#: src/renderer/components/social/admin.messages.ts:20:16
+#: src/renderer/components/theme_color_picker/theme_color_picker.messages.ts:13:16
+#: src/renderer/pages/settings/clips_settings/clips_settings.messages.ts:9:22
+msgid "Apply"
+msgstr ""
+
+#: src/renderer/app/header/user_menu/user_menu.messages.ts:7:36
 msgid "Are you sure you want to log out?"
 msgstr ""
 
+#: src/renderer/components/social/admin.messages.ts:13:19
 #: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:16:21
 msgid "Are you sure?"
 msgstr ""
 
-#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:11:25
+#: src/renderer/lib/cooldown/cooldown.messages.ts:6:21
+msgid "Ask @sarahkittyy for help."
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:133:29
+msgid "At a time-out, a player over the limit loses. 0: no limit."
+msgstr ""
+
+#: src/renderer/pages/skins/skins_page.messages.ts:68:15
+#. New (board card): the switch that generates it by itself.
 msgid "Auto"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:112:22
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:152:22
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:123:22
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:180:22
 msgid "Auto L-cancel"
+msgstr ""
+
+#: src/renderer/pages/skins/skins_page.messages.ts:65:23
+msgid "Auto generate"
 msgstr ""
 
 #: src/renderer/pages/home/spectate/spectate.messages.ts:3:19
 msgid "Auto play"
-msgstr ""
-
-#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:19:49
-msgid "Auto play on the Spectate tab keeps it open."
 msgstr ""
 
 #: src/renderer/initialize_app.messages.ts:11:38
@@ -190,30 +328,121 @@ msgid ""
 "version."
 msgstr ""
 
-#: src/renderer/pages/settings/advanced_app_settings/advanced_app_settings.messages.ts:4:5
-#. {0} productName: string
-msgid "Automatically install {0} updates when they become available."
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:25:30
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:53:29
+msgid "Automatic"
+msgstr ""
+
+#: src/renderer/pages/settings/clips_settings/clips_settings.messages.ts:11:29
+#. The switch is on while detection runs (the setting stays disableHighlightDetection).
+msgid "Automatic Highlight Detection"
 msgstr ""
 
 #: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:24:20
 msgid "Available"
 msgstr ""
 
+#: src/renderer/pages/skins/skins_page.messages.ts:79:17
+msgid "A–Z"
+msgstr ""
+
+#: src/renderer/app/shell/shell.messages.ts:3:15
+msgid "BETA"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:209:23
+msgid "BUILT IN"
+msgstr ""
+
+#: src/renderer/app/controller/controller.messages.ts:9:15
+#: src/renderer/pages/dojo/dojo_page.messages.ts:7:15
+#: src/renderer/pages/music/music_page.messages.ts:22:15
 #: src/renderer/pages/quick_start/stepper_dots/stepper_dots.messages.ts:3:15
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:42:15
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:45:15
+#: src/renderer/pages/skins/skins_page.messages.ts:24:15
+#: src/renderer/pages/stages/stages_page.messages.ts:10:15
+#. Words the launcher already has (controller.messages.ts, profile.messages.ts, paged_list_status.messages.ts).
 msgid "Back"
+msgstr ""
+
+#: src/renderer/components/social/social.messages.ts:37:23
+msgid "Back to bottom"
 msgstr ""
 
 #: src/renderer/pages/replays/replay_file_stats/game_profile_header/game_profile_header.messages.ts:2:24
 msgid "Back to replays"
 msgstr ""
 
-#: src/renderer/lib/ranked_format.messages.ts:13:19
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:34:26
+msgid "Background Audio"
+msgstr ""
+
+#: src/renderer/pages/music/music_page.messages.ts:32:18
+msgid "Balance"
+msgstr ""
+
+#: src/renderer/components/social/admin.messages.ts:15:21
+msgid "Ban"
+msgstr ""
+
+#: src/renderer/components/social/admin.messages.ts:6:14
+msgid "Ban User"
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:28:20
+msgid "Best first"
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:46:30
+msgid "Blind"
+msgstr ""
+
+#: src/renderer/lib/ranked_format.messages.ts:17:19
 msgid "Blue team"
 msgstr ""
 
+#: src/renderer/pages/rulesets/items_section.messages.ts:12:19
+msgid "Bomb Rain: Bob-ombs drop from the sky as in sudden death (P+'s)."
+msgstr ""
+
 #: src/renderer/pages/settings/game_settings/game_settings.messages.ts:2:23
-msgid "Brawl ISO File"
+msgid "Brawl Disc Image"
+msgstr ""
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:25:21
+msgid "Brawl Online Folder"
+msgstr ""
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:22:23
+msgid ""
+"Brawl Online couldn't download the files. Check your internet connection "
+"and try again."
+msgstr ""
+
+#: src/renderer/pages/settings/credits_page/credits_page.messages.ts:3:25
+msgid ""
+"Brawl Online started as a fork of Brawlback. Thank you to everyone who "
+"built it:"
+msgstr ""
+
+#: src/renderer/pages/quick_start/steps/iso_selection_step/iso_selection_step.messages.ts:4:5
+msgid ""
+"Brawl Online uses an NTSC-U Super Smash Bros. Brawl disc image (revision 1 "
+"or 2), as an ISO, RVZ or WBFS."
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:25:23
+#. Brawl Online's own Project+ (ModsManager.refreshBuiltIn): the Brawl disc from Settings and the
+#. launcher's P+ files.
+msgid "Brawl Online's Project+"
+msgstr ""
+
+#: src/renderer/components/theme_color_picker/theme_color_picker.messages.ts:4:21
+msgid "Brightness"
+msgstr ""
+
+#: src/renderer/pages/settings/addons_settings/brawlback.messages.ts:14:17
+msgid "Buffer frames"
 msgstr ""
 
 #: src/renderer/app/header/bug_report/bug_report.messages.ts:3:20
@@ -224,37 +453,133 @@ msgstr ""
 msgid "Bug report sent. Thank you!"
 msgstr ""
 
+#: src/renderer/pages/home/mods/mods.messages.ts:28:5
+msgid ""
+"Built into Brawl Online: your Brawl disc from Settings with the launcher's "
+"own Project+ files. Rooms never change them. To use another Brawl disc, "
+"change it in Settings."
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:31:5
+#. The built-in Brawl (ModBuild.builtInGame "brawl"): the Settings disc alone.
+msgid ""
+"Built into Brawl Online: your Brawl disc from Settings. To use another "
+"Brawl disc, change it in Settings."
+msgstr ""
+
 #: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:30:27
 msgid "CGNAT or Double NAT"
+msgstr ""
+
+#: src/renderer/pages/skins/skins_page.messages.ts:32:18
+msgid "Can't be used with this fighter."
 msgstr ""
 
 #: src/renderer/components/verify_email_form/verify_email_form.messages.ts:4:24
 msgid "Can't find the email? Check your spam folder. Still missing? "
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:101:33
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:27:37
+#. {0} error: string
+msgid "Can't play it: {0}"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:185:33
+#: src/renderer/pages/home/mods/mods.messages.ts:83:29
 #: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:11:22
-#: src/renderer/pages/home/spectate/spectate.messages.ts:7:22
+#: src/renderer/pages/home/spectate/spectate.messages.ts:9:22
 msgid "Can't reach the server right now."
 msgstr ""
 
 #: src/renderer/app/header/bug_report/bug_report.messages.ts:10:17
-#: src/renderer/app/header/header.messages.ts:19:17
+#: src/renderer/app/header/header.messages.ts:24:17
 #: src/renderer/components/confirmation_modal/confirmation_modal.messages.ts:3:17
 #: src/renderer/components/rosetta_install_dialog/rosetta_install_dialog.messages.ts:9:17
-#: src/renderer/pages/home/mods/mods.messages.ts:91:17
+#: src/renderer/components/social/admin.messages.ts:16:17
+#: src/renderer/components/social/social.messages.ts:75:17
+#: src/renderer/components/theme_color_picker/theme_color_picker.messages.ts:12:17
+#: src/renderer/components/verify_email_form/verify_email_form.messages.ts:13:17
+#: src/renderer/lib/pplus/pplus_build_dialog.messages.ts:8:17
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:16:17
+#: src/renderer/lib/project_punch/project_punch.messages.ts:12:17
+#: src/renderer/pages/home/mods/codes.messages.ts:38:17
+#: src/renderer/pages/home/mods/mods.messages.ts:143:17
+#: src/renderer/pages/music/music_page.messages.ts:16:17
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:52:17
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:23:17
+#: src/renderer/pages/settings/clips_settings/clips_settings.messages.ts:8:23
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:66:29
+#: src/renderer/pages/skins/skins_page.messages.ts:4:17
 msgid "Cancel"
 msgstr ""
 
-#: src/renderer/components/multi_path_input/multi_path_input.messages.ts:5:36
-msgid "Cannot add subfolders of the Root Replay Folder."
+#: src/renderer/components/social/social.messages.ts:96:24
+msgid "Cancel friend request"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:29:22
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:50:26
+msgid "Cancelled"
+msgstr ""
+
+#: src/renderer/components/multi_path_input/multi_path_input.messages.ts:5:36
+msgid "Cannot add subfolders of the Replay Folder."
+msgstr ""
+
+#: src/renderer/components/verify_email_form/verify_email_form.messages.ts:12:17
+msgid "Change"
+msgstr ""
+
+#: src/renderer/components/profile/profile.messages.ts:24:22
+msgid "Change country"
+msgstr ""
+
+#: src/renderer/components/verify_email_form/verify_email_form.messages.ts:10:22
+msgid "Change email"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:199:21
+msgid "Change it"
+msgstr ""
+
+#: src/renderer/components/profile/profile.messages.ts:22:20
+msgid "Change mains"
+msgstr ""
+
+#: src/renderer/pages/settings/appearance_settings/theme_color/theme_color.messages.ts:3:27
+msgid "Change theme color"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:22:22
 msgid "Change this game's name or files."
 msgstr ""
 
-#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:20:18
+#: src/renderer/pages/settings/create.messages.ts:12:20
+msgid "Changelog"
+msgstr ""
+
+#: src/renderer/pages/music/music_page.messages.ts:51:20
+#: src/renderer/pages/stages/stages_page.messages.ts:4:20
+msgid "Changes play from the next game start."
+msgstr ""
+
+#: src/renderer/lib/discord/discord.messages.ts:18:26
+msgid "Character Select"
+msgstr ""
+
+#: src/renderer/pages/skins/skins_page.messages.ts:27:21
+#. New (board card).
+msgid "Characters"
+msgstr ""
+
+#: src/renderer/components/social/social.messages.ts:35:21
+#: src/renderer/pages/settings/social_settings/social_settings.messages.ts:3:15
+#. The groups' names: the chat's, the Spectate tab's and Discord's own.
+#. The global chat under the online list (docs/design/global-chat.md): "Chat" and "Delete" new here, for Sarah's
+#. review; "Back to bottom" is hers.
+msgid "Chat"
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:67:18
 msgid "Chat Key"
 msgstr ""
 
@@ -275,27 +600,45 @@ msgstr ""
 msgid "Checking for updates..."
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:26:23
+#: src/renderer/pages/home/mods/mods.messages.ts:217:27
+msgid "Checking the SD card…"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:19:23
 msgid "Checking the disc…"
 msgstr ""
 
-#: src/renderer/app/header/header.messages.ts:13:29
+#: src/renderer/app/header/play_button/play_button.messages.ts:17:35
+#. Switched to a mod (the logo's menu): its download from Other Games' catalog ("Downloading Cobalt 1.34").
+#. {0} name: string
+msgid "Checking {0}"
+msgstr ""
+
+#: src/renderer/components/social/admin.messages.ts:23:23
+msgid "Checking..."
+msgstr ""
+
+#: src/renderer/app/header/header.messages.ts:18:29
 #: src/renderer/pages/quick_start/steps/activate_online_step/activate_online_step.messages.ts:2:29
 msgid "Choose a connect code"
 msgstr ""
 
-#: src/renderer/pages/settings/replay_settings/replay_settings.messages.ts:14:5
-msgid ""
-"Choose any additional replay folders that should show up in the replay "
-"browser."
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:32:21
+msgid "Choose disc image"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:90:16
-#: src/renderer/pages/replays/replay_browser/file_selection_toolbar/file_selection_toolbar.messages.ts:5:16
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:15:43
+#. {0} version: string
+msgid "Choose your Project+ {0} folder (or its sd.raw)"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:142:16
+#: src/renderer/pages/music/music_page.messages.ts:21:16
+#: src/renderer/pages/skins/skins_page.messages.ts:21:16
 msgid "Clear"
 msgstr ""
 
-#: src/renderer/pages/settings/advanced_app_settings/advanced_app_settings.messages.ts:5:25
+#: src/renderer/pages/settings/advanced_app_settings/advanced_app_settings.messages.ts:6:25
 msgid "Clear Temporary Files"
 msgstr ""
 
@@ -303,32 +646,94 @@ msgstr ""
 msgid "Clear files"
 msgstr ""
 
-#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:6:22
+#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:9:22
 msgid "Clear filter"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:134:25
+#: src/renderer/pages/home/spectate/spectate.messages.ts:15:22
+#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:21:22
+msgid "Clear search"
+msgstr ""
+
+#: src/renderer/components/social/admin.messages.ts:32:23
+msgid "Clear socials"
+msgstr ""
+
+#: src/renderer/components/social/admin.messages.ts:33:25
+msgid "Clear socials on Apply"
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:8:21
+msgid ""
+"Click Clip on the seek bar of a replay or a spectated game, then Save as "
+"highlight."
+msgstr ""
+
+#: src/renderer/pages/settings/social_settings/social_settings.messages.ts:9:31
+msgid "Click on the D-PAD to change preset chat messages."
+msgstr ""
+
+#: src/renderer/pages/settings/clips_settings/clips_settings.messages.ts:5:29
+msgid "Click the buttons to press together for a clip."
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:236:25
 msgid "Click to change it in your game."
 msgstr ""
 
-#: src/renderer/components/social/social.messages.ts:25:22
+#: src/renderer/components/social/social.messages.ts:29:22
 msgid "Click to show"
 msgstr ""
 
-#: src/renderer/components/social/social.messages.ts:19:20
-#: src/renderer/pages/home/mods/mods.messages.ts:19:16
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:57:16
+#: src/renderer/components/profile/profile.messages.ts:29:22
+msgid "Click to toggle. Double-click to select primary."
+msgstr ""
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:4:35
+#. {0} length: string
+msgid "Clip ({0})"
+msgstr ""
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:48:66
+#. {0} clip: number
+#. {1} clips: number
+#. {2} percent: number
+msgid "Clip {0} of {1} · {2}%"
+msgstr ""
+
+#: src/renderer/pages/settings/create.messages.ts:4:16
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:31:22
+msgid "Clips"
+msgstr ""
+
+#: src/renderer/pages/settings/clips_settings/clips_settings.messages.ts:3:32
+msgid "Clips the last 20 seconds."
+msgstr ""
+
+#: src/renderer/app/header/account_switcher/account_switcher.messages.ts:6:16
+#: src/renderer/app/shell/shell.messages.ts:10:22
+#: src/renderer/components/profile/profile.messages.ts:17:16
+#: src/renderer/components/social/social.messages.ts:23:20
+#: src/renderer/components/social/social.messages.ts:63:25
+#: src/renderer/lib/changelog/changelog.messages.ts:2:16
+#: src/renderer/lib/cooldown/cooldown.messages.ts:7:16
+#: src/renderer/lib/project_punch/project_punch.messages.ts:17:16
+#: src/renderer/pages/home/mods/mods.messages.ts:32:16
+#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:7:16
+#: src/renderer/pages/music/music_page.messages.ts:20:16
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:54:16
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:60:16
 #: src/renderer/pages/settings/settings_page.messages.ts:2:16
 msgid "Close"
 msgstr ""
 
-#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:18:38
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:60:38
 msgid "Close Dolphin after a spectated game ends"
 msgstr ""
 
-#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:22:31
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:21:31
 #: src/renderer/pages/settings/game_settings/game_settings.messages.ts:4:31
-#: src/renderer/pages/settings/replay_settings/replay_settings.messages.ts:9:38
+#: src/renderer/pages/settings/replay_settings/replay_settings.messages.ts:6:38
 msgid "Close Dolphin to change this setting"
 msgstr ""
 
@@ -336,15 +741,15 @@ msgstr ""
 msgid "Close search"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:69:20
+#: src/renderer/pages/home/mods/mods.messages.ts:104:20
 msgid "Close slot"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:62:21
+#: src/renderer/pages/home/mods/mods.messages.ts:97:21
 msgid "Closed"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:67:15
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:70:15
 msgid "Code"
 msgstr ""
 
@@ -356,27 +761,42 @@ msgstr ""
 msgid "Code is too short"
 msgstr ""
 
-#: src/renderer/pages/home/overview/public_rooms/ruleset_box.messages.ts:7:19
+#: src/renderer/pages/home/mods/codes.messages.ts:4:16
+msgid "Codes"
+msgstr ""
+
+#: src/renderer/pages/home/overview/public_rooms/ruleset_box.messages.ts:8:19
 msgid "Codes are 6 letters"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:102:15
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:142:15
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:111:15
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:169:15
 msgid "Coin"
+msgstr ""
+
+#: src/renderer/app/shell/shell.messages.ts:12:22
+#. The sidebar's fold button (new words, for Sarah's review).
+msgid "Collapse"
+msgstr ""
+
+#: src/renderer/components/theme_color_picker/theme_color_picker.messages.ts:3:21
+msgid "Color wheel"
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:13:17
+msgid "Combos"
 msgstr ""
 
 #: src/renderer/pages/replays/replay_file_stats/replay_file_stats.messages.ts:7:21
 msgid "Coming soon"
 msgstr ""
 
-#: src/renderer/pages/quick_start/steps/iso_selection_step/iso_selection_step.messages.ts:11:5
-#. {0} productName: string
-msgid ""
-"Compressed disc images (RVZ, WBFS) are not supported by {0}. Please provide "
-"an uncompressed ISO."
+#: src/renderer/pages/settings/help_page/common_problems/common_problems.messages.ts:2:25
+msgid "Common problems"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:43:20
+#: src/renderer/pages/home/mods/mods.messages.ts:47:20
+#: src/renderer/pages/settings/clips_settings/clips_settings.messages.ts:4:30
 msgid "Configure"
 msgstr ""
 
@@ -389,13 +809,9 @@ msgstr ""
 msgid "Configure {0}"
 msgstr ""
 
-#: src/renderer/app/header/header.messages.ts:21:18
 #: src/renderer/components/confirmation_modal/confirmation_modal.messages.ts:2:18
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:65:30
 msgid "Confirm"
-msgstr ""
-
-#: src/renderer/pages/replays/replay_browser/file_selection_toolbar/file_selection_toolbar.messages.ts:8:30
-msgid "Confirm File Deletion"
 msgstr ""
 
 #: src/renderer/components/activate_online_form/activate_online_form.messages.ts:5:22
@@ -406,7 +822,12 @@ msgstr ""
 msgid "Confirm password"
 msgstr ""
 
-#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:7:22
+#: src/renderer/components/twitch/twitch.messages.ts:3:25
+msgid "Connect account"
+msgstr ""
+
+#: src/renderer/components/social/admin.messages.ts:19:15
+#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:12:22
 msgid "Connect code"
 msgstr ""
 
@@ -419,29 +840,45 @@ msgstr ""
 msgid "Continue"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:39:21
+#: src/renderer/pages/home/mods/mods.messages.ts:43:21
 msgid "Controller"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:59:17
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:44:17
+#: src/renderer/app/controller/controller.messages.ts:3:25
+msgid "Controller mode"
+msgstr ""
+
+#: src/renderer/app/controller/controller.messages.ts:5:17
+msgid "Controller paused: game open"
+msgstr ""
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:8:38
+msgid "Controllers, graphics and hotkeys."
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:94:17
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:47:17
 msgid "Copied"
 msgstr ""
 
 #: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:7:17
+#: src/renderer/pages/skins/skins_page.messages.ts:91:17
 msgid "Copied!"
 msgstr ""
 
 #: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:6:15
+#: src/renderer/pages/skins/skins_page.messages.ts:90:15
+#. New (card 2407): the button that copies a link to a mod's page.
 msgid "Copy"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:57:19
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:41:19
+#: src/renderer/pages/home/mods/mods.messages.ts:92:19
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:44:19
 msgid "Copy code"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:40:19
+#: src/renderer/components/profile/profile.messages.ts:15:19
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:43:19
 msgid "Copy link"
 msgstr ""
 
@@ -449,24 +886,64 @@ msgstr ""
 msgid "Copy results"
 msgstr ""
 
-#: src/renderer/app/header/play_button/play_button.messages.ts:6:23
+#: src/renderer/pages/music/music_page.messages.ts:39:25
+msgid "Copy to playlist"
+msgstr ""
+
+#: src/renderer/app/header/play_button/play_button.messages.ts:8:23
 msgid "Copying files"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:43:23
+#: src/renderer/lib/project_punch/project_punch.messages.ts:16:18
+msgid "Could not reach GitHub."
+msgstr ""
+
+#: src/renderer/pages/replays/replay_browser/replay_file/replay_file.messages.ts:11:41
+#. {0} error: string
+msgid "Could not render the match to video: {0}"
+msgstr ""
+
+#: src/renderer/lib/pplus/pplus_build_dialog.messages.ts:11:36
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:21:36
+#. {0} release: string
+msgid "Couldn't get Project+ {0}"
+msgstr ""
+
+#: src/renderer/components/profile/profile.messages.ts:37:23
+msgid "Couldn't load this profile. Try again later."
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:46:23
 msgid "Couldn't load this ruleset."
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:28:21
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:30:21
 msgid "Couldn't load your rulesets."
+msgstr ""
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:51:35
+#. {0} error: string
+msgid "Couldn't render it: {0}"
 msgstr ""
 
 #: src/renderer/pages/rulesets/stages_section.messages.ts:3:22
 msgid "Counterpick"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:158:23
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:196:23
 msgid "Counterpicks"
+msgstr ""
+
+#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:10:18
+msgid "Country"
+msgstr ""
+
+#: src/renderer/components/profile/profile.messages.ts:23:18
+msgid "Country:"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:72:27
+msgid "Create a room here anyway?"
 msgstr ""
 
 #: src/renderer/components/login_form/login_form.messages.ts:2:26
@@ -485,15 +962,29 @@ msgstr ""
 msgid "Create room"
 msgstr ""
 
+#: src/renderer/pages/home/mods/mods.messages.ts:71:5
+msgid ""
+"Creating a room here will use whole-machine rollback, enabling things like "
+"co-op Subspace Emissary. If you don't need that and just want to play "
+"versus, the Play page's rooms are faster and have less input lag."
+msgstr ""
+
+#: src/renderer/pages/settings/create.messages.ts:14:18
+#: src/renderer/pages/settings/credits_page/credits_page.messages.ts:2:18
+#: src/renderer/pages/skins/skins_page.messages.ts:20:18
+#. Reused: credits (settings).
+msgid "Credits"
+msgstr ""
+
 #: src/renderer/pages/replays/replay_file_stats/replay_file_stats.messages.ts:5:27
 msgid "Crunching numbers..."
 msgstr ""
 
-#: src/renderer/pages/replays/replay_file_stats/replay_file_stats.messages.ts:10:22
+#: src/renderer/pages/replays/replay_file_stats/replay_file_stats.messages.ts:13:22
 msgid "Current file"
 msgstr ""
 
-#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:4:24
+#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:7:24
 msgid "Current folder"
 msgstr ""
 
@@ -501,27 +992,59 @@ msgstr ""
 msgid "Custom"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:133:14
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:95:14
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:63:32
+msgid "Customize"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:101:14
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:159:14
 msgid "DSR"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:106:22
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:147:22
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:20:17
+msgid "Damage"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:126:22
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:183:22
+msgid "Damage gauge"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:115:22
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:174:22
 msgid "Damage ratio"
 msgstr ""
 
-#: src/renderer/pages/profile/profile_page.messages.ts:12:15
-msgid "Date"
+#: src/renderer/pages/home/mods/codes.messages.ts:16:19
+msgid "Database"
 msgstr ""
 
+#: src/renderer/components/social/social.messages.ts:74:18
+msgid "Decline"
+msgstr ""
+
+#: src/renderer/components/social/social.messages.ts:98:25
+msgid "Decline friend request"
+msgstr ""
+
+#: src/renderer/pages/settings/addons_settings/brawlback.messages.ts:13:16
+#. The match settings of Brawlback's own client, at the card's right under Disconnect (Sarah's words, 2026-12-04).
+#. Their choices reuse Settings > Game's "Automatic" / "N frames".
+msgid "Delay"
+msgstr ""
+
+#: src/renderer/components/social/social.messages.ts:36:24
+#: src/renderer/pages/home/mods/codes.messages.ts:28:17
 #: src/renderer/pages/replays/replay_browser/file_list/file_list.messages.ts:3:17
-#: src/renderer/pages/replays/replay_browser/file_selection_toolbar/file_selection_toolbar.messages.ts:4:17
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:36:17
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:39:17
 msgid "Delete"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:62:27
+#: src/renderer/pages/home/mods/mods.messages.ts:62:24
+msgid "Delete locally"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:65:27
 msgid "Delete this draft?"
 msgstr ""
 
@@ -535,36 +1058,68 @@ msgstr ""
 msgid "Detected (it could also be a VPN)"
 msgstr ""
 
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:24:25
+msgid "Different moves"
+msgstr ""
+
+#: src/renderer/lib/discord/discord.messages.ts:8:17
 #: src/renderer/lib/ranked_format.messages.ts:4:17
-#: src/renderer/pages/home/spectate/spectate.messages.ts:13:21
+#: src/renderer/pages/home/spectate/spectate.messages.ts:22:21
 msgid "Direct"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:84:15
+#: src/renderer/pages/settings/appearance_settings/disable_animations/disable_animations.messages.ts:2:28
+msgid "Disable Animations"
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:48:29
+msgid "Disable Screen Shake"
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:36:32
+msgid "Disables shadows and backgrounds."
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:128:15
 msgid "Disc image"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:60:18
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:63:18
 msgid "Discard"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:58:23
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:61:23
 msgid "Discard changes?"
 msgstr ""
 
-#: src/renderer/app/header/header.messages.ts:11:18
-#: src/renderer/pages/home/mods/mods.messages.ts:109:18
+#: src/renderer/components/twitch/twitch.messages.ts:4:21
+msgid "Disconnect"
+msgstr ""
+
+#: src/renderer/app/header/header.messages.ts:15:18
+#: src/renderer/pages/settings/social_settings/social_settings.messages.ts:5:18
 msgid "Discord"
 msgstr ""
 
-#: src/renderer/components/social/social.messages.ts:31:18
-#: src/renderer/pages/home/mods/mods.messages.ts:58:18
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:10:5
+#. {0} version: string
+msgid ""
+"Disk: 2 GB for a copy of {0}'s SD card. You can remove it in Settings > Mod "
+"Versions."
+msgstr ""
+
+#: src/renderer/components/social/social.messages.ts:48:18
+#: src/renderer/pages/home/mods/mods.messages.ts:93:18
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:20:18
 msgid "Dismiss"
 msgstr ""
 
-#: src/renderer/app/header/header.messages.ts:22:22
 #: src/renderer/components/login_form/login_form.messages.ts:5:22
 msgid "Display Name"
+msgstr ""
+
+#: src/renderer/components/profile/profile.messages.ts:20:22
+msgid "Display name"
 msgstr ""
 
 #: src/renderer/lib/validate/validate.messages.ts:10:31
@@ -581,11 +1136,58 @@ msgid ""
 "special characters"
 msgstr ""
 
-#: src/renderer/pages/settings/create.messages.ts:5:26
-msgid "Dolphin Settings"
+#: src/renderer/pages/stages/stages_page.messages.ts:12:18
+#. New (card 2408).
+msgid "Doesn't fit any stage."
 msgstr ""
 
-#: src/renderer/lib/dolphin/handle_dolphin_exit_code.messages.ts:9:5
+#: src/renderer/pages/home/mods/codes.messages.ts:15:18
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:15:30
+#: src/renderer/pages/settings/addons_settings/brawlback.messages.ts:6:18
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:10:26
+#. A proper name: Brawlback's own Dolphin, before what its download does ("Dolphin · Downloading 41 MB / 96 MB").
+msgid "Dolphin"
+msgstr ""
+
+#: src/renderer/lib/dolphin/handle_dolphin_exit_code.messages.ts:23:5
+#. {0} name: string
+msgid ""
+"Dolphin couldn't start: Windows has no {0}. Please report this with the bug "
+"button (Settings > Help)."
+msgstr ""
+
+#: src/renderer/lib/dolphin/handle_dolphin_exit_code.messages.ts:25:5
+#. {0} name: string
+msgid ""
+"Dolphin couldn't start: the {0} it found is not 64-bit. Repair the "
+"Microsoft Visual C++ Redistributable (x64) (Settings > Help has the link), "
+"or remove that file if something else put it there."
+msgstr ""
+
+#: src/renderer/lib/dolphin/handle_dolphin_exit_code.messages.ts:21:5
+#. {0} name: string
+msgid ""
+"Dolphin couldn't start: {0} is missing from Dolphin's folder. Your "
+"antivirus may have removed it: allow Brawl Online in it and restart the "
+"launcher."
+msgstr ""
+
+#: src/renderer/lib/dolphin/handle_dolphin_exit_code.messages.ts:17:5
+#. {0} name: string
+msgid ""
+"Dolphin couldn't start: {0} is missing. Install the Microsoft Visual C++ "
+"Redistributable (x64): Settings > Help has the link."
+msgstr ""
+
+#: src/renderer/lib/dolphin/handle_dolphin_exit_code.messages.ts:19:5
+#. {0} name: string
+msgid ""
+"Dolphin couldn't start: {0} is missing. It comes with Windows' Media "
+"Feature Pack, which \"N\" editions don't have: install it in Settings > "
+"Apps > Optional features."
+msgstr ""
+
+#: src/renderer/lib/dolphin/handle_dolphin_exit_code.messages.ts:14:5
 #. {0} exitCode: string
 msgid ""
 "Dolphin exited with error code: {0}. If you're in need of assistance, "
@@ -599,15 +1201,15 @@ msgid ""
 "the crash."
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:94:22
+#: src/renderer/pages/home/mods/mods.messages.ts:146:22
 msgid "Dolphin is already open. Close it first."
 msgstr ""
 
-#: src/renderer/app/header/user_menu/user_menu.messages.ts:16:39
-msgid "Dolphin is currently running. Close Dolphin to switch accounts"
+#: src/renderer/app/header/user_menu/user_menu.messages.ts:14:39
+msgid "Dolphin is in a game. Close it to switch accounts"
 msgstr ""
 
-#: src/renderer/pages/replays/replay_browser/replay_file/replay_file.messages.ts:6:28
+#: src/renderer/pages/replays/replay_browser/replay_file/replay_file.messages.ts:13:28
 #: src/renderer/pages/replays/replay_file_stats/game_profile_header/game_profile_header.messages.ts:6:28
 msgid "Dolphin is updating"
 msgstr ""
@@ -616,34 +1218,98 @@ msgstr ""
 msgid "Dolphin is updating. Try again later."
 msgstr ""
 
+#: src/renderer/lib/dolphin/handle_dolphin_exit_code.messages.ts:9:5
+msgid ""
+"Dolphin stopped responding and was closed. Please send a bug report with "
+"the bug button at the top of the launcher, saying what you were doing when "
+"it froze: it uploads what Dolphin was stuck on."
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:73:24
+msgid "Don't show this again"
+msgstr ""
+
 #: src/renderer/components/rosetta_install_dialog/rosetta_install_dialog.messages.ts:13:15
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:69:15
+#: src/renderer/pages/home/mods/codes.messages.ts:29:15
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:26:15
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:72:15
 msgid "Done"
+msgstr ""
+
+#: src/renderer/components/profile/profile.messages.ts:19:22
+msgid "Done editing"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:58:19
+#: src/renderer/pages/settings/mod_versions/mod_versions.messages.ts:11:21
+msgid "Download"
+msgstr ""
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:11:26
+msgid "Download and play"
+msgstr ""
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:12:28
+msgid "Download and render"
 msgstr ""
 
 #: src/renderer/pages/settings/help_page/support_box/support_box.messages.ts:6:23
 msgid "Download logs"
 msgstr ""
 
-#: src/renderer/components/persistent_notification/persistent_notification.messages.ts:6:27
-msgid "Download manually"
+#: src/renderer/app/header/play_button/launcher_update.messages.ts:3:27
+msgid "Download the update from the website"
 msgstr ""
 
-#: src/renderer/components/persistent_notification/persistent_notification.messages.ts:7:45
-#. {0} productName: string
+#: src/renderer/lib/pplus/pplus_build_dialog.messages.ts:9:34
+#. {0} release: string
 msgid "Download {0}"
 msgstr ""
 
-#: src/renderer/app/header/play_button/play_button.messages.ts:7:33
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:8:31
+#. {0} size: string
+msgid "Download: {0}"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:60:22
+#. A game of Home's chips not on this computer: its first click asks, the second downloads (Sarah's wording).
+msgid "Download?"
+msgstr ""
+
+#: src/renderer/pages/skins/skins_page.messages.ts:29:21
+#: src/renderer/pages/stages/stages_page.messages.ts:5:21
+#. New (card 2202).
+msgid "Downloaded"
+msgstr ""
+
+#: src/renderer/lib/project_punch/project_punch.messages.ts:14:22
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:34:22
+msgid "Downloading"
+msgstr ""
+
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:38:30
+#. The sidebar's set-up status while it downloads (as "Downloading Project+").
+msgid "Downloading Emissary"
+msgstr ""
+
+#: src/renderer/app/header/play_button/play_button.messages.ts:9:33
 msgid "Downloading Project+"
 msgstr ""
 
-#: src/renderer/components/persistent_notification/persistent_notification.messages.ts:2:44
-#. {0} version: string
-msgid "Downloading version {0}..."
+#: src/renderer/app/header/play_button/play_button.messages.ts:15:31
+msgid "Downloading game files"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:51:22
+#: src/renderer/app/header/play_button/play_button.messages.ts:18:38
+#. {0} name: string
+msgid "Downloading {0}"
+msgstr ""
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:18:20
+msgid "Downloading..."
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:54:22
 msgid "Draft"
 msgstr ""
 
@@ -651,40 +1317,51 @@ msgstr ""
 msgid "Drafts"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:106:22
+#: src/renderer/pages/home/spectate/spectate.messages.ts:5:27
+msgid "Drag and drop games on each corner to spectate multiple games at once."
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:190:22
 msgid "Drag to another slot to move this player."
 msgstr ""
 
-#: src/renderer/lib/ranked_format.messages.ts:11:15
+#: src/renderer/lib/ranked_format.messages.ts:12:15
 msgid "Draw"
 msgstr ""
 
-#: src/renderer/pages/home/spectate/spectate.messages.ts:19:16
+#: src/renderer/pages/home/spectate/spectate.messages.ts:29:16
 msgid "ENDED"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:115:27
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:135:27
 msgid ""
 "Each player picks their own stock count on their character panel (P+'s "
 "STOCKS box)."
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:28:15
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:34:15
+#: src/renderer/pages/home/mods/codes.messages.ts:27:15
+#: src/renderer/pages/home/mods/mods.messages.ts:21:15
+#: src/renderer/pages/music/music_page.messages.ts:12:15
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:37:15
+#: src/renderer/pages/skins/skins_page.messages.ts:63:15
+#. New (card 2363): a skin's pictures.
 msgid "Edit"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:35:27
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:38:27
 msgid "Edit (publishes a new version)"
 msgstr ""
 
-#: src/renderer/app/header/header.messages.ts:20:26
-#: src/renderer/app/header/user_menu/user_menu.messages.ts:3:26
-msgid "Edit display name"
+#: src/renderer/pages/home/mods/codes.messages.ts:31:19
+msgid "Edit code"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:80:25
+#: src/renderer/pages/home/mods/mods.messages.ts:124:25
 msgid "Edit game"
+msgstr ""
+
+#: src/renderer/components/profile/profile.messages.ts:18:22
+msgid "Edit profile"
 msgstr ""
 
 #: src/renderer/components/login_form/login_form.messages.ts:6:16
@@ -695,7 +1372,7 @@ msgstr ""
 msgid "Email is not yet verified. Have you checked your spam folder?"
 msgstr ""
 
-#: src/renderer/app/header/user_menu/user_menu.messages.ts:8:36
+#: src/renderer/app/header/user_menu/user_menu.messages.ts:6:36
 msgid "Email verification required"
 msgstr ""
 
@@ -703,29 +1380,82 @@ msgstr ""
 msgid "Email verified"
 msgstr ""
 
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:14:29
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:4:19
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:6:24
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:11:27
+#. Its short name: Home's version line and the sidebar's update.
+#. The card's "Play Project+ with" Dolphin | EmissaryRecomp bar: Settings > Game's choice, right = EmissaryRecomp.
+msgid "Emissary"
+msgstr ""
+
+#: src/renderer/lib/dolphin/handle_dolphin_exit_code.messages.ts:30:5
+#. EmissaryRecomp found no graphics API it draws with ({0}: "Vulkan or Direct3D 12" on Windows, "Vulkan" on Linux).
+#. {0} api: string
+msgid ""
+"Emissary can't start on this computer: it needs {0}, which the graphics "
+"card or its driver doesn't have. Play with Dolphin instead (Settings > "
+"Add-ons)."
+msgstr ""
+
+#: src/renderer/lib/dolphin/handle_dolphin_exit_code.messages.ts:27:5
+msgid ""
+"Emissary closed because the graphics driver kept resetting. Updating the "
+"graphics driver, or closing overlays and capture programs (OBS, Overwolf, "
+"RivaTuner, Medal), can help."
+msgstr ""
+
 #: src/renderer/pages/settings/advanced_app_settings/advanced_app_settings.messages.ts:2:28
 msgid "Enable Auto Updates"
 msgstr ""
 
-#: src/renderer/pages/settings/replay_settings/replay_settings.messages.ts:16:31
-msgid "Enable Netplay Replays"
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:18:15
+msgid "Ends in a KO"
 msgstr ""
 
 #: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostics_button.messages.ts:3:34
 msgid "Error running network diagnostics"
 msgstr ""
 
-#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:22:29
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:69:29
 msgid "Esc to cancel"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:89:21
+#: src/renderer/pages/home/play_buttons/play_buttons.messages.ts:9:21
+msgid "Estimated queue time"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:92:21
 msgid ""
 "Every game strikes from the starters with the pattern below; the first "
 "striker is random."
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:45:17
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:165:31
+msgid "Every game, anyone picks any stage: the first pick plays"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:97:5
+msgid ""
+"Every player picks on the stage select at once, game 1 too, and sees the "
+"others' cursors. The first pick plays."
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:122:5
+msgid ""
+"Every stage but those with their own. To give a stage its own, point at it "
+"and click its hazard icon."
+msgstr ""
+
+#: src/renderer/pages/music/music_page.messages.ts:50:21
+msgid "Everywhere"
+msgstr ""
+
+#: src/renderer/app/shell/shell.messages.ts:13:22
+msgid "Expand"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:48:17
 msgid "Export"
 msgstr ""
 
@@ -733,13 +1463,30 @@ msgstr ""
 msgid "External IP Address"
 msgstr ""
 
-#: src/renderer/app/header/play_button/play_button.messages.ts:9:32
+#: src/renderer/pages/quick_start/steps/iso_selection_step/iso_selection_step.messages.ts:9:40
+msgid "Extract the 7z file first, then choose the disc image inside it."
+msgstr ""
+
+#: src/renderer/app/header/play_button/play_button.messages.ts:11:32
 msgid "Extracting Project+"
 msgstr ""
 
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:39:30
+msgid "Extracting game files"
+msgstr ""
+
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:36:23
+msgid "Extracting the game files from your disc image"
+msgstr ""
+
+#: src/renderer/lib/discord/discord.messages.ts:32:14
 #: src/renderer/lib/ranked_format.messages.ts:6:14
 #: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:19:18
 msgid "FFA"
+msgstr ""
+
+#: src/renderer/components/social/social.messages.ts:83:20
+msgid "FULL"
 msgstr ""
 
 #: src/renderer/initialize_app.messages.ts:2:60
@@ -774,98 +1521,250 @@ msgstr ""
 msgid "Failed to get updates"
 msgstr ""
 
-#: src/renderer/lib/dolphin/dolphin.messages.ts:5:5
+#: src/renderer/lib/dolphin/dolphin.messages.ts:6:5
 #. {0} dolphinTypeName: string
 msgid ""
 "Failed to install {0}. Try closing all Dolphin instances and restarting the "
 "launcher."
 msgstr ""
 
-#: src/renderer/app/header/user_menu/user_menu.messages.ts:11:32
+#: src/renderer/app/header/user_menu/user_menu.messages.ts:9:32
 msgid "Failed to remove account"
 msgstr ""
 
-#: src/renderer/app/header/user_menu/user_menu.messages.ts:12:32
+#: src/renderer/app/header/user_menu/user_menu.messages.ts:10:32
 msgid "Failed to switch account"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:145:22
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:16:15
+msgid "Fast"
+msgstr ""
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:23:29
+msgid "Fast-forwarding to the clip"
+msgstr ""
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:22:25
+msgid "Fast-forwarding to the highlight"
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:9:20
+msgid "Favorites"
+msgstr ""
+
+#: src/renderer/pages/skins/skins_page.messages.ts:86:19
+msgid "Featured"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:80:27
+#. A catalog game whose files were deleted outside the launcher (2026-12-02); Play downloads it again. New wording,
+#. for her review.
+msgid "Files are missing."
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:256:22
 msgid "Files that differ:"
 msgstr ""
 
-#: src/renderer/components/social/social.messages.ts:51:26
-#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:29:26
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:2:17
+#: src/renderer/pages/skins/skins_page.messages.ts:80:18
+msgid "Filters"
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:11:47
+#. {0} done: number
+#. {1} total: number
+msgid "Finding highlights in your replays... {0} of {1}"
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:10:18
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:10:18
+msgid "Finding highlights..."
+msgstr ""
+
+#: src/renderer/components/social/social.messages.ts:118:26
 msgid "Finish your current game first."
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:26:26
+msgid "Fixed"
+msgstr ""
+
+#: src/renderer/pages/settings/create.messages.ts:11:18
+#. App Settings' group of every folder the launcher keeps things in.
+msgid "Folders"
+msgstr ""
+
+#: src/renderer/components/theme_color_picker/theme_color_picker.messages.ts:6:15
+msgid "Font"
+msgstr ""
+
+#: src/renderer/pages/settings/mod_versions/mod_versions.messages.ts:19:21
+#. New (docs/design/mod-versions.md section 5), for Sarah's review: an older release kept only for replays, how it
+#. came, the replay count's tooltip, and the head's button.
+msgid "For replays"
 msgstr ""
 
 #: src/renderer/components/login_form/login_form.messages.ts:12:25
 msgid "Forgot your password?"
 msgstr ""
 
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:138:23
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:189:23
+msgid "Frame control"
+msgstr ""
+
+#: src/renderer/pages/dojo/dojo_page.messages.ts:5:20
+#. The second part of Project+'s chip on Play, which opens the page.
+msgid "Frame data"
+msgstr ""
+
 #: src/renderer/pages/rulesets/items_section.messages.ts:3:20
 msgid "Frequency"
 msgstr ""
 
-#: src/renderer/pages/rulesets/items_section.messages.ts:12:24
-msgid "Frequency is None, so no items appear (as in P+)."
+#: src/renderer/components/social/social.messages.ts:86:17
+msgid "Friend"
+msgstr ""
+
+#: src/renderer/components/social/social.messages.ts:91:29
+msgid "Friend request sent. Click to cancel."
+msgstr ""
+
+#: src/renderer/app/controller/controller.messages.ts:11:18
+#: src/renderer/components/social/social.messages.ts:60:18
+#: src/renderer/components/social/social.messages.ts:95:22
+#. Friends (docs/design/friends.md).
+msgid "Friends"
+msgstr ""
+
+#: src/renderer/components/social/social.messages.ts:106:26
+msgid "Friends Only"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:171:27
+msgid "From a .gci file or memory card…"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:159:27
+msgid "From a Dolphin folder…"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:158:25
+msgid "From a data.bin file…"
 msgstr ""
 
 #: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:23:15
 msgid "Full"
 msgstr ""
 
-#: src/renderer/pages/settings/create.messages.ts:3:15
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:44:29
+msgctxt "ranked opponent setting"
+msgid "Full"
+msgstr ""
+
+#: src/renderer/components/theme_color_picker/theme_color_picker.messages.ts:7:19
+#: src/renderer/pages/settings/create.messages.ts:2:15
 msgid "Game"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:129:16
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:155:16
 msgid "Game 1"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:82:25
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:85:25
 msgid "Game 1 is random, then the loser of the last game picks."
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:135:21
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:161:21
 msgid "Game 1 random, then the loser picks any stage"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:136:25
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:162:25
 msgid "Game 1 random, then the loser picks from the list"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:97:18
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:106:18
 msgid ""
 "Game 1 strikes from the starters; after each game the winner bans, then the "
 "loser picks."
 msgstr ""
 
-#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:25:26
-msgid "Game Files Folder"
+#: src/renderer/initialize_app.messages.ts:8:25
+#: src/renderer/lib/dolphin/dolphin.messages.ts:7:25
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:3:25
+msgid "Game Dolphin"
+msgstr ""
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:6:33
+msgid "Game Dolphin Settings"
+msgstr ""
+
+#: src/renderer/lib/ranked_format.messages.ts:28:24
+#. A Ranked set cancelled at its third desync (the server's DESYNCED); Sarah's words, card 1012.
+msgid "Game cancelled"
+msgstr ""
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:29:26
+msgid "Game files"
+msgstr ""
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:26:32
+msgid "Game files (about 4 GB), replays and clips."
 msgstr ""
 
 #: src/renderer/pages/replays/replay_file_stats/replay_file_stats.messages.ts:8:47
 msgid "Game stats for team battles is unsupported"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:40:19
+#: src/renderer/pages/home/mods/mods.messages.ts:44:19
 msgid "GameCube controller"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:131:17
+#: src/renderer/pages/home/mods/mods.messages.ts:172:27
+msgid "GameCube save (.gci) or memory card (.raw, .gcp)"
+msgstr ""
+
+#: src/renderer/app/shell/shell.messages.ts:6:21
+#: src/renderer/pages/home/mods/mods.messages.ts:2:19
+msgid "Games"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:157:17
 msgid "Games 2+"
 msgstr ""
 
-#: src/renderer/pages/home/spectate/spectate.messages.ts:10:22
+#: src/renderer/pages/home/spectate/spectate.messages.ts:12:22
 msgid "Games show up here as soon as they start."
 msgstr ""
 
-#: src/renderer/pages/settings/create.messages.ts:2:26
-msgid "General Settings"
+#: src/renderer/pages/home/mods/codes.messages.ts:33:16
+msgid "Gecko"
 msgstr ""
 
-#: src/renderer/pages/home/spectate/spectate.messages.ts:27:27
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:47:21
+msgid "Gecko Codes"
+msgstr ""
+
+#: src/renderer/pages/skins/skins_page.messages.ts:66:26
+msgid "Generate missing art"
+msgstr ""
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:33:24
+msgid "Get it now"
+msgstr ""
+
+#: src/renderer/lib/pplus/pplus_build_dialog.messages.ts:10:38
+#. {0} release: string
+msgid "Getting Project+ {0}"
+msgstr ""
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:37:27
 msgid "Getting the game…"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:128:28
+msgid "Give a non-MK player full stage choice against MK."
 msgstr ""
 
 #: src/renderer/components/login_form/login_form.messages.ts:17:17
@@ -873,15 +1772,15 @@ msgstr ""
 msgid "Go back"
 msgstr ""
 
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:19:21
+msgid "Grabbing your files"
+msgstr ""
+
 #: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:9:39
-msgid "Graphics & hotkeys for replays and spectated games."
+msgid "Graphics and hotkeys."
 msgstr ""
 
-#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:8:38
-msgid "Graphics, controllers, and hotkeys for Play, Ranked, and rooms."
-msgstr ""
-
-#: src/renderer/lib/ranked_format.messages.ts:14:20
+#: src/renderer/lib/ranked_format.messages.ts:18:20
 msgid "Green team"
 msgstr ""
 
@@ -889,36 +1788,90 @@ msgstr ""
 msgid "Hard reset"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:10:15
-#: src/renderer/pages/home/mods/mods.messages.ts:11:19
-#: src/renderer/pages/settings/create.messages.ts:11:15
+#: src/renderer/pages/home/mods/codes.messages.ts:22:22
+msgid "Has lines to fill in"
+msgstr ""
+
+#: src/renderer/pages/settings/create.messages.ts:13:15
 msgid "Help"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:32:22
+#: src/renderer/components/theme_color_picker/theme_color_picker.messages.ts:5:18
+msgid "Hex code"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:35:22
 msgid "Hidden"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:37:15
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:4:15
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:40:15
 #: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:4:15
 msgid "Hide"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:25:21
+#: src/renderer/pages/settings/addons_settings/brawlback.messages.ts:10:21
+#. The card's last switch, in every state: Home shows nothing of Brawlback (Sarah's words, 2026-12-02).
+msgid "Hide Brawlback on homepage"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:27:21
 msgid "Hide hidden"
 msgstr ""
 
-#: src/renderer/pages/home/overview/my_ranking/my_ranking.messages.ts:7:15
+#: src/renderer/pages/skins/skins_page.messages.ts:87:24
+msgid "Hide installed"
+msgstr ""
+
+#: src/renderer/pages/skins/skins_page.messages.ts:88:21
+msgid "Hide mature"
+msgstr ""
+
+#: src/renderer/pages/play/play_page.messages.ts:7:15
 msgid "Hide ranking"
 msgstr ""
 
-#: src/renderer/pages/replays/replay_browser/filter_toolbar/filter_toolbar.messages.ts:7:25
+#: src/renderer/pages/match_history/match_history_page.messages.ts:12:25
 msgid "Hide short games"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:110:20
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:150:20
+#: src/renderer/pages/home/spectate/spectate.messages.ts:19:18
+msgid "Highest Elo"
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:24:23
+msgid "Highlight detection and hotkey clips are off (Settings > Replays > Clips)."
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:19:24
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:12:23
+msgid "Highlight detection is off (Settings > Replays > Clips)."
+msgstr ""
+
+#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:3:24
+#: src/renderer/pages/replays/replay_file_stats/replay_file_stats.messages.ts:11:24
+msgid "Highlights"
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:25:36
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:14:36
+#. {0} error: string
+msgid "Highlights could not be found: {0}"
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:39:28
+msgid "Hold"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:119:20
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:177:20
 msgid "Hold START"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:105:5
+msgid ""
+"Holding L, R or Z while picking a stage plays P+'s alternate version of it. "
+"Off: every stage is its normal version."
 msgstr ""
 
 #: src/renderer/app/create.messages.ts:2:15
@@ -929,32 +1882,60 @@ msgstr ""
 msgid "Home-Run Contest"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:32:15
+#: src/renderer/pages/home/mods/mods.messages.ts:35:15
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:27:22
 msgid "Host"
 msgstr ""
 
-#: src/renderer/pages/settings/appearance_settings/interface_zoom/interface_zoom.messages.ts:4:5
-msgid ""
-"How big the launcher's text and menus are. Ctrl/Cmd +/- to change, or "
-"Ctrl+Mouse Wheel. Ctrl 0 to reset."
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:5:24
+msgid "Hotkey Clips"
 msgstr ""
 
-#: src/renderer/pages/settings/appearance_settings/notification_volume/notification_volume.messages.ts:4:5
-msgid ""
-"How loud chat message and invite sounds are. The bell next to the settings "
-"button turns them off."
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:2:16
+msgid "Hotkey clips"
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:20:19
+msgid "Hotkey clips are off (Settings > Replays > Clips)."
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:17:20
+#. "How do you want to play?" and its two answers, Sarah's words (her board, 2026-12-05/06; docs/design/every-game.md §4).
+msgid "How do you want to play?"
 msgstr ""
 
 #: src/renderer/components/login_form/login_form.messages.ts:10:31
 msgid "I already have an account"
 msgstr ""
 
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:14:32
+#. {0} version: string
+msgid "I have Project+ {0} on this PC"
+msgstr ""
+
 #: src/renderer/components/build_info/build_info.messages.ts:2:19
 msgid "I hope you know what you're doing..."
 msgstr ""
 
-#: src/renderer/pages/settings/appearance_settings/rank_display_toggle/rank_display_toggle.messages.ts:3:33
-msgid "If enabled, your current rank and rating will be displayed on the Home page."
+#: src/renderer/pages/home/mods/mods.messages.ts:137:22
+#. A file of the game is no longer where it was picked (Sarah's words, 2026-12-02 board, for the disc).
+msgid "ISO is missing. Select a new one."
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:129:22
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:185:22
+msgid "Ice Climbers Clause"
+msgstr ""
+
+#: src/renderer/pages/settings/help_page/common_problems/common_problems.messages.ts:8:5
+msgid ""
+"If it still happens, your antivirus may have removed one of Dolphin's "
+"files: allow Brawl Online in it and reinstall the launcher."
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:249:34
+#. The same, after the question's "Download it?" (the user's wording, 2026-10-19).
+msgid "If it's too big, you might have an entirely different version than the host."
 msgstr ""
 
 #: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:35:31
@@ -963,51 +1944,107 @@ msgid ""
 "See below:"
 msgstr ""
 
-#: src/renderer/components/social/social.messages.ts:16:21
+#: src/renderer/components/profile/profile.messages.ts:12:21
+#: src/renderer/components/social/social.messages.ts:20:21
 msgid "Ignore user"
 msgstr ""
 
-#: src/renderer/components/social/social.messages.ts:18:18
+#: src/renderer/components/social/social.messages.ts:22:18
 msgid "Ignored"
 msgstr ""
 
+#: src/renderer/pages/settings/social_settings/social_settings.messages.ts:10:23
+msgid "Ignored Users"
+msgstr ""
+
+#: src/renderer/pages/skins/skins_page.messages.ts:52:17
+#. New (card 2352).
+msgid "Import"
+msgstr ""
+
+#: src/renderer/pages/music/music_page.messages.ts:7:21
 #: src/renderer/pages/rulesets/rulesets_page.messages.ts:6:21
+#: src/renderer/pages/skins/skins_page.messages.ts:9:21
+#. Reused from other pages: importFile (addons settings), installed (addons settings), newest (spectate),
+#. openInBrowser (profile), nextStart (addons settings' staged).
 msgid "Import file"
+msgstr ""
+
+#: src/renderer/pages/skins/skins_page.messages.ts:37:23
+#. New (card 2305).
+msgid "Import folder"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:157:21
+msgid "Import save"
 msgstr ""
 
 #: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:22:23
 msgid "In game"
 msgstr ""
 
-#: src/renderer/lib/ranked_format.messages.ts:16:21
+#: src/renderer/lib/ranked_format.messages.ts:20:21
 msgid "In progress"
 msgstr ""
 
-#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:10:21
+#: src/renderer/components/social/social.messages.ts:78:24
+#: src/renderer/lib/discord/discord.messages.ts:29:24
+msgid "In the launcher"
+msgstr ""
+
+#: src/renderer/components/social/social.messages.ts:79:21
+msgid "In your room"
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:13:21
 msgid "Input Delay"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:153:22
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:62:23
+msgid "Input Display"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:181:22
 msgid "Input assist"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:113:22
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:124:22
 msgid "Input assist (3-frame buffer)"
 msgstr ""
 
-#: src/renderer/components/persistent_notification/persistent_notification.messages.ts:3:24
-msgid "Install update"
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:23:26
+msgid "Inputs per second"
+msgstr ""
+
+#: src/renderer/pages/music/music_page.messages.ts:6:18
+#: src/renderer/pages/skins/skins_page.messages.ts:3:18
+#: src/renderer/pages/stages/stages_page.messages.ts:6:18
+msgid "Install"
+msgstr ""
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:33:42
+#. {0} name: string
+msgid "Install or add {0} in Other Games to render its replays."
+msgstr ""
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:32:36
+#. {0} name: string
+msgid "Install or add {0} in Other Games to watch its replays."
 msgstr ""
 
 #: src/renderer/components/rosetta_install_dialog/rosetta_install_dialog.messages.ts:8:25
 msgid "Installation completed successfully. You can now relaunch Dolphin."
 msgstr ""
 
-#: src/renderer/components/persistent_notification/persistent_notification.messages.ts:5:24
-msgid "Installation failed."
+#: src/renderer/pages/music/music_page.messages.ts:10:20
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:16:20
+#: src/renderer/pages/settings/training_settings/training_settings.messages.ts:3:20
+#: src/renderer/pages/skins/skins_page.messages.ts:10:20
+#: src/renderer/pages/stages/stages_page.messages.ts:7:20
+msgid "Installed"
 msgstr ""
 
-#: src/renderer/app/header/play_button/play_button.messages.ts:5:28
+#: src/renderer/app/header/play_button/play_button.messages.ts:7:28
 #. What the button says while a set-up step runs (DolphinSetupPhase).
 msgid "Installing Dolphin"
 msgstr ""
@@ -1020,7 +2057,7 @@ msgstr ""
 msgid "Interface Size"
 msgstr ""
 
-#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:27:18
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:74:18
 msgid "Invalid"
 msgstr ""
 
@@ -1032,7 +2069,7 @@ msgstr ""
 msgid "Invalid code"
 msgstr ""
 
-#: src/renderer/components/social/social.messages.ts:13:25
+#: src/renderer/components/social/social.messages.ts:14:25
 msgid "Invite to a Direct 1v1"
 msgstr ""
 
@@ -1040,37 +2077,67 @@ msgstr ""
 msgid "Invite to game"
 msgstr ""
 
+#: src/renderer/components/social/social.messages.ts:13:23
+msgid "Invite to your 2v2"
+msgstr ""
+
 #: src/renderer/components/social/social.messages.ts:12:23
 msgid "Invite to your room"
 msgstr ""
 
 #: src/renderer/pages/rulesets/items_section.messages.ts:2:16
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:141:16
 msgid "Items"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:34:15
+#: src/renderer/pages/home/mods/mods.messages.ts:26:29
+msgid "Its save data."
+msgstr ""
+
+#: src/renderer/components/social/social.messages.ts:81:20
+msgid "JOIN"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:37:15
 #: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:24:15
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:37:19
 msgid "Join"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:35:22
+#: src/renderer/pages/home/mods/mods.messages.ts:38:22
 msgid "Join the room with this code. Its game is found among yours."
+msgstr ""
+
+#: src/renderer/components/social/social.messages.ts:100:24
+#: src/renderer/components/social/social.messages.ts:84:22
+#: src/renderer/lib/discord/discord.messages.ts:34:24
+msgid "Join their room"
 msgstr ""
 
 #: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:26:22
 msgid "Join this room"
 msgstr ""
 
-#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:27:28
+#: src/renderer/pages/home/mods/mods.messages.ts:206:24
+msgid "Join this room with"
+msgstr ""
+
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:30:28
 msgid "Join this room. You'll wait in it until the game ends."
 msgstr ""
 
-#: src/renderer/components/social/social.messages.ts:28:15
+#: src/renderer/components/social/social.messages.ts:45:15
 msgid "Join?"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:55:22
+#: src/renderer/pages/home/mods/mods.messages.ts:90:22
 msgid "Joining the room…"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:204:20
+#. The room list's "Joins with" (Sarah's board, 2026-11-01): which of the player's games joins a
+#. room, and a menu to pick another.
+msgid "Joins with"
 msgstr ""
 
 #: src/renderer/components/loading_screen/loading_screen.messages.ts:2:19
@@ -1078,88 +2145,133 @@ msgstr ""
 msgid "Just a sec..."
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:67:15
+#: src/renderer/pages/music/music_page.messages.ts:49:15
+msgid "Just here"
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:14:14
+msgid "KOs"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:102:15
 msgid "Kick"
 msgstr ""
 
-#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:9:24
+#: src/renderer/pages/music/music_page.messages.ts:34:20
+msgid "Last stock"
+msgstr ""
+
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:17:17
+#: src/renderer/pages/settings/training_settings/training_settings.messages.ts:4:17
+msgid "Latest"
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:8:24
 msgid "Launch Dolphin"
 msgstr ""
 
-#: src/renderer/pages/replays/replay_browser/replay_file/replay_file.messages.ts:5:23
+#: src/renderer/pages/replays/replay_browser/replay_file/replay_file.messages.ts:12:23
 #: src/renderer/pages/replays/replay_file_stats/game_profile_header/game_profile_header.messages.ts:7:23
 msgid "Launch replay"
 msgstr ""
 
-#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:8:38
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:7:38
 #. {0} gameName: string
 msgid "Launch {0}"
 msgstr ""
 
+#: src/renderer/pages/settings/advanced_app_settings/advanced_app_settings.messages.ts:3:31
+msgid "Launcher Hardware Acceleration"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:138:26
+msgid "Launcher is missing. Select a new one."
+msgstr ""
+
 #: src/renderer/app/create.messages.ts:4:22
+#: src/renderer/components/profile/profile.messages.ts:4:22
 #: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:2:22
 msgid "Leaderboard"
 msgstr ""
 
-#: src/renderer/pages/replays/replay_browser/filter_toolbar/filter_toolbar.messages.ts:4:22
-msgid "Least recent"
-msgstr ""
-
-#: src/renderer/pages/home/mods/mods.messages.ts:71:16
+#: src/renderer/pages/home/mods/mods.messages.ts:106:16
 msgid "Leave"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:83:26
+#: src/renderer/pages/home/mods/mods.messages.ts:127:26
 msgid "Leave empty to use the game's name"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:72:23
+#: src/renderer/pages/home/mods/codes.messages.ts:25:17
+msgid "Leave the room to change them"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:116:23
 msgid "Leave the room. Dolphin keeps running; close it to stop."
 msgstr ""
 
-#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:15:28
-msgid "Let others stream my games"
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:132:25
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:186:25
+msgid "Ledge grab limit"
 msgstr ""
 
 #: src/renderer/pages/quick_start/quick_start.messages.ts:3:23
 msgid "Let's get set up"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:68:15
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:71:15
+#: src/renderer/pages/skins/skins_page.messages.ts:15:15
+#. Reused: link (rulesets), offlineOnly (Project Punch).
 msgid "Link"
+msgstr ""
+
+#: src/renderer/pages/skins/skins_page.messages.ts:31:15
+msgid "List"
 msgstr ""
 
 #: src/renderer/pages/home/spectate/spectate.messages.ts:2:20
 msgid "Live games"
 msgstr ""
 
-#: src/renderer/app/header/header.messages.ts:23:18
-msgid "Loading"
+#: src/renderer/pages/home/mods/mods.messages.ts:184:29
+msgid "Loading rooms…"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:100:29
-msgid "Loading rooms…"
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:21:24
+msgid "Loading the replay..."
 msgstr ""
 
 #: src/renderer/pages/replays/replay_file_stats/replay_file_stats.messages.ts:4:18
 msgid "Loading..."
 msgstr ""
 
+#: src/renderer/pages/home/mods/codes.messages.ts:18:18
+msgid "Loading…"
+msgstr ""
+
+#: src/renderer/components/social/admin.messages.ts:26:19
+msgid "Lock name"
+msgstr ""
+
+#: src/renderer/components/social/admin.messages.ts:30:22
+msgid "Lock socials"
+msgstr ""
+
 #: src/renderer/app/header/header.messages.ts:2:16
 #: src/renderer/components/login_form/login_form.messages.ts:3:16
 #: src/renderer/components/login_notice/login_notice.messages.ts:3:16
-#: src/renderer/pages/home/mods/mods.messages.ts:99:16
+#: src/renderer/pages/home/mods/mods.messages.ts:183:16
 #: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:10:16
-#: src/renderer/pages/home/spectate/spectate.messages.ts:6:16
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:27:16
+#: src/renderer/pages/home/spectate/spectate.messages.ts:8:16
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:29:16
 msgid "Log in"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:26:20
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:28:20
 msgid "Log in to make and publish rulesets."
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:98:31
+#: src/renderer/pages/home/mods/mods.messages.ts:182:31
 msgid "Log in to see the public rooms."
 msgstr ""
 
@@ -1171,7 +2283,7 @@ msgstr ""
 msgid "Log in to see who's online."
 msgstr ""
 
-#: src/renderer/pages/home/spectate/spectate.messages.ts:5:20
+#: src/renderer/pages/home/spectate/spectate.messages.ts:7:20
 msgid "Log in to watch live games."
 msgstr ""
 
@@ -1179,55 +2291,151 @@ msgstr ""
 msgid "Log in, then open the link again to create the room."
 msgstr ""
 
-#: src/renderer/app/header/user_menu/user_menu.messages.ts:4:17
+#: src/renderer/app/header/user_menu/user_menu.messages.ts:2:17
+#: src/renderer/components/profile/profile.messages.ts:40:17
 msgid "Log out"
 msgstr ""
 
-#: src/renderer/pages/replays/replay_browser/filter_toolbar/filter_toolbar.messages.ts:5:22
-msgid "Longest game"
+#: src/renderer/pages/music/music_page.messages.ts:33:15
+msgid "Loop"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:81:21
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:84:21
 msgid "Loser picks"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:83:25
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:86:25
 msgid "Loser picks from"
 msgstr ""
 
-#: src/renderer/lib/ranked_format.messages.ts:10:15
+#: src/renderer/lib/ranked_format.messages.ts:11:15
 msgid "Lost"
 msgstr ""
 
-#: src/renderer/pages/home/overview/my_ranking/my_ranking.messages.ts:6:23
-#: src/renderer/pages/profile/profile_page.messages.ts:6:23
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:23:27
+msgid "Lowest Recommended Delay"
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:18:26
+msgid "Lowest recommended delay"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:127:24
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:184:24
+msgid "MK Stage Clause"
+msgstr ""
+
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:12:17
+msgid "Made by"
+msgstr ""
+
+#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:11:15
+msgid "Main"
+msgstr ""
+
+#: src/renderer/components/profile/profile.messages.ts:21:16
+msgid "Mains:"
+msgstr ""
+
+#: src/renderer/lib/project_punch/project_punch.messages.ts:15:21
+msgid "Making its SD card"
+msgstr ""
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:20:19
+msgid "Making the replay SD card"
+msgstr ""
+
+#: src/renderer/pages/settings/clips_settings/clips_settings.messages.ts:2:21
+msgid "Manual Clip Hotkey"
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:7:22
+msgid "Manual Clips"
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:56:21
+#. Sarah's words (her board, 2026-12-25).
+msgid "Manual Port Forward"
+msgstr ""
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:3:22
+msgid "Manual clips"
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:59:26
+msgid "Manual port set but in use"
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:24:33
+msgid "Match Offline"
+msgstr ""
+
+#: src/renderer/app/create.messages.ts:7:23
+#: src/renderer/pages/match_history/match_history_page.messages.ts:2:23
+#: src/renderer/pages/play/play_page.messages.ts:6:23
 msgid "Match history"
 msgstr ""
 
-#: src/renderer/app/header/user_menu/user_menu.messages.ts:13:40
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:19:27
+msgid "Match offline always"
+msgstr ""
+
+#: src/renderer/pages/settings/addons_settings/brawlback.messages.ts:15:18
+msgid "Max ping"
+msgstr ""
+
+#: src/renderer/app/header/user_menu/user_menu.messages.ts:11:40
 #. {0} max: number
 msgid "Maximum {0} accounts reached. Remove an account to add another."
 msgstr ""
 
-#: src/renderer/components/social/social.messages.ts:15:18
-#: src/renderer/components/social/social.messages.ts:21:22
+#: src/renderer/app/controller/controller.messages.ts:10:15
+#: src/renderer/app/shell/shell.messages.ts:15:20
+#: src/renderer/pages/music/music_page.messages.ts:24:15
+#. The folded sidebar's tools in a short window (new word, for Sarah's review).
+msgid "Menu"
+msgstr ""
+
+#: src/renderer/components/profile/profile.messages.ts:11:18
+#: src/renderer/components/social/social.messages.ts:18:18
+#: src/renderer/components/social/social.messages.ts:25:22
 msgid "Message"
 msgstr ""
 
-#: src/renderer/components/social/social.messages.ts:24:14
+#: src/renderer/components/social/social.messages.ts:31:19
+#. The chat bar's messages list (new words, for Sarah's review).
+msgid "Messages"
+msgstr ""
+
+#: src/renderer/components/social/social.messages.ts:28:14
 msgid "Messages are end-to-end encrypted."
 msgstr ""
 
-#: src/renderer/components/social/social.messages.ts:20:19
+#: src/renderer/components/social/social.messages.ts:24:19
 msgid "Minimize"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:86:19
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:25:17
+msgid "Missed attacks"
+msgstr ""
+
+#: src/renderer/pages/settings/mod_versions/mod_versions.messages.ts:3:16
+#. Settings' menu and the page (the board card's name for it, provisional).
+msgid "Mod Versions"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:132:19
 msgid "Mod launcher (optional)"
 msgstr ""
 
-#: src/renderer/pages/profile/profile_page.messages.ts:11:15
-msgid "Mode"
+#: src/renderer/pages/music/music_page.messages.ts:28:15
+msgid "More"
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:15:5
+msgid ""
+"More input delay = fewer rollbacks. Increase this if your games are "
+"stuttering / teleporting around."
 msgstr ""
 
 #: src/renderer/pages/replays/replay_browser/replay_file/replay_file.messages.ts:3:22
@@ -1240,33 +2448,81 @@ msgid ""
 "(or VPN)."
 msgstr ""
 
-#: src/renderer/pages/replays/replay_browser/filter_toolbar/filter_toolbar.messages.ts:3:21
+#: src/renderer/pages/home/mods/mods.messages.ts:207:30
+msgid "More than one of your games can play this room: pick the one to join with."
+msgstr ""
+
+#: src/renderer/pages/skins/skins_page.messages.ts:75:25
+#. New (card 2405): the Install list's sorts and filters.
+msgid "Most downloaded"
+msgstr ""
+
+#: src/renderer/pages/skins/skins_page.messages.ts:76:20
+msgid "Most liked"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:215:26
+msgid "Most of the room's SD card to download: probably another mod or release."
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:76:22
 msgid "Most recent"
 msgstr ""
 
-#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:28:24
+#: src/renderer/pages/skins/skins_page.messages.ts:77:21
+msgid "Most viewed"
+msgstr ""
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:28:27
 msgid "Move"
 msgstr ""
 
-#: src/renderer/app/header/play_button/play_button.messages.ts:11:22
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:37:40
+#. {0} folder: string
+msgid "Moved to {0}"
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:19:16
+msgid "Moves"
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:22:24
+msgid "Moves within one second"
+msgstr ""
+
+#: src/renderer/app/header/play_button/play_button.messages.ts:14:22
 msgid "Moving files"
 msgstr ""
 
-#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:32:33
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:36:33
 msgid "Moving..."
 msgstr ""
 
-#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:31:53
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:35:53
 #. {0} done: string
 #. {1} total: string
 msgid "Moving: {0} of {1}"
 msgstr ""
 
-#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:13:22
+#: src/renderer/pages/home/spectate/spectate.messages.ts:4:20
+msgid "Multiview"
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:33:22
+#: src/renderer/pages/skins/skins_page.messages.ts:46:16
+#. New (card 2310).
 msgid "Music"
 msgstr ""
 
-#: src/renderer/pages/home/overview/my_ranking/my_ranking.messages.ts:2:20
+#: src/renderer/components/social/admin.messages.ts:3:15
+msgid "Mute"
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:3:23
+msgid "My Highlights"
+msgstr ""
+
+#: src/renderer/pages/play/play_page.messages.ts:2:20
 msgid "My Ranking"
 msgstr ""
 
@@ -1278,44 +2534,93 @@ msgstr ""
 msgid "NAT-PMP."
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:82:15
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:75:15
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:3:34
+msgid "NTSC-U (USA), revision 1 or 2."
+msgstr ""
+
+#: src/renderer/components/social/admin.messages.ts:18:15
+#: src/renderer/pages/home/mods/codes.messages.ts:32:15
+#: src/renderer/pages/home/mods/mods.messages.ts:126:15
+#: src/renderer/pages/music/music_page.messages.ts:18:15
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:78:15
 msgid "Name"
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:45:33
+msgid "Name Only"
+msgstr ""
+
+#: src/renderer/components/social/admin.messages.ts:24:21
+msgid "Name locked: they can't rename themselves. Click to unlock."
+msgstr ""
+
+#: src/renderer/components/social/admin.messages.ts:25:23
+msgid "Name unlocked: they can rename themselves. Click to lock."
+msgstr ""
+
+#: src/renderer/components/room_name/room_name.messages.ts:3:17
+msgid "Name your room"
+msgstr ""
+
+#: src/renderer/components/room_name/room_name.messages.ts:4:24
+msgid "Name your room. Your next rooms get this name too."
 msgstr ""
 
 #: src/renderer/pages/settings/help_page/support_box/support_box.messages.ts:2:19
 msgid "Need help?"
 msgstr ""
 
-#: src/renderer/pages/settings/create.messages.ts:6:18
-msgid "Netplay"
-msgstr ""
-
-#: src/renderer/initialize_app.messages.ts:8:25
-#: src/renderer/lib/dolphin/dolphin.messages.ts:6:25
-#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:3:25
-msgid "Netplay Dolphin"
-msgstr ""
-
-#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:6:33
-msgid "Netplay Dolphin Settings"
-msgstr ""
-
 #: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostics_button.messages.ts:4:29
 msgid "Network Diagnostics"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:50:20
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:52:25
+msgid "Network for online games"
+msgstr ""
+
+#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:17:19
+msgid "New"
+msgstr ""
+
+#: src/renderer/pages/skins/skins_page.messages.ts:56:21
+#. New (board card): the picker's extra costume.
+msgid "New Costume"
+msgstr ""
+
+#: src/renderer/pages/home/mods/codes.messages.ts:30:18
+msgid "New code"
+msgstr ""
+
+#: src/renderer/components/verify_email_form/verify_email_form.messages.ts:11:19
+msgid "New email"
+msgstr ""
+
+#: src/renderer/pages/music/music_page.messages.ts:38:22
+msgid "New playlist"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:53:20
 #: src/renderer/pages/rulesets/rulesets_page.messages.ts:5:21
 #. Editor
 msgid "New ruleset"
 msgstr ""
 
+#: src/renderer/pages/home/spectate/spectate.messages.ts:18:21
+#: src/renderer/pages/music/music_page.messages.ts:9:17
+#: src/renderer/pages/skins/skins_page.messages.ts:11:17
+msgid "Newest"
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:29:22
+msgid "Newest first"
+msgstr ""
+
+#: src/renderer/pages/music/music_page.messages.ts:45:15
 #: src/renderer/pages/quick_start/stepper_dots/stepper_dots.messages.ts:2:15
 msgid "Next"
 msgstr ""
 
-#: src/renderer/pages/home/spectate/spectate.messages.ts:18:23
+#: src/renderer/pages/home/spectate/spectate.messages.ts:28:23
 msgid "Next game soon"
 msgstr ""
 
@@ -1327,52 +2632,128 @@ msgstr ""
 msgid "Nice work!"
 msgstr ""
 
-#: src/renderer/components/social/social.messages.ts:30:13
-#: src/renderer/pages/home/mods/mods.messages.ts:147:19
+#: src/renderer/components/social/social.messages.ts:47:13
+#: src/renderer/pages/home/mods/mods.messages.ts:258:19
+#: src/renderer/pages/home/mods/mods.messages.ts:67:13
 msgid "No"
 msgstr ""
 
 #: src/renderer/app/header/header.messages.ts:7:25
-msgid "No Brawl ISO file specified"
+msgid "No Brawl disc image set. Choose one in Settings > Game."
+msgstr ""
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:44:18
+msgid "No Music"
 msgstr ""
 
 #: src/renderer/components/multi_path_input/multi_path_input.messages.ts:2:35
 msgid "No additional folders added."
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:22:19
+#: src/renderer/lib/changelog/changelog.messages.ts:3:15
+msgid "No changelog yet."
+msgstr ""
+
+#: src/renderer/pages/home/mods/codes.messages.ts:21:15
+msgid "No codes for this game yet"
+msgstr ""
+
+#: src/renderer/pages/skins/skins_page.messages.ts:33:20
+msgid "No costume of a fighter found."
+msgstr ""
+
+#: src/renderer/components/profile/profile.messages.ts:32:20
+msgid "No country"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:24:19
 msgid "No drafts."
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:23:22
+msgid "No favorites yet. Click the star on a highlight to add it here."
+msgstr ""
+
+#: src/renderer/pages/match_history/match_history_page.messages.ts:36:22
+msgid "No favorites yet. Click the star on a replay to add it here."
 msgstr ""
 
 #: src/renderer/pages/settings/game_settings/game_settings.messages.ts:5:20
 msgid "No file set"
 msgstr ""
 
-#: src/renderer/pages/settings/replay_settings/replay_settings.messages.ts:10:22
+#: src/renderer/pages/settings/replay_settings/replay_settings.messages.ts:7:22
 msgid "No folder set"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:104:17
+#: src/renderer/pages/home/mods/mods.messages.ts:188:17
 msgid "No game"
 msgstr ""
 
-#: src/renderer/pages/rulesets/items_section.messages.ts:11:17
-msgid "No item is on, so no items appear (as in P+)."
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:11:23
+msgid "No highlights in this game."
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:145:18
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:18:18
+msgid "No highlights match the filter."
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:14:22
+msgid "No highlights of your opponents yet."
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:13:17
+msgid ""
+"No highlights of yours yet. They show up here after games where you land a "
+"combo or a KO."
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:17:32
+#. {0} fighter: string
+msgid "No highlights of {0}."
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:16:30
+#. {0} name: string
+msgid "No highlights with a player named \"{0}\"."
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:12:15
+msgid ""
+"No highlights yet. They show up here after games with combos, KOs or hotkey "
+"clips."
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:15:49
+#. {0} hotkey: string
+#. {1} seconds: number
+msgid "No hotkey clips yet. Press {0} in-game to clip the last {1} seconds."
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:172:18
 msgid "No limit"
 msgstr ""
 
-#: src/renderer/pages/home/spectate/spectate.messages.ts:9:18
+#: src/renderer/pages/home/spectate/spectate.messages.ts:11:18
 msgid "No live games right now."
 msgstr ""
 
-#: src/renderer/pages/profile/profile_page.messages.ts:24:20
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:22:5
+msgid ""
+"No manual clips yet. While watching a replay or a spectated game, click "
+"Clip on the seek bar, move the start and end position, then Save as "
+"highlight."
+msgstr ""
+
+#: src/renderer/pages/match_history/match_history_page.messages.ts:35:20
 msgid "No matches yet."
 msgstr ""
 
-#: src/renderer/app/header/header.messages.ts:16:30
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:17:19
+msgid "No missed attacks"
+msgstr ""
+
+#: src/renderer/app/header/header.messages.ts:21:30
 msgid "No network connection"
 msgstr ""
 
@@ -1380,7 +2761,7 @@ msgstr ""
 msgid "No public rooms right now."
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:102:26
+#: src/renderer/pages/home/mods/mods.messages.ts:186:26
 msgid "No public rooms right now. Host one above!"
 msgstr ""
 
@@ -1388,20 +2769,28 @@ msgstr ""
 msgid "No public rulesets yet."
 msgstr ""
 
-#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:5:26
+#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:8:26
 msgid "No replay files found"
 msgstr ""
 
-#: src/renderer/pages/home/overview/public_rooms/ruleset_box.messages.ts:8:22
+#: src/renderer/pages/home/mods/codes.messages.ts:23:17
+msgid "No room for more codes"
+msgstr ""
+
+#: src/renderer/pages/home/overview/public_rooms/ruleset_box.messages.ts:9:22
 msgid "No ruleset has this code"
 msgstr ""
 
+#: src/renderer/pages/home/mods/mods.messages.ts:150:19
+msgid "No save yet. Rooms you host make one, or import your own."
+msgstr ""
+
 #: src/renderer/pages/rulesets/rulesets_page.messages.ts:17:23
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:78:16
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:81:16
 msgid "No set"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:128:16
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:154:16
 msgid "No set: one game at a time"
 msgstr ""
 
@@ -1417,51 +2806,89 @@ msgstr ""
 msgid "Nobody else is online right now."
 msgstr ""
 
-#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:10:16
+#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:19:16
 msgid "Nobody has played a ranked set yet."
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:159:15
+#: src/renderer/components/profile/profile.messages.ts:25:15
+#: src/renderer/pages/home/mods/mods.messages.ts:141:24
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:197:15
+#. The SD card has no codes for the game (Add a game's codes line, docs/design/sd-only-mods.md).
 msgid "None"
+msgstr ""
+
+#: src/renderer/pages/home/mods/codes.messages.ts:19:23
+msgid "None for this game"
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:28:27
+msgid "Normal"
 msgstr ""
 
 #: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:13:20
 msgid "Normal NAT"
 msgstr ""
 
+#: src/renderer/pages/home/mods/codes.messages.ts:35:19
+msgid "Not a code"
+msgstr ""
+
 #: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:23:23
 msgid "Not available"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:21:20
+#: src/renderer/pages/home/mods/mods.messages.ts:13:20
 msgid "Not checked yet"
+msgstr ""
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:27:30
+msgid "Not chosen yet"
 msgstr ""
 
 #: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:31:22
 msgid "Not detected."
 msgstr ""
 
+#: src/renderer/pages/settings/mod_versions/mod_versions.messages.ts:9:31
+msgid "Not downloaded"
+msgstr ""
+
 #: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:13:19
 msgid "Not found"
 msgstr ""
 
-#: src/renderer/pages/profile/profile_page.messages.ts:5:23
-msgid "Not on the leaderboard yet: play a ranked set."
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:18:23
+#: src/renderer/pages/settings/training_settings/training_settings.messages.ts:7:23
+msgid "Not installed"
 msgstr ""
 
-#: src/renderer/pages/profile/profile_page.messages.ts:22:20
+#: src/renderer/pages/match_history/match_history_page.messages.ts:13:20
 msgid "Not on this computer"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:33:19
+#: src/renderer/components/profile/profile.messages.ts:10:20
+msgid "Not ranked yet"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:36:19
 msgid "Not ready"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:44:19
+#: src/renderer/pages/home/mods/mods.messages.ts:48:19
 msgid "Not set up yet"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:23:22
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:137:30
+msgid "Not with stamina: each player's box is their HP."
+msgstr ""
+
+#: src/renderer/pages/replays/folder_buttons/folder_buttons.messages.ts:4:42
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:33:42
+#. {0} folder: string
+msgid "Nothing is there yet: {0}"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:25:22
 msgid "Nothing published yet."
 msgstr ""
 
@@ -1469,37 +2896,79 @@ msgstr ""
 msgid "Notification Volume"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:116:13
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:34:13
+#: src/renderer/pages/home/mods/mods.messages.ts:200:13
 msgid "OK"
 msgstr ""
 
+#: src/renderer/pages/music/music_page.messages.ts:17:14
 #: src/renderer/pages/rulesets/items_section.messages.ts:8:14
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:121:14
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:161:14
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:147:14
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:199:14
+#: src/renderer/pages/rulesets/special_section.messages.ts:11:14
 #: src/renderer/pages/rulesets/stages_section.messages.ts:4:14
 msgid "Off"
 msgstr ""
 
-#: src/renderer/app/header/user_menu/user_menu.messages.ts:5:18
+#: src/renderer/app/header/user_menu/user_menu.messages.ts:3:18
+#: src/renderer/components/social/admin.messages.ts:34:18
+#: src/renderer/components/social/social.messages.ts:70:25
 msgid "Offline"
 msgstr ""
 
-#: src/renderer/components/social/social.messages.ts:22:24
+#: src/renderer/lib/project_punch/project_punch.messages.ts:6:22
+#: src/renderer/pages/skins/skins_page.messages.ts:16:22
+msgid "Offline play only."
+msgstr ""
+
+#: src/renderer/components/social/social.messages.ts:26:24
 msgid "Offline. Messages can't be sent until they're back."
 msgstr ""
 
+#: src/renderer/components/profile/profile.messages.ts:28:13
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:22:22
+msgid "Ok"
+msgstr ""
+
+#: src/renderer/pages/home/mods/codes.messages.ts:9:13
 #: src/renderer/pages/rulesets/items_section.messages.ts:7:13
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:109:22
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:120:13
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:160:13
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:118:22
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:146:13
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:198:13
 msgid "On"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:155:25
-msgid "On: each player picks their stocks"
+#: src/renderer/pages/settings/help_page/common_problems/common_problems.messages.ts:6:5
+msgid ""
+"On a Windows \"N\" edition (Settings > System > About), also install the "
+"Media Feature Pack: Settings > Apps > Optional features > View features."
 msgstr ""
 
+#: src/renderer/pages/home/mods/codes.messages.ts:14:26
+msgid "On by default, and kept up to date until you change this game's codes"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:188:25
+msgid "On: each player picks theirs"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:193:28
+msgid "On: hold L, R or Z on the pick"
+msgstr ""
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:39:21
+msgid "One combo movie"
+msgstr ""
+
+#: src/renderer/pages/music/music_page.messages.ts:31:19
+#. Approved with the design.
+msgid "One track"
+msgstr ""
+
+#: src/renderer/app/shell/shell.messages.ts:9:22
 #: src/renderer/components/social/social.messages.ts:2:17
+#: src/renderer/components/social/social.messages.ts:69:24
+#. The rail's fold buttons: the Online / Friends panel's own words.
 msgid "Online"
 msgstr ""
 
@@ -1508,7 +2977,7 @@ msgstr ""
 msgid "Online > With Friends > Create Room"
 msgstr ""
 
-#: src/renderer/app/header/user_menu/user_menu.messages.ts:7:35
+#: src/renderer/app/header/user_menu/user_menu.messages.ts:5:35
 msgid "Online activation required"
 msgstr ""
 
@@ -1516,37 +2985,93 @@ msgstr ""
 msgid "Only English characters are allowed"
 msgstr ""
 
-#: src/renderer/app/header/header.messages.ts:15:41
+#: src/renderer/app/header/header.messages.ts:20:41
 msgid "Only logged in users can play online."
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:87:24
-msgid "Only the stages enabled below, no variants."
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:90:24
+msgid "Only the stages enabled below."
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:61:19
+#: src/renderer/pages/skins/skins_page.messages.ts:35:21
+#. New, phase 2 (card 2202); players with the same skin since card 2410.
+msgid "Only you and players with the same skin see it."
+msgstr ""
+
+#: src/renderer/pages/skins/skins_page.messages.ts:47:22
+msgid "Only you hear it."
+msgstr ""
+
+#: src/renderer/pages/skins/skins_page.messages.ts:50:21
+msgid "Only you see it."
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:96:19
 msgid "Open"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:33:22
+#: src/renderer/pages/replays/folder_buttons/folder_buttons.messages.ts:3:28
+msgid "Open Rendered Video Location"
+msgstr ""
+
+#: src/renderer/pages/replays/folder_buttons/folder_buttons.messages.ts:2:29
+msgid "Open Replay Location"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:36:22
 msgid "Open a room for this game."
+msgstr ""
+
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:26:21
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:32:25
+#: src/renderer/pages/settings/replay_settings/replay_settings.messages.ts:4:21
+#: src/renderer/pages/skins/skins_page.messages.ts:18:21
+#. Reused: openFolder (settings), clear (mods), search and all (codes), back (rulesets).
+#. The Replays group's button to it (the words of App Settings > Folders' own "Open folder").
+msgid "Open folder"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:61:25
+msgid "Open game folder"
+msgstr ""
+
+#: src/renderer/components/profile/profile.messages.ts:14:24
+#: src/renderer/pages/dojo/dojo_page.messages.ts:8:24
+#: src/renderer/pages/music/music_page.messages.ts:29:24
+#: src/renderer/pages/skins/skins_page.messages.ts:12:24
+msgid "Open in your browser"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:173:27
+msgid "Open save location"
 msgstr ""
 
 #: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:12:35
 msgid "Open settings folder"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:70:25
+#: src/renderer/pages/home/mods/mods.messages.ts:105:25
 msgid "Open slot"
 msgstr ""
 
-#: src/renderer/pages/home/play_buttons/play_buttons.messages.ts:5:28
+#: src/renderer/pages/home/mods/mods.messages.ts:89:22
+#. The room panel until Dolphin's room file says the room: no window opens before the host's Start.
+msgid "Opening the room…"
+msgstr ""
+
+#: src/renderer/pages/home/play_buttons/play_buttons.messages.ts:8:5
+msgid ""
+"Opens 2v2's character select in your game, like Online > With Anyone > 2V2. "
+"A friend joins you with your code or an invite."
+msgstr ""
+
+#: src/renderer/pages/home/play_buttons/play_buttons.messages.ts:6:28
 msgid ""
 "Opens Ranked's character select in your game, like Online > With Anyone > "
 "Ranked."
 msgstr ""
 
-#: src/renderer/pages/home/play_buttons/play_buttons.messages.ts:4:30
+#: src/renderer/pages/home/play_buttons/play_buttons.messages.ts:5:30
 msgid ""
 "Opens Unranked's character select in your game, like Online > With Anyone > "
 "Unranked."
@@ -1556,29 +3081,30 @@ msgstr ""
 msgid "Opens a new room in your game, like Online > With Friends > Create Room."
 msgstr ""
 
-#: src/renderer/pages/profile/profile_page.messages.ts:15:19
-msgid "Opponents"
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:4:29
+msgid "Opponent Highlights"
 msgstr ""
 
-#: src/renderer/pages/settings/replay_settings/replay_settings.messages.ts:18:60
+#: src/renderer/pages/settings/replay_settings/replay_settings.messages.ts:12:60
 #. {0} currentDate: string
 msgid "Organize into monthly subfolders (e.g. {0})."
-msgstr ""
-
-#: src/renderer/pages/home/mods/mods.messages.ts:2:19
-msgid "Other Games"
 msgstr ""
 
 #: src/renderer/pages/rulesets/stages_section.messages.ts:5:22
 msgid "Other stages"
 msgstr ""
 
-#: src/renderer/pages/home/home_page.messages.ts:2:19
-msgid "Overview"
+#: src/renderer/pages/skins/skins_page.messages.ts:59:20
+msgid "Others see"
 msgstr ""
 
-#: src/renderer/pages/home/overview/public_rooms/ruleset_box.messages.ts:5:23
-msgid "P+ default rules"
+#: src/renderer/pages/dojo/dojo_page.messages.ts:3:16
+#. The site's own name.
+msgid "P+ Dojo"
+msgstr ""
+
+#: src/renderer/lib/project_punch/project_punch.messages.ts:2:16
+msgid "P+ Training Mode"
 msgstr ""
 
 #: src/renderer/pages/rulesets/items_section.messages.ts:6:19
@@ -1602,48 +3128,119 @@ msgstr ""
 msgid "Passwords do not match"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:108:16
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:149:16
+#: src/renderer/pages/skins/skins_page.messages.ts:84:22
+msgid "Past 3 months"
+msgstr ""
+
+#: src/renderer/pages/skins/skins_page.messages.ts:83:20
+msgid "Past month"
+msgstr ""
+
+#: src/renderer/pages/skins/skins_page.messages.ts:85:19
+msgid "Past year"
+msgstr ""
+
+#: src/renderer/pages/home/mods/codes.messages.ts:10:16
+msgid "Paste a code"
+msgstr ""
+
+#: src/renderer/pages/music/music_page.messages.ts:26:16
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:117:16
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:176:16
 msgid "Pause"
 msgstr ""
 
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:38:24
+#. Sarah's words (her board, 2026-12-18).
+msgid "Pause Behavior"
+msgstr ""
+
+#: src/renderer/components/profile/profile.messages.ts:9:15
+msgid "Peak:"
+msgstr ""
+
+#: src/renderer/components/theme_color_picker/theme_color_picker.messages.ts:10:22
+msgid "Pick Your Own"
+msgstr ""
+
+#: src/renderer/pages/settings/clips_settings/clips_settings.messages.ts:6:21
+msgid "Pick at least one button."
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:205:27
+msgid "Pick which of your games joins this room."
+msgstr ""
+
+#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:18:26
+msgid "Placed in the last 24 hours"
+msgstr ""
+
 #: src/renderer/app/header/play_button/play_button.messages.ts:2:15
+#: src/renderer/app/shell/shell.messages.ts:5:15
+#: src/renderer/pages/music/music_page.messages.ts:25:15
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:37:15
+#. The Home tab names they replace (pages/home/home_page.messages.ts, mods.messages.ts) and Play's name.
 msgid "Play"
 msgstr ""
 
-#: src/renderer/pages/replays/replay_browser/file_selection_toolbar/file_selection_toolbar.messages.ts:7:18
-msgid "Play All"
+#: src/renderer/pages/home/play_buttons/play_buttons.messages.ts:4:19
+msgid "Play 2v2"
 msgstr ""
 
-#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:7:27
-msgid "Play Button Action"
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:9:30
+msgid "Play Project+ with"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:4:5
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:11:5
+#. Sarah's words (board, 2026-11-24; "Smash" for every game it plays, 2026-12-11). Also Settings > Game's "Play
+#. Project+ with" row's description.
 msgid ""
-"Play any Wii game with rollback (ex. NSMB Wii, REX, Brawl Minus, vBrawl). "
-"The whole game is shared. Players can drop in and out whenever they'd like, "
-"like plugging in a controller. Everyone in a room needs the exact same game."
+"Play Smash as a native PC program instead of Dolphin. Uses Brawl Online's "
+"netcode, you can cross-play with Dolphin players. \"Games\" rooms still use "
+"Dolphin."
 msgstr ""
 
-#: src/renderer/app/header/header.messages.ts:18:22
+#: src/renderer/pages/home/mods/mods.messages.ts:6:5
+msgid ""
+"Play any Wii/GCN game with rollback (ex. NSMB Wii, REX, Brawl Minus, "
+"vBrawl). The whole game is shared. Players can drop in and out whenever "
+"they'd like, like plugging in a controller. Everyone in a room needs the "
+"exact same game."
+msgstr ""
+
+#: src/renderer/app/header/header.messages.ts:23:22
+#: src/renderer/pages/home/mods/mods.messages.ts:57:22
+#. The games sidebar and the picked game's panel (docs/design/play-anything.md; Sarah's board, 2026-12-02).
 msgid "Play offline"
+msgstr ""
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:13:36
+#. {0} current: string
+msgid "Play on {0} anyway"
 msgstr ""
 
 #: src/renderer/pages/home/play_buttons/play_buttons.messages.ts:3:21
 msgid "Play ranked"
 msgstr ""
 
-#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:14:33
-msgid "Play the game's music in menus and matches."
-msgstr ""
-
 #: src/renderer/pages/home/play_buttons/play_buttons.messages.ts:2:23
 msgid "Play unranked"
 msgstr ""
 
-#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:6:17
+#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:9:17
 msgid "Player"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:74:23
+msgid "Player count"
+msgstr ""
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:25:18
+msgid "Playing"
+msgstr ""
+
+#: src/renderer/pages/music/music_page.messages.ts:37:20
+msgid "Playlists"
 msgstr ""
 
 #: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:28:30
@@ -1657,49 +3254,84 @@ msgid ""
 "other online games and apps."
 msgstr ""
 
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:58:27
+msgid "Port cannot be reached from the outside"
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:57:25
+msgid "Port is accessible from the outside"
+msgstr ""
+
 #: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:22:22
 msgid "Port mapping"
 msgstr ""
 
-#: src/renderer/app/header/play_button/play_button.messages.ts:10:26
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:35:21
+msgid "Potato Mode"
+msgstr ""
+
+#: src/renderer/lib/project_punch/project_punch.messages.ts:18:19
+msgid "Practice in Training"
+msgstr ""
+
+#: src/renderer/app/header/play_button/play_button.messages.ts:13:26
 msgid "Preparing SD card"
 msgstr ""
 
-#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:21:27
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:40:29
+msgid "Press"
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:68:27
 msgid "Press a key..."
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:6:49
+#. {0} hotkey: string
+#. {1} seconds: number
+msgid "Press {0} in-game to clip the last {1} seconds."
+msgstr ""
+
+#: src/renderer/pages/skins/skins_page.messages.ts:38:18
+#: src/renderer/pages/stages/stages_page.messages.ts:9:18
+msgid "Preview"
+msgstr ""
+
+#: src/renderer/pages/music/music_page.messages.ts:46:19
+msgid "Previous"
 msgstr ""
 
 #: src/renderer/pages/replays/replay_file_stats/game_profile_header/game_profile_header.messages.ts:8:25
 msgid "Previous replay"
 msgstr ""
 
-#: src/renderer/pages/profile/profile_page.messages.ts:2:18
-msgid "Profile"
+#: src/renderer/pages/home/mods/mods.messages.ts:41:22
+msgid "Private"
 msgstr ""
 
-#: src/renderer/app/create.messages.ts:6:18
-msgid "Profile & match history"
+#: src/renderer/components/profile/profile.messages.ts:16:21
+msgid "Profile link copied"
 msgstr ""
 
-#: src/renderer/app/header/header.messages.ts:9:5
-#: src/renderer/pages/quick_start/steps/iso_selection_step/iso_selection_step.messages.ts:8:5
-#. {0} productName: string
-msgid ""
-"Provided ISO will not work with {0}. Please provide an unmodified NTSC-U "
-"Brawl ISO (revision 1 or 2)."
+#: src/renderer/pages/skins/skins_page.messages.ts:2:21
+msgid "Project+ HD textures"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:37:21
+#: src/renderer/pages/replays/replay_browser/replay_file/replay_file.messages.ts:14:38
+#: src/renderer/pages/settings/mod_versions/mod_versions.messages.ts:8:37
+#. {0} version: string
+msgid "Project+ {0}"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:40:21
 msgid "Public"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:97:22
 #: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:2:22
-#. Public rooms.
 msgid "Public rooms"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:38:28
+#: src/renderer/pages/home/mods/mods.messages.ts:42:28
 msgid "Public rooms are listed for everyone. Private rooms need the code."
 msgstr ""
 
@@ -1707,7 +3339,7 @@ msgstr ""
 msgid "Public rulesets"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:55:18
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:58:18
 msgid "Publish"
 msgstr ""
 
@@ -1719,21 +3351,29 @@ msgid ""
 "only publish a new one."
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:21:20
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:65:25
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:23:20
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:68:25
 #. Published dialog
 msgid "Published"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:56:21
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:59:21
 msgid "Publishing..."
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:90:17
+#: src/renderer/pages/music/music_page.messages.ts:43:16
+msgid "Queue"
+msgstr ""
+
+#: src/renderer/pages/settings/social_settings/social_settings.messages.ts:8:20
+msgid "Quick Chat"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:93:17
 msgid "Random"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:138:26
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:164:26
 msgid "Random every game"
 msgstr ""
 
@@ -1741,73 +3381,188 @@ msgstr ""
 msgid "Rank"
 msgstr ""
 
+#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:6:20
+msgid "Rank ELO Chart"
+msgstr ""
+
+#: src/renderer/components/profile/profile.messages.ts:2:17
+#: src/renderer/lib/discord/discord.messages.ts:6:17
 #: src/renderer/lib/ranked_format.messages.ts:2:17
-#: src/renderer/pages/home/spectate/spectate.messages.ts:11:21
-#: src/renderer/pages/profile/profile_page.messages.ts:8:17
+#: src/renderer/pages/home/spectate/spectate.messages.ts:20:21
+#: src/renderer/pages/match_history/match_history_page.messages.ts:4:17
 msgid "Ranked"
 msgstr ""
 
-#: src/renderer/pages/home/overview/my_ranking/my_ranking.messages.ts:4:17
-#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:8:17
-#: src/renderer/pages/profile/profile_page.messages.ts:3:17
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:42:25
+#. Card 2177: the label is ours; the three options are Sarah's words.
+msgid "Ranked Opponent"
+msgstr ""
+
+#: src/renderer/components/profile/profile.messages.ts:3:17
+#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:13:17
+#: src/renderer/pages/play/play_page.messages.ts:4:17
 msgid "Rating"
 msgstr ""
 
-#: src/renderer/app/header/account_switcher/account_switcher.messages.ts:3:32
+#: src/renderer/app/header/account_switcher/account_switcher.messages.ts:4:32
 msgid "Re-authenticate account"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:61:25
+#: src/renderer/pages/home/mods/mods.messages.ts:153:22
+msgid "Reading the save…"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:64:25
 msgid "Ready to publish."
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:42:24
+#: src/renderer/pages/home/mods/mods.messages.ts:46:24
 msgid "Real Wii Remote"
 msgstr ""
 
-#: src/renderer/pages/home/spectate/spectate.messages.ts:28:29
+#: src/renderer/pages/skins/skins_page.messages.ts:78:26
+msgid "Recently updated"
+msgstr ""
+
+#: src/renderer/pages/home/mods/codes.messages.ts:13:22
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:20:31
+msgid "Recommended"
+msgstr ""
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:38:29
 msgid "Reconnecting…"
 msgstr ""
 
-#: src/renderer/lib/ranked_format.messages.ts:12:18
+#: src/renderer/components/profile/profile.messages.ts:6:17
+msgid "Record"
+msgstr ""
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:32:5
+#. {0} version: string
+msgid ""
+"Recorded on Project+ {0}, which is unsupported. You can still try to play "
+"them on this version."
+msgstr ""
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:28:38
+#. {0} version: string
+msgid "Recorded on Project+ {0}."
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:49:26
+msgid "Red Flash on L-Cancel Failure"
+msgstr ""
+
+#: src/renderer/lib/ranked_format.messages.ts:16:18
 msgid "Red team"
 msgstr ""
 
-#: src/renderer/pages/home/overview/my_ranking/my_ranking.messages.ts:3:18
-#: src/renderer/pages/replays/replay_browser/filter_toolbar/filter_toolbar.messages.ts:2:18
+#: src/renderer/pages/play/play_page.messages.ts:3:18
 #: src/renderer/pages/rulesets/rulesets_page.messages.ts:12:18
 msgid "Refresh"
 msgstr ""
 
-#: src/renderer/app/header/account_switcher/account_switcher.messages.ts:4:17
+#: src/renderer/app/header/account_switcher/account_switcher.messages.ts:5:17
 #: src/renderer/components/multi_path_input/multi_path_input.messages.ts:4:17
-#: src/renderer/pages/home/mods/mods.messages.ts:30:17
+#: src/renderer/pages/home/mods/mods.messages.ts:33:17
+#: src/renderer/pages/music/music_page.messages.ts:13:17
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:24:17
+#: src/renderer/pages/settings/mod_versions/mod_versions.messages.ts:12:24
+#: src/renderer/pages/settings/training_settings/training_settings.messages.ts:10:17
+#: src/renderer/pages/skins/skins_page.messages.ts:5:17
 msgid "Remove"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:31:24
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:25:24
+msgid ""
+"Remove Emissary? Its program, game files, settings and saves are deleted. "
+"Replays stay."
+msgstr ""
+
+#: src/renderer/pages/settings/mod_versions/mod_versions.messages.ts:15:21
+#. New (Settings card, 2026-12-11), for Sarah's review: a whole game's button, was Home's "Delete locally" (one verb
+#. on the page: its releases' buttons say Remove).
+msgid "Remove all"
+msgstr ""
+
+#: src/renderer/components/social/social.messages.ts:99:23
+msgid "Remove friend"
+msgstr ""
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:36:21
+msgid "Remove from favorites"
+msgstr ""
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:5:21
+msgid "Remove this clip"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:34:24
 msgid "Remove this game from the list (your files stay where they are)."
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:68:22
+#: src/renderer/pages/home/mods/mods.messages.ts:103:22
 msgid "Remove this player from the room. They can't come back for 10 minutes."
 msgstr ""
 
-#: src/renderer/app/header/user_menu/user_menu.messages.ts:14:44
+#: src/renderer/app/header/user_menu/user_menu.messages.ts:12:44
 #. {0} accountName: string
 msgid "Removed {0}"
 msgstr ""
 
-#: src/renderer/pages/settings/advanced_app_settings/advanced_app_settings.messages.ts:6:36
-msgid "Removes temporary downloads and files used for Dolphin communication."
+#: src/renderer/components/social/admin.messages.ts:5:17
+msgid "Rename"
 msgstr ""
 
-#: src/renderer/pages/settings/replay_settings/replay_settings.messages.ts:5:25
-msgid "Replay & Spectating Graphics"
+#: src/renderer/components/social/admin.messages.ts:17:22
+msgid "Rename player"
+msgstr ""
+
+#: src/renderer/pages/replays/replay_browser/replay_file/replay_file.messages.ts:7:24
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:41:24
+msgid "Render (No Music)"
+msgstr ""
+
+#: src/renderer/pages/replays/replay_browser/replay_file/replay_file.messages.ts:6:26
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:40:26
+msgid "Render (w/ Music)"
+msgstr ""
+
+#: src/renderer/pages/replays/replay_browser/replay_file/replay_file.messages.ts:5:24
+msgid "Render to video"
+msgstr ""
+
+#: src/renderer/pages/replays/replay_browser/replay_file/replay_file.messages.ts:10:36
+#. {0} name: string
+msgid "Rendered {0}"
+msgstr ""
+
+#: src/renderer/pages/replays/replay_browser/replay_file/replay_file.messages.ts:9:42
+#. {0} percent: number
+msgid "Rendering to video... {0}% (click to cancel)"
+msgstr ""
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:47:35
+#. {0} percent: number
+msgid "Rendering {0}%"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:177:18
+#: src/renderer/pages/music/music_page.messages.ts:14:18
+msgid "Replace"
+msgstr ""
+
+#: src/renderer/pages/skins/skins_page.messages.ts:54:25
+#. New (card 2364).
+msgid "Replace a costume"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:174:27
+msgid "Replace this save?"
 msgstr ""
 
 #: src/renderer/initialize_app.messages.ts:9:26
-#: src/renderer/lib/dolphin/dolphin.messages.ts:7:26
+#: src/renderer/lib/dolphin/dolphin.messages.ts:8:26
 #: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:4:26
 msgid "Replay Dolphin"
 msgstr ""
@@ -1817,25 +3572,30 @@ msgid "Replay Dolphin Settings"
 msgstr ""
 
 #: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:10:36
-#: src/renderer/pages/settings/replay_settings/replay_settings.messages.ts:7:31
 msgid "Replay Dolphin settings"
 msgstr ""
 
+#: src/renderer/pages/settings/replay_settings/replay_settings.messages.ts:2:24
+msgid "Replay Folder"
+msgstr ""
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:30:5
+#. {0} version: string
+#. {1} size: string
+msgid ""
+"Replay recorded on P+ {0}. You can download a small patch that will be used "
+"to play these anyway ({1}, one time)."
+msgstr ""
+
 #: src/renderer/app/create.messages.ts:3:18
-#: src/renderer/pages/profile/profile_page.messages.ts:16:18
-#: src/renderer/pages/settings/create.messages.ts:4:18
+#: src/renderer/lib/discord/discord.messages.ts:26:18
+#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:2:21
+#: src/renderer/pages/settings/create.messages.ts:3:18
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:30:24
 msgid "Replays"
 msgstr ""
 
-#: src/renderer/pages/settings/create.messages.ts:7:19
-msgid "Replays & Spectating"
-msgstr ""
-
-#: src/renderer/pages/settings/replay_settings/replay_settings.messages.ts:6:36
-msgid "Replays and spectated games play in their own Dolphin."
-msgstr ""
-
-#: src/renderer/pages/profile/profile_page.messages.ts:23:24
+#: src/renderer/pages/match_history/match_history_page.messages.ts:14:24
 msgid "Replays are saved by the computer that played the match (Settings > Replays)"
 msgstr ""
 
@@ -1853,17 +3613,23 @@ msgid ""
 "with your report to help me fix things."
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:108:26
-msgid "Report issues on the "
+#: src/renderer/components/social/social.messages.ts:40:24
+#. Sarah's board, 2026-12-04: right-clicking a name or a message in the global chat or a DM shows "report message".
+#. "Reported {name}." is the game chat's own (core/src/Online/Chat.cpp).
+msgid "Report message"
+msgstr ""
+
+#: src/renderer/components/social/social.messages.ts:68:26
+msgid "Requests"
 msgstr ""
 
 #: src/renderer/lib/dolphin/handle_dolphin_exit_code.messages.ts:3:5
 msgid ""
-"Required DLLs for launching Dolphin are missing. Check the Help section in "
-"the settings page to fix this issue."
+"Required DLLs for launching Dolphin are missing. Install the Microsoft "
+"Visual C++ Redistributable (x64): Settings > Help has the link."
 msgstr ""
 
-#: src/renderer/lib/dolphin/handle_dolphin_exit_code.messages.ts:12:5
+#: src/renderer/lib/dolphin/handle_dolphin_exit_code.messages.ts:32:5
 msgid ""
 "Required libraries for launching Dolphin may be missing. Check the Help "
 "section in the settings page for guidance."
@@ -1876,11 +3642,26 @@ msgid ""
 msgstr ""
 
 #: src/renderer/components/login_form/login_form.messages.ts:16:16
+#: src/renderer/pages/home/spectate/spectate.messages.ts:16:22
+#: src/renderer/pages/music/music_page.messages.ts:15:16
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:3:16
+#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:4:26
 msgid "Reset"
 msgstr ""
 
-#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:24:23
+#: src/renderer/pages/settings/clips_settings/clips_settings.messages.ts:7:22
+msgid "Reset to L + R + Z"
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:71:23
 msgid "Reset to T"
+msgstr ""
+
+#: src/renderer/components/theme_color_picker/theme_color_picker.messages.ts:14:25
+#: src/renderer/pages/settings/appearance_settings/theme_color/theme_color.messages.ts:4:25
+#: src/renderer/pages/skins/skins_page.messages.ts:70:25
+#. Reused: resetToDefault (settings), somethingWentWrong (not found page).
+msgid "Reset to default"
 msgstr ""
 
 #: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:15:46
@@ -1889,9 +3670,12 @@ msgid "Reset {0}"
 msgstr ""
 
 #: src/renderer/components/paged_list_status/paged_list_status.messages.ts:4:16
+#: src/renderer/lib/project_punch/project_punch.messages.ts:13:16
+#: src/renderer/pages/dojo/dojo_page.messages.ts:9:16
 #: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:12:16
-#: src/renderer/pages/home/spectate/spectate.messages.ts:8:16
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:29:16
+#: src/renderer/pages/home/spectate/spectate.messages.ts:10:16
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:31:16
+#: src/renderer/pages/skins/skins_page.messages.ts:6:16
 msgid "Retry"
 msgstr ""
 
@@ -1904,39 +3688,54 @@ msgid "Reveal"
 msgstr ""
 
 #: src/renderer/pages/replays/replay_browser/file_list/file_list.messages.ts:2:25
-#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:3:25
-#: src/renderer/pages/replays/replay_file_stats/replay_file_stats.messages.ts:9:25
+#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:6:25
+#: src/renderer/pages/replays/replay_file_stats/replay_file_stats.messages.ts:12:25
 msgid "Reveal location"
 msgstr ""
 
-#: src/renderer/pages/home/spectate/spectate.messages.ts:14:19
+#: src/renderer/lib/ranked_format.messages.ts:9:15
+#: src/renderer/pages/home/spectate/spectate.messages.ts:23:19
 msgid "Room"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:36:19
+#: src/renderer/pages/home/mods/mods.messages.ts:39:19
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:32:24
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:33:30
 msgid "Room code"
 msgstr ""
 
-#: src/renderer/pages/profile/profile_page.messages.ts:10:16
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:36:23
+msgid "Room codes are 4 letters without vowels or Y, like KFQB."
+msgstr ""
+
+#: src/renderer/components/room_name/room_name.messages.ts:2:19
+msgid "Room name"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:181:22
+#: src/renderer/pages/match_history/match_history_page.messages.ts:6:16
+#. Public rooms.
 msgid "Rooms"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:24:5
+#: src/renderer/pages/home/mods/mods.messages.ts:16:5
 msgid ""
 "Rooms compare these: the disc must be the same, and a different SD card is "
 "downloaded from the host when you join."
 msgstr ""
 
-#: src/renderer/pages/settings/replay_settings/replay_settings.messages.ts:2:24
-msgid "Root Replay Folder"
+#: src/renderer/pages/home/mods/mods.messages.ts:156:5
+msgid ""
+"Rooms you host play this save and keep your progress. When you join someone "
+"else's room, you play their save."
 msgstr ""
 
 #: src/renderer/components/rosetta_install_dialog/rosetta_install_dialog.messages.ts:2:22
 msgid "Rosetta Required"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:125:16
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:98:16
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:107:16
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:151:16
 msgid "Rules"
 msgstr ""
 
@@ -1964,28 +3763,69 @@ msgstr ""
 msgid "Running network diagnostics..."
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:121:17
+#: src/renderer/pages/home/mods/mods.messages.ts:208:23
+msgid "SAME MOD"
+msgstr ""
+
+#: src/renderer/components/social/social.messages.ts:64:26
+msgid "SARA#82"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:223:17
+#: src/renderer/pages/settings/training_settings/training_settings.messages.ts:5:17
 msgid "SD card"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:88:17
+#: src/renderer/pages/home/mods/mods.messages.ts:134:17
 msgid "SD card image (optional)"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:131:20
+#: src/renderer/pages/home/mods/mods.messages.ts:139:24
+msgid "SD card is missing. Select a new one."
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:233:20
 msgid "SD cards do not match. You can download the host's card when you join."
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:81:15
+#: src/renderer/pages/home/mods/mods.messages.ts:212:27
+msgid "Same SD card as the room."
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:32:30
+#. The offline input delay (card 1295): its switch under Input Delay and the first start's question's box.
+msgid "Same delay offline"
+msgstr ""
+
+#: src/renderer/pages/home/mods/codes.messages.ts:37:15
+#: src/renderer/pages/home/mods/mods.messages.ts:125:15
+#: src/renderer/pages/music/music_page.messages.ts:19:15
 msgid "Save"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:54:15
+#: src/renderer/pages/settings/replay_settings/replay_settings.messages.ts:11:31
+msgid "Save Replays"
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:61:29
+msgid "Save Spectated Games"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:149:19
+#. The game's save in rooms (the edit window).
+msgid "Save data"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:57:15
 msgid "Save draft"
 msgstr ""
 
-#: src/renderer/pages/settings/replay_settings/replay_settings.messages.ts:17:42
-msgid "Save replays for netplay games to the Root Replay Folder."
+#: src/renderer/pages/home/mods/mods.messages.ts:178:23
+msgid "Save imported. Rooms you host will use it."
+msgstr ""
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:49:21
+msgid "Saved"
 msgstr ""
 
 #: src/renderer/pages/settings/help_page/support_box/support_box.messages.ts:9:35
@@ -1997,92 +3837,214 @@ msgstr ""
 msgid "Saving logs..."
 msgstr ""
 
-#: src/renderer/pages/profile/profile_page.messages.ts:14:16
-msgid "Score"
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:125:23
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:182:23
+msgid "Score display"
 msgstr ""
 
-#: src/renderer/pages/replays/replay_browser/filter_toolbar/filter_toolbar.messages.ts:8:17
+#: src/renderer/components/theme_color_picker/theme_color_picker.messages.ts:11:17
+#: src/renderer/pages/home/mods/codes.messages.ts:7:17
+#: src/renderer/pages/music/music_page.messages.ts:8:17
+#: src/renderer/pages/settings/settings_page.messages.ts:3:17
+#: src/renderer/pages/skins/skins_page.messages.ts:22:17
 msgid "Search"
+msgstr ""
+
+#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:20:28
+msgid "Search by name or code"
 msgstr ""
 
 #: src/renderer/pages/rulesets/rulesets_page.messages.ts:9:28
 msgid "Search by name, publisher or code"
 msgstr ""
 
+#: src/renderer/components/profile/profile.messages.ts:31:26
+msgid "Search countries"
+msgstr ""
+
+#: src/renderer/components/social/social.messages.ts:61:24
+msgid "Search friends"
+msgstr ""
+
+#: src/renderer/components/social/social.messages.ts:32:25
+msgid "Search messages"
+msgstr ""
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:14:17
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:26:17
+msgid "Search players"
+msgstr ""
+
 #: src/renderer/components/social/social.messages.ts:5:23
 msgid "Search players online"
 msgstr ""
 
+#: src/renderer/lib/discord/discord.messages.ts:20:20
+msgid "Searching"
+msgstr ""
+
+#: src/renderer/app/controller/controller.messages.ts:8:17
 #: src/renderer/components/path_input/path_input.messages.ts:2:17
-#: src/renderer/pages/quick_start/steps/iso_selection_step/iso_selection_step.messages.ts:12:17
+#: src/renderer/pages/quick_start/steps/iso_selection_step/iso_selection_step.messages.ts:10:17
+#. The hints: words the launcher already had.
 msgid "Select"
 msgstr ""
 
-#: src/renderer/pages/replays/replay_browser/file_selection_toolbar/file_selection_toolbar.messages.ts:6:20
-msgid "Select All"
-msgstr ""
-
 #: src/renderer/pages/quick_start/steps/iso_selection_step/iso_selection_step.messages.ts:2:25
-msgid "Select Brawl ISO"
+msgid "Select your Brawl disc image"
 msgstr ""
 
-#: src/renderer/pages/settings/appearance_settings/language_selector/language_selector.messages.ts:3:33
-msgid "Select your preferred language for the app."
+#: src/renderer/components/social/social.messages.ts:65:15
+msgid "Send"
 msgstr ""
 
 #: src/renderer/components/verify_email_form/verify_email_form.messages.ts:5:20
 msgid "Send verification email again"
 msgstr ""
 
-#: src/renderer/app/header/user_menu/user_menu.messages.ts:6:22
+#: src/renderer/components/social/social.messages.ts:71:22
+#: src/renderer/components/social/social.messages.ts:90:27
+msgid "Sent"
+msgstr ""
+
+#: src/renderer/app/header/user_menu/user_menu.messages.ts:4:22
 msgid "Server error"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:126:14
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:77:14
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:152:14
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:80:14
 msgid "Set count"
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:12:24
+msgid "Set up"
 msgstr ""
 
 #: src/renderer/components/social/social.messages.ts:10:22
 msgid "Set up online play to see who's online."
 msgstr ""
 
-#: src/renderer/app/header/header.messages.ts:10:19
+#: src/renderer/pages/home/mods/mods.messages.ts:82:25
+#. A built-in game needs the Brawl disc of Settings.
+msgid "Set your Brawl disc in Settings first."
+msgstr ""
+
+#: src/renderer/components/profile/profile.messages.ts:5:21
+msgid "Sets played"
+msgstr ""
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:17:38
+#. {0} version: string
+msgid "Setting up Project+ {0}"
+msgstr ""
+
+#: src/renderer/app/controller/controller.messages.ts:12:19
+#: src/renderer/app/header/header.messages.ts:14:19
 msgid "Settings"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:66:24
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:69:24
 msgid ""
 "Share the code or the link. Opening the link creates a room with this "
 "ruleset."
 msgstr ""
 
-#: src/renderer/pages/replays/replay_browser/filter_toolbar/filter_toolbar.messages.ts:6:23
-msgid "Shortest game"
-msgstr ""
-
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:38:15
+#: src/renderer/pages/home/mods/codes.messages.ts:26:15
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:41:15
 msgid "Show"
 msgstr ""
 
+#: src/renderer/pages/settings/social_settings/social_settings.messages.ts:7:19
+#. The switch is on while chat shows (the setting stays disableChat).
+msgid "Show Chat"
+msgstr ""
+
+#: src/renderer/pages/settings/social_settings/social_settings.messages.ts:13:25
+msgid "Show Join and Watch buttons"
+msgstr ""
+
 #: src/renderer/pages/settings/appearance_settings/rank_display_toggle/rank_display_toggle.messages.ts:2:22
-msgid "Show Ranking on Home Page"
+msgid "Show Ranking"
+msgstr ""
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:38:24
+msgid "Show in Replays"
+msgstr ""
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:53:23
+#: src/renderer/pages/settings/training_settings/training_settings.messages.ts:9:23
+msgid "Show in folder"
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:64:32
+msgid "Show in replays"
+msgstr ""
+
+#: src/renderer/pages/settings/social_settings/social_settings.messages.ts:11:26
+msgid "Show my games on Discord"
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:50:28
+msgid "Show my games on the Spectate tab"
+msgstr ""
+
+#: src/renderer/components/profile/profile.messages.ts:26:25
+msgid "Show next to name"
 msgstr ""
 
 #: src/renderer/pages/replays/replay_browser/replay_file/replay_file.messages.ts:4:20
-msgid "Show stats"
+msgid "Show stats & highlights"
+msgstr ""
+
+#: src/renderer/pages/settings/social_settings/social_settings.messages.ts:12:29
+msgid "Show who I am playing"
+msgstr ""
+
+#: src/renderer/pages/music/music_page.messages.ts:42:18
+msgid "Shuffle"
 msgstr ""
 
 #: src/renderer/components/login_form/login_form.messages.ts:11:17
 msgid "Sign up"
 msgstr ""
 
-#: src/renderer/pages/quick_start/steps/iso_selection_step/iso_selection_step.messages.ts:13:15
+#: src/renderer/pages/settings/training_settings/training_settings.messages.ts:6:15
+msgid "Size"
+msgstr ""
+
+#: src/renderer/app/create.messages.ts:6:16
+#: src/renderer/pages/skins/skins_page.messages.ts:25:16
+msgid "Skins"
+msgstr ""
+
+#: src/renderer/pages/quick_start/steps/iso_selection_step/iso_selection_step.messages.ts:11:15
 msgid "Skip"
 msgstr ""
 
 #: src/renderer/pages/quick_start/quick_start.messages.ts:4:20
 msgid "Skip setup"
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:29:27
+msgid "Smooth"
+msgstr ""
+
+#: src/renderer/pages/settings/create.messages.ts:6:17
+msgid "Social"
+msgstr ""
+
+#: src/renderer/components/profile/profile.messages.ts:27:18
+msgid "Socials"
+msgstr ""
+
+#: src/renderer/components/social/admin.messages.ts:28:24
+msgid ""
+"Socials locked: they can't add or change socials or connect Twitch. Click "
+"to unlock."
+msgstr ""
+
+#: src/renderer/components/social/admin.messages.ts:29:26
+msgid "Socials unlocked: they can change their socials. Click to lock."
 msgstr ""
 
 #: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:18:20
@@ -2093,112 +4055,211 @@ msgstr ""
 msgid "Some functionality of the Launcher and Dolphin will be unavailable."
 msgstr ""
 
-#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:34:44
-#. {0} folder: string
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:36:5
+#. {0} played: string
+msgid ""
+"Some of the ones you selected were from a different Project+ version. "
+"Playing only the Project+ {0} replays. Select the other ones on their own "
+"to watch them."
+msgstr ""
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:38:5
+msgid ""
+"Some of the ones you selected were from a different game or version. Select "
+"the other ones on their own to watch them."
+msgstr ""
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:40:41
+#. {0} folders: string
 msgid "Some old files could not be deleted. You can delete {0} yourself."
 msgstr ""
 
 #: src/renderer/pages/not_found/not_found_page.messages.ts:3:29
+#: src/renderer/pages/skins/skins_page.messages.ts:71:29
 msgid "Something went wrong."
 msgstr ""
 
-#: src/renderer/pages/home/home_page.messages.ts:3:19
+#: src/renderer/lib/pplus/pplus_build_dialog.messages.ts:12:31
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:25:36
+#. {0} message: string
+msgid "Something went wrong: {0}"
+msgstr ""
+
+#: src/renderer/pages/music/music_page.messages.ts:5:16
+msgid "Songs"
+msgstr ""
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:17:15
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:27:15
+#: src/renderer/pages/skins/skins_page.messages.ts:73:15
+#. Reused: sort (spectate).
+msgid "Sort"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:142:18
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:190:18
+msgid "Special"
+msgstr ""
+
+#: src/renderer/app/shell/shell.messages.ts:7:19
+#: src/renderer/lib/discord/discord.messages.ts:25:19
+#: src/renderer/pages/settings/social_settings/social_settings.messages.ts:4:19
+#. The small pictures' hover texts while watching (the launcher's tab names).
 msgid "Spectate"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:80:22
+#: src/renderer/pages/match_history/match_history_page.messages.ts:9:20
+#. The spectated games kept here (bug report #855; the folder's name, <Root Replay Folder>/Spectated).
+msgid "Spectated"
+msgstr ""
+
+#: src/renderer/lib/discord/discord.messages.ts:19:22
+msgid "Stage Select"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:83:22
 msgid "Stage each game"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:111:18
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:151:18
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:178:18
 msgid "Stage hazards"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:85:20
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:120:25
+msgid "Stage hazards (default)"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:88:20
 msgid "Stage list"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:117:17
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:134:17
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:157:20
+#: src/renderer/pages/music/music_page.messages.ts:4:17
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:143:17
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:160:17
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:195:20
+#: src/renderer/pages/skins/skins_page.messages.ts:49:17
+#: src/renderer/pages/stages/stages_page.messages.ts:3:17
+#. Reused: stages, nextStart (music), downloaded, install, installed, uninstall, preview (skins), back.
+#. Reused (card 2408): stages (music), and what clientSide was before card 2410.
+#. Reused: stages, install, importFile, link, search, newest, installed (skins), add, edit,
+#. remove, replace, reset, off, name, save, close, all, menu, undo, play, pause, retry.
 msgid "Stages"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:191:22
+#: src/renderer/pages/rulesets/special_section.messages.ts:69:22
+msgid "Stamina type"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:109:16
+#. A lobby (docs/design/room-lobby.md; Sarah's board, 2026-12-04). New, for Sarah's review: the host's Start, and
+#. what the others see until it.
+msgid "Start"
 msgstr ""
 
 #: src/renderer/pages/rulesets/stages_section.messages.ts:2:18
 msgid "Starter"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:156:19
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:194:19
 msgid "Starters"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:118:21
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:144:21
 msgid ""
 "Starters are struck for game 1; games 2+ pick from starters and "
 "counterpicks."
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:54:18
+#: src/renderer/pages/home/mods/mods.messages.ts:87:18
 msgid "Starting Dolphin…"
 msgstr ""
 
-#: src/renderer/components/social/social.messages.ts:43:28
+#: src/renderer/components/social/social.messages.ts:110:28
 msgid "Starting the game. It will create a room."
 msgstr ""
 
-#: src/renderer/components/social/social.messages.ts:49:26
-#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:31:26
+#: src/renderer/components/social/social.messages.ts:116:26
 msgid "Starting the game. It will open the room."
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:100:16
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:140:16
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:17:26
+msgid "Starting the replay..."
+msgstr ""
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:46:25
+msgid "Starting..."
+msgstr ""
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:7:31
+#. {0} time: string
+msgid "Starts at {0} of the game"
+msgstr ""
+
+#: src/renderer/pages/replays/replay_file_stats/replay_file_stats.messages.ts:10:19
+msgid "Stats"
+msgstr ""
+
+#: src/renderer/pages/replays/replay_file_stats/replay_file_stats.messages.ts:9:29
+msgid "Stats are only for games of two players"
+msgstr ""
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:19:5
+msgid ""
+"Still starting. If the Dolphin window is asking something, answer it there; "
+"or close it and try again."
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:109:16
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:167:16
 msgid "Stock"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:114:23
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:154:23
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:134:23
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:187:23
 msgid "Stock control"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:116:32
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:136:32
 msgid "Stock matches only."
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:103:17
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:143:17
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:112:17
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:170:17
 msgid "Stocks"
 msgstr ""
 
-#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:17:5
-msgid ""
-"Streams inputs to the server for others to spectate you. Very minimal "
-"network load. Your opponent's game may still stream the match."
-msgstr ""
-
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:88:17
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:91:17
 msgid "Strike"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:92:18
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:98:18
 msgid "Strike pattern"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:139:16
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:99:16
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:108:16
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:166:16
 msgid "Style"
+msgstr ""
+
+#: src/renderer/lib/cooldown/cooldown.messages.ts:5:26
+msgid "Submit bug report"
 msgstr ""
 
 #: src/renderer/pages/settings/advanced_app_settings/advanced_app_settings.messages.ts:8:28
 msgid "Successfully cleared temporary files."
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:93:18
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:99:18
 msgid "Suggest"
 msgstr ""
 
-#: src/renderer/app/header/user_menu/user_menu.messages.ts:15:40
+#: src/renderer/app/header/account_switcher/account_switcher.messages.ts:2:24
+#: src/renderer/components/profile/profile.messages.ts:39:24
+msgid "Switch account"
+msgstr ""
+
+#: src/renderer/app/header/user_menu/user_menu.messages.ts:13:40
 #. {0} accountName: string
 msgid "Switched to {0}"
 msgstr ""
@@ -2207,74 +4268,147 @@ msgstr ""
 msgid "Symmetric NAT"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:39:22
+#: src/renderer/components/theme_color_picker/theme_color_picker.messages.ts:8:21
+msgid "System"
+msgstr ""
+
+#: src/renderer/components/theme_color_picker/theme_color_picker.messages.ts:9:18
+msgid "TF2 Build"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:42:22
 msgid "Take it off the public list. Its code and link keep working."
+msgstr ""
+
+#: src/renderer/pages/settings/advanced_app_settings/advanced_app_settings.messages.ts:5:42
+#. New (Settings card, 2026-12-11), for Sarah's review: the launcher reads it once, as it starts.
+msgid "Takes effect when the launcher restarts."
 msgstr ""
 
 #: src/renderer/pages/replays/replay_file_stats/game_profile_header/game_profile_header.messages.ts:4:21
 msgid "Target Test"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:107:21
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:148:21
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:116:21
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:175:21
 msgid "Team attack"
 msgstr ""
 
-#: src/renderer/lib/ranked_format.messages.ts:7:16
+#: src/renderer/lib/discord/discord.messages.ts:33:16
+#: src/renderer/lib/ranked_format.messages.ts:8:16
 #: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:20:20
 msgid "Teams"
+msgstr ""
+
+#: src/renderer/pages/skins/skins_page.messages.ts:44:19
+#. New (card 2343).
+msgid "Textures"
+msgstr ""
+
+#: src/renderer/pages/settings/credits_page/credits_page.messages.ts:4:19
+msgid "Thanks to"
 msgstr ""
 
 #: src/renderer/components/multi_path_input/multi_path_input.messages.ts:6:38
 msgid "That folder is already included."
 msgstr ""
 
-#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:21:39
-msgid "The Dolphin build to launch. Leave empty to use the default shown."
+#: src/renderer/app/header/header.messages.ts:11:38
+#. {0} name: string
+msgid "That version of {0} can't play online here yet."
 msgstr ""
 
-#: src/renderer/pages/settings/replay_settings/replay_settings.messages.ts:3:35
-msgid "The folder where your replays should be saved."
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:35:5
+msgid ""
+"The 4 letters at the top of a room's character select. Private rooms too, "
+"as Online > With Friends > Join Room."
 msgstr ""
 
-#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:33:39
-#. {0} folder: string
-msgid "The game files are now in {0}"
+#: src/renderer/pages/home/mods/mods.messages.ts:216:30
+msgid "The SD card differs: its size shows when you join."
 msgstr ""
 
-#: src/renderer/pages/home/spectate/spectate.messages.ts:30:21
+#: src/renderer/lib/pplus/pplus_build_dialog.messages.ts:13:40
+#. {0} cardRelease: string
+msgid "The SD card is still on {0}."
+msgstr ""
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:23:23
+msgid "The download didn't come through correctly. Try again."
+msgstr ""
+
+#: src/renderer/lib/dolphin/handle_dolphin_exit_code.messages.ts:12:5
+#. The game waited 15 s or more in all for reads of the disc image (bug report #974).
+msgid ""
+"The drive your Brawl disc image is on is responding very slowly. Move the "
+"disc image to another drive, then choose it again in Settings > Game."
+msgstr ""
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:40:21
 msgid "The game you watched has ended."
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:85:19
-msgid "The game's disc image (for a Brawl mod: your Brawl disc)."
+#: src/renderer/pages/home/mods/mods.messages.ts:129:19
+msgid "The game's disc image."
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:22:35
+#: src/renderer/pages/home/mods/mods.messages.ts:14:35
 #. {0} _hash: string
 msgid "The game's hash. All your friends need the exact same hash."
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:96:18
+#: src/renderer/app/header/play_button/launcher_update.messages.ts:2:24
+msgid ""
+"The launcher update could not be installed. Click Update to download it "
+"from the website."
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:102:18
 msgid "The loser can't pick a stage they already won on in this set."
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:89:21
+#: src/renderer/pages/home/mods/mods.messages.ts:135:21
 msgid "The mod's SD card image, if it has one."
 msgstr ""
 
-#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:3:34
-msgid "The path to an NTSC-U Super Smash Bros. Brawl disc image (revision 1 or 2)."
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:34:22
+msgid "The replay ended before the highlight: it plays differently here."
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:132:20
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:39:39
+#. {0} error: string
+msgid "The replays could not be moved and stay where they were: {0}"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:234:20
 msgid ""
 "The room's game has an SD card, and yours has none. Add the mod's SD card "
 "to your game."
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:133:18
+#: src/renderer/pages/home/mods/mods.messages.ts:235:18
 msgid "The room's game has no SD card, and yours has one."
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:210:26
+msgid "The room's mod."
+msgstr ""
+
+#: src/renderer/components/theme_color_picker/theme_color_picker.messages.ts:2:21
+#: src/renderer/pages/settings/appearance_settings/theme_color/theme_color.messages.ts:2:21
+msgid "Theme Color"
+msgstr ""
+
+#: src/renderer/pages/settings/mod_versions/mod_versions.messages.ts:7:5
+#. Project+'s card: what Settings > Replays > Older Project+ Versions said, moved here as it was.
+#. {0} current: string
+msgid ""
+"These versions are kept to play replays from older versions. Online play is "
+"always on Project+ {0}."
+msgstr ""
+
+#: src/renderer/components/social/social.messages.ts:93:24
+msgid "They asked to be friends. Click to accept."
 msgstr ""
 
 #: src/renderer/components/rosetta_install_dialog/rosetta_install_dialog.messages.ts:3:22
@@ -2283,14 +4417,37 @@ msgid ""
 "to install it now?"
 msgstr ""
 
-#: src/renderer/pages/quick_start/steps/iso_selection_step/iso_selection_step.messages.ts:4:5
-msgid ""
-"This application uses an NTSC-U Super Smash Bros. Brawl game backup "
-"(revision 1 or 2)."
+#: src/renderer/components/social/social.messages.ts:58:17
+msgid "This account is banned."
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:48:29
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:3:35
+#. {0} version: string
+msgid "This clip is from Project+ {0}"
+msgstr ""
+
+#: src/renderer/pages/quick_start/steps/iso_selection_step/iso_selection_step.messages.ts:8:5
+#. {0} productName: string
+msgid ""
+"This disc image will not work with {0}. Please choose an unmodified NTSC-U "
+"Brawl disc image (revision 1 or 2)."
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:69:24
+#. Create room for a game the main page has rooms of too (Sarah's words, 2026-12-29).
+msgid "This game can be played from the Play page"
+msgstr ""
+
+#: src/renderer/pages/play/play_page.messages.ts:8:29
+msgid "This game is used for the pre-matchmaking training room."
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:52:29
 msgid "This game may need a Wii Remote."
+msgstr ""
+
+#: src/renderer/lib/pplus/pplus_build_dialog.messages.ts:2:16
+msgid "This is not the correct P+ build"
 msgstr ""
 
 #: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:32:33
@@ -2303,12 +4460,58 @@ msgid ""
 "NAT."
 msgstr ""
 
-#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:28:22
+#: src/renderer/components/profile/profile.messages.ts:38:19
+msgid "This player has no profile."
+msgstr ""
+
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:29:17
+msgid ""
+"This release can't play mods of Project+ online yet: they play in Dolphin "
+"until an update can."
+msgstr ""
+
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:28:19
+msgid "This release can't play online yet: Play uses Dolphin until an update can."
+msgstr ""
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:13:17
+msgid "This replay has no highlight data (recorded with an older version)."
+msgstr ""
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:27:41
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:2:37
+#. {0} version: string
+msgid "This replay is from Project+ {0}"
+msgstr ""
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:31:41
+#. {0} name: string
+msgid "This replay is from {0}"
+msgstr ""
+
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:31:22
 msgid "This room is full."
 msgstr ""
 
-#: src/renderer/pages/home/spectate/spectate.messages.ts:26:28
+#: src/renderer/pages/home/spectate/spectate.messages.ts:36:28
 msgid "This set has ended. Watch it from its start."
+msgstr ""
+
+#: src/renderer/pages/music/music_page.messages.ts:48:19
+#. As crates/music says it of a file it can't read.
+msgid "This song can't be played."
+msgstr ""
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:29:5
+#. {0} version: string
+msgid ""
+"This version of Brawl Online can't play Project+ {0} replays. You can still "
+"try to play them on this version."
+msgstr ""
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:30:42
+#. {0} version: string
+msgid "This version of Brawl Online can't render Project+ {0} replays."
 msgstr ""
 
 #: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:17:70
@@ -2316,20 +4519,24 @@ msgstr ""
 msgid "This will remove all your {0} settings."
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:101:15
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:141:15
+#: src/renderer/pages/skins/skins_page.messages.ts:30:16
+msgid "Tiles"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:110:15
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:168:15
 msgid "Time"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:144:20
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:171:20
 msgid "Time limit"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:104:20
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:113:20
 msgid "Time limit (minutes)"
 msgstr ""
 
-#: src/renderer/app/header/header.messages.ts:12:35
+#: src/renderer/app/header/header.messages.ts:17:35
 msgid "Toggle Notification Sounds"
 msgstr ""
 
@@ -2337,13 +4544,36 @@ msgstr ""
 msgid "Toggle password visibility"
 msgstr ""
 
-#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:13:41
+#: src/renderer/pages/home/mods/mods.messages.ts:247:26
+#. Said with a difference over SD_BIG_DIFFERENCE_BYTES (Dolphin's chat says it too).
+msgid "Too big? You might have an entirely different version than the host."
+msgstr ""
+
+#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:16:41
 #. {0} readableBytes: string
 msgid "Total size: {0}"
 msgstr ""
 
+#: src/renderer/app/header/header.messages.ts:16:22
+msgid "Tournaments"
+msgstr ""
+
 #: src/renderer/components/activate_online_form/activate_online_form.messages.ts:4:26
 msgid "Trailing numbers will be auto-generated"
+msgstr ""
+
+#: src/renderer/lib/discord/discord.messages.ts:27:19
+msgid "Training"
+msgstr ""
+
+#: src/renderer/lib/discord/discord.messages.ts:28:23
+#: src/renderer/lib/project_punch/project_punch.messages.ts:3:24
+#: src/renderer/pages/settings/training_settings/training_settings.messages.ts:2:23
+msgid "Training Mode"
+msgstr ""
+
+#: src/renderer/lib/project_punch/project_punch.messages.ts:4:28
+msgid "Training Mode is a mod by"
 msgstr ""
 
 #: src/renderer/lib/dolphin/handle_dolphin_exit_code.messages.ts:7:5
@@ -2352,8 +4582,21 @@ msgid ""
 "the latest Windows update available and then restart your computer."
 msgstr ""
 
+#: src/renderer/lib/pplus/pplus_build_dialog.messages.ts:14:16
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:26:16
+msgid "Try again"
+msgstr ""
+
+#: src/renderer/pages/settings/help_page/common_problems/common_problems.messages.ts:4:24
+msgid "Try installing the Microsoft Visual C++ Redistributable (x64):"
+msgstr ""
+
 #: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostics_button.messages.ts:5:21
 msgid "Turn VPN off for best results."
+msgstr ""
+
+#: src/renderer/components/twitch/twitch.messages.ts:2:17
+msgid "Twitch"
 msgstr ""
 
 #: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:27:24
@@ -2372,17 +4615,34 @@ msgstr ""
 msgid "Uh oh. We couldn't open that file. It's probably corrupted."
 msgstr ""
 
-#: src/renderer/components/social/social.messages.ts:17:23
+#: src/renderer/components/social/admin.messages.ts:7:16
+msgid "Unban User"
+msgstr ""
+
+#: src/renderer/pages/music/music_page.messages.ts:41:15
+msgid "Undo"
+msgstr ""
+
+#: src/renderer/components/profile/profile.messages.ts:13:23
+#: src/renderer/components/social/social.messages.ts:21:23
 msgid "Unignore user"
 msgstr ""
 
+#: src/renderer/pages/skins/skins_page.messages.ts:61:20
+#: src/renderer/pages/stages/stages_page.messages.ts:8:20
+#. New (board card): an installed mod's Install button.
+msgid "Uninstall"
+msgstr ""
+
 #: src/renderer/pages/replays/replay_file_stats/game_profile_header/game_profile_header.messages.ts:3:18
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:19:18
 #: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:14:18
-#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:26:18
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:73:18
+#: src/renderer/pages/settings/training_settings/training_settings.messages.ts:8:18
 msgid "Unknown"
 msgstr ""
 
-#: src/renderer/lib/ranked_format.messages.ts:15:24
+#: src/renderer/lib/ranked_format.messages.ts:19:24
 msgid "Unknown player"
 msgstr ""
 
@@ -2390,46 +4650,115 @@ msgstr ""
 msgid "Unknown stage"
 msgstr ""
 
+#: src/renderer/components/social/admin.messages.ts:27:21
+msgid "Unlock name"
+msgstr ""
+
+#: src/renderer/components/social/admin.messages.ts:31:24
+msgid "Unlock socials"
+msgstr ""
+
+#: src/renderer/components/social/admin.messages.ts:4:17
+msgid "Unmute"
+msgstr ""
+
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:35:20
+msgid "Unpacking"
+msgstr ""
+
+#: src/renderer/app/header/play_button/play_button.messages.ts:19:36
+#. {0} name: string
+msgid "Unpacking {0}"
+msgstr ""
+
+#: src/renderer/lib/discord/discord.messages.ts:7:19
 #: src/renderer/lib/ranked_format.messages.ts:3:19
-#: src/renderer/pages/home/spectate/spectate.messages.ts:12:23
-#: src/renderer/pages/profile/profile_page.messages.ts:9:19
+#: src/renderer/pages/home/spectate/spectate.messages.ts:21:23
+#: src/renderer/pages/match_history/match_history_page.messages.ts:5:19
 msgid "Unranked"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:53:18
+#: src/renderer/pages/settings/addons_settings/brawlback.messages.ts:8:20
+#. What connecting an account does, under the card's name while no account is connected; the switch's label after.
+msgid "Unranked also searches Brawlback"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:56:18
 msgid "Unsaved changes"
 msgstr ""
 
-#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:28:22
+#: src/renderer/pages/settings/mod_versions/mod_versions.messages.ts:10:29
+msgid "Unsupported"
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:75:22
 msgid "Unvalidated"
+msgstr ""
+
+#: src/renderer/components/social/admin.messages.ts:21:21
+msgid "Up to 4 letters, #, up to 4 digits (ABCD#123)."
+msgstr ""
+
+#: src/renderer/app/header/play_button/play_button.messages.ts:5:17
+#. A newer launcher is out: the button installs it (LauncherUpdateButton).
+msgid "Update"
+msgstr ""
+
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:27:21
+msgid "Update automatically"
 msgstr ""
 
 #: src/renderer/app/header/play_button/play_button.messages.ts:3:19
 msgid "Updating"
 msgstr ""
 
+#: src/renderer/pages/settings/addons_settings/brawlback.messages.ts:21:19
+#. A newer Brawlback release is being installed over the one here (by itself: before every search, at the launcher's
+#. start, every few hours): the card's and Other Games' progress line, and under Home's Unranked button. Nothing else
+#. is said of an update.
+msgid "Updating Brawlback"
+msgstr ""
+
+#: src/renderer/app/header/play_button/play_button.messages.ts:21:27
+#. Play's EmissaryRecomp update before the game starts (named Emissary).
+msgid "Updating Emissary"
+msgstr ""
+
+#: src/renderer/app/header/play_button/play_button.messages.ts:12:30
+msgid "Updating Project+"
+msgstr ""
+
 #: src/renderer/app/header/bug_report/bug_report.messages.ts:8:21
 msgid "Upload Logs"
+msgstr ""
+
+#: src/renderer/pages/skins/skins_page.messages.ts:64:20
+msgid "Upload your own"
 msgstr ""
 
 #: src/renderer/app/header/bug_report/bug_report.messages.ts:9:20
 msgid "Uploading"
 msgstr ""
 
-#: src/renderer/pages/home/overview/public_rooms/ruleset_box.messages.ts:6:16
-msgid "Use P+ default rules"
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:49:21
+msgid "Use"
 msgstr ""
 
-#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:23:25
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:70:25
 msgid "Use a letter, number, F key or punctuation key, with no Ctrl, Alt or Shift."
 msgstr ""
 
-#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:29:30
+#: src/renderer/pages/settings/clips_settings/clips_settings.messages.ts:15:25
 msgid "Use default"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:46:21
-msgid "Use for my rooms"
+#: src/renderer/pages/home/mods/mods.messages.ts:131:22
+#. Sarah's words (board, 2026-12-04): fills the empty disc box with the Brawl disc of Settings.
+msgid "Use my Brawl disc"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:219:27
+msgid "Use my pick for every room of this mod"
 msgstr ""
 
 #: src/renderer/components/rosetta_install_dialog/rosetta_install_dialog.messages.ts:11:5
@@ -2438,7 +4767,16 @@ msgid ""
 "Apple SLAs may be found here:"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:47:16
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:22:31
+msgid "Use the default"
+msgstr ""
+
+#: src/renderer/pages/home/overview/public_rooms/ruleset_box.messages.ts:7:28
+#. {0} game: string
+msgid "Use {0} default rules"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:50:16
 msgid "Used for your rooms"
 msgstr ""
 
@@ -2446,44 +4784,66 @@ msgstr ""
 msgid "User is not logged in"
 msgstr ""
 
-#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:25:16
+#: src/renderer/app/controller/controller.messages.ts:4:23
+msgid "Using your GameCube adapter"
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:72:16
 msgid "Valid"
 msgstr ""
 
-#: src/renderer/app/header/user_menu/user_menu.messages.ts:17:22
+#: src/renderer/pages/skins/skins_page.messages.ts:41:19
+msgid "Verified"
+msgstr ""
+
+#: src/renderer/components/profile/profile.messages.ts:42:22
 msgid "Verify email"
 msgstr ""
 
-#: src/renderer/app/header/header.messages.ts:24:26
+#: src/renderer/app/header/header.messages.ts:25:26
 #: src/renderer/pages/quick_start/steps/verify_email_step/verify_email_step.messages.ts:2:26
 msgid "Verify your email"
 msgstr ""
 
-#: src/renderer/pages/quick_start/steps/iso_selection_step/iso_selection_step.messages.ts:5:23
-msgid "Verifying ISO..."
+#: src/renderer/app/header/play_button/play_button.messages.ts:10:31
+msgid "Verifying Project+"
 msgstr ""
 
-#: src/renderer/app/header/play_button/play_button.messages.ts:8:31
-msgid "Verifying Project+"
+#: src/renderer/pages/quick_start/steps/iso_selection_step/iso_selection_step.messages.ts:5:23
+msgid "Verifying disc image..."
 msgstr ""
 
 #: src/renderer/pages/settings/game_settings/game_settings.messages.ts:6:20
 msgid "Verifying..."
 msgstr ""
 
-#: src/renderer/components/persistent_notification/persistent_notification.messages.ts:4:47
+#: src/renderer/lib/dolphin/dolphin.messages.ts:4:5
 #. {0} version: string
-msgid "Version {0} is now available!"
-msgstr ""
-
-#: src/renderer/lib/dolphin/dolphin.messages.ts:3:45
-#. {0} version: string
-msgid "Version {0} is out. Update the launcher before starting Dolphin."
+msgid ""
+"Version {0} is out. Update the launcher before starting Dolphin: the bar at "
+"the bottom of the window downloads it, then click Install update there."
 msgstr ""
 
 #: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:5:39
 #. {0} versionString: string
 msgid "Version: {0}"
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:21:23
+msgid "Victim's % at the start"
+msgstr ""
+
+#: src/renderer/pages/settings/clips_settings/clips_settings.messages.ts:14:22
+msgid "Video Output Folder"
+msgstr ""
+
+#: src/renderer/pages/settings/clips_settings/clips_settings.messages.ts:12:21
+msgid "Video Resolution"
+msgstr ""
+
+#: src/renderer/components/social/social.messages.ts:19:22
+#: src/renderer/components/user_name/user_name.messages.ts:2:22
+msgid "View Profile"
 msgstr ""
 
 #: src/renderer/components/verify_email_form/verify_email_form.messages.ts:2:25
@@ -2492,47 +4852,79 @@ msgid ""
 "verification"
 msgstr ""
 
-#: src/renderer/lib/ranked_format.messages.ts:22:20
+#: src/renderer/lib/ranked_format.messages.ts:26:27
+msgid "Void: match quality low, no rating change"
+msgstr ""
+
+#: src/renderer/lib/ranked_format.messages.ts:31:20
 msgid "Void: no rating change"
 msgstr ""
 
-#: src/renderer/lib/ranked_format.messages.ts:21:23
+#: src/renderer/lib/ranked_format.messages.ts:30:23
 msgid "Void: no result was reported, no rating change"
 msgstr ""
 
-#: src/renderer/lib/ranked_format.messages.ts:19:25
+#: src/renderer/lib/ranked_format.messages.ts:25:25
 msgid "Void: the connection broke, no rating change"
 msgstr ""
 
-#: src/renderer/lib/ranked_format.messages.ts:20:27
+#: src/renderer/lib/ranked_format.messages.ts:29:27
 msgid "Void: the reports disagree, no rating change"
 msgstr ""
 
-#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:9:17
+#: src/renderer/pages/music/music_page.messages.ts:27:17
+msgid "Volume"
+msgstr ""
+
+#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:14:17
 msgid "W-L"
 msgstr ""
 
-#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:30:23
+#: src/renderer/components/social/social.messages.ts:82:21
+msgid "WATCH"
+msgstr ""
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:34:23
 msgid "Wait for Dolphin's set-up to finish"
 msgstr ""
 
 #: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:21:24
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:45:23
 msgid "Waiting"
 msgstr ""
 
-#: src/renderer/pages/home/spectate/spectate.messages.ts:29:24
+#: src/renderer/pages/home/mods/mods.messages.ts:110:23
+msgid "Waiting for the host to start the game."
+msgstr ""
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:39:24
 msgid "Waiting for the next live game…"
 msgstr ""
 
-#: src/renderer/pages/home/spectate/spectate.messages.ts:21:16
+#: src/renderer/pages/music/music_page.messages.ts:36:22
+#. New.
+msgid "Waiting room"
+msgstr ""
+
+#: src/renderer/pages/replays/replay_browser/replay_file/replay_file.messages.ts:8:24
+msgid "Waiting to render (click to cancel)"
+msgstr ""
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:31:16
 msgid "Watch"
 msgstr ""
 
-#: src/renderer/pages/home/spectate/spectate.messages.ts:23:23
+#: src/renderer/components/social/social.messages.ts:85:23
+#: src/renderer/lib/discord/discord.messages.ts:35:25
+msgid "Watch their game"
+msgstr ""
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:33:23
 msgid "Watch this game. It catches up to live, then plays live."
 msgstr ""
 
-#: src/renderer/pages/home/spectate/spectate.messages.ts:22:19
+#: src/renderer/lib/discord/discord.messages.ts:23:19
+#: src/renderer/pages/home/spectate/spectate.messages.ts:32:19
 msgid "Watching"
 msgstr ""
 
@@ -2540,55 +4932,60 @@ msgstr ""
 msgid "What happened?"
 msgstr ""
 
-#: src/renderer/pages/home/spectate/spectate.messages.ts:4:26
+#: src/renderer/pages/home/spectate/spectate.messages.ts:6:26
 msgid "When a game you watch ends, start watching the newest live game."
 msgstr ""
 
-#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:27:5
-msgid ""
-"Where Dolphin, Project+ and its SD card are kept (about 4 GB). Choose "
-"another folder to move them there."
-msgstr ""
-
-#: src/renderer/pages/home/mods/mods.messages.ts:41:20
+#: src/renderer/pages/home/mods/mods.messages.ts:45:20
 msgid "Wii Remote"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:107:20
-msgid "Wii Rollback is in beta."
+#: src/renderer/pages/home/mods/mods.messages.ts:170:25
+msgid "Wii save (data.bin)"
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:94:15
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:100:15
 msgid "Winner bans (games 2+)"
 msgstr ""
 
-#: src/renderer/lib/ranked_format.messages.ts:9:14
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:140:5
+msgid ""
+"With regen, P+'s stock control: each player sets the frames before their "
+"damage resets, on their panel's box."
+msgstr ""
+
+#: src/renderer/lib/ranked_format.messages.ts:10:14
 msgid "Won"
 msgstr ""
 
-#: src/renderer/app/header/header.messages.ts:17:36
+#: src/renderer/app/header/header.messages.ts:22:36
 msgid "Would you like to play offline?"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:135:21
+#: src/renderer/pages/home/mods/mods.messages.ts:237:21
 msgid "Wrong disc"
 msgstr ""
 
-#: src/renderer/components/social/social.messages.ts:29:14
-#: src/renderer/pages/home/mods/mods.messages.ts:148:20
+#: src/renderer/components/verify_email_form/verify_email_form.messages.ts:9:21
+msgid "Wrong email?"
+msgstr ""
+
+#: src/renderer/components/social/social.messages.ts:46:14
+#: src/renderer/pages/home/mods/mods.messages.ts:259:20
+#: src/renderer/pages/home/mods/mods.messages.ts:66:14
 msgid "Yes"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:149:26
+#: src/renderer/pages/home/mods/mods.messages.ts:260:26
 msgid "Yes, and overwrite local card"
 msgstr ""
 
-#: src/renderer/pages/profile/profile_page.messages.ts:13:14
-msgid "You"
+#: src/renderer/app/header/header.messages.ts:19:28
+msgid "You are not logged in"
 msgstr ""
 
-#: src/renderer/app/header/header.messages.ts:14:28
-msgid "You are not logged in"
+#: src/renderer/lib/project_punch/project_punch.messages.ts:8:20
+msgid "You are not on the latest version"
 msgstr ""
 
 #: src/renderer/initialize_app.messages.ts:3:24
@@ -2596,15 +4993,27 @@ msgstr ""
 msgid "You are offline."
 msgstr ""
 
-#: src/renderer/pages/home/overview/my_ranking/my_ranking.messages.ts:8:36
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:21:25
+msgid "You can change this later in Settings > Game"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:154:23
+msgid "You can import a save once the game has been checked."
+msgstr ""
+
+#: src/renderer/pages/play/play_page.messages.ts:9:36
 msgid "You can re-enable rank display in the settings."
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:113:30
+#: src/renderer/lib/project_punch/project_punch.messages.ts:7:24
+msgid "You do not have it downloaded."
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:194:30
 msgid "You don't have any game matching this hash!"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:73:15
+#: src/renderer/pages/home/mods/mods.messages.ts:117:15
 msgid "You left the room."
 msgstr ""
 
@@ -2620,7 +5029,12 @@ msgid ""
 "'open' NAT."
 msgstr ""
 
-#: src/renderer/app/header/user_menu/user_menu.messages.ts:10:34
+#: src/renderer/pages/skins/skins_page.messages.ts:58:17
+#. New (board card): the two sides of a skin's costume picker, reviewed.
+msgid "You see"
+msgstr ""
+
+#: src/renderer/app/header/user_menu/user_menu.messages.ts:8:34
 msgid "You will need to log in again next time you want to play."
 msgstr ""
 
@@ -2628,32 +5042,79 @@ msgstr ""
 msgid "You're all set up"
 msgstr ""
 
-#: src/renderer/components/social/social.messages.ts:23:24
+#: src/renderer/components/social/social.messages.ts:94:24
+msgid "You're friends"
+msgstr ""
+
+#: src/renderer/components/social/social.messages.ts:27:24
 msgid "You're ignoring this player. Their messages are hidden."
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:110:26
+#: src/renderer/pages/home/mods/mods.messages.ts:191:26
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:29:23
 msgid "You're in this room."
 msgstr ""
 
-#: src/renderer/pages/home/spectate/spectate.messages.ts:25:26
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:5:5
+#. {0} version: string
+#. {1} current: string
+msgid ""
+"You're on Project+ {1}. You can download a small patch to have access to "
+"replays from {0}."
+msgstr ""
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:7:5
+#. {0} version: string
+#. {1} current: string
+msgid ""
+"You're on Project+ {1}. You can download a small patch to render clips from "
+"replays from {0}."
+msgstr ""
+
+#: src/renderer/lib/pplus/pplus_build_dialog.messages.ts:4:39
+#. {0} release: string
+msgid "You're on a custom build, this game runs on version {0}."
+msgstr ""
+
+#: src/renderer/lib/pplus/pplus_build_dialog.messages.ts:3:54
+#. {0} cardRelease: string
+#. {1} release: string
+msgid "You're on version {0}, this game runs on version {1}."
+msgstr ""
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:35:26
 msgid "You're playing in this game."
 msgstr ""
 
-#: src/renderer/components/social/social.messages.ts:39:19
+#: src/renderer/components/social/social.messages.ts:57:19
 msgid "You're signed in on another launcher, so chat moved there."
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:138:22
-#. Joining with an SD card that differs (Dolphin's sd_sync).
+#: src/renderer/lib/cooldown/cooldown.messages.ts:4:5
+msgid ""
+"You've desynced against multiple opponents in the last 24 hours. Something "
+"must be broken with your install. Put in a bug report."
+msgstr ""
+
+#: src/renderer/pages/home/mods/codes.messages.ts:12:14
+msgid "Your Dolphin"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:241:22
+#. Joining with an SD card that differs: asked before Dolphin starts (dolphin_mods' sd_listing.rs), or by
+#. Dolphin (its sd_sync) for a card that only turned out different there.
 msgid "Your SD card is different"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:130:20
+#: src/renderer/pages/home/mods/mods.messages.ts:245:27
+msgid "Your SD card is different from the host's. Download theirs?"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:232:20
 msgid "Your SD card matches the room's."
 msgstr ""
 
-#: src/renderer/pages/rulesets/rulesets_page.messages.ts:59:22
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:62:22
 msgid "Your changes to this ruleset aren't saved."
 msgstr ""
 
@@ -2661,40 +5122,61 @@ msgstr ""
 msgid "Your connect code is used for players to connect with you directly."
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:123:22
-msgid "Your disc matches the room's."
+#: src/renderer/pages/settings/addons_settings/brawlback.messages.ts:17:23
+#. The Settings disc's MD5 is not one of the discs Brawlback's Project+ config lists (the MD5 shows under it).
+msgid "Your disc image is not one Brawlback's players use."
 msgstr ""
 
-#: src/renderer/pages/home/spectate/spectate.messages.ts:24:19
+#: src/renderer/pages/home/mods/mods.messages.ts:225:22
+msgid "Your disc image matches the room's."
+msgstr ""
+
+#: src/renderer/app/header/header.messages.ts:13:5
+#. {0} productName: string
+msgid ""
+"Your disc image will not work with {0}. Please choose an unmodified NTSC-U "
+"Brawl disc image (revision 1 or 2) in Settings > Game."
+msgstr ""
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:34:19
 msgid "Your game"
 msgstr ""
 
-#: src/renderer/components/social/social.messages.ts:52:22
+#: src/renderer/components/social/social.messages.ts:119:22
 msgid "Your game can't do that right now."
 msgstr ""
 
-#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:32:22
-msgid "Your game can't join a room right now."
-msgstr ""
-
-#: src/renderer/components/social/social.messages.ts:44:27
+#: src/renderer/components/social/social.messages.ts:111:27
 msgid ""
 "Your game didn't respond. Create one in game: Online > With Friends > "
 "Create Room."
 msgstr ""
 
-#: src/renderer/components/social/social.messages.ts:42:23
+#: src/renderer/components/social/social.messages.ts:109:23
 msgid "Your game is creating a room."
 msgstr ""
 
-#: src/renderer/components/social/social.messages.ts:41:22
-#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:30:24
+#: src/renderer/pages/home/mods/mods.messages.ts:198:27
+#. A code typed in whose room plays the player's game with another disc or SD card (bug #158).
+msgid "Your game is different from the room's"
+msgstr ""
+
+#: src/renderer/components/social/social.messages.ts:108:22
 #. Hand-off to the game (as a room click, docs/rooms-protocol.md §5).
 msgid "Your game is going to the room."
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:5:21
+#: src/renderer/pages/home/mods/mods.messages.ts:7:21
 msgid "Your games"
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:51:39
+msgid "Your match still shows if your opponent allows it."
+msgstr ""
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:38:36
+#. {0} folder: string
+msgid "Your replays stay in the folder you chose for them: {0}"
 msgstr ""
 
 #: src/renderer/app/header/bug_report/bug_report.messages.ts:12:40
@@ -2702,25 +5184,77 @@ msgstr ""
 msgid "Your report was sent, but the logs couldn't be uploaded: {0}"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:105:24
-#: src/renderer/pages/home/mods/mods.messages.ts:53:19
+#: src/renderer/pages/home/mods/mods.messages.ts:189:24
+#: src/renderer/pages/home/mods/mods.messages.ts:86:19
 #. The room.
 msgid "Your room"
 msgstr ""
 
-#: src/renderer/components/social/social.messages.ts:14:19
+#: src/renderer/components/social/social.messages.ts:17:19
 msgid "Your room has no open slot."
+msgstr ""
+
+#: src/renderer/lib/pplus/pplus_build_dialog.messages.ts:7:34
+#. {0} cardRelease: string
+msgid "Your {0} SD card is kept next to the new one."
+msgstr ""
+
+#: src/renderer/pages/home/mods/codes.messages.ts:11:16
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:28:16
+msgid "Yours"
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:15:22
+msgid "Zero to death"
+msgstr ""
+
+#: src/renderer/lib/pplus/pplus_build_dialog.messages.ts:6:23
+msgid "a custom build"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:22:33
+msgid "alternate stages"
+msgstr ""
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:21:29
+msgid "anyone picks"
+msgstr ""
+
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:7:13
+msgid "by"
+msgstr ""
+
+#: src/renderer/components/profile/profile.messages.ts:35:22
+msgid "click to copy"
+msgstr ""
+
+#: src/renderer/pages/home/mods/codes.messages.ts:17:23
+msgid "codes.rc24.xyz"
+msgstr ""
+
+#: src/renderer/lib/pplus/pplus_build_dialog.messages.ts:5:17
+msgid "custom"
+msgstr ""
+
+#: src/renderer/lib/project_punch/project_punch.messages.ts:5:27
+msgid "for P+ that adds new functionality to the training mode."
+msgstr ""
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:24:47
+#. {0} frame: number
+#. {1} target: number
+msgid "frame {0} / {1}"
 msgstr ""
 
 #: src/renderer/app/header/bug_report/bug_report.messages.ts:7:22
 msgid "game sucks plz fix"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:64:20
+#: src/renderer/pages/home/mods/mods.messages.ts:99:20
 msgid "host"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:65:24
+#: src/renderer/pages/home/mods/mods.messages.ts:100:24
 msgid "joining"
 msgstr ""
 
@@ -2740,58 +5274,77 @@ msgstr ""
 msgid "random stage"
 msgstr ""
 
-#: src/renderer/pages/home/spectate/spectate.messages.ts:15:13
+#: src/renderer/pages/home/mods/mods.messages.ts:218:27
+msgid "same card"
+msgstr ""
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:25:13
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:6:13
 msgid "vs"
 msgstr ""
 
-#: src/renderer/pages/home/mods/mods.messages.ts:63:14
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:43:20
+msgid "w/ Music"
+msgstr ""
+
+#: src/renderer/components/social/social.messages.ts:72:27
+msgid "wants to be friends"
+msgstr ""
+
+#: src/renderer/pages/home/mods/mods.messages.ts:98:14
 msgid "you"
 msgstr ""
 
-#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:8:5
+#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:11:5
 #. {0} count: number
 #. {1} total: number
 msgid "{0, number} of {1, plural, one {# replay} other {# replays}} processed."
 msgstr ""
 
-#: src/renderer/pages/replays/replay_browser/file_selection_toolbar/file_selection_toolbar.messages.ts:2:37
-#. {0} count: number
-msgid "{0, plural, one {# file} other {# files}} selected"
-msgstr ""
-
-#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:2:36
+#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:5:36
 #. {0} count: number
 msgid "{0, plural, one {# file} other {# files}} successfully deleted."
 msgstr ""
 
-#: src/renderer/pages/replays/replay_browser/file_selection_toolbar/file_selection_toolbar.messages.ts:9:37
-#. {0} count: number
-msgid "{0, plural, one {# file} other {# files}} will be deleted."
-msgstr ""
-
-#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:10:43
+#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:13:43
 #. {0} count: number
 msgid "{0, plural, one {# replay} other {# replays}} filtered."
 msgstr ""
 
-#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:9:40
+#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:12:40
 #. {0} count: number
 msgid "{0, plural, one {# replay} other {# replays}} found."
 msgstr ""
 
-#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:12:40
+#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:15:40
 #. {0} count: number
 msgid "{0, plural, one {# replay} other {# replays}} had errors."
 msgstr ""
 
-#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:11:41
+#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:14:41
 #. {0} count: number
 msgid "{0, plural, one {# replay} other {# replays}} hidden."
+msgstr ""
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:24:42
+#. {0} message: string
+msgid "{0}"
+msgstr ""
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:54:47
+#. {0} address: string
+msgid "{0} (not connected)"
 msgstr ""
 
 #: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:20:51
 #. {0} dolphinTypeName: string
 msgid "{0} Executable"
+msgstr ""
+
+#: src/renderer/pages/home/overview/public_rooms/ruleset_box.messages.ts:6:35
+#. `game`: "P+", or the mod the client is switched to ("Cobalt 1.34"; its own rules are its rooms' default).
+#. {0} game: string
+msgid "{0} default rules"
 msgstr ""
 
 #: src/renderer/initialize_app.messages.ts:10:63
@@ -2800,7 +5353,60 @@ msgstr ""
 msgid "{0} has been updated to version {1}"
 msgstr ""
 
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:6:29
+#. {0} count: string
+msgid "{0} highlights"
+msgstr ""
+
 #: src/renderer/initialize_app.messages.ts:5:5
 #. {0} productName: string
 msgid "{0} may be experiencing some downtime. Playing online may or may not work."
+msgstr ""
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:8:48
+#. {0} left: number
+#. {1} start: number
+msgid "{0} of {1} stocks left"
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:12:31
+#. {0} value: number
+msgid "{0}%"
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:9:38
+#. {0} value: number
+msgid "{0}%+"
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:8:31
+#. {0} value: number
+msgid "{0}+"
+msgstr ""
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:42:35
+#: src/renderer/pages/settings/clips_settings/clips_settings.messages.ts:13:41
+#. {0} height: number
+msgid "{0}p"
+msgstr ""
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:9:33
+#. {0} left: number
+msgid "×{0}"
+msgstr ""
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:16:5
+msgid ""
+"↑ ↓ or Tab: the next one · Enter or double click: play · Ctrl or "
+"Shift+click: select several · Ctrl+A: select all"
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:10:30
+#. {0} value: number
+msgid "≤ {0}"
+msgstr ""
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:11:37
+#. {0} value: number
+msgid "≤ {0}%"
 msgstr ""

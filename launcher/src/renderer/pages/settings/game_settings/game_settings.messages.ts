@@ -40,6 +40,7 @@ export const GameSettingsMessages = {
   pauseBehaviorPress: () => "Press",
   // Card 2177: the label is ours; the three options are Sarah's words.
   rankedOpponent: () => "Ranked Opponent",
+  /** @translationContext ranked opponent setting */
   rankedOpponentFull: () => "Full",
   rankedOpponentNameOnly: () => "Name Only",
   rankedOpponentBlind: () => "Blind",
