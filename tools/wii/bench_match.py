@@ -12,6 +12,7 @@ import os
 import random
 import re
 import select
+import shutil
 import socket
 import struct
 import sys
@@ -225,6 +226,8 @@ def mash(wii: Any, seed: str, stop: Callable[[], bool]) -> None:
         end = time.monotonic() + long / 60
         while time.monotonic() < end and not stop():
             time.sleep(0.1)
+    # The rest of the script would go on in the character select, and B leaves it.
+    wii.c.call("pad_script", port=0, frames=[{"buttons": [], "main": (128, 128), "c": (128, 128), "l": 0, "r": 0, "hold": 2}])
 
 
 def quiet(M: Any, wii: Any, pcs: list[tuple[Any, int]], seconds: float, seed: str = "") -> dict[str, Any]:
@@ -256,6 +259,14 @@ def quiet(M: Any, wii: Any, pcs: list[tuple[Any, int]], seconds: float, seed: st
             "looks": [[x[k] for k in ("frames", "delay", "shift", "fits", "wants", "lates", "hitches", "waits", "rollbacks", "cpu", "again")] for x in looks]}
 
 
+def levels(wii: Any) -> str:
+    """Of this match's frames, how many asked for each level of delay (DelayTuner::seen), and the same with the clocks' difference."""
+    import bench_profile
+    at = struct.unpack(">I", wii.c.read_mem(bench_profile.Names(wii.c, bench.DIR).variable("tuning__"), 4))[0]
+    n = struct.unpack(">32I", wii.c.read_mem(at, 128))
+    return "asked for, frames of each level from 0: " + "  ".join(" ".join(str(x) for x in part[:12]) for part in (n[:16], n[16:]))
+
+
 def network(wii: Any) -> str:
     """What the match's packets cost the console (network.h, NetCost)."""
     import bench_profile
@@ -275,22 +286,45 @@ def sweep(M: Any, wii: Any, pc: Any, stages: list[int], seconds: float, trial_: 
     M.F._macro = T.online_set._gentle_macro()
     import bench_profile
     # The Wii picks, by the plugin's own function: a cursor steered over the network takes longer than the pick's time.
-    pick = next(e[0] for e in bench_profile.Names(wii.c, bench.DIR).entries if e[3].startswith("anyonePick"))
+    pick = next(e[0] for e in bench_profile.Names(wii.c, bench.DIR).entries if e[3] == "anyonePick")
+
+    def again() -> None:
+        """The game ends by the PC's quit, and both are ready for the next."""
+        time.sleep(3)
+        if G(pc.c)["phase"] == "running":
+            pc.steps("hold L+R+A+START 20")
+        T._both(*[lambda g=g: M._wait(lambda: scene(g.c) == "scSelctCharacter", 40, "the character select") for g in (wii, pc)])
+        T._both(lambda: wii.steps("wait 100", "tap START 8"), lambda: pc.steps("wait 100", "tap START 8"))
     for i, kind in enumerate(stages):
-        M._wait(lambda: scene(pc.c) == "scSelStage", 90, "the PC's stage select")
+        seen: list[str] = []
+
+        def at_stages() -> bool:
+            now = f"{scene(pc.c)}/{wii.scene()}/{G(pc.c)['phase']}"
+            if not seen or seen[-1] != now:
+                seen.append(now)
+            return now.startswith("scSelStage/scSelStage") or now.endswith("/running")
+        try:
+            M._wait(at_stages, 90, "both stage selects")
+            if seen[-1].endswith("/running"):   # a first game's stage is drawn
+                again()
+                M._wait(at_stages, 90, "both stage selects")
+        except AssertionError as e:
+            raise SystemExit(f"{e}: {seen}") from e
+        if seen[-1].endswith("/running"):
+            raise SystemExit(f"No stage select before {names.get(kind)}: {seen}")
         before = wii.match()["frames"]
-        M._wait(lambda: wii.scene() == "scSelStage" and wii.c.run(pick, kind, 0), 20, f"the pick of {names.get(kind)}")
-        M._wait(lambda: G(pc.c)["phase"] == "running" and 30 < wii.match()["frames"] < (before if i else 1 << 30), 60, "the match")
+        M._wait(lambda: wii.c.run(pick, kind, 0), 20, f"the pick of {names.get(kind)}")
+        M._wait(lambda: G(pc.c)["phase"] == "running" and 30 < wii.match()["frames"] < (before if before > 30 else 1 << 30), 60, "the match")
         kind = B.read_match_setup(pc.c.read_mem).stage_kind
-        if trial_:
-            at = trial(wii, trial_)
         host = wii.local()["local_port"] == 1
         rep = quiet(M, wii, [(pc, 0 if host else 1)], seconds, str(i))
         m = rep["wii"]
         row = {"stage": kind, "name": names.get(kind, hex(kind)), "frames": m["frames"], "fps": rep["mean_fps"], "cpu": rep["cpu"], "cpu95": rep["cpu95"],
                **{k: m[k] / 60750 for k in ("again", "snapshot", "restore")}, "rollbacks": m["rollbacks"], "deepest": m["deepest"],
                "waits": m["waits"], "longest": m["longestMs"], "desyncs": m["desyncs"], "checks": m["checks"], "delay": delay_text(m, rep["delays"])}
-        if trial_:
+        if trial_:                              # after the measured part: each of its corrections may cost a picture
+            at = trial(wii, trial_)
+            quiet(M, wii, [(pc, 0 if host else 1)], 5, f"{i}t")
             row["trial"] = costs(wii, at)
             wii.c.write_mem(at + 8, struct.pack(">I", 0))
         out.append(row)
@@ -299,11 +333,7 @@ def sweep(M: Any, wii: Any, pc: Any, stages: list[int], seconds: float, trial_: 
                   f"back {t_.get('back', row['restore']):5.2f}  all {t_.get('all', 0):5.1f} worst {t_.get('worst', 0):5.1f}  "
                   f"n {t_.get('n', 0)}  desyncs {m['desyncs']}/{m['checks']}  {row['delay']}")
         if i + 1 < len(stages):
-            time.sleep(1)
-            if G(pc.c)["phase"] == "running":
-                pc.steps("hold L+R+A+START 20")
-            T._both(*[lambda g=g: M._wait(lambda: scene(g.c) == "scSelctCharacter", 40, "the character select") for g in (wii, pc)])
-            T._both(lambda: wii.steps("wait 100", "tap START 8"), lambda: pc.steps("wait 100", "tap START 8"))
+            again()
     return out
 
 
@@ -346,7 +376,10 @@ def doubles(a: Any, M: Any, cfg: dict[str, Any], wii: Any, address: str, factory
     T = M.T
     from ppharness import brawl as B
     G, scene, both = T.online_set.gstatus, T.online_set.scene, T.online_set.both
+    only = [int(x, 0) for x in a.stages.split(",")] if a.stages else None   # each once, in any order
+    bench.twos_stages(only)
     bench.fresh_matchmaker()
+    bench.twos_stages()
     who = [player(M, cfg, name, address, a.ping) for name in ("Cyan", "Pink", "Purple")]
     routers += [w[0] for w in who]
     pcs: list[Any] = [None] * 3
@@ -371,7 +404,7 @@ def doubles(a: Any, M: Any, cfg: dict[str, Any], wii: Any, address: str, factory
     wii.steps("wait 120", "tap START 8")
     names, rows = stage_names(), []             # type: dict[int, str], list[dict[str, Any]]
     M.F._macro = T.online_set._gentle_macro()
-    for game in range(1, a.games + 1):
+    for game in range(1, (len(only) if only else a.games) + 1):
         M._wait(lambda: all(scene(g.c) == "scSelctCharacter" and T.online_set.local(g.c)["state"] == 2 for g in pcs) and wii.local()["state"] == 2 and
                 wii.scene() == "scSelctCharacter", 180, f"all four together before game {game}")
         before = wii.match()["frames"]
@@ -412,7 +445,7 @@ def doubles(a: Any, M: Any, cfg: dict[str, Any], wii: Any, address: str, factory
         rep = quiet(M, wii, pads, a.seconds, str(game))
         if looking:
             looking.join()
-        m, net = rep["wii"], network(wii)
+        m, net = rep["wii"], network(wii) + "\n    " + levels(wii)
         wii.shot(f"g{game}-match")
         # One team walks off until the game is over; what is measured is measured.
         stop = threading.Event()
@@ -468,6 +501,8 @@ def run(a: Any) -> None:
         finally:
             for inst in four:
                 inst.stop()
+                with contextlib.suppress(OSError):
+                    shutil.copyfile(inst.log_path, out / f"{inst.name}.log")
                 inst.cleanup(True)
             for r in routers:
                 r.close()
@@ -519,13 +554,14 @@ def run(a: Any) -> None:
             return
         pc.open_keypad()
         pc.type_code(who["code"])
-        def running() -> bool:
-            return bool(T.online_set.gstatus(pc.c)["phase"] == "running")
-        M._wait(lambda: T.online_set.scene(pc.c) == "scSelStage" or running(), 600 if a.stay else 90, "the PC's stage select")
         if a.stages:
             rows = sweep(M, wii, pc, [int(x, 0) for x in a.stages.split(",")], a.seconds, a.trial)
             (out / "stages.json").write_text(json.dumps(rows, indent=1))
             return
+
+        def running() -> bool:
+            return bool(T.online_set.gstatus(pc.c)["phase"] == "running")
+        M._wait(lambda: T.online_set.scene(pc.c) == "scSelStage" or running(), 600 if a.stay else 90, "the PC's stage select")
         if not running():
             pc.steps("wait 60", "tap START 8")
         # Without rollback the console counts nothing of the match.
@@ -546,7 +582,7 @@ def run(a: Any) -> None:
         else:
             M.F._macro = T.online_set._gentle_macro()
             rep = quiet(M, wii, [(pc, 0 if wii.local()["local_port"] == 1 else 1)], a.seconds)
-            rep["network"] = network(wii)
+            rep["network"] = network(wii) + "\n" + levels(wii)
         if at:
             rep["trial"] = trial_text(wii, at)
         if a.profile:
@@ -567,6 +603,8 @@ def run(a: Any) -> None:
     finally:
         for inst in made:
             inst.stop()
+            with contextlib.suppress(OSError):
+                shutil.copyfile(inst.log_path, out / f"{inst.name}.log")
             inst.cleanup(True)
         router.close()
         console.close()

@@ -68,7 +68,7 @@ void unreached(unsigned ports,char* out,unsigned cap) {
     bool any=false;
     for(unsigned i=0;i<4;++i) if(ports>>i&1) { if(any) names.add(", "); names.add(ticket.player[i].name); any=true; }
 }
-void errorText(const char* reply,unsigned n,char* out,unsigned cap) { Json o; if(parseJson(reply,n,o)) o.at("error").text(out,cap); }
+void errorText(const char* reply,unsigned n,char* out,unsigned cap) { Json o; if(parseJson(reply,n,o)) o.at("error").text(out,cap,true); }
 int meshBegin(Transport& n,unsigned ms) { mesh.lobby=host->room; mesh.port=host->match; return mesh.begin(n,host->gameTicket(),netGame.start.host-1u,ms); }
 RoomState meshStep(unsigned ms) { return mesh.step(ms); }
 void meshLeave() { mesh.leave(); }

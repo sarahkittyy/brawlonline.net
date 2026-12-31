@@ -199,7 +199,7 @@ void displayText(unsigned short* dst,unsigned units,const char* s,unsigned bytes
             }
             if(!ok || n==3 || (n==2 && cp<0x800)) cp='?';
         }
-        if(cp<32 || (cp>=127 && cp<160) || (cp>=0xd800 && cp<=0xdfff)) cp='?';
+        if((cp<32 && (json || cp!='\n')) || (cp>=127 && cp<160) || (cp>=0xd800 && cp<=0xdfff)) cp='?';
         dst[out++]=(unsigned short)cp;
     }
     while(out<units) dst[out++]=0;

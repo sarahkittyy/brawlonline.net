@@ -28,6 +28,7 @@ assert player(0)==(1,(0x08080808,5000,token("mode.room-KFQB-1",1,"8.8.8.8:5000")
 BAD="Invalid response when getting mm status"
 for t in (T(me),T(me,far,near,P(2,"c","7.7.7.7:1"),P(2,"d","7.7.7.7:1")),T(me,dict(far,port=3)),T(me,dict(far,port=5)),T(me,dict(far,port=0)),T(far,near),T(me,dict(far,isLocalPlayer=True)),T(dict(me,uid="x"),far),T(me,dict(far,uid="me")),T(me,dict(far,isBot=True)),
     T(me,dict(far,ipAddress="300.1.1.1:5")),T(me,dict(far,ipAddress="")),T(me,dict(far,ipAddress="8.8.8.8:0")),T(me,dict(far,ipAddress="8.8.8.8:70000")),T(me,dict(far,ipAddress="224.0.0.1:5")),T(me,far,matchId=""),T(me,far,players=5),dict(type="room-state"),b"nope",b""): assert read(t)==(0,BAD),t
+assert read(dict(type="get-ticket-resp",error="No opponent\nin range\t"))==(1,"No opponent\nin range")
 assert read(dict(type="get-ticket-resp",error="Room not found."))==(1,"Room not found.") and read(dict(type="get-ticket-resp",playIn=dict(game="x",name="Cobalt X")))==(1,"Opponent found in Cobalt X")
 assert read(T(me,far,rules=dict(stocks=0)))==(0,"Invalid rules from the server.") and read(T(me,far,rules=dict(zoom=1)))==(0,"Update to play with these rules.")
 SET=dict(bestOf=3,bans=2,firstStrikerBits=4000000000,game=2,lastWinner=1,strikeEveryGame=False,dsr=True,starters=[1,2,33,45,46],counterpicks=[3,4,5,6,9],strikes=[1,2,1],sides=[0,2],wins=[0,1],lastWinStage=[65535,33],members=[[0],[2]],actions=[[3],[4,5]])

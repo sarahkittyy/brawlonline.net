@@ -35,6 +35,7 @@ const char* ticketError();
 const GameTicket* gameTicket();
 // After a failed punch: the players (in-game ports, bits) that were never reached.
 unsigned unreachablePorts();
+// Of a message's string (json) or plain text; a plain text's line break stays one (online_menu.cpp, STATUS_BREAK).
 void displayText(unsigned short* dst,unsigned units,const char* utf8,unsigned bytes,bool json);
 TicketState parseReply(const char* bytes, unsigned n, TicketState stage, const char* uid, Match& result);
 }

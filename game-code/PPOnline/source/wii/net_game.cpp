@@ -898,7 +898,7 @@ bool NetGame::twosCommand(const PPOM::Request& q,PPOM::Response& r,unsigned ms) 
         return true;
     }
     const TicketState t=menu.ticket;
-    if(failed) { m.mmState=PPOM::MM_ERROR; toUnits(m.errorText,PPOM::ERROR_LEN,errorText); }
+    if(failed) { m.mmState=PPOM::MM_ERROR; toUnits(m.errorText,PPOM::ERROR_LEN,errorText,true); }
     else if(connected) { m.mmState=PPOM::MM_CONNECTION_SUCCESS; m.role=room.match.host?1:2; m.sessionPhase=3; }
     else if(begun && !menu.needsClose && (t==Draining || t==Matched || t==Punching || t==Settling || t==RawReady)) m.mmState=PPOM::MM_OPPONENT_CONNECTING;
     else m.mmState=PPOM::MM_MATCHMAKING;

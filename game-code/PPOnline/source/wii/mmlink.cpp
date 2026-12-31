@@ -3,7 +3,7 @@
 #include "wii/enet_context.h"
 #include "wii/network.h"
 #include "wii/so_nowait.h"
-#include <enet/enet.h>
+#include "wii/enet_answer.h"
 #include <revolution/types.h>
 #include <OS/OSThread.h>
 #include <IPC/ipcclt.h>
@@ -79,8 +79,8 @@ int receiveFrom(unsigned& ip,unsigned short& port,void* data,unsigned capacity) 
     if(n!=-6) netNote("mm receive",n<0?n:0);     // -6: nothing there
     if(n<=0 || n>1472 || unsigned(n)>capacity) return 0;
     ip=addr[1]; port=(unsigned short)addr[0];
-    // Only the server may speak here. Anyone else's datagram is dropped, not an error.
-    if(ip!=server || port!=ServerPort) { ip=0; port=0; return 0; }
+    // Only the server may speak here. Anyone else's datagram is dropped, not an error, and so is its answer to an earlier request.
+    if(ip!=server || port!=ServerPort || othersAnswer(enet,datagram,unsigned(n))) { ip=0; port=0; return 0; }
     for(int i=0;i<n;++i) ((unsigned char*)data)[i]=datagram[i];
     return n;
 }

@@ -1881,11 +1881,12 @@ void gameTick(unsigned ms) {
         const Pick& vote=(room.local.stage<65534 && room.remote.stage<65534)
             ? ((random&1)?room.local:room.remote)
             : (room.local.stage<65534?room.local:room.remote);
-        if(direct && room.local.stage==65535 && room.remote.stage==65535) return;
+        // Anyone picks in Direct: 65534 is a pick to come and 65535 the search's lock-in, before it was known who picks
+        // (GameplaySession.cpp, MaybeDecideSetup). A random stage is a pick too, drawn by whoever pressed START.
+        if(direct && vote.stage>=65534) return;
         static const unsigned char pool[]={1,2,4,5,6,9,12,13,28,31,33,35,45,46};
-        bool pick=direct && vote.stage<65534;
-        unsigned stage=pick?vote.stage:pool[(random>>1)%sizeof(pool)];
-        if(!room.configure(room.index?room.agreed.seed:random,stage,pick?vote.asl:0)) return;
+        unsigned stage=direct?vote.stage:pool[(random>>1)%sizeof(pool)];
+        if(!room.configure(room.index?room.agreed.seed:random,stage,direct?vote.asl:0)) return;
     }
     if(!room.agreed.configured || (!room.match.host && !room.agreed.haveInit)) return;
     seat.players[0].present=seat.players[1].present=1;

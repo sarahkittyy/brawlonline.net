@@ -1,7 +1,7 @@
 #include "wii/ticket.h"
 #include "wii/rooms_api.h"
 #include "wii/enet_context.h"
-#include <enet/enet.h>
+#include "wii/enet_answer.h"
 namespace {
 using namespace wii;
 #if defined(WII_STAGING) || defined(WII_PLAYER) || defined(WII_TEST_ARENA)
@@ -75,6 +75,7 @@ int sendDatagram(unsigned ip,unsigned short port,const void* buffers,unsigned co
 }
 int receiveDatagram(unsigned& ip,unsigned short& port,void* data,unsigned capacity) {
     const wii::Packet* packet=transport->receive();
+    while(packet && othersAnswer(host,packet->bytes,packet->size)) { transport->release(); packet=transport->receive(); }
     if(!packet) return 0;
     const unsigned n=packet->size;
     if(n>capacity) { transport->release(); return -1; }

@@ -61,15 +61,16 @@ the match (`include/wii/delay_tuner.h`). A player's own number stays what they c
 
 Two things decide it, and both are measured as the match runs:
 
-- **What the connection asks for**: how many frames an input would be late with no delay at all. The third latest of the
-  last twenty seconds counts, and one hole in the connection counts once however long it is, so a single bad moment
-  changes nothing.
+- **What the connection asks for**: how many frames an input would be late with no delay at all. The fifth latest of the
+  last twenty seconds counts, because most guesses are right and nobody sees those, or the third latest whose picture
+  really came late. One hole in the connection counts once however long it is, so a single bad moment changes nothing.
+  How far the two games' clocks still are apart, at a match's start or after a stall, is taken off: that passes by itself.
 - **How many frames this console can play again within a refresh** (`fits`): the correction, the frames again, the new
   frame and its snapshot have to fit in 16.7 ms. The cost is that of these fighters on this stage, so nothing has to be
   known about either: two Foxes on Final Destination leave time for one, four fighters for none.
 
 The delay is the first less the second. It goes up a frame as soon as inputs ask for it, and down a frame after fifteen
-seconds in which one less would have been enough; each time it had to come back up, that time doubles. The first two
+seconds in which one less would have been enough; each time it had to come back up, that time doubles. The first four
 seconds don't count, nor the four after a change.
 
 **The other side runs one frame ahead** as soon as this console would need more than one frame. Each side tells the
@@ -86,6 +87,18 @@ What a match starts with, from the ping alone:
 | 80-100 ms | 1, other side ahead | 2, other side ahead |
 | 120 ms | 2, other side ahead | 3, other side ahead |
 | 150 ms | 3, other side ahead | 4, other side ahead |
+
+What a console does with it, measured at 40 ms on a real one, desyncs none:
+
+| | Pictures a second | Delay, with the other side a frame ahead |
+| --- | --- | --- |
+| 1v1, 16 of the heaviest stages | 59.6-60.0 | 1-3 |
+| 2v2, light and heavy stages | 59.4-60.1 | 2-4 |
+| 1v1 at 80 and 100 ms | 59.9 | 3-4 |
+
+Four fighters leave no time for a frame played again (a new one takes 10-12 ms, the same again 7-8), so in doubles the
+delay covers nearly the whole way. The first four seconds can lose more pictures, while the clocks come together: two
+matches had 58.2 and 58.5 over all, with 4 and 1 late after that.
 
 Six is the most. A match without rollback waits for every input, so its delay covers the whole way with a frame to spare
 (`include/wii/delay.h`).
@@ -165,6 +178,11 @@ another ioctl 6 answered -33 after 27 seconds (IOS stopped waiting) and the next
 (`waitForNetwork`): with a limit of 10 seconds they failed, paused (the match's socket for 30 seconds) and came back
 long after the network did. Time limits for the server count from when the network is there. `PPR_PLAIN_WII_TIMEOUTS=n`
 makes the stand-in's first n starts end like that (`test_wii_wifi_slow_to_join`).
+
+A search always leaves from the same port (43323; the permanent connection 43324). A server that heard a request goes on
+answering it for up to 30 seconds, also when whoever asked has given up, and ENet takes an answer to another request for
+a refusal. A search soon after one that was given up ended with "Can't reach the server." at once, and left the next one
+the same. `enet_answer.h` drops those before ENet sees them.
 
 Our sockets are made not to wait once, with `SOFcntl` (`so_nowait.h`), as Brawl makes its own. IOS 36 v1042, the one from
 2008 that a console can still have, refuses a send with the don't-wait flag (4) on it: -63 for every packet, with the
@@ -436,7 +454,7 @@ and everything after that comes over the network. `tools/wii/bench.py` does all 
 | `bench.py publish` | builds the app and the plugin in WSL (about half a minute) and puts what changed in the feed. The app on its home screen looks every 8 seconds and installs it without a button |
 | `bench.py play` | the app starts the game |
 | `bench.py home` | from the game to the Homebrew Channel; `bench.py send` starts the app from there |
-| `bench.py match --ping 120` | a match against a player on the PC with that connection (milliseconds, or a preset of `ppharness/netsim.py`), both played by the script; `--stay`: the Wii is played by hand. Prints how the match ran. `--trial 4,30`: goes back 4 frames every 30 though nothing was wrong, and says what that costs. `--ranked`: a whole Ranked set, found by the queue, with characters, strikes and bans, three games and the rating. `--stages 0x08,0x31`: a game on each of these stages, and what a frame costs there. `--twos --games 2`: doubles, with three players on the PC. `--force 1`: without rollback. While it measures it asks the console once a second only: more slows the console's network down |
+| `bench.py match --ping 120` | a match against a player on the PC with that connection (milliseconds, or a preset of `ppharness/netsim.py`), both played by the script; `--stay`: the Wii is played by hand. Prints how the match ran, and keeps the logs of the players on the PC with it: a PC that stands still for seconds (`loop watch`) looks like a console that lost its connection. `--trial 4,30`: goes back 4 frames every 30 though nothing was wrong, and says what that costs. `--ranked`: a whole Ranked set, found by the queue, with characters, strikes and bans, three games and the rating. `--stages 0x08,0x31`: a game on each of these stages, and what a frame costs there. `--twos --games 2`: doubles, with three players on the PC, or with `--stages` a game on each of those. `--force 1`: without rollback. While it measures it asks the console once a second only: more slows the console's network down |
 | `bench.py profile` | where the console's time goes, by function (`match --profile`: during the match, with who calls what in new frames and in those played again) |
 | `bench.py shot out.png` | what the TV shows |
 | `bench.py reports` | when the app's home screen stood there, the game's `bo-net.txt`, the app's folder on the card, and why an update was not installed |

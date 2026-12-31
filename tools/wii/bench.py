@@ -220,6 +220,14 @@ def end_matchmaker() -> None:
                         f"Where-Object Path -eq '{here}' | Stop-Process -Force -PassThru | Wait-Process"], capture_output=True)
 
 
+def twos_stages(only: list[int] | None = None) -> None:
+    """The matchmaker's stage lists, for its next start: the repository's, 2V2's as given."""
+    lists = json.loads((ROOT / "server" / "config" / "rulesets.json").read_text(encoding="utf-8"))
+    if only:
+        lists["twos"]["stages"] = only
+    (DIR / "mm" / "rulesets.json").write_text(json.dumps(lists), encoding="utf-8")
+
+
 def fresh_matchmaker() -> None:
     note = DIR / "mm" / "pid"
     was = note.read_text() if note.exists() else ""
@@ -246,7 +254,8 @@ def matchmaker(cfg: dict[str, Any]) -> None:
         say("No mm of this checkout (cargo build -p mm in server/): no matches")
         return
     shutil.copy2(built, here)                   # the next build replaces the other
-    env = {**staging.server_env(cfg), "MM_LISTEN": f"0.0.0.0:{MM_PORT}", "MM_STATUS_LISTEN": f"127.0.0.1:{MM_STATUS}",
+    twos_stages()
+    env = {**staging.server_env(cfg), "MM_RULESETS_FILE": str(DIR / "mm" / "rulesets.json"), "MM_LISTEN": f"0.0.0.0:{MM_PORT}", "MM_STATUS_LISTEN": f"127.0.0.1:{MM_STATUS}",
            "MM_ACCOUNTS_URL": f"http://127.0.0.1:{cfg['accounts_port']}"}
 
     def keep() -> None:

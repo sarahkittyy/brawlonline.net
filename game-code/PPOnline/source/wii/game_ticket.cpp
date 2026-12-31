@@ -146,7 +146,7 @@ TicketAnswer readGameTicket(const char* bytes,unsigned n,SearchMode mode,const c
     Json o;
     const auto bad=[&](const char* why) { copyText(t.error,sizeof t.error,why); return TicketBad; };
     if(!parseJson(bytes,n,o) || !o.at("type").is("get-ticket-resp")) return bad(BadAnswer);
-    o.at("error").text(t.error,sizeof t.error);
+    o.at("error").text(t.error,sizeof t.error,true);
     if(t.error[0]) return TicketRefused;
     if(const Json other=o.at("playIn")) if(other.object()) {
         char name[65];

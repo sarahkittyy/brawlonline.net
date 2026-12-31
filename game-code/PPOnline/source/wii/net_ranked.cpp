@@ -219,7 +219,7 @@ bool NetGame::rankedCommand(const PPOM::Request& q,PPOM::Response& r,unsigned ms
         return true;
     }
     const TicketState t=menu.ticket;
-    if(failed) { m.mmState=PPOM::MM_ERROR; toUnits(m.errorText,PPOM::ERROR_LEN,errorText); return true; }
+    if(failed) { m.mmState=PPOM::MM_ERROR; toUnits(m.errorText,PPOM::ERROR_LEN,errorText,true); return true; }
     if(connected) {
         m.mmState=PPOM::MM_CONNECTION_SUCCESS; m.role=room.match.host?1:2; m.sessionPhase=3;
         const TicketPlayer& p=ticket.player[1-(ticket.localPort&1)];

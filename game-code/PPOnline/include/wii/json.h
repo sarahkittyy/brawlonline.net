@@ -22,7 +22,7 @@ struct Json {
     bool decimal(double& out) const;          // finite
     // Clean UTF-8 (no control or bidi characters, whole characters only), NUL-terminated. Returns
     // its length; `out` is empty for anything but a string.
-    unsigned text(char* out,unsigned cap) const;
+    unsigned text(char* out,unsigned cap,bool lines=false) const;   // lines: keeps its line breaks
     bool is(const char* ascii) const;         // a string without escapes
 };
 bool parseJson(const char* text,unsigned n,Json& root,unsigned depth=16);
@@ -54,6 +54,6 @@ struct Line {
 bool same(const char* a,const char* b);
 unsigned length(const char* s);
 void copyText(char* dst,unsigned cap,const char* src);
-// UTF-8 as the game's UTF-16 units (a character past the BMP is '?'), zero-filled.
-void toUnits(unsigned short* dst,unsigned units,const char* utf8);
+// UTF-8 as the game's UTF-16 units (a character past the BMP is '?'), zero-filled. lines: a line break stays one (online_menu.cpp, STATUS_BREAK).
+void toUnits(unsigned short* dst,unsigned units,const char* utf8,bool lines=false);
 }

@@ -21,6 +21,7 @@ EXPORT int get(const char* s,unsigned n,const char* path,char* out,unsigned cap,
 EXPORT int real(const char* s,unsigned n,double* d) { Json r; return parseJson(s,n,r) && r.decimal(*d); }
 EXPORT unsigned quote(const char* s,char* out,unsigned cap) { JsonOut o(out,cap); o.open('{').key("k").text(s).key("n").num(-12345678901234ll).key("z").num(0).close('}'); return o.ok()?o.n:0; }
 EXPORT void units(const char* s,unsigned short* d,unsigned n) { toUnits(d,n,s); }
+EXPORT void lines(const char* s,unsigned short* d,unsigned n) { toUnits(d,n,s,true); }
 ''',["source/wii/json.cpp"])
 L.get.argtypes=[c.c_char_p,c.c_uint,c.c_char_p,c.c_char_p,c.c_uint,c.POINTER(c.c_longlong)]
 def check(b): return bool(L.check(b,len(b)))
@@ -80,4 +81,5 @@ for s in ('plain','q"\\\x01\n','あ\U0001f600'):
     assert L.quote(s.encode(),out,n+1)==n
 u=(c.c_ushort*6)()
 for s,w in (('abcdefgh','abcde'),('あ\U0001f600b','あ?b'),('a\u202eb','a?b')): L.units(s.encode(),u,6); assert ''.join(chr(x) for x in u if x)==w and u[5]==0
+for f,w in ((L.units,'a?b?'),(L.lines,'a\nb?')): f(b'a\nb\t',u,6); assert ''.join(chr(x) for x in u if x)==w
 print('PASS JSON:',reads,'values read as Python does; truncated, mutated and random text refused or bounded; writer bounds and escapes')

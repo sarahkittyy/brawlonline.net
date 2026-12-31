@@ -334,8 +334,11 @@ def test_wii_direct(backend: OnlineBackend, dolphin: Callable[..., DolphinInstan
     pc.open_keypad()
     pc.type_code(ua.connect_code)
     T._peer_shown(pc, ua)
-    _wait(lambda: T.online_set.scene(pc.c) == "scSelStage", 90, "the PC's stage select")
-    pc.steps("wait 60", "tap START 8")
+    # Anyone picks, whichever of the two hosts: both stay there until someone has.
+    _wait(lambda: T.online_set.scene(pc.c) == "scSelStage" and T.online_set.scene(wii.c) == "scSelStage", 90, "both stage selects")
+    pc.steps("wait 180")
+    assert T.online_set.scene(pc.c) == "scSelStage", "the stage was decided without a pick"
+    pc.steps("tap START 8")
     try:
         _wait(lambda: T.online_set.gstatus(pc.c)["phase"] == "running" and
               (T.online_set.gstatus(pc.c)["current_frame"] > 300 if WAITING else wii.match()["frames"] > 30), 40, "the match")

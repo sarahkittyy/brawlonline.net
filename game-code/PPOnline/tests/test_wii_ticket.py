@@ -516,6 +516,40 @@ exercise(2,[match],10)
 exercise(1,[ack,dict(type="get-ticket-resp",error="declined")],9)
 exercise(2,[],7)
 exercise(1,[ack,match],5)
+def after_another(gone):
+    """Searches from one port, `gone` of them given up before the server's answer was there: the server goes on answering those,
+    and the next search must wait for its own answer."""
+    server=enet.Host(enet.Address(loop.encode(),0),8,3,0,0)
+    port=server.address.port
+    with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as sock:
+        sock.bind((loop,0))
+        sock.settimeout(1)
+        local=sock.getsockname()[1]
+        buf=c.create_string_buffer(1472)
+        late=[]
+        def ask(now):
+            assert client.begin(now,local,port,1,b"red",b"fake",b"x")==1
+            client.poll(now)
+            size=client.readTx(buf)
+            assert size
+            sock.sendto(buf.raw[:size],(loop,port))
+            for _ in range(20): server.service(1)
+        for i in range(gone):
+            ask(500+i*700)
+            late.append(sock.recvfrom(1600)[0])
+            client.cancel()
+        ask(9000)
+        own=sock.recvfrom(1600)[0]
+        assert own not in late
+        for payload in late*2:
+            assert client.writeRx(payload,len(payload))
+            assert client.poll(9010)==1 and not client.readTx(buf)  # neither given up nor confirmed
+        for payload in (own,*late): assert client.writeRx(payload,len(payload))
+        assert client.poll(9020)==2 and client.readTx(buf)          # connected: the search goes out
+        assert client.poll(9030)==2
+        client.cancel()
+for gone in (1,2,3): after_another(gone)
+print("PASS 3 searches after others that were given up before the server's answer")
 assert client.begin(0xffffff00,42001,port,2,b"red",b"fake",b"")==1
 assert client.poll(10000)==7
 client.cancel()

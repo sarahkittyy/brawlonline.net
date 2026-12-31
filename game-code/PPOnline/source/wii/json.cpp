@@ -197,7 +197,7 @@ bool Json::decimal(double& out) const {
     out=minus?-v:v;
     return true;
 }
-unsigned Json::text(char* out,unsigned cap) const {
+unsigned Json::text(char* out,unsigned cap,bool lines) const {
     if(!cap) return 0;
     out[0]=0;
     if(!string()) return 0;
@@ -209,7 +209,7 @@ unsigned Json::text(char* out,unsigned cap) const {
         else {
             const char e=q[1];
             q+=2;
-            if(e!='u') cp=e=='"'||e=='\\'||e=='/' ? (unsigned char)e : 0;
+            if(e!='u') cp=e=='"'||e=='\\'||e=='/' ? (unsigned char)e : e=='n' ? '\n' : 0;
             else {
                 cp=hex(q[0])<<12|hex(q[1])<<8|hex(q[2])<<4|hex(q[3]);
                 q+=4;
@@ -220,7 +220,7 @@ unsigned Json::text(char* out,unsigned cap) const {
                 if(cp>=0xd800 && cp<0xe000) cp=0xfffd;
             }
         }
-        if(hidden(cp)) continue;
+        if(hidden(cp) && !(lines && cp=='\n')) continue;
         char ch[4];
         const unsigned k=utf8(cp,ch);
         if(n+k>=cap) break;
@@ -238,12 +238,12 @@ bool Json::is(const char* s) const {
 #include "json_out.inc"
 bool same(const char* a,const char* b) { while(*a && *a==*b) { ++a; ++b; } return *a==*b; }
 void copyText(char* dst,unsigned cap,const char* src) { if(cap) Line(dst,cap).add(src); }
-void toUnits(unsigned short* dst,unsigned units,const char* s) {
+void toUnits(unsigned short* dst,unsigned units,const char* s,bool lines) {
     unsigned n=0;
     const char* end=s+length(s);
     while(s<end && n+1<units) {
         unsigned cp=decode(s,end);
-        if(cp>0xffff || cp==0xfffd || hidden(cp) || (cp>=0x202a && cp<=0x202e) || (cp>=0x2066 && cp<=0x2069) || cp==0xfeff) cp='?';
+        if(cp>0xffff || cp==0xfffd || (hidden(cp) && !(lines && cp=='\n')) || (cp>=0x202a && cp<=0x202e) || (cp>=0x2066 && cp<=0x2069) || cp==0xfeff) cp='?';
         dst[n++]=(unsigned short)cp;
     }
     while(n<units) dst[n++]=0;

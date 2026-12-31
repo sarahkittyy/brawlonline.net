@@ -42,6 +42,9 @@ int main() {
     // One long hole, and one now and then, ask for nothing.
     t=begun(2,1); for(unsigned f=0;f<4000;++f) t.step(f,false,(f>600 && f<640?9:2)-total(t)); assert(!t.ups);
     t=begun(2,1); play(t,0,20000,2,1300,6); assert(!t.ups);
+    // Our clock three frames ahead, as a match can begin: no matter of the connection, late pictures or not. Behind: neither.
+    t=begun(2,1); for(unsigned f=0;f<4000;++f) { const int off=f<1500?3:0; t.step(f,off && !(f%100),2+off-total(t),off*16+5); } assert(!t.ups);
+    t=begun(4,1); for(unsigned f=0;f<4000;++f) t.step(f,false,4-2-total(t),-2*16); assert(!t.downs && !t.ups);
     // Again and again they do: enough for the rare ones too.
     t=begun(2,1); play(t,0,6000,2,200,5); assert(total(t)==4);
     // Pictures that come late though the costs say they should fit: a frame more.
