@@ -33,7 +33,7 @@ The answer is server-sent events: one JSON object per `data:` line, a `: ping` c
 
 | Event | Fields |
 |---|---|
-| `welcome` | `resume` (true: the server holds resumes, above), `you` (uid), `online` (members, by name, the receiver left out), `room` (the receiver's room or null), `modsRoom` (the receiver's Other Games room or null; absent from an older server), `queue` (the receiver's search or match or null; absent from an older server), `wii` (true: the receiver's game online is on a real Wii; absent from an older server), `chat` (the global chat's last 50 lines, oldest first, §9), `self` (the receiver as a member: their own chat lines show so at once). Always first. |
+| `welcome` | `resume` (true: the server holds resumes, above), `you` (uid), `online` (members, by name, the receiver left out), `room` (the receiver's room or null), `modsRoom` (the receiver's Other Games room or null; absent from an older server), `queue` (the receiver's search or match or null; absent from an older server), `wii` (true: the receiver's game online is on a real Wii; absent from an older server), `chat` (the global chat's last 50 lines, oldest first, §9), `self` (the receiver as a member: their own chat lines show so at once), `notices` (the notifications to every launcher still shown, oldest first, §11; absent from an older server). Always first. |
 | `online` | `member`: a player came online, or came back with a new session key. |
 | `offline` | `uid` |
 | `dm` | `from`, `kx` (the sender's session key the box was sealed with), `box` (hex) |
@@ -51,6 +51,8 @@ The answer is server-sent events: one JSON object per `data:` line, a `: ping` c
 | `friends` | `change`: `request` (`player` asked the receiver to be friends), `accepted` (`player` accepted the receiver's request) or `changed` (a friend or a request is gone); read `GET /v1/friends` again (§7) |
 | `chat` | `line`: a global chat line (§9), to everyone, its author too |
 | `chat-delete` | `id`: a global chat line is gone (an admin deleted it, or the name filter flagged it late) |
+| `notice` | `notice`: an admin's notification to every launcher (§11) |
+| `notice-gone` | `id`: a notification was withdrawn |
 | `rooms` | `full` or `patch`: the room list feed (§3.5), only after the launcher asked for it |
 | `live` | `full` or `patch`: the live games feed (§3.5), only after the launcher asked for it |
 
@@ -89,6 +91,7 @@ All session auth, JSON bodies.
 | `POST /v1/social/invite/answer {from, accept}` | 204 | 404 `no_invite` (none pending from that player, or older than 120 s), 409 `not_connected` |
 | `POST /v1/social/chat {text}` | 200 `{line}` | 409 `not_connected`, 400 `invalid` (nothing left once cleaned), 422 `filtered` (the name filter flagged it: the launcher drops the line it showed), 429 over 5 in 5 s or 30 a minute |
 | `GET /v1/social/chat?before=<id>&limit=` | 200 `{lines, more}` | 401 |
+| `POST /v1/admin/notices {text, sound?}` | 200 `{notice}` | 403 `not_admin`, 400 `invalid` (empty, or over 1000 characters) (§11) |
 | `DELETE /v1/admin/chat/{id}` | 204 | 403 `not_admin`, 404 `not_found` |
 | `POST /v1/social/chat/{id}/report {reason?}` | 204 | 404 `not_found` (not kept, or only its author saw it), 400 `invalid` (one's own line), 429 over 5 reports an hour |
 | `POST /v1/social/dm/report {from, reason?, messages}` | 204 | 400 `invalid` (oneself, a bad uid, a malformed message list), 429 over 5 reports an hour |
@@ -131,7 +134,7 @@ _2026-11-27: a local cache of chat messages, so players see their past history w
 
 _2026-12-02, Sarah's board; design and her calls in `docs/design/global-chat.md`. Server: `accounts/src/global_chat.rs` (the hub's part in `social.rs`), `migrations/0052_global_chat.sql`. Launcher: `social_client.rs` (`send_global`, `load_older_global`, `delete_global`), `renderer/components/social/global_chat.tsx` under the online list in `app/shell/players_rail.tsx`._
 
-One chat for every launcher, under the online list. **Not end-to-end encrypted**: accounts reads every line, as for spectator chat. A line is `{id, uid, displayName, connectCode, country?, main?, mainIcon?, mainIconLabel?, badges?, text, at}` (the author as the online list shows them; `at` RFC 3339). The text is cleaned as a DM's is (`common::chat::clean_text`, 100 code points); the launcher shows it as plain text, links included (not clickable).
+One chat for every launcher, under the online list. **Not end-to-end encrypted**: accounts reads every line, as for spectator chat. A line is `{id, uid, displayName, connectCode, country?, main?, mainIcon?, mainIconLabel?, badges?, text, at}` (the author as the online list shows them; `at` RFC 3339). The text is cleaned as a DM's is (`common::chat::clean_text`, 100 code points); the launcher shows it as plain text, links included (not clickable), except a ruleset's (`brawlonline.net/r/<code>`), which shows as the ruleset's name and opens it on the Rulesets page (2026-12-31, `docs/rulesets-protocol.md` §4; the same in DMs and notifications).
 
 - **Sending**: the launcher shows the player's line at once (dimmed), sends `POST /v1/social/chat`, and puts the server's line in its place (from the answer or from the `chat` event, whichever comes first; the event's copy replaces the first pending line with the same text). A refused line goes again, with the server's reason as a toast; a `filtered` one goes without a word.
 - **The name filter** (`slur_filter`, `What::ChatMessage`, key `chat`) checks every line before anyone sees it, for at most 1.5 s. Flagged: stored as `flagged`, audit `chat.filtered` (actor `slur-filter`, reason `slur`: `pp-admin user slur-log` lists it), 422. No answer in time (or a failure): the line goes out; if the late answer flags it, it is deleted for everyone (`chat-delete`). Nobody is ever muted for it.
@@ -147,3 +150,14 @@ _2026-12-04: players report global chat lines and DMs (where admins have the tra
 
 - **Global chat** (`POST /v1/social/chat/{id}/report`, `group_id` `global-chat`): accounts stores the line and up to 20 lines before it that everyone saw, from its own table, as "name (code): text", all counted verified (as spectator chat's reports).
 - **DMs** (`POST /v1/social/dm/report`): `messages` is the `chat-report` list (`docs/chat-protocol.md` §3, `{seq, text, sig}`, at most 20, the text as signed) of the reported player's lines up to the one right-clicked (from a name: all of theirs the window or the conversation has). Accounts names the group itself (`dm-<lo>-<hi>` of reporter and `from`), so only lines of the reporter's own conversation can verify, and checks each signature against `from`'s identity keys (`chat_identity_keys`, which the stream records). For this the launcher keeps each received line's `seq` and signature with it, in memory and in the history file (§8: `"q"`, `"s"`, and `"r"`, the signed text, when the cleaner changed it). Lines saved before 2026-12-04 have none and are left out; a report with no lines is still stored.
+
+## 11. Notifications to every launcher
+
+_2026-12-31, from bug report #1202's card: an admin tells every player something (a tournament and its ruleset, say). Server: `accounts/src/notices.rs`, `migrations/0077_notices.sql`. Launcher: `social_client.rs` (`send_notice`), `components/social/notice_card.tsx`, `admin_dialog.tsx`, `lib/social/notices.ts`._
+
+A notice is `{id, text, sound, at, until}` (`text` up to 1000 characters, line breaks kept). It goes to every connected launcher at once (`notice`), and in `welcome` to those that connect in the next 12 hours (`until`). It shows in the bottom right, where invites do, until the player closes it; closed ones are remembered on that PC (localStorage `closed-notices`). Links are clickable, and a ruleset's link shows as its name.
+
+- **Sound**: with `sound`, the invite sound plays as the notice arrives, under the same rules as an invite's (§1: the bell off or a game on a real Wii: none). A launcher that gets the notice in its `welcome` plays none.
+- **Sending**: the sidebar's **Admin** entry (accounts with `role = 'admin'` only): the text, "Play the invite sound", then a preview of the notice as players will see it, and only there the button that sends it. Or `pp-admin notify send TEXT [--sound] --yes`; without `--yes` it only prints what it would send. accounts reads the table every 2 s, so the CLI's go out within that.
+- **Withdrawing**: `pp-admin notify withdraw ID` (`notify list` names them) takes it off every launcher (`notice-gone`).
+- Audit: `notice.send`, `notice.withdraw`.

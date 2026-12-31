@@ -1,0 +1,64 @@
+/* The menu of the ruleset button left of Create room (ruleset_menu.tsx). */
+.menu {
+  display: flex;
+  flex-direction: column;
+  width: 290px;
+  box-sizing: border-box;
+  padding: 10px;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  margin-top: 8px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.row {
+  display: flex;
+  flex: none;
+  justify-content: flex-start !important;
+  gap: 6px;
+  width: 100%;
+  min-height: 34px;
+  padding: 4px 8px 4px 4px !important;
+  border-radius: 6px !important;
+  font-size: 14px !important;
+  text-align: left;
+}
+
+.row:hover,
+.row:focus-visible,
+.page:hover,
+.page:focus-visible {
+  background-color: rgb(255 255 255 / 9%) !important;
+}
+
+.check {
+  display: inline-flex;
+  flex: none;
+  width: 20px;
+  color: #74c27a;
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.by {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.page {
+  justify-content: space-between !important;
+  min-height: 34px;
+  margin-top: 6px !important;
+  padding: 4px 4px 4px 30px !important;
+  border-top: 1px solid rgb(255 255 255 / 10%) !important;
+  font-size: 14px !important;
+}

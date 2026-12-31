@@ -1,11 +1,21 @@
 import type { RulesetView } from "@accounts/types";
 import { PPLUS_ONLINE_GAME } from "@common/online_games";
+import type { QueryClient } from "@tanstack/react-query";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useAccount } from "@/lib/hooks/use_account";
 import { useServices } from "@/services";
 
 export const rememberedRulesetKey = (uid: string | undefined) => ["rememberedRuleset", uid] as const;
+/** The account's latest remembered rulesets, the newest first. */
+export const recentRulesetsKey = (uid: string | undefined) => ["recentRulesets", uid] as const;
+
+/** Shows the account's new remembered ruleset (null: the default) everywhere. */
+export function rememberedRulesetChanged(queryClient: QueryClient, uid: string | undefined, view: RulesetView | null) {
+  queryClient.setQueryData(rememberedRulesetKey(uid), view);
+  void queryClient.invalidateQueries({ queryKey: recentRulesetsKey(uid) });
+  void queryClient.invalidateQueries({ queryKey: ["myRulesets", uid] });
+}
 
 /**
  * The account's remembered ruleset (docs/rulesets-protocol.md): Home's ruleset box shows it,
@@ -26,10 +36,7 @@ export const useRememberedRuleset = () => {
 
   const mutation = useMutation({
     mutationFn: (code: string | null) => backendService.setRememberedRuleset(code),
-    onSuccess: (view: RulesetView | null) => {
-      queryClient.setQueryData(rememberedRulesetKey(uid), view);
-      void queryClient.invalidateQueries({ queryKey: ["myRulesets", uid] });
-    },
+    onSuccess: (view: RulesetView | null) => rememberedRulesetChanged(queryClient, uid, view),
   });
 
   return {

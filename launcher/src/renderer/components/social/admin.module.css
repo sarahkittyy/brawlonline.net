@@ -51,6 +51,27 @@
   gap: 6px;
 }
 
+/* The Admin box's sound row, and the notification as the players will see it. */
+.soundRow {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.soundRow:focus-visible {
+  outline: 2px solid var(--accent-primary);
+}
+
+.preview {
+  width: 300px;
+  margin: 6px auto;
+}
+
 .banText {
   margin: 0;
 }

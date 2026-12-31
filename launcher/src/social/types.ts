@@ -186,6 +186,14 @@ export type SocialStatus =
   /** Lost; retrying. */
   | "reconnecting";
 
+/** An admin's notification to every launcher (docs/social-protocol.md §11), shown until the player closes it. */
+export type SocialNotice = {
+  id: number;
+  text: string;
+  /** Unix ms. */
+  at: number;
+};
+
 export type SocialState = {
   status: SocialStatus;
   /** Why the list is not there (shown while `status` isn't `online`). */
@@ -211,6 +219,8 @@ export type SocialState = {
    * closed (they don't time out; a closed one stays in Friends > Requests).
    */
   requestPopups: Friend[];
+  /** The notifications to every launcher, the oldest first (absent before the first welcome, or from an older server). */
+  notices?: SocialNotice[];
   /** The global chat under the online list (absent before the first welcome). */
   globalChat?: GlobalChatState;
   /**
@@ -237,6 +247,8 @@ export type SocialEvent =
   | { type: "banned"; message?: string }
   /** Someone asked the player to be friends (also in `requestPopups`). */
   | { type: "friend-request"; player: Friend }
+  /** An admin's notification came (also in `notices`); `sound`: with the invite sound. */
+  | { type: "notice"; sound: boolean }
   /** Someone accepted the player's friend request. */
   | { type: "friend-accepted"; player: Friend }
   /**
@@ -331,6 +343,8 @@ export interface SocialApi {
   deleteGlobal(id: number): Promise<SendResult>;
   /** Reports a global chat line (it goes to the server's chat reports, with the lines before it). */
   reportGlobal(id: number): Promise<SendResult>;
+  /** An admin's notification to every launcher; `sound`: with the invite sound. */
+  sendNotice(text: string, sound: boolean): Promise<SendResult>;
   /** Reports `uid`'s DMs: the newest signed lines they sent among `lines` (up to the reported one), at most 20. */
   reportDm(uid: string, lines: ChatLine[]): Promise<SendResult>;
   /** The parts of the state that changed since the last call (every part at the first), to put over `getState`'s. */

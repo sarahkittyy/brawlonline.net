@@ -5,12 +5,14 @@ import React from "react";
 import { useNavigate } from "react-router-dom";
 
 import { useToasts } from "@/lib/hooks/use_toasts";
+import { closeNotice, useOpenNotices } from "@/lib/social/notices";
 import { useFriendActions } from "@/lib/social/use_friends";
 import { useHandOff } from "@/lib/social/use_hand_off";
 import { useSocial } from "@/lib/social/use_social";
 import type { OtherGamesLocationState } from "@/pages/home/mods/mods_tab";
 import { OTHER_GAMES_PATH } from "@/pages/home/mods/paths";
 
+import { NoticeCard } from "./notice_card";
 import { SocialMessages as Messages } from "./social.messages";
 import styles from "./social.module.css";
 
@@ -19,12 +21,14 @@ const modeLabel = { "1v1": "1v1", ffa: "FFA", teams: "Teams" } as const;
 /**
  * "bob invited you. Join?" in the bottom right, one per inviter, newest at the bottom; and the
  * friend requests that arrived while the launcher was open (docs/design/friends.md), which stay
- * until answered or closed (a closed one stays in Friends > Requests).
+ * until answered or closed (a closed one stays in Friends > Requests); and an admin's notifications to every launcher
+ * (docs/social-protocol.md §11), until closed.
  */
 export const InviteNotifications = React.memo(function InviteNotifications() {
   const invites = useSocial((s) => s.state.invites);
   const requests = useSocial((s) => s.state.requestPopups);
-  if (invites.length === 0 && requests.length === 0) {
+  const notices = useOpenNotices();
+  if (invites.length === 0 && requests.length === 0 && notices.length === 0) {
     return null;
   }
   return (
@@ -34,6 +38,9 @@ export const InviteNotifications = React.memo(function InviteNotifications() {
       ))}
       {invites.slice(-4).map((invite) => (
         <InviteCard key={invite.id} invite={invite} />
+      ))}
+      {notices.slice(-3).map((notice) => (
+        <NoticeCard key={notice.id} text={notice.text} onClose={() => closeNotice(notice.id)} />
       ))}
     </div>
   );

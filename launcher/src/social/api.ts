@@ -20,6 +20,7 @@ import {
   ipc_socialSendFriendRequest,
   ipc_socialSendGlobal,
   ipc_socialSendMessage,
+  ipc_socialSendNotice,
   ipc_socialSetFeeds,
   ipc_socialSetIgnored,
   ipc_socialStateChangedEvent,
@@ -109,6 +110,10 @@ const socialApi: SocialApi = {
   },
   async reportGlobal(id) {
     const { result } = await ipc_socialReportGlobal.renderer!.trigger({ id });
+    return result.result;
+  },
+  async sendNotice(text, sound) {
+    const { result } = await ipc_socialSendNotice.renderer!.trigger({ text, sound });
     return result.result;
   },
   async reportDm(uid, lines) {

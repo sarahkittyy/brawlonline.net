@@ -7,6 +7,7 @@ import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useOnlineGameStore } from "@/lib/hooks/use_online_game";
+import { useRulesetToOpen } from "@/lib/rulesets/open_ruleset";
 
 import { RulesetsPage } from "./rulesets_page";
 
@@ -41,12 +42,18 @@ const fetchPublicRulesets = vi.fn(async (_q: string, _after?: string, _game?: st
   next: null,
 }));
 
+let remembered: RulesetView | null = null;
+const setRememberedRuleset = vi.fn(async (_code: string | null) => null);
+const fetchRuleset = vi.fn(async (code: string) => view(code, named("Linked", "rex-0.5")));
+
 vi.mock("@/services", () => ({
   useServices: () => ({
     backendService: {
       fetchMyRulesets: async () => mine,
       fetchPublicRulesets,
-      fetchRememberedRuleset: async () => null,
+      fetchRememberedRuleset: async () => remembered,
+      setRememberedRuleset,
+      fetchRuleset,
     },
   }),
 }));
@@ -112,5 +119,30 @@ describe("RulesetsPage game tabs", () => {
     const { container, getByTestId } = renderPage();
     await waitFor(() => expect(rowNames(container)).toEqual(["REX draft", "REX weekly", "REX public"]));
     expect(getByTestId("game-chip-pick-rex").getAttribute("aria-selected")).toBe("true");
+  });
+});
+
+describe("RulesetsPage's open ruleset", () => {
+  afterEach(cleanup);
+
+  it("goes back to the default rules from the ruleset in use", async () => {
+    useOnlineGameStore.setState({ id: PPLUS_ONLINE_GAME });
+    remembered = everyPublic[0];
+    const { findByTestId } = renderPage();
+    fireEvent.click(await findByTestId("stop-using-ruleset"));
+    await waitFor(() => expect(setRememberedRuleset).toHaveBeenCalledWith(null));
+    remembered = null;
+  });
+
+  it("opens the ruleset a link asked for, under its game's tab, and closes it with the back arrow", async () => {
+    useOnlineGameStore.setState({ id: PPLUS_ONLINE_GAME });
+    useRulesetToOpen.setState({ code: "BCDFGM" });
+    const { findByTestId, getByTestId, queryByTestId } = renderPage();
+    expect((await findByTestId("ruleset-view")).textContent).toContain("Linked v1 by ann");
+    expect(fetchRuleset).toHaveBeenCalledWith("BCDFGM");
+    expect(getByTestId("game-chip-pick-rex").getAttribute("aria-selected")).toBe("true");
+    expect(useRulesetToOpen.getState().code).toBeNull();
+    fireEvent.click(getByTestId("ruleset-back"));
+    expect(queryByTestId("ruleset-view")).toBeNull();
   });
 });

@@ -1,9 +1,8 @@
 import type { RulesetView } from "@accounts/types";
 import { defaultRuleset } from "@common/rulesets";
-import Typography from "@mui/material/Typography";
 
-import { CodeCopy, PublicRow, PublishedRow } from "./rulesets_page";
-import styles from "./rulesets_page.module.css";
+import { RulesetActions } from "./ruleset_actions";
+import { PublicRow, PublishedRow } from "./rulesets_page";
 
 export default {
   title: "pages/Rulesets/Rows",
@@ -35,6 +34,7 @@ export const Rows = () => (
       onExport={log("export")}
       onToggleHidden={log("hide")}
       onUse={log("use")}
+      onClear={log("default rules")}
     />
     <PublicRow
       view={view("QBHFSM", 1, { name: "Random Fun", stageChoice: "random", version: 1 })}
@@ -43,6 +43,7 @@ export const Rows = () => (
       onView={log("view")}
       onCopy={(t) => console.log("copied", t)}
       onUse={log("use")}
+      onClear={log("default rules")}
     />
     <PublicRow
       view={view("ZXCVBN", 0, { name: "Brand new", version: 1 })}
@@ -51,14 +52,24 @@ export const Rows = () => (
       onView={log("view")}
       onCopy={(t) => console.log("copied", t)}
       onUse={log("use")}
+      onClear={log("default rules")}
     />
   </div>
 );
 
-/** The opened ruleset's header: the same code chip. */
-export const Header = () => (
-  <div className={styles.editorHeader} style={{ width: 520 }}>
-    <Typography variant="h6">NorCal Weekly v3</Typography>
-    <CodeCopy code="KFQBTR" onCopy={(t) => console.log("copied", t)} className={styles.headerCode} />
+/** An open ruleset's buttons: not in use, and in use. */
+export const Actions = () => (
+  <div style={{ width: 520 }}>
+    {[false, true].map((inUse) => (
+      <RulesetActions
+        key={String(inUse)}
+        view={view("KFQBTR", 0)}
+        inUse={inUse}
+        onCopy={(t) => console.log("copied", t)}
+        onUse={log("use")}
+        onClear={log("default rules")}
+        useTestId="view-use"
+      />
+    ))}
   </div>
 );

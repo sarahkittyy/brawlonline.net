@@ -8,7 +8,8 @@
 //! the room, as Join their room does) and `brawlonline://watch?stream=<stream>` (it watches that live
 //! game on the Spectate tab). `brawlonline://play` starts the game as the Play button does, with P+ booted (Theatre's
 //! Brawl Online button on a TV PC). `brawlonline://mod?id=<id>` opens that GameBanana mod's page on the Skins page
-//! (the copied link `/?mod=<id>` goes through the website to it). Nothing else is acted on; anything else in the scheme is logged and dropped.
+//! (the copied link `/?mod=<id>` goes through the website to it). `brawlonline://ruleset/use?code=<code>` (the website's
+//! ENABLE THIS RULESET) makes the code the remembered ruleset and opens it on the Rulesets page. Nothing else is acted on; anything else in the scheme is logged and dropped.
 
 use crate::product::URL_SCHEME;
 use crate::rulesets::parse_ruleset_code;
@@ -38,6 +39,11 @@ pub enum BrawlLink {
     Mod {
         /// GameBanana's id of it.
         id: String,
+    },
+    /// The ruleset new rooms start with from now on.
+    UseRuleset {
+        /// Normalized.
+        code: String,
     },
 }
 
@@ -81,6 +87,10 @@ pub fn parse_brawl_link(link: &str) -> Option<BrawlLink> {
             let id = search_param(&url, "id").unwrap_or_default();
             let is_id = (1..=10).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_digit()) && !id.starts_with('0');
             is_id.then_some(BrawlLink::Mod { id })
+        }
+        "ruleset/use" => {
+            let code = search_param(&url, "code").unwrap_or_default();
+            parse_ruleset_code(&code).map(|code| BrawlLink::UseRuleset { code })
         }
         "room/create" => {
             let private = search_param(&url, "private").unwrap_or_default().to_lowercase();
@@ -159,6 +169,17 @@ mod tests {
             assert_eq!(parse_brawl_link(&format!("brawlonline://mod?id={id}")), None, "{id}");
         }
         assert_eq!(parse_brawl_link("brawlonline://mod"), None);
+    }
+
+    #[test]
+    fn reads_the_websites_enable_this_ruleset() {
+        let kfqbtr = Some(BrawlLink::UseRuleset { code: "KFQBTR".into() });
+        assert_eq!(parse_brawl_link("brawlonline://ruleset/use?code=KFQBTR"), kfqbtr);
+        assert_eq!(parse_brawl_link("brawlonline://ruleset/use/?code=kfqbtr"), kfqbtr);
+        assert_eq!(serde_json::to_value(&kfqbtr).unwrap(), json!({"kind": "use-ruleset", "code": "KFQBTR"}));
+        for bad in ["brawlonline://ruleset/use", "brawlonline://ruleset/use?code=AEIOUY", "brawlonline://ruleset?code=KFQBTR"] {
+            assert_eq!(parse_brawl_link(bad), None, "{bad}");
+        }
     }
 
     #[test]

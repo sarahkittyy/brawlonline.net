@@ -57,7 +57,6 @@ export const RulesetsPageMessages = {
   save: () => "Save draft",
   publish: () => "Publish",
   publishing: () => "Publishing...",
-  close: () => "Close",
   discardTitle: () => "Discard changes?",
   discardBody: () => "Your changes to this ruleset aren't saved.",
   discard: () => "Discard",

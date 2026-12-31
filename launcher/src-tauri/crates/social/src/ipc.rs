@@ -44,6 +44,8 @@ pub const SOCIAL_SEND_GLOBAL: &str = "social_sendGlobal";
 pub const SOCIAL_LOAD_OLDER_GLOBAL: &str = "social_loadOlderGlobal";
 /// `{ id }` → `{ result: SendResult }`
 pub const SOCIAL_DELETE_GLOBAL: &str = "social_deleteGlobal";
+/// `{ text, sound }` → `{ result: SendResult }`
+pub const SOCIAL_SEND_NOTICE: &str = "social_sendNotice";
 /// `{ id }` → `{ result: SendResult }`
 pub const SOCIAL_REPORT_GLOBAL: &str = "social_reportGlobal";
 /// `{ uid, lines: ChatLine[] }` → `{ result: SendResult }`

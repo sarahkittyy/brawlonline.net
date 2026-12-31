@@ -33,7 +33,8 @@ pub async fn require_admin(state: &AppState, headers: &HeaderMap) -> ApiResult<U
     Ok(user)
 }
 
-fn actor(admin: &UserRow) -> String {
+/// The audit actor of an admin's change from the launcher.
+pub fn actor(admin: &UserRow) -> String {
     format!("launcher:{}", admin.uid)
 }
 

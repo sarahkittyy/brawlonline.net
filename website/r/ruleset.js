@@ -1,5 +1,6 @@
 // brawlonline.net/r/<code>: shows a published ruleset (GET /v1/rulesets/<code>) and opens the
-// launcher with brawlonline://room/create?ruleset=<code> (&private=1 for a private room;
+// launcher with brawlonline://ruleset/use?code=<code> (the account's ruleset for new rooms) or
+// brawlonline://room/create?ruleset=<code> (&private=1 for a private room;
 // docs/rulesets-protocol.md §4).
 // Everything from the server goes into the page as text (textContent), never as HTML: names are
 // typed by whoever published the ruleset.
@@ -254,9 +255,13 @@
     card.appendChild(grid);
 
     document.title = `${r.name} v${r.version} by ${r.by} · Brawl Online`;
-    for (const [id, query] of [["create-public", ""], ["create-private", "&private=1"]]) {
+    for (const [id, link] of [
+      ["enable", `ruleset/use?code=${view.code}`],
+      ["create-public", `room/create?ruleset=${view.code}`],
+      ["create-private", `room/create?ruleset=${view.code}&private=1`],
+    ]) {
       const create = document.getElementById(id);
-      create.href = `brawlonline://room/create?ruleset=${view.code}${query}`;
+      create.href = `brawlonline://${link}`;
       // If nothing takes the link (no launcher), the page keeps focus: point at the download.
       create.addEventListener("click", () => {
         let left = false;

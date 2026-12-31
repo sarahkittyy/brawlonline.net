@@ -7,4 +7,7 @@ export const RulesetBoxMessages = {
   clear: (game: string) => "Use {0} default rules",
   notACode: () => "Codes are 6 letters",
   unknownCode: () => "No ruleset has this code",
+  // The ruleset button's menu (new words, for Sarah's review). `game`: the ruleset's own.
+  codeOrLink: () => "Ruleset code or link",
+  otherGame: (game: string) => `This ruleset is for ${game}`,
 };

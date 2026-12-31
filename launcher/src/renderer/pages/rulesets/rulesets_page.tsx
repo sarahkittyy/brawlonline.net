@@ -11,6 +11,7 @@ import {
   rulesetToJson,
 } from "@common/rulesets";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import FileUploadOutlinedIcon from "@mui/icons-material/FileUploadOutlined";
@@ -43,10 +44,13 @@ import { useCursorPages } from "@/lib/hooks/use_cursor_pages";
 import { useLoginModal } from "@/lib/hooks/use_login_modal";
 import { useOnlineGame } from "@/lib/hooks/use_online_game";
 import { useToasts } from "@/lib/hooks/use_toasts";
+import { useRulesetToOpen } from "@/lib/rulesets/open_ruleset";
+import { RulesetLinkMessages } from "@/lib/rulesets/use_brawl_links.messages";
 import { rulesetTitle, useRememberedRuleset } from "@/lib/rulesets/use_remembered_ruleset";
 import { GameChipPick } from "@/pages/play/game_chips/game_chips_view";
 import { useServices } from "@/services";
 
+import { CodeCopy, CopyLinkButton, InUse, RulesetActions } from "./ruleset_actions";
 import { RulesetDetails } from "./ruleset_details";
 import { RulesetEditor } from "./ruleset_editor";
 import { RulesetsPageMessages as Messages } from "./rulesets_page.messages";
@@ -181,6 +185,28 @@ export const RulesetsPage = React.memo(function RulesetsPage() {
     return () => window.removeEventListener("focus", refreshMine);
   }, [queryClient, uid]);
 
+  // A ruleset to show here: its link in a chat or a notification, or the website's button (open_ruleset.ts). Logged
+  // out, it waits for the login.
+  const toOpen = useRulesetToOpen((s) => s.code);
+  const showRuleset = useRef<(view: RulesetView) => void>(() => undefined);
+  useEffect(() => {
+    if (!toOpen || !uid) {
+      return;
+    }
+    useRulesetToOpen.setState({ code: null });
+    queryClient
+      .fetchQuery({
+        queryKey: ["ruleset", toOpen],
+        queryFn: () => backendService.fetchRuleset(toOpen),
+        staleTime: Infinity,
+      })
+      .then((view) => showRuleset.current(view))
+      .catch((err) => {
+        log.error(err);
+        showError(err?.status === 404 ? RulesetLinkMessages.unknownRuleset(toOpen) : err);
+      });
+  }, [toOpen, uid, backendService, queryClient, showError]);
+
   if (!uid) {
     return (
       <div className={styles.centered}>
@@ -204,6 +230,18 @@ export const RulesetsPage = React.memo(function RulesetsPage() {
     } else {
       go();
     }
+  };
+
+  /** Its game's tab (another game's ruleset holds that game's stage ids). */
+  const pickGameOf = (ruleset: Ruleset) => {
+    const chip = gameChips.find((c) => c.caps.online?.id === gameOf(ruleset));
+    if (chip) {
+      setPickedKey(chip.item.key);
+    }
+  };
+  showRuleset.current = (view) => {
+    pickGameOf(view.ruleset);
+    open(null, view);
   };
 
   const save = async (): Promise<RulesetDraft | null> => {
@@ -273,11 +311,7 @@ export const RulesetsPage = React.memo(function RulesetsPage() {
     try {
       const ruleset = rulesetFromJson(await file.text());
       open({ basedOn: null, ruleset, dirty: true });
-      // Its game's tab (another game's ruleset holds that game's stage ids).
-      const chip = gameChips.find((c) => c.caps.online?.id === gameOf(ruleset));
-      if (chip) {
-        setPickedKey(chip.item.key);
-      }
+      pickGameOf(ruleset);
     } catch (err) {
       showError(Messages.importFailed(err instanceof Error ? err.message : String(err)));
     }
@@ -292,7 +326,7 @@ export const RulesetsPage = React.memo(function RulesetsPage() {
     }
   };
 
-  const rememberForRooms = async (code: string) => {
+  const rememberForRooms = async (code: string | null) => {
     try {
       await remembered.setRemembered(code);
     } catch (err) {
@@ -313,7 +347,7 @@ export const RulesetsPage = React.memo(function RulesetsPage() {
   const viewed = ownViewed ?? viewing;
 
   return (
-    // (A ruleset open on a narrow page takes the page: the list comes back with Close.)
+    // (A ruleset open on a narrow page takes the page: the list comes back with the back arrow.)
     <div className={styles.page} data-open={editing || viewed ? "" : undefined}>
       <div className={styles.listColumn}>
         <div className={styles.header}>
@@ -467,6 +501,7 @@ export const RulesetsPage = React.memo(function RulesetsPage() {
                     onExport={() => exportFile(p.ruleset)}
                     onToggleHidden={() => void toggleHidden(p)}
                     onUse={() => void rememberForRooms(p.code)}
+                    onClear={() => void rememberForRooms(null)}
                   />
                 ))
               ) : (
@@ -506,6 +541,7 @@ export const RulesetsPage = React.memo(function RulesetsPage() {
               onView={() => open(null, p)}
               onCopy={copy}
               onUse={() => void rememberForRooms(p.code)}
+              onClear={() => void rememberForRooms(null)}
             />
           ))}
           {!pub.isLoading && !pub.error && publicRulesets.length === 0 && (
@@ -520,55 +556,49 @@ export const RulesetsPage = React.memo(function RulesetsPage() {
       {!editing && viewed && (
         <div className={styles.editorColumn} data-testid="ruleset-view">
           <div className={styles.editorHeader}>
+            <BackButton onClick={() => setViewing(null)} />
             <Typography variant="h6" className={styles.editorTitle}>
               {rulesetTitle(viewed)}
             </Typography>
-            <CodeCopy code={viewed.code} onCopy={copy} className={styles.headerCode} />
             {viewed.hidden && <span className={styles.unsaved}>{Messages.hiddenLabel()}</span>}
-            {/* By its code (the footer is its buttons alone: on a narrow column the two groups took two lines). */}
-            <div className={styles.viewActions}>
-              <Button size="small" color="secondary" sx={{ textTransform: "none" }} onClick={() => copy(viewed.link)}>
-                {Messages.copyLink()}
-              </Button>
-              {remembered.ruleset?.code === viewed.code ? (
-                <span className={styles.inUse}>{Messages.inUse()}</span>
-              ) : (
-                <Button
-                  size="small"
-                  color="secondary"
-                  sx={{ textTransform: "none" }}
-                  onClick={() => void rememberForRooms(viewed.code)}
-                  data-testid="view-use"
-                >
-                  {Messages.forMyRooms()}
-                </Button>
-              )}
-            </div>
           </div>
+          <RulesetActions
+            view={viewed}
+            inUse={remembered.ruleset?.code === viewed.code}
+            onCopy={copy}
+            onUse={() => void rememberForRooms(viewed.code)}
+            onClear={() => void rememberForRooms(null)}
+            useTestId="view-use"
+          >
+            {ownViewed && (
+              <>
+                <Tooltip title={Messages.editAsNewVersion()}>
+                  <Button
+                    size="small"
+                    color="secondary"
+                    variant="outlined"
+                    sx={{ textTransform: "none" }}
+                    onClick={() => open({ basedOn: ownViewed.code, ruleset: { ...ownViewed.ruleset }, dirty: false })}
+                  >
+                    {Messages.edit()}
+                  </Button>
+                </Tooltip>
+                <Tooltip title={ownViewed.hidden ? "" : Messages.hideTooltip()}>
+                  <Button
+                    size="small"
+                    color="secondary"
+                    variant="outlined"
+                    sx={{ textTransform: "none" }}
+                    onClick={() => void toggleHidden(ownViewed)}
+                  >
+                    {ownViewed.hidden ? Messages.show() : Messages.hide()}
+                  </Button>
+                </Tooltip>
+              </>
+            )}
+          </RulesetActions>
           <div className={styles.editorScroll}>
             <RulesetDetails ruleset={viewed.ruleset} />
-          </div>
-          <div className={styles.editorFooter}>
-            <div className={styles.footerButtons}>
-              <Button color="secondary" onClick={() => setViewing(null)}>
-                {Messages.close()}
-              </Button>
-              {ownViewed && (
-                <Button color="secondary" onClick={() => void toggleHidden(ownViewed)}>
-                  {ownViewed.hidden ? Messages.show() : Messages.hide()}
-                </Button>
-              )}
-              {ownViewed && (
-                <Button
-                  color="primary"
-                  variant="contained"
-                  disableElevation={true}
-                  onClick={() => open({ basedOn: ownViewed.code, ruleset: { ...ownViewed.ruleset }, dirty: false })}
-                >
-                  {Messages.editAsNewVersion()}
-                </Button>
-              )}
-            </div>
           </div>
         </div>
       )}
@@ -576,6 +606,7 @@ export const RulesetsPage = React.memo(function RulesetsPage() {
       {editing && (
         <div className={styles.editorColumn} data-testid="ruleset-editor">
           <div className={styles.editorHeader}>
+            <BackButton onClick={() => open(null)} />
             <Typography variant="h6" className={styles.editorTitle}>
               {editing.basedOn
                 ? Messages.editorEditing(editing.basedOn)
@@ -603,9 +634,6 @@ export const RulesetsPage = React.memo(function RulesetsPage() {
                   <FileDownloadOutlinedIcon fontSize="small" />
                 </IconButton>
               </Tooltip>
-              <Button color="secondary" onClick={() => open(null)}>
-                {Messages.close()}
-              </Button>
               <Button
                 color="secondary"
                 variant="outlined"
@@ -713,6 +741,15 @@ export const RulesetsPage = React.memo(function RulesetsPage() {
   );
 });
 
+/** Closes the open ruleset (on a narrow page: back to the list), at the top left. */
+const BackButton = ({ onClick }: { onClick: () => void }) => (
+  <Tooltip title={Messages.back()}>
+    <IconButton size="small" onClick={onClick} aria-label={Messages.back()} data-testid="ruleset-back">
+      <ArrowBackIcon fontSize="small" />
+    </IconButton>
+  </Tooltip>
+);
+
 export const PublishedRow = ({
   view,
   inUse,
@@ -723,6 +760,7 @@ export const PublishedRow = ({
   onExport,
   onToggleHidden,
   onUse,
+  onClear,
 }: {
   view: RulesetView;
   inUse: boolean;
@@ -733,6 +771,7 @@ export const PublishedRow = ({
   onExport: () => void;
   onToggleHidden: () => void;
   onUse: () => void;
+  onClear: () => void;
 }) => (
   <div
     className={clsx(styles.item, view.hidden && styles.hiddenItem, selected && styles.selected)}
@@ -747,7 +786,6 @@ export const PublishedRow = ({
         <RowSummary view={view} />
         {view.hidden && <span>{Messages.hiddenLabel()}</span>}
         {view.newer && <span>{Messages.newerVersion(view.newer.version)}</span>}
-        {inUse && <span className={styles.inUse}>{Messages.inUse()}</span>}
       </span>
     </button>
     <div className={styles.itemActions}>
@@ -756,7 +794,9 @@ export const PublishedRow = ({
           <FileDownloadOutlinedIcon fontSize="inherit" />
         </IconButton>
       </Tooltip>
-      {!inUse && (
+      {inUse ? (
+        <InUse view={view} onClear={onClear} />
+      ) : (
         <Button size="small" color="secondary" sx={rowButtonSx} onClick={onUse}>
           {Messages.forMyRooms()}
         </Button>
@@ -771,6 +811,7 @@ export const PublishedRow = ({
           {view.hidden ? Messages.show() : Messages.hide()}
         </Button>
       </Tooltip>
+      <CopyLinkButton view={view} onCopy={onCopy} />
     </div>
   </div>
 );
@@ -782,6 +823,7 @@ export const PublicRow = ({
   onView,
   onCopy,
   onUse,
+  onClear,
 }: {
   view: RulesetView;
   inUse: boolean;
@@ -789,6 +831,7 @@ export const PublicRow = ({
   onView: () => void;
   onCopy: (text: string) => void;
   onUse: () => void;
+  onClear: () => void;
 }) => (
   <div className={clsx(styles.item, selected && styles.selected)} data-public={view.code}>
     <button type="button" className={styles.itemMain} onClick={onView}>
@@ -799,15 +842,17 @@ export const PublicRow = ({
       <span className={styles.itemMeta}>
         <CodeCopy code={view.code} onCopy={onCopy} />
         <RowSummary view={view} />
-        {inUse && <span className={styles.inUse}>{Messages.inUse()}</span>}
       </span>
     </button>
     <div className={styles.itemActions}>
-      {!inUse && (
+      {inUse ? (
+        <InUse view={view} onClear={onClear} />
+      ) : (
         <Button size="small" color="secondary" sx={rowButtonSx} onClick={onUse}>
           {Messages.forMyRooms()}
         </Button>
       )}
+      <CopyLinkButton view={view} onCopy={onCopy} />
     </div>
   </div>
 );
@@ -824,46 +869,6 @@ export const RowSummary = ({ view }: { view: RulesetView }) => {
 
 /** A row's text buttons, without MUI's 64 px minimum width, so the row's text keeps the room. */
 const rowButtonSx = { textTransform: "none", minWidth: 0, px: 1 } as const;
-
-/**
- * A ruleset's code with a copy icon to its left: a click on either copies the code. Inside a row's main button it is
- * a span (a button can't hold a button) that keeps the click from opening the ruleset.
- */
-export const CodeCopy = ({
-  code,
-  onCopy,
-  className,
-}: {
-  code: string;
-  onCopy: (text: string) => void;
-  className?: string;
-}) => {
-  const copyIt = (e: React.SyntheticEvent) => {
-    e.stopPropagation();
-    e.preventDefault();
-    onCopy(code);
-  };
-  return (
-    <Tooltip title={Messages.copyCode()}>
-      <span
-        role="button"
-        tabIndex={0}
-        className={clsx(styles.codeCopy, className)}
-        onClick={copyIt}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            copyIt(e);
-          }
-        }}
-        aria-label={`${Messages.copyCode()} ${code}`}
-        data-testid="copy-code"
-      >
-        <ContentCopyIcon className={styles.codeCopyIcon} />
-        <span className={styles.code}>{code}</span>
-      </span>
-    </Tooltip>
-  );
-};
 
 const CopyLine = ({
   label,

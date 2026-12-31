@@ -9,7 +9,8 @@
  * the room, as Join their room does) and `brawlonline://watch?stream=<stream>` (it watches that live
  * game on the Spectate tab). `brawlonline://play` starts the game as the Play button does, with P+ booted (Theatre's
  * Brawl Online button on a TV PC). `brawlonline://mod?id=<id>` opens that GameBanana mod's page on the Skins page
- * (the copied link `/?mod=<id>` goes through the website to it). Nothing else is acted on; anything else in the scheme is logged and dropped.
+ * (the copied link `/?mod=<id>` goes through the website to it). `brawlonline://ruleset/use?code=<code>` (the website's
+ * ENABLE THIS RULESET) makes the code the remembered ruleset and opens it on the Rulesets page. Nothing else is acted on; anything else in the scheme is logged and dropped.
  */
 
 import { BASE_DOMAIN, URL_SCHEME } from "@common/product";
@@ -42,6 +43,12 @@ export type BrawlLink =
       kind: "mod";
       /** GameBanana's id of it. */
       id: string;
+    }
+  | {
+      /** The ruleset new rooms start with from now on. */
+      kind: "use-ruleset";
+      /** Normalized. */
+      code: string;
     };
 
 /** The web link to a mod's page, for others to open in their launcher (website/script.js launcherLink). */
@@ -84,6 +91,10 @@ export function parseBrawlLink(link: string): BrawlLink | null {
   if (target === "mod") {
     const id = url.searchParams.get("id") ?? "";
     return /^[1-9][0-9]{0,9}$/.test(id) ? { kind: "mod", id } : null;
+  }
+  if (target === "ruleset/use") {
+    const code = parseRulesetCode(url.searchParams.get("code") ?? "");
+    return code ? { kind: "use-ruleset", code } : null;
   }
   if (target !== "room/create") {
     return null;

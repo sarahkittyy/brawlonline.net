@@ -82,6 +82,11 @@ export function installSocialListeners() {
       case "friend-request":
         playSound("invite");
         break;
+      case "notice":
+        if (event.sound) {
+          playSound("invite");
+        }
+        break;
     }
   });
 }

@@ -1,4 +1,4 @@
-/** The admin tools (an admin account only): the player menu's items, the rename box, the ban question. */
+/** The admin tools (an admin account only): the player menu's items, the rename box, the ban question, the Admin box. */
 export const AdminMessages = {
   mute: () => "Mute",
   unmute: () => "Unmute",
@@ -32,4 +32,13 @@ export const AdminMessages = {
   clearSocials: () => "Clear socials",
   socialsCleared: () => "Clear socials on Apply",
   offline: () => "Offline",
+  // The sidebar's Admin entry (new words, for Sarah's review).
+  admin: () => "Admin",
+  notifyTitle: () => "Send a notification to all players",
+  notifyText: () => "Notification",
+  notifySound: () => "Play the invite sound",
+  preview: () => "Preview",
+  back: () => "Back",
+  send: () => "Send to all players",
+  sent: () => "Notification sent.",
 };

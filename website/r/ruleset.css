@@ -195,7 +195,11 @@ dd {
   padding-bottom: 14px;
 }
 
-/* CREATE PUBLIC ROOM on the left, CREATE PRIVATE ROOM on the right; one above the other when narrow. */
+.creates + .hint + .creates {
+  margin-top: 16px;
+}
+
+/* ENABLE THIS RULESET above; CREATE PUBLIC ROOM on the left, CREATE PRIVATE ROOM on the right; one above the other when narrow. */
 .creates {
   display: flex;
   flex-wrap: wrap;

@@ -269,6 +269,22 @@ fn parse_global_lines(v: Option<&Value>) -> Vec<GlobalChatLine> {
     lines
 }
 
+/// Longest notification, in code points (the server's limit).
+const MAX_NOTICE_CODE_POINTS: usize = 1000;
+/// Notifications kept.
+const MAX_NOTICES: usize = 20;
+
+/// A notification to every launcher (`notice {notice}`, a welcome's `notices`), and whether it plays the invite sound.
+fn parse_notice(v: &Value) -> Option<(Notice, bool)> {
+    let id = safe_integer(get(v, "id")).filter(|id| *id > 0)?;
+    let text: String =
+        get_str(v, "text")?.chars().filter(|c| *c == '\n' || !c.is_control()).take(MAX_NOTICE_CODE_POINTS).collect();
+    let text = text.trim();
+    let (at, until) = (time_of(get(v, "at"))?.1, time_of(get(v, "until"))?.1);
+    let sound = get(v, "sound") == Some(&Value::Bool(true));
+    (!text.is_empty()).then(|| (Notice { id, text: text.to_owned(), at, until }, sound))
+}
+
 fn parse_friend(v: Option<&Value>) -> Option<Friend> {
     let v = v?;
     let player = parse_player(v).filter(|p| !p.connect_code.is_empty())?;
@@ -1606,6 +1622,14 @@ impl SocialClient {
         SendResult::Ok
     }
 
+    /// An admin sends a notification to every launcher (`POST /v1/admin/notices`); this one gets it on its stream too.
+    pub async fn send_notice(&self, text: &str, sound: bool) -> SendResult {
+        match self.call("POST", "/v1/admin/notices", Some(json!({ "text": text, "sound": sound }))).await.refusal() {
+            Some(message) => SendResult::Refused(message),
+            None => SendResult::Ok,
+        }
+    }
+
     /// Reports a global chat line (`POST /v1/social/chat/<id>/report`): the server stores it with the lines before it in
     /// its chat reports (2026-12-04).
     pub async fn report_global(&self, id: Option<i64>) -> SendResult {
@@ -1957,6 +1981,24 @@ impl Section<'_> {
             Some("chat") => self.on_global_line(ev),
             Some("rooms") => self.on_feed(Feed::Rooms, ev),
             Some("live") => self.on_feed(Feed::Live, ev),
+            Some("notice") => {
+                let mut notices = self.state.notices.clone().unwrap_or_default();
+                if let Some((notice, sound)) = get(ev, "notice").and_then(parse_notice) {
+                    if !notices.iter().any(|n| n.id == notice.id) {
+                        notices.push(notice);
+                        let extra = notices.len().saturating_sub(MAX_NOTICES);
+                        notices.drain(..extra);
+                        self.update(|st| st.set_notices(notices));
+                        self.emit(SocialEvent::Notice { sound });
+                    }
+                }
+            }
+            Some("notice-gone") => {
+                if let (Some(id), Some(notices)) = (safe_integer(get(ev, "id")), &self.state.notices) {
+                    let left: Vec<Notice> = notices.iter().filter(|n| n.id != id).cloned().collect();
+                    self.update(|st| st.set_notices(left));
+                }
+            }
             Some("chat-delete") => {
                 if let Some(id) = safe_integer(get(ev, "id")) {
                     let mut lines = self.global().lines;
@@ -2001,8 +2043,23 @@ impl Section<'_> {
         if let Some(chat) = &self.state.global_chat {
             lines.extend(chat.lines.iter().filter(|l| l.is_pending()).cloned());
         }
+        // The server's current notifications (absent from an older one), after those that only got too old for its
+        // list (they stay until the player closes them); one missing before its time was withdrawn meanwhile.
+        let notices = get(ev, "notices").and_then(Value::as_array).map(|list| {
+            let current: Vec<Notice> = list.iter().filter_map(parse_notice).map(|(n, _)| n).collect();
+            let now = now_of(self.shared);
+            let had = self.state.notices.iter().flatten();
+            let mut all: Vec<Notice> =
+                had.filter(|n| n.until <= now && !current.iter().any(|c| c.id == n.id)).cloned().collect();
+            all.extend(current);
+            all.drain(..all.len().saturating_sub(MAX_NOTICES));
+            all
+        });
         let you = self.uid.clone();
         self.update(|st| {
+            if let Some(notices) = notices.filter(|n| !n.is_empty() || st.notices.is_some()) {
+                st.set_notices(notices);
+            }
             st.status = SocialStatus::Online;
             st.set_message(None);
             st.set_you(you);

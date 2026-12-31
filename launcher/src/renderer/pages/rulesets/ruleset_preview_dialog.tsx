@@ -1,21 +1,18 @@
 import type { RulesetView } from "@accounts/types";
 import type { Ruleset } from "@common/rulesets";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import IconButton from "@mui/material/IconButton";
-import Tooltip from "@mui/material/Tooltip";
 import { useQuery } from "@tanstack/react-query";
 
 import { useToasts } from "@/lib/hooks/use_toasts";
 import { rulesetTitle, useRememberedRuleset } from "@/lib/rulesets/use_remembered_ruleset";
 import { useServices } from "@/services";
 
+import { RulesetActions } from "./ruleset_actions";
 import { RulesetDetails } from "./ruleset_details";
 import { RulesetsPageMessages as Messages } from "./rulesets_page.messages";
 import styles from "./rulesets_page.module.css";
@@ -53,7 +50,7 @@ export const RulesetPreviewDialog = ({
   const copy = (text: string) => {
     void navigator.clipboard.writeText(text).then(() => showSuccess(Messages.copied()));
   };
-  const use = (c: string) => {
+  const use = (c: string | null) => {
     remembered.setRemembered(c).catch(showError);
   };
 
@@ -64,13 +61,24 @@ export const RulesetPreviewDialog = ({
           <ArrowBackIcon fontSize="small" />
         </IconButton>
         <span className={styles.previewTitle}>{title}</span>
-        {shown && <span className={styles.code}>{shown.code}</span>}
       </DialogTitle>
       <DialogContent dividers={true}>
         {custom ? (
           <RulesetDetails ruleset={custom.ruleset} />
         ) : shown ? (
-          <RulesetDetails ruleset={shown.ruleset} />
+          <>
+            <RulesetActions
+              view={shown}
+              inUse={remembered.ruleset?.code === shown.code}
+              onCopy={copy}
+              onUse={() => use(shown.code)}
+              onClear={() => use(null)}
+              useTestId="preview-use"
+            />
+            <div className={styles.previewDetails}>
+              <RulesetDetails ruleset={shown.ruleset} />
+            </div>
+          </>
         ) : query.isError ? (
           <p className={styles.problem}>{Messages.lookupFailed()}</p>
         ) : (
@@ -79,30 +87,6 @@ export const RulesetPreviewDialog = ({
           </div>
         )}
       </DialogContent>
-      {shown && (
-        <DialogActions sx={{ justifyContent: "flex-start", px: 2 }}>
-          <Tooltip title={Messages.copyCode()}>
-            <IconButton size="small" onClick={() => copy(shown.code)} aria-label={Messages.copyCode()}>
-              <ContentCopyIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-          <Button color="secondary" sx={{ textTransform: "none" }} onClick={() => copy(shown.link)}>
-            {Messages.copyLink()}
-          </Button>
-          {remembered.ruleset?.code === shown.code ? (
-            <span className={styles.inUse}>{Messages.inUse()}</span>
-          ) : (
-            <Button
-              color="secondary"
-              sx={{ textTransform: "none" }}
-              onClick={() => use(shown.code)}
-              data-testid="preview-use"
-            >
-              {Messages.forMyRooms()}
-            </Button>
-          )}
-        </DialogActions>
-      )}
     </Dialog>
   );
 };

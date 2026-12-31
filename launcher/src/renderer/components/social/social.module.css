@@ -355,7 +355,8 @@
   cursor: text;
 }
 
-.line .link {
+.line .link,
+.noticeText .link {
   color: inherit;
   text-decoration: underline;
   text-decoration-color: rgb(255 255 255 / 45%);
@@ -363,7 +364,8 @@
   cursor: pointer;
 }
 
-.line .link:hover {
+.line .link:hover,
+.noticeText .link:hover {
   text-decoration-color: currentcolor;
 }
 
@@ -531,6 +533,26 @@
     opacity: 1;
     transform: none;
   }
+}
+
+/* A notification to every launcher (notice_card.tsx): the newest look, the text as it was written. */
+.noticeCard {
+  max-height: min(50vh, 420px);
+  overflow-y: auto;
+}
+
+.noticeTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.noticeText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
 }
 
 .inviteDetail {

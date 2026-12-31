@@ -2,7 +2,7 @@ import type { RulesetView } from "@accounts/types";
 import { ONLINE_GAMES, onlineGame, PPLUS_ONLINE_GAME } from "@common/online_games";
 import { newRuleset } from "@common/rulesets";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -23,9 +23,20 @@ const view = (game?: string): RulesetView => ({
 });
 
 let remembered: RulesetView | null = null;
-vi.mock("@/services", () => ({
-  useServices: () => ({ backendService: { fetchRememberedRuleset: async () => remembered } }),
-}));
+let recent: RulesetView[] = [];
+const coded = (code: string, game?: string) => ({ ...view(game), code });
+const backendService = {
+  fetchRememberedRuleset: async () => remembered,
+  fetchRecentRulesets: async () => recent,
+  fetchRuleset: vi.fn(async (code: string) => {
+    if (code === "ZZZZZZ") {
+      throw Object.assign(new Error("Not found"), { status: 404 });
+    }
+    return code === "MMMMMM" ? coded(code, mod.id) : coded(code);
+  }),
+  setRememberedRuleset: vi.fn(async (code: string | null) => (code ? coded(code) : null)),
+};
+vi.mock("@/services", () => ({ useServices: () => ({ backendService }) }));
 vi.mock("@/lib/hooks/use_account", () => ({
   useAccount: (select: (s: { user: { uid: string } }) => unknown) => select({ user: { uid: "me" } }),
 }));
@@ -60,6 +71,44 @@ describe("Home's ruleset chip", () => {
   it("shows P+ default for a P+ room when the remembered ruleset is a mod's", async () => {
     remembered = view(mod.id);
     expect(await chip(PPLUS_ONLINE_GAME)).toBe(RulesetBoxMessages.defaultRules("P+"));
+  });
+});
+
+describe("the ruleset chip's menu", () => {
+  const openMenu = async () => {
+    await chip(PPLUS_ONLINE_GAME);
+    fireEvent.click(screen.getByTestId("room-ruleset"));
+  };
+  const type = (value: string) => fireEvent.change(screen.getByTestId("ruleset-code"), { target: { value } });
+
+  it("lists the game's latest rulesets, and goes back to the default", async () => {
+    remembered = view();
+    recent = [view(), coded("CDFGHJ"), coded("MMMMMM", mod.id)];
+    backendService.setRememberedRuleset.mockClear();
+    await openMenu();
+    expect((await screen.findByTestId("ruleset-recent-BCDFGH")).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByTestId("ruleset-recent-CDFGHJ")).toBeTruthy();
+    expect(screen.queryByTestId("ruleset-recent-MMMMMM")).toBeNull();
+
+    fireEvent.click(screen.getByTestId("ruleset-clear"));
+    await waitFor(() => expect(backendService.setRememberedRuleset).toHaveBeenCalledWith(null));
+    await waitFor(() =>
+      expect(screen.getByTestId("room-ruleset").textContent).toBe(RulesetBoxMessages.defaultRules("P+")),
+    );
+  });
+
+  it("takes a code or a link, and says why it takes neither", async () => {
+    remembered = null;
+    recent = [];
+    backendService.setRememberedRuleset.mockClear();
+    await openMenu();
+    type("https://brawlonline.net/r/ZZZZZZ");
+    expect(await screen.findByText(RulesetBoxMessages.unknownCode())).toBeTruthy();
+    type("MMMMMM");
+    expect(await screen.findByText(RulesetBoxMessages.otherGame(mod.name))).toBeTruthy();
+    expect(backendService.setRememberedRuleset).not.toHaveBeenCalled();
+    type("https://brawlonline.net/r/CDFGHJ");
+    await waitFor(() => expect(backendService.setRememberedRuleset).toHaveBeenCalledWith("CDFGHJ"));
   });
 });
 

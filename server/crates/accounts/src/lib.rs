@@ -22,6 +22,7 @@ pub mod leaderboard;
 pub mod live;
 pub mod mail;
 pub mod mentions;
+pub mod notices;
 pub mod pages;
 pub mod password;
 pub mod profile;
@@ -318,6 +319,7 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/admin/codes", get(admin::code_owner))
         .route("/v1/admin/rooms/{code}/name", put(admin::rename_room))
         .route("/v1/admin/chat/{id}", delete(global_chat::delete))
+        .route("/v1/admin/notices", post(notices::post))
         .route("/v1/bot/chat", get(global_chat::bot_feed))
         .route("/v1/bot/bug-reports", get(bug_reports::bot_list))
         .route("/v1/bot/bug-reports/{id}/logs", get(bug_reports::bot_logs))
@@ -415,6 +417,7 @@ pub async fn serve(listener: tokio::net::TcpListener, state: AppState) -> anyhow
         std::time::Duration::from_secs(state.cfg.ranked_sweep_secs),
     );
     global_chat::restore(&state).await;
+    notices::restore(&state).await;
     let chat_pruner = global_chat::pruner(state.pool.clone());
     let room_watcher = social::room_watcher(state.clone());
     let account_watcher = social::account_watcher(state.clone());
@@ -422,6 +425,7 @@ pub async fn serve(listener: tokio::net::TcpListener, state: AppState) -> anyhow
     let eta_watcher = queue_stats::eta_watcher(state.pool.clone(), state.queue_eta.clone());
     let twitch_poller = twitch::poller(state.clone());
     let search_ticker = search::ticker(state.clone());
+    let notice_watcher = notices::watcher(state.clone());
     let app = router(state).into_make_service_with_connect_info::<SocketAddr>();
     tokio::select! {
         r = axum::serve(listener, app) => r?,
@@ -433,6 +437,7 @@ pub async fn serve(listener: tokio::net::TcpListener, state: AppState) -> anyhow
         () = twitch_poller => {}
         () = search_ticker => {}
         () = chat_pruner => {}
+        () = notice_watcher => {}
     }
     Ok(())
 }

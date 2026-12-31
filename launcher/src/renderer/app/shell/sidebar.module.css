@@ -158,6 +158,12 @@
   gap: 2px;
 }
 
+/* An entry that opens a box instead of a page. */
+.navButton {
+  all: unset;
+  cursor: pointer;
+}
+
 .navItem {
   display: flex;
   align-items: center;

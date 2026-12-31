@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { arrivedRoom, frontTab, inviteBlocked, modsRoomInvite, useSocial, waitsForRoom } from "@/lib/social/use_social";
 import { volumeOf } from "@/lib/social/volume";
 
-import { chatSegments, deleteWordBefore } from "./chat_dock";
+import { deleteWordBefore } from "./chat_dock";
+import { chatSegments } from "./linked_text";
 
 describe("chat box", () => {
   it("Ctrl+W deletes the word before the caret", () => {

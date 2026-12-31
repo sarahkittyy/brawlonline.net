@@ -50,7 +50,7 @@
   white-space: nowrap;
 }
 
-/* Too narrow for the list and an open ruleset side by side: the open one takes the page (Close brings the list back). */
+/* Too narrow for the list and an open ruleset side by side: the open one takes the page (the back arrow brings the list back). */
 @container (max-width: 760px) {
   .page[data-open] .listColumn {
     display: none;
@@ -196,10 +196,11 @@ button.itemMain {
   font-size: 0.85em !important;
 }
 
-/* The viewed ruleset's code in the header: the row's chip at the title's size (h6). */
+/* The open ruleset's code, a little larger than a row's. */
 .headerCode {
-  font-size: 1.43rem;
-  color: var(--text-secondary);
+  font-size: 17px;
+  line-height: 1;
+  margin-right: 6px;
 }
 
 .warn {
@@ -207,7 +208,12 @@ button.itemMain {
 }
 
 .inUse {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   color: #74c27a;
+  font-size: 13px;
+  white-space: nowrap;
 }
 
 .editorColumn {
@@ -222,9 +228,8 @@ button.itemMain {
 
 .editorHeader {
   display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 12px;
+  align-items: center;
+  gap: 8px;
 }
 
 /* (The theme's display font at h6 size took three lines for a name and its publisher.) */
@@ -277,8 +282,7 @@ button.itemMain {
   margin-left: auto;
 }
 
-.editorFooter button,
-.editorFooter .inUse {
+.editorFooter button {
   white-space: nowrap;
 }
 
@@ -411,16 +415,23 @@ button.itemMain {
   color: var(--text-secondary);
 }
 
+/* An open ruleset's buttons under its name, Use at the right (ruleset_actions.tsx). */
 .viewActions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 8px;
+  padding: 10px 8px 12px 0;
+  border-bottom: 1px solid rgb(255 255 255 / 10%);
 }
 
-.viewActions button,
-.viewActions .inUse {
+.viewActions button {
   white-space: nowrap;
+}
+
+.useAction {
+  display: inline-flex;
+  margin-left: auto;
 }
 
 .previewTitle {
@@ -429,4 +440,8 @@ button.itemMain {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.previewDetails {
+  padding-top: 12px;
 }

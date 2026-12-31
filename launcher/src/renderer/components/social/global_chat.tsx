@@ -9,6 +9,7 @@ import { clsx } from "clsx";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { MiniProfileTooltip } from "@/components/profile/mini_profile";
+import { WithRulesetLinks } from "@/components/ruleset_link/ruleset_link";
 import { CONTROLLER_SCROLL } from "@/lib/controller/controller_nav";
 import { useIsAdmin } from "@/lib/hooks/use_account";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
@@ -153,7 +154,8 @@ export const timeOf = (at: number, now = Date.now()) => {
 /**
  * The launchers' global chat under the online list (docs/design/global-chat.md). Each line is its author's main, name
  * (hovering it shows their hover card; a click or a right click opens the player's menu, with Report message for that
- * line; so does a right click on the text) and the text, as plain text (links aren't clickable), whose hover shows
+ * line; so does a right click on the text) and the text, as plain text (links aren't clickable, but a ruleset's shows
+ * as its name and opens it on the Rulesets page), whose hover shows
  * when it was sent. The player's own line shows at once, dimmed until the server has it. Ignored players' lines don't
  * show. On an admin
  * account a hovered line has a delete button. Scrolling up reads older lines; the view follows new lines only while
@@ -658,7 +660,7 @@ const ChatLineRow = React.memo(function ChatLineRow({
         disableInteractive={true}
       >
         <span className={styles.text} onContextMenu={(e) => onMenu(line, e)} data-testid="global-chat-text">
-          {line.text}
+          <WithRulesetLinks text={line.text} />
         </span>
       </Tooltip>
       {admin && !line.pending && (

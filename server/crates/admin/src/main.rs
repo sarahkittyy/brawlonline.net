@@ -102,6 +102,10 @@ enum Cmd {
     /// admin account's trash button), which tells every launcher.
     #[command(subcommand)]
     Chat(ChatCmd),
+    /// Notifications to every player's launcher (docs/social-protocol.md section 11): shown until
+    /// the player closes them.
+    #[command(subcommand)]
+    Notify(NotifyCmd),
     /// Published rulesets (docs/rulesets-protocol.md). CODE is a ruleset code (one version).
     #[command(subcommand)]
     Ruleset(RulesetCmd),
@@ -264,6 +268,30 @@ enum ChatCmd {
         #[arg(long, default_value_t = 50)]
         limit: i64,
     },
+}
+
+#[derive(Subcommand)]
+enum NotifyCmd {
+    /// Send TEXT to every launcher open now, and to the ones opened in the next 12 hours. A
+    /// ruleset link in it (brawlonline.net/r/CODE) shows as the ruleset's name and opens it in the
+    /// launcher. Without --yes it only prints what would be sent.
+    Send {
+        text: String,
+        /// Play the invite sound in the launchers that are open.
+        #[arg(long)]
+        sound: bool,
+        /// Required: confirms sending it to everyone.
+        #[arg(long)]
+        yes: bool,
+    },
+    /// The newest notifications, newest first: id, when, who sent it, and whether launchers opened
+    /// now still get it.
+    List {
+        #[arg(long, default_value_t = 20)]
+        limit: i64,
+    },
+    /// Take one back: it disappears from every launcher within seconds.
+    Withdraw { id: i64 },
 }
 
 #[derive(Subcommand)]
@@ -950,6 +978,43 @@ async fn main() -> anyhow::Result<()> {
             if v.moved.len() > 15 {
                 println!("  ... {} more", v.moved.len() - 15);
             }
+        }
+        Cmd::Notify(NotifyCmd::Send { text, sound, yes }) => {
+            let text = accounts::notices::clean(&text).map_err(anyhow::Error::msg)?;
+            let sound_note = if sound { " (with the invite sound)" } else { "" };
+            println!("{text}\n");
+            anyhow::ensure!(yes, "not sent: this goes to every player{sound_note}; add --yes to send it");
+            let n = accounts::notices::send(&pool, &actor, &text, sound).await?;
+            println!("sent notification {} to every launcher{sound_note}", n.id);
+        }
+        Cmd::Notify(NotifyCmd::List { limit }) => {
+            type Row = (i64, chrono::DateTime<Utc>, String, String, bool, bool, bool);
+            let rows: Vec<Row> = sqlx::query_as(
+                "SELECT id, created_at, sent_by, text, sound, withdrawn_at IS NOT NULL, show_until > now()
+                   FROM notices ORDER BY id DESC LIMIT $1",
+            )
+            .bind(limit.clamp(1, 1000))
+            .fetch_all(&pool)
+            .await?;
+            for (id, at, by, text, sound, withdrawn, current) in &rows {
+                let state = match (withdrawn, current) {
+                    (true, _) => "  WITHDRAWN",
+                    (false, true) => "  current",
+                    (false, false) => "",
+                };
+                let sound = if *sound { "  [sound]" } else { "" };
+                println!("#{id}  {}  {by}{sound}{state}", at.format("%Y-%m-%d %H:%M UTC"));
+                for line in text.lines() {
+                    println!("  {line}");
+                }
+            }
+            println!("{} notification(s)", rows.len());
+        }
+        Cmd::Notify(NotifyCmd::Withdraw { id }) => {
+            let text = accounts::notices::withdraw(&pool, &actor, id)
+                .await?
+                .ok_or_else(|| anyhow::anyhow!("no notification {id} to withdraw (see `notify list`)"))?;
+            println!("withdrew notification {id}: {}", text.lines().next().unwrap_or(""));
         }
         Cmd::Ruleset(RulesetCmd::Delete { code, all_versions, yes }) => {
             anyhow::ensure!(yes, "this deletes ruleset {code} for good; add --yes to confirm");

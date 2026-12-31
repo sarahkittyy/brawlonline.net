@@ -134,6 +134,21 @@ pub struct GlobalChatState {
     pub loading_older: bool,
 }
 
+/// A notification an admin sent to every launcher (docs/social-protocol.md §11): the page shows it until the player
+/// closes it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Notice {
+    pub id: i64,
+    /// Plain text, with line breaks.
+    pub text: String,
+    /// Unix ms.
+    #[serde(serialize_with = "js_number")]
+    pub at: f64,
+    /// Unix ms: from then on the server's `welcome` no longer has it, which before then means it was withdrawn.
+    #[serde(skip)]
+    pub until: f64,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChatLine {
@@ -329,6 +344,7 @@ pub enum LateKey {
     You,
     GlobalChat,
     Feeds,
+    Notices,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -360,6 +376,8 @@ pub struct SocialState {
     /// Which feeds' lists come on the stream (feeds.rs): true once its whole list came this
     /// connection; while false (or `None`: no stream) the renderer polls that list.
     pub feeds: Option<Feeds>,
+    /// The notifications to every launcher, oldest first (absent before the first one, and from an older server).
+    pub notices: Option<Vec<Notice>>,
     /// The keys above that have been written (with a value or with `undefined`), in the order they
     /// first were.
     pub late_keys: Vec<LateKey>,
@@ -384,12 +402,13 @@ impl SocialState {
             you: None,
             global_chat: None,
             feeds: None,
+            notices: None,
             late_keys: Vec::new(),
         }
     }
 
     /// `{ ...state, ...emptyState() }`: the keys `emptyState()` has are as it has them; the others
-    /// (`message`, `you`, `globalChat`, `feeds`) stay as they are.
+    /// (`message`, `you`, `globalChat`, `feeds`, `notices`) stay as they are.
     pub fn reset(&mut self) {
         let empty = Self::empty();
         self.status = empty.status;
@@ -431,6 +450,11 @@ impl SocialState {
         self.feeds = feeds;
         self.wrote(LateKey::Feeds);
     }
+
+    pub fn set_notices(&mut self, notices: Vec<Notice>) {
+        self.notices = Some(notices);
+        self.wrote(LateKey::Notices);
+    }
 }
 
 fn or_undefined<T: Serialize>(value: &Option<T>) -> Result<Value, serde_json::Error> {
@@ -462,6 +486,7 @@ impl Serialize for SocialState {
                 LateKey::You => ("you", or_undefined(&self.you)),
                 LateKey::GlobalChat => ("globalChat", or_undefined(&self.global_chat)),
                 LateKey::Feeds => ("feeds", or_undefined(&self.feeds)),
+                LateKey::Notices => ("notices", or_undefined(&self.notices)),
             };
             map.serialize_entry(name, &value.map_err(serde::ser::Error::custom)?)?;
         }
@@ -509,6 +534,10 @@ pub enum SocialEvent {
     Replaced,
     /// The account changed on the server (an admin rename): read it again.
     Account,
+    /// A notification to every launcher just came (also in `notices`); `sound`: with the invite sound.
+    Notice {
+        sound: bool,
+    },
     /// A Ranked set changed the player's rating (won, lost or abandoned): read it again.
     Rating,
     /// The account was banned: the stream is over, and the session too. `message` is the server's

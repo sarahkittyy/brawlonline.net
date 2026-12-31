@@ -15,6 +15,7 @@ import { useToasts } from "@/lib/hooks/use_toasts";
 import { QueueBox } from "./queue_box";
 import type { NavItem } from "./sidebar";
 import {
+  AdminButton,
   LogoButton,
   NavLink,
   PlayDialogs,
@@ -68,6 +69,7 @@ export const PageBar = ({ items }: { items: readonly NavItem[] }) => {
             <NavLink key={item.subpath} item={item} folded={true} inBar={true} />
           ))}
           <TournamentsLink folded={true} inBar={true} />
+          <AdminButton folded={true} inBar={true} />
         </nav>
         <PageButton action="nextPage" />
         <span className={styles.barLine} />

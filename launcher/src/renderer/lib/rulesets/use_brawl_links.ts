@@ -16,13 +16,15 @@ import { SpectateMessages } from "@/pages/home/spectate/spectate.messages";
 import { useSkinsView } from "@/pages/skins/skins_store";
 import { useServices } from "@/services";
 
+import { useOpenRuleset } from "./open_ruleset";
 import { RulesetLinkMessages as Messages } from "./use_brawl_links.messages";
-import { rememberedRulesetKey, rulesetTitle } from "./use_remembered_ruleset";
+import { rememberedRulesetChanged, rulesetTitle } from "./use_remembered_ruleset";
 
 /**
  * Acts on `brawlonline://` links (src/common/brawl_link.ts) while the main page is up:
  * `room/create?ruleset=<code>` makes the code the account's remembered ruleset (Home's box shows
- * it from then on) and creates a room with it, as Create room does; `&private=1`: a private room. `room/join?code=` joins
+ * it from then on) and creates a room with it, as Create room does; `&private=1`: a private room. `ruleset/use?code=`
+ * (the website's Enable This Ruleset) only remembers it, and shows it on the Rulesets page. `room/join?code=` joins
  * the room as Join their room does, and `watch?stream=` watches that live game (the Discord activity's buttons). `play`
  * is Play with the game booted (PlayLinks), and `mod?id=` that mod's page on the Skins page; neither needs an account. Links that came in before the page was up are taken when it mounts.
  */
@@ -33,6 +35,7 @@ export const useBrawlLinks = () => {
   const openLogin = useLoginModal((s) => s.openModal);
   const { showError, showInfo, showWarning } = useToasts();
   const { create } = useCreateRoom();
+  const openRuleset = useOpenRuleset();
 
   const handle = useCallback(
     async (link: BrawlLink) => {
@@ -71,28 +74,44 @@ export const useBrawlLinks = () => {
         }
         return;
       }
+      const remember = async (code: string) => {
+        const view = await backendService.setRememberedRuleset(code);
+        rememberedRulesetChanged(queryClient, uid, view);
+        if (view) {
+          showInfo(Messages.usingRuleset(rulesetTitle(view)));
+        }
+        return view?.code;
+      };
+      const ruleset = link.kind === "use-ruleset" ? link.code : link.ruleset;
+      const failed = (err: unknown) => {
+        log.error(err);
+        const status = (err as { status?: number })?.status;
+        showError(status === 404 && ruleset ? Messages.unknownRuleset(ruleset) : err);
+      };
+      if (link.kind === "use-ruleset") {
+        try {
+          await remember(link.code);
+          openRuleset(link.code);
+        } catch (err) {
+          failed(err);
+        }
+        return;
+      }
       navigate("/main/play");
       let code: string | undefined;
       try {
         if (link.ruleset) {
-          const view = await backendService.setRememberedRuleset(link.ruleset);
-          queryClient.setQueryData(rememberedRulesetKey(uid), view);
-          code = view?.code;
-          if (view) {
-            showInfo(Messages.usingRuleset(rulesetTitle(view)));
-          }
+          code = await remember(link.ruleset);
         } else {
           code = (await backendService.fetchRememberedRuleset())?.code;
         }
       } catch (err) {
-        log.error(err);
-        const status = (err as { status?: number })?.status;
-        showError(status === 404 && link.ruleset ? Messages.unknownRuleset(link.ruleset) : err);
+        failed(err);
         return;
       }
       await create(code, link.isPrivate ? "private" : undefined);
     },
-    [backendService, create, navigate, openLogin, queryClient, showError, showInfo, showWarning],
+    [backendService, create, navigate, openLogin, openRuleset, queryClient, showError, showInfo, showWarning],
   );
 
   useEffect(() => {
