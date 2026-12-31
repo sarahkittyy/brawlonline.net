@@ -8,7 +8,7 @@ import { BRAWLBACK_CONTRIBUTORS, BRAWLBACK_URL, BUILT_ON, THANKS, WII_PORT } fro
 import { CreditsPageMessages as Messages } from "./credits_page.messages";
 import styles from "./credits_page.module.css";
 
-const CreditList = ({ credits }: { credits: Credit[] }) => (
+const CreditList = ({ credits, children }: { credits: Credit[]; children?: React.ReactNode }) => (
   <ul className={styles.list}>
     {credits.map((c) => (
       <li key={c.name}>
@@ -18,6 +18,7 @@ const CreditList = ({ credits }: { credits: Credit[] }) => (
         {c.note && <span className={styles.note}> ({c.note})</span>}
       </li>
     ))}
+    {children}
   </ul>
 );
 
@@ -41,18 +42,19 @@ export const CreditsPage = React.memo(() => {
       <h3 className={styles.subheading}>{Messages.thanksTo()}</h3>
       <CreditList credits={THANKS} />
       <h3 className={styles.subheading}>{Messages.alsoBuiltOn()}</h3>
-      <CreditList credits={BUILT_ON} />
-      <div className={styles.last}>
-        {WII_PORT.map((c, i) => (
-          <React.Fragment key={c.name}>
-            {i > 0 && ` ${Messages.and()} `}
-            <A className={styles.link} href={c.url}>
-              {c.name}
-            </A>
-          </React.Fragment>
-        ))}{" "}
-        {Messages.wiiPort()}
-      </div>
+      <CreditList credits={BUILT_ON}>
+        <li>
+          {WII_PORT.map((c, i) => (
+            <React.Fragment key={c.name}>
+              {i > 0 && ` ${Messages.and()} `}
+              <A className={styles.link} href={c.url}>
+                {c.name}
+              </A>
+            </React.Fragment>
+          ))}{" "}
+          {Messages.wiiPort()}
+        </li>
+      </CreditList>
     </SettingSearchItem>
   );
 });

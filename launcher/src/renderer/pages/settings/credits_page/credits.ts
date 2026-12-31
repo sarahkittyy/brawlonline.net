@@ -75,7 +75,7 @@ export const BUILT_ON: Credit[] = [
   },
 ];
 
-/** The Wii port ours started from (docs/wii.md), at the end of the page. */
+/** The Wii port ours started from (docs/wii.md), the last line of "Also built on". */
 export const WII_PORT: Credit[] = [
   { name: "Hero88go", url: "https://github.com/Hero88go" },
   { name: "Seimy", url: "https://github.com/seiiimy/brawl-online-wii" },
