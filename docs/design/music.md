@@ -286,6 +286,8 @@ odds, and it is shown as their changes.
   bytes, reaches into it).
 - What an older launcher let grow longer is cut at Play: the last songs are left out, and the page shows them as off.
 
+What each game plays belongs to a profile; songs and playlists are shared ([skin-profiles.md](skin-profiles.md)).
+
 ### 4.1 The waiting room
 
 `Waiting_Room` is a list of the launcher's, not a file: its songs are Training Room's, with only "Online Training Room" on

@@ -459,23 +459,48 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
     ppo_music::setup::setup(registry, events.clone(), &music);
     // The Stages tab (docs/design/stages.md).
     let stages = crate::stages_tab::stages(&dolphin, PathBuf::from(&user_data), PathBuf::from(game_assets.cache_dir()), brawl_builds.clone(), website.clone());
-    let wii_card = crate::skin_cards::wii_card(&dolphin, PathBuf::from(&user_data), music.clone(), stages.clone(), website.clone());
-    ppo_wii_card::setup::setup(registry, events.clone(), wii_card);
     // The Skins page (docs/design/skins.md): costume previews by the render Dolphin, the Project+ HD textures, and what is
     // brought in there, songs and stages too.
-    let preview = ppo_skins::setup::setup(
+    let (preview, shelf) = ppo_skins::setup::setup(
         registry,
         events.clone(),
         ppo_skins::setup::SkinsSetup {
             dolphin: Arc::new(dolphin.clone()),
             user_data: user_data.clone(),
             builds: brawl_builds.clone(),
-            website,
+            website: website.clone(),
             songs: Some(Arc::new(ppo_music::setup::PageSongs(music.clone()))),
             stages: Some(Arc::new(ppo_stages::setup::PageStages(stages.clone()))),
         },
     );
     ppo_stages::setup::setup(registry, events.clone(), &stages, preview);
+    // Its profiles (docs/design/skin-profiles.md), and the Wii page's card, which is made of one.
+    let downloads = s.app_for_main().downloads_path();
+    let profiles = ppo_profiles::setup::setup(
+        registry,
+        events.clone(),
+        ppo_profiles::setup::ProfilesSetup {
+            user_data: PathBuf::from(&user_data),
+            dolphin: Arc::new(dolphin.clone()),
+            shelf,
+            stages: stages.clone(),
+            music: music.clone(),
+            save_as: Arc::new(move |name, ending| {
+                let options = ppo_main::setup::SaveDialogOptions {
+                    default_path: ppo_common::node_path::join(&[&downloads, &format!("{name}.{ending}")]),
+                    filters: vec![(ending.to_uppercase(), vec![ending.to_owned()])],
+                };
+                async move {
+                    let chosen = crate::host::save_dialog::show_save_dialog(options).await;
+                    chosen.file_path.filter(|p| !chosen.canceled && !p.is_empty()).map(PathBuf::from)
+                }
+                .boxed()
+            }),
+            show: Arc::new(|file| crate::host::shell_ops::show_item_in_folder(&file.to_string_lossy())),
+        },
+    );
+    let wii_card = crate::skin_cards::wii_card(&dolphin, PathBuf::from(&user_data), music.clone(), stages.clone(), profiles, website);
+    ppo_wii_card::setup::setup(registry, events.clone(), wii_card);
     // The Brawl builds read their cards through the player's own skins, stages and music (ppo-skins card_list.rs).
     dolphin.set_build_cards(Arc::new(crate::skin_cards::SkinCards::new(PathBuf::from(&user_data), &dolphin, brawl_builds, music, stages)));
     // EmissaryRecomp.

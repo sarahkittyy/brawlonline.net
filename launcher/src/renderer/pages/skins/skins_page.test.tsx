@@ -105,6 +105,8 @@ const { skins, showOpenDialog } = vi.hoisted(() => {
   const showOpenDialog = vi.fn();
   (window as any).launcher = {
     skins,
+    // (Its tests: profiles.test.tsx. Here no file is one.)
+    profiles: { state: async () => ({ current: "", profiles: [] }), look: async () => null },
     common: { showOpenDialog },
     utils: { getFilePath: (f: File) => `C:/skins/${f.name}` },
   };

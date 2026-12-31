@@ -16,6 +16,7 @@
       "@social/*": ["social/*"],
       "@spectate/*": ["spectate/*"],
       "@music/*": ["music/*"],
+      "@profiles/*": ["profiles/*"],
       "@skins/*": ["skins/*"],
       "@stages/*": ["stages/*"],
       "@wii_card/*": ["wii_card/*"]

@@ -71,7 +71,8 @@ type Props = {
   onReplace: (build: string, skin: LibrarySkin, no: number) => void;
   /** Asks where a skin goes in Project+. */
   onPlace: (skin: LibrarySkin) => void;
-  onRemove: (shas: string[]) => void;
+  /** `sure`: the player was asked already. */
+  onRemove: (shas: string[], sure?: boolean) => void;
   onClearCache: () => void;
 };
 

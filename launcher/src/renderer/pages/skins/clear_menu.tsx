@@ -9,10 +9,16 @@ import { useState } from "react";
 
 import { ConfirmationModal } from "@/components/confirmation_modal/confirmation_modal";
 
+import { othersWith, useProfiles } from "./profiles/profiles_store";
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
 
-type Props = { skins: LibrarySkin[]; disk: SkinsDisk; onRemove: (shas: string[]) => void; onClearCache: () => void };
+type Props = {
+  skins: LibrarySkin[];
+  disk: SkinsDisk;
+  onRemove: (shas: string[], sure: boolean) => void;
+  onClearCache: () => void;
+};
 
 /** On in no game. */
 const isOff = (skin: LibrarySkin) => !skin.enabled && Object.keys(skin.replaces ?? {}).length === 0;
@@ -23,7 +29,9 @@ const shasOf = (skins: LibrarySkin[]) => skins.map((s) => s.sha256);
 export const ClearMenu = ({ skins, disk, onRemove, onClearCache }: Props) => {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [asking, setAsking] = useState<{ title: string; shas: string[] } | null>(null);
-  const off = skins.filter(isOff);
+  const profiles = useProfiles((s) => s.state);
+  // (Not one that another profile has on.)
+  const off = skins.filter((s) => isOff(s) && othersWith(profiles, "skins", [s.sha256]).length === 0);
   const ask = (title: string, which: LibrarySkin[]) => {
     setAnchor(null);
     setAsking({ title, shas: shasOf(which) });
@@ -65,7 +73,7 @@ export const ClearMenu = ({ skins, disk, onRemove, onClearCache }: Props) => {
         title={asking?.title ?? ""}
         confirmText={Messages.remove()}
         onClose={() => setAsking(null)}
-        onSubmit={() => asking && onRemove(asking.shas)}
+        onSubmit={() => asking && onRemove(asking.shas, true)}
       />
     </>
   );

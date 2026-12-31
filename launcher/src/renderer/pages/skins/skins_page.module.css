@@ -28,6 +28,14 @@
   white-space: nowrap;
 }
 
+/* The title, and the profile that is on beside it. */
+.titles {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
 .spacer {
   flex: 1;
 }
@@ -59,7 +67,10 @@
 
 .alert {
   flex: none;
+  max-height: 30vh;
   margin-bottom: 12px;
+  overflow-y: auto;
+  white-space: pre-line;
 }
 
 /* ---- the tabs, and the small choices built the same way ---- */
@@ -1814,7 +1825,7 @@
 }
 
 /* ---- narrower ---- */
-@container (max-width: 1190px) {
+@container (max-width: 1520px) {
   .headMarkText {
     display: none;
   }
@@ -1822,10 +1833,10 @@
 
 /* The tabs under the title, once, before the row is too full: nothing in the head wraps by itself as it narrows, so the
    buttons stay where they are, with their words. */
-@container (min-width: 650.02px) and (max-width: 1070px) {
+@container (min-width: 650.02px) and (max-width: 1350px) {
   .head {
     display: grid;
-    grid-template-columns: auto auto 1fr auto;
+    grid-template-columns: minmax(0, auto) auto 1fr auto;
   }
 
   .tabs {
@@ -1924,6 +1935,10 @@
 
 /* The tabs across the page. (The buttons have a line of their own where the title leaves them no room.) */
 @container (max-width: 650px) {
+  .titles {
+    width: 100%;
+  }
+
   .headButtons {
     flex-wrap: wrap;
   }

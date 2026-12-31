@@ -40,6 +40,7 @@ ppo-dolphin-games = { path = "../crates/dolphin_games" }
 ppo-project-punch = { path = "../crates/project_punch" }
 ppo-skins = { path = "../crates/skins" }
 ppo-music = { path = "../crates/music" }
+ppo-profiles = { path = "../crates/profiles" }
 ppo-stages = { path = "../crates/stages" }
 ppo-wii-card = { path = "../crates/wii_card" }
 ppo-emissary = { path = "../crates/emissary" }

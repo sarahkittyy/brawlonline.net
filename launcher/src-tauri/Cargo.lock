@@ -516,6 +516,7 @@ dependencies = [
  "ppo-main",
  "ppo-music",
  "ppo-platform",
+ "ppo-profiles",
  "ppo-project-punch",
  "ppo-replays",
  "ppo-settings",
@@ -4162,6 +4163,27 @@ dependencies = [
  "serde",
  "serde_json",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "ppo-profiles"
+version = "0.1.0"
+dependencies = [
+ "crc32fast",
+ "flate2",
+ "futures",
+ "ppo-common",
+ "ppo-core",
+ "ppo-dolphin-base",
+ "ppo-dolphin-install",
+ "ppo-ipc",
+ "ppo-mod-pack",
+ "ppo-music",
+ "ppo-skins",
+ "ppo-stages",
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]

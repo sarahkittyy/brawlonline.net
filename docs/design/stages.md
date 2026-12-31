@@ -285,6 +285,8 @@ off, as online play has them (`gmGlobalModeMelee+0x29` bit 0x20), and compare pi
   ones, like Play.
 - The files replace the card's own (`allocate_file` in the overlay), so stages need no room on the card.
 
+Which stages are on, and their pictures, belong to a profile ([skin-profiles.md](skin-profiles.md)).
+
 ## 5. The page (`pages/stages`)
 
 Made like the Music tab: **Stages** (the stage select's stages; one opens on its layouts, and a list of what each can

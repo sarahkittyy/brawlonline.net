@@ -231,6 +231,9 @@ fn grouped(paths: Vec<PathBuf>) -> Vec<Vec<PathBuf>> {
     others.into_iter().map(|p| vec![p]).chain((!textures.is_empty()).then_some(textures)).collect()
 }
 
+/// Where a link's mod is from, and who made it.
+type Origin = (SkinSource, Option<String>);
+
 #[derive(Clone)]
 struct Importer {
     dolphin: Arc<dyn SkinsDolphin>,
@@ -295,16 +298,17 @@ impl Importer {
         // (Costumes among them are in the library by now.)
         let tab = if costumes.as_ref().is_ok_and(|r| !r.added.is_empty()) { Tab::Skins } else { tab };
         let (all, title, of_build) = (bytes.clone(), name.clone(), build.to_owned());
+        let from = (source.clone(), author.clone());
         let others = move |i: &Importer, of: Tab| match of {
             Tab::Music => i.songs.as_ref().map_or_else(|| Err(NO_SONG.into()), |s| s.add(&file, all.clone())?.found()),
             _ => i.stages.as_ref().map_or_else(|| Err(NO_STAGE.into()), |s| Brought::stages(s.add(&of_build, &file, &all, &title, author.clone(), source.clone())?)),
         };
-        self.first_of(tab, self.link(name, bytes, costumes, build), Arc::new(others)).await
+        self.first_of(tab, self.link(name, bytes, costumes, build, from), Arc::new(others)).await
     }
 
     /// The textures of `from`: the skins made of them when `skins` (else a pack that would make some is dropped:
     /// the costume files that came with it are those), and whether a pack is left.
-    async fn textures(&self, from: Vec<PathBuf>, name: Option<String>, build: &str, skins: bool) -> Result<Brought, IpcError> {
+    async fn textures(&self, from: Vec<PathBuf>, name: Option<String>, build: &str, skins: bool, of: Option<Origin>) -> Result<Brought, IpcError> {
         let user = self.dolphin.netplay_user_folder();
         let folder = crate::card_list::texture_folder(build);
         let handle = tokio::runtime::Handle::current();
@@ -339,6 +343,12 @@ impl Importer {
             }
         }
         LOG.info(format!("Textures imported: {folder}/{name}, {} skins{}", out.result.added.len(), if out.packs > 0 { ", and a pack" } else { "" }));
+        if let Some((source, author)) = of.filter(|_| out.packs > 0) {
+            let (u, f, n) = (self.dolphin.netplay_user_folder(), folder.clone(), name.clone());
+            if let Err(e) = files(move || texture_packs::set_source(&u, &f, &n, &source, author.as_deref())).await {
+                LOG.warn(format!("Where {name} is from was not noted: {e}"));
+            }
+        }
         // (The pack, or the skins' own sharp pictures.)
         show_pack(&self.dolphin, folder, name, out.packs > 0).await?;
         Ok(out)
@@ -346,9 +356,9 @@ impl Importer {
 
     /// What the costume files (`costumes`) came to, then the textures of `from`. An error is one only when
     /// nothing came of either.
-    async fn both(&self, costumes: Result<ImportResult, IpcError>, from: Vec<PathBuf>, name: Option<String>, build: &str) -> Result<Brought, IpcError> {
+    async fn both(&self, costumes: Result<ImportResult, IpcError>, from: Vec<PathBuf>, name: Option<String>, build: &str, of: Option<Origin>) -> Result<Brought, IpcError> {
         let came = costumes.as_ref().is_ok_and(|r| !r.added.is_empty());
-        let textures = self.textures(from, name, build, !came).await;
+        let textures = self.textures(from, name, build, !came, of).await;
         match (costumes, textures) {
             (Ok(result), Ok(t)) if came => Ok(Brought { result, packs: t.packs, ..Brought::default() }),
             (Ok(result), Err(e)) if came => {
@@ -363,7 +373,7 @@ impl Importer {
 
     async fn paths(&self, from: Vec<PathBuf>, build: &str) -> Result<Brought, IpcError> {
         if from.iter().all(|p| texture_packs::is_texture_file(p)) {
-            return self.both(Ok(ImportResult::default()), from, None, build).await;
+            return self.both(Ok(ImportResult::default()), from, None, build, None).await;
         }
         let at = from[0].clone();
         let costumes = async {
@@ -371,17 +381,17 @@ impl Importer {
             self.shelf.add_found(read.1, &read.0).await
         }
         .await;
-        self.both(costumes, from, None, build).await
+        self.both(costumes, from, None, build, None).await
     }
 
-    async fn link(&self, name: String, bytes: Vec<u8>, costumes: Result<ImportResult, IpcError>, build: &str) -> Result<Brought, IpcError> {
+    async fn link(&self, name: String, bytes: Vec<u8>, costumes: Result<ImportResult, IpcError>, build: &str, of: Origin) -> Result<Brought, IpcError> {
         if format_of(&bytes) == Format::File {
             return costumes.map(|result| Brought { result, ..Brought::default() });
         }
         let at = self.shelf.scratch("link");
         let to = at.clone();
         files(move || ppo_common::fs_stat::create_dir_all(to.parent().unwrap_or(&to)).and_then(|()| std::fs::write(&to, bytes)).map_err(|e| e.to_string())).await?;
-        let brought = self.both(costumes, vec![at.clone()], Some(name), build).await;
+        let brought = self.both(costumes, vec![at.clone()], Some(name), build, Some(of)).await;
         let _ = files(move || std::fs::remove_file(&at).map_err(|e| e.to_string())).await;
         brought
     }

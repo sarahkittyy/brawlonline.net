@@ -23,6 +23,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::SystemTime;
 
+pub mod choices;
+
 const LOG: Scope = Scope::new("music");
 /// Decoded songs kept for playing again.
 const KEPT: usize = 12;

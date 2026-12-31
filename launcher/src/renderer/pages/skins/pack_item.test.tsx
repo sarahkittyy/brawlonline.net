@@ -92,6 +92,7 @@ describe("a pack in Downloaded", () => {
     useSkinsView.setState({ ...fresh, view: "downloaded" }, true);
     lib = [...PACK, ASSASSIN];
     (window as any).launcher = {
+      profiles: { state: async () => ({ current: "", profiles: [] }) },
       skins: {
         library: async () => answer(),
         builds: async () => [{ id: "cobalt-x", name: "Cobalt X" }],

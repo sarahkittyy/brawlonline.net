@@ -24,6 +24,8 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+pub mod choices;
+
 /// The game build a skin is for. Project+ only, for now.
 pub const PPLUS: &str = "pplus";
 const MANIFEST_VERSION: u32 = 1;

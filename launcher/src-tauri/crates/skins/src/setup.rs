@@ -84,7 +84,7 @@ struct TexturePayload {
 }
 
 /// What the HD textures take unpacked, before they are there to measure.
-const HD_PACK_BYTES: u64 = 602_603_376;
+pub const HD_PACK_BYTES: u64 = 602_603_376;
 
 /// Runs file work off the async threads.
 pub(crate) async fn files<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, IpcError> {
@@ -109,6 +109,17 @@ async fn set_pack(d: &Arc<dyn SkinsDolphin>, folder: String, name: String, on: b
     Ok(())
 }
 
+/// The packs of a profile (ppo-profiles) on, and unless `too` every other one off. Answers why some could not be.
+pub async fn choose_packs(d: &Arc<dyn SkinsDolphin>, wanted: Vec<texture_packs::PackId>, too: bool) -> Result<Vec<String>, String> {
+    let (user, showing) = (d.netplay_user_folder(), d.custom_textures_on().await);
+    let any = !wanted.is_empty();
+    let failed = files(move || Ok(texture_packs::choose(&user, &wanted, showing, too))).await.map_err(|e| e.message)?;
+    if any && !showing {
+        d.set_custom_textures(true).await?;
+    }
+    Ok(failed)
+}
+
 /// A new pack shown; without one (`there`), Dolphin's custom textures alone go on.
 pub(crate) async fn show_pack(d: &Arc<dyn SkinsDolphin>, folder: String, name: String, there: bool) -> Result<(), IpcError> {
     if there {
@@ -131,8 +142,9 @@ pub(crate) fn ipc_error(message: String) -> IpcError {
     IpcError::new(message)
 }
 
-/// Registers the endpoints; answers the live preview, which shows stages too (ppo-stages).
-pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) -> Arc<SkinPreviewService> {
+/// Registers the endpoints; answers the live preview, which shows stages too (ppo-stages), and the library, whose skins
+/// profiles turn on (ppo-profiles).
+pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) -> (Arc<SkinPreviewService>, crate::library_setup::Shelf) {
     let dolphin = deps.dolphin.clone();
     let (d1, d2, d3) = (dolphin.clone(), dolphin.clone(), dolphin.clone());
     let previews = SkinPreviewService::new(PreviewDeps {
@@ -329,7 +341,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) -> Arc<S
         }
     });
 
-    crate::bring_in::setup(registry, dolphin.clone(), shelf, deps.builds.clone(), deps.songs.clone(), deps.stages.clone());
+    crate::bring_in::setup(registry, dolphin.clone(), shelf.clone(), deps.builds.clone(), deps.songs.clone(), deps.stages.clone());
 
     let d = dolphin.clone();
     registry.handle(SKINS_TEXTURE_REMOVE, move |TexturePayload { folder, name }| {
@@ -339,5 +351,5 @@ pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) -> Arc<S
             Ok(Success::OK)
         }
     });
-    previews
+    (previews, shelf)
 }

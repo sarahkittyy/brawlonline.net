@@ -466,6 +466,8 @@ Downloaded, with how many skins there are, and Install.
 - **Apply on next start**: changing a switch shows a restart icon. Its tooltip is the existing
   add-ons string for a change that applies at the next start. Nothing restarts a running game.
 
+What is on belongs to a profile, picked beside the title ([skin-profiles.md](skin-profiles.md)).
+
 ## 7. Cards, other builds and textures
 
 ### 7.1 The card list (`card_list.rs`, `card_writes.rs`)

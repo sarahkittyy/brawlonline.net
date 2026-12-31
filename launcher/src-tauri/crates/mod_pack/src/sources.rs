@@ -93,6 +93,13 @@ pub enum Resolve {
     Browser,
 }
 
+/// Whether a link that the player didn't see themselves (in a profile someone shared) may be fetched: from the sites mods
+/// are on, over https.
+pub fn is_mod_host(url: &str) -> bool {
+    const HOSTS: [&str; 6] = ["gamebanana.com", "mediafire.com", "dropbox.com", "dl.dropbox.com", "dl.dropboxusercontent.com", "drive.google.com"];
+    url.starts_with("https://") && host_and_path(url).is_some_and(|(host, _)| HOSTS.contains(&host.as_str()))
+}
+
 const FILE_ENDS: [&str; 5] = [".zip", ".rar", ".7z", ".pac", ".pcs"];
 
 pub fn resolve(url: &str) -> Resolve {

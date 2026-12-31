@@ -21,6 +21,7 @@ use crate::import::{decode_png, Found};
 use crate::library::{on_some_cores, ImportRefusal, ImportResult, Library, SkinSource};
 use crate::online::pictures;
 use crate::pack::DiscRead;
+use crate::texture_packs;
 use crate::texture_encode::{decode_dds, encode, encode_indices, rgb5a3, scaled};
 use ppo_brawl_assets::fat32_writer::Fat32Volume;
 use ppo_brawl_assets::formats::brres::{is_brres, read_resource_group};
@@ -692,6 +693,24 @@ impl Painted {
         }
         Ok(())
     }
+}
+
+/// The sharp pictures of the skin kept as `sha256`: their names, where they are, and their sizes.
+pub fn sharp_of(user: &str, sha256: &str) -> Vec<(String, PathBuf, u64)> {
+    let files = std::fs::read_dir(sharp_dir(user, sha256)).into_iter().flatten().flatten();
+    let mut out: Vec<_> = files.map(|f| (f.file_name().to_string_lossy().into_owned(), f.path(), f.metadata().map_or(0, |m| m.len()))).collect();
+    out.retain(|f| texture_packs::is_texture(&f.0));
+    out.sort();
+    out
+}
+
+/// Keeps `files`, sharp pictures of a shared profile, for the skin kept as `sha256`.
+pub fn keep_sharp_of(user: &str, sha256: &str, files: &[(String, Vec<u8>)]) -> Result<(), String> {
+    let dir = sharp_dir(user, sha256);
+    for (name, bytes) in files.iter().filter(|(n, _)| texture_packs::is_texture(n) && !n.contains(['/', '\\', ':'])) {
+        ppo_common::fs_stat::create_dir_all(&dir).and_then(|()| std::fs::write(dir.join(name), bytes)).map_err(|e| format!("{name}: {e}"))?;
+    }
+    Ok(())
 }
 
 /// What became of a pack.

@@ -14,17 +14,26 @@ import { useNavigate } from "react-router-dom";
 import { useAccount } from "@/lib/hooks/use_account";
 import { useLoginModal } from "@/lib/hooks/use_login_modal";
 
+import { currentProfile, loadProfiles, useProfiles } from "../skins/profiles/profiles_store";
 import type { SkinsTab } from "../skins/skins_store";
 import { useSkinsView } from "../skins/skins_store";
+import { ProfileSelect } from "./profile_select";
 import { SdCard } from "./sd_card";
-import { useCustomization } from "./use_customization";
 import { WiiPageMessages as Messages } from "./wii_page.messages";
 import styles from "./wii_page.module.css";
 import { cancelCard, choose, makeCard, makeCardIn, refreshCode, useWii } from "./wii_store";
 
-type RowProps = { label: string; note: ReactNode; on: boolean; disabled: boolean; onChange: (on: boolean) => void };
+type RowProps = {
+  label: string;
+  note: ReactNode;
+  on: boolean;
+  disabled: boolean;
+  onChange: (on: boolean) => void;
+  /** What else is chosen there, beside the switch. */
+  children?: ReactNode;
+};
 
-const Row = ({ label, note, on, disabled, onChange }: RowProps) => {
+const Row = ({ label, note, on, disabled, onChange, children }: RowProps) => {
   const id = useId();
   return (
     <div className={styles.row}>
@@ -34,35 +43,45 @@ const Row = ({ label, note, on, disabled, onChange }: RowProps) => {
         </label>
         <span className={styles.note}>{note}</span>
       </div>
+      {children}
       <Switch id={id} checked={on} disabled={disabled} onChange={(_, now) => onChange(now)} />
     </div>
   );
 };
 
-const TABS: { tab: SkinsTab; name: () => string; Icon: typeof CheckroomIcon }[] = [
-  { tab: "characters", name: Messages.skins, Icon: CheckroomIcon },
-  { tab: "stages", name: Messages.stages, Icon: LandscapeIcon },
-  { tab: "music", name: Messages.music, Icon: MusicNoteIcon },
+const TABS: { tab: SkinsTab; of: "skins" | "stages" | "songs"; name: () => string; Icon: typeof CheckroomIcon }[] = [
+  { tab: "characters", of: "skins", name: Messages.skins, Icon: CheckroomIcon },
+  { tab: "stages", of: "stages", name: Messages.stages, Icon: LandscapeIcon },
+  { tab: "music", of: "songs", name: Messages.music, Icon: MusicNoteIcon },
 ];
 
-/** How many skins, stages and songs are on, each opening its tab of the Skins page. */
+/** How many skins, stages and songs the profile has on, each opening its tab of the Skins page when that shows it. */
 const Customization = () => {
-  const counts = useCustomization();
+  const { state } = useProfiles();
+  const picked = useWii((s) => s.profile);
   const navigate = useNavigate();
+  const profile = state?.profiles.find((p) => p.id === picked) ?? currentProfile(state);
+  if (!profile) {
+    return null;
+  }
   return (
     <span className={styles.counts}>
-      {TABS.filter(({ tab }) => counts[tab] !== undefined).map(({ tab, name, Icon }) => (
+      {TABS.map(({ tab, of, name, Icon }) => (
         <Tooltip key={tab} title={name()}>
           <button
             type="button"
-            aria-label={`${name()}: ${counts[tab]}`}
+            aria-label={`${name()}: ${profile.pplus[of].length}`}
+            aria-disabled={profile.id !== state?.current || undefined}
             onClick={() => {
+              if (profile.id !== state?.current) {
+                return;
+              }
               useSkinsView.getState().show({ tab, openMod: null });
               navigate("/main/skins");
             }}
           >
             <Icon />
-            {counts[tab]}
+            {profile.pplus[of].length}
           </button>
         </Tooltip>
       ))}
@@ -83,6 +102,13 @@ export const WiiPage = () => {
 
   // (Again after a login: the card is signed in as that account.)
   useEffect(() => void refreshCode(), [uid, playCode]);
+  // (The one that is on when the page opens; not while a card is made of another.)
+  useEffect(() => {
+    void loadProfiles();
+    if (useWii.getState().progress === null) {
+      useWii.setState({ profile: null });
+    }
+  }, []);
 
   const onlineNote = online ? [Messages.onlinePlay(), uid && code].filter(Boolean).join(" · ") : Messages.offlineOnly();
   return (
@@ -123,7 +149,9 @@ export const WiiPage = () => {
             on={custom}
             disabled={making}
             onChange={(on) => choose({ custom: on })}
-          />
+          >
+            {custom && <ProfileSelect disabled={making} />}
+          </Row>
           <div className={styles.action}>
             {making ? (
               <>

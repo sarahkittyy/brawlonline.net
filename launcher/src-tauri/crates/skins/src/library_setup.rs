@@ -38,6 +38,8 @@ use std::collections::btree_map::{BTreeMap, Entry};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+pub mod shared;
+
 const LOG: Scope = Scope::new("skins/library");
 
 /// Whether Play's Project+ gets the library's skins. On: the lock-in carries the stock slot an extra
@@ -254,11 +256,14 @@ fn loads_on_wii(kind: u32, data: &[u8], online: bool) -> bool {
 
 /// The files that put the skins that are on in Project+ on a card for a real Wii. No plugin gives them extra slots
 /// there, so each takes the place of a costume: the one it has, or one that is still free. `online`: only where the
-/// skin may show online. The library stays as it is.
-pub fn console_files(user_data: &Path, card: &Path, online: bool) -> Result<ConsoleSkins, String> {
+/// skin may show online. `choices`: another profile's skins than those on now. The library stays as it is.
+pub fn console_files(user_data: &Path, card: &Path, online: bool, choices: Option<&[crate::library::choices::SkinChoice]>) -> Result<ConsoleSkins, String> {
     let mut library = open_library(user_data).only_read();
     if let Err(e) = library.recheck(Some(card)) {
         LOG.warn(format!("Wii: skins not checked again: {e}"));
+    }
+    if let Some(choices) = choices {
+        library.choose(choices)?;
     }
     let wanted: Vec<LibrarySkin> = library.all().iter().filter(|s| s.enabled).cloned().collect();
     let mut out = ConsoleSkins { files: Vec::new(), on: 0, left_out: Vec::new() };

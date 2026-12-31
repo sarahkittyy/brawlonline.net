@@ -15,7 +15,7 @@ export const ipc_wiiCardFormat = makeEndpoint.main(
 
 export const ipc_wiiCardMake = makeEndpoint.main(
   "wiiCard_make",
-  <{ online: boolean; lessLag: boolean; custom: boolean; folder: string }>_,
+  <{ online: boolean; lessLag: boolean; custom: boolean; profile?: string; folder: string }>_,
   <WiiCardMade>_,
 );
 

@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAccount } from "@/lib/hooks/use_account";
 import { useLoginModal } from "@/lib/hooks/use_login_modal";
 
+import { fixtureApi, fixtureProfile } from "../skins/profiles/fixture";
+import { useProfiles } from "../skins/profiles/profiles_store";
 import { useSkinsView } from "../skins/skins_store";
 import { WiiPage } from "./wii_page";
 import { useWii } from "./wii_store";
@@ -37,12 +39,12 @@ const open = async () => {
   );
 };
 
-const row = (over: object) => ({ key: "d:26fc", title: "", odds: 50, on: true, ...over });
 const fresh = useWii.getState();
 
 beforeEach(() => {
   vi.clearAllMocks();
   useWii.setState(fresh, true);
+  useProfiles.setState({ state: null });
   useAccount.getState().setUser({ uid: "u1", displayName: "Wend" } as any);
   about.mockResolvedValue({ code: "WEND#1" });
   make.mockResolvedValue({ folder: "F:/", skins: 2, leftOut: [], signedIn: true });
@@ -52,17 +54,17 @@ beforeEach(() => {
     tell = handle;
     return () => undefined;
   };
-  const lists = {
-    a: { rows: [row({ key: "c:1" }), row({ song: "2" }), row({}), row({ key: "c:3", silent: true })] },
-    b: { rows: [row({ key: "c:1" }), row({ key: "c:4", on: false })] },
-  };
   (window as any).launcher = {
     wiiCard: { about, format, make, cancel, onProgress },
     common: { showOpenDialog },
     shell: { openPath },
-    skins: { library: async () => ({ skins: [{ enabled: true }, { enabled: false }, { enabled: true }] }) },
-    stages: { library: async () => ({ on: { FD: "x", BF: "x", SV: "y" } }) },
-    music: { state: async () => ({ customOff: false, lists }) },
+    profiles: fixtureApi({
+      current: "a",
+      profiles: [
+        fixtureProfile("a", "Mine", { skins: ["1", "2"], stages: ["x", "y"], songs: ["1", "2"] }),
+        fixtureProfile("b", "Retro", { skins: ["1", "2", "3"] }),
+      ],
+    }),
   };
 });
 afterEach(cleanup);
@@ -133,6 +135,22 @@ describe("the Wii page", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Stages: 2" }));
     await screen.findByText("the Skins page");
     expect(useSkinsView.getState().tab).toBe("stages");
+  });
+
+  it("is made of the profile that is on, until another one is picked", async () => {
+    await open();
+    fireEvent.click(await screen.findByRole("button", { name: "Profiles: Mine" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Retro/ }));
+    await screen.findByRole("button", { name: "Skins: 3" });
+    fireEvent.click(await screen.findByRole("button", { name: "Make SD card" }));
+    await screen.findByText("The SD card is ready, with 2 skins.");
+    expect(make).toHaveBeenLastCalledWith({
+      online: true,
+      lessLag: true,
+      custom: true,
+      folder: "F:/",
+      profile: "b",
+    });
   });
 
   it("goes on with another page open, and says what went wrong", async () => {

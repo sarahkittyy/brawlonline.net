@@ -18,7 +18,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { MusicMessages as Messages } from "./music_page.messages";
 import styles from "./music_page.module.css";
-import { changeMusic, withSongs } from "./music_store";
+import { changeMusic, removeSong, withSongs } from "./music_store";
 import { PlayButton, usePosition, Wave } from "./parts";
 import { seekPlayer, setPlayerLoop, usePlayer } from "./player";
 import { SongPlaylists } from "./playlist_menu";
@@ -229,14 +229,7 @@ export const SongView = ({ state, art, places, song, onBack }: Props) => {
           </Tooltip>
         )}
         <SongPlaylists state={state} song={song} />
-        <IconButton
-          size="small"
-          aria-label={Messages.remove()}
-          onClick={() => {
-            onBack();
-            void withSongs(() => window.launcher.music.removeSong(song.id));
-          }}
-        >
+        <IconButton size="small" aria-label={Messages.remove()} onClick={() => void removeSong(song.id, onBack)}>
           <DeleteOutlineIcon fontSize="small" />
         </IconButton>
       </div>

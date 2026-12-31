@@ -17,7 +17,7 @@ const LOG: Scope = Scope::new("wii-card");
 pub const WII_CARD_ABOUT: &str = "wiiCard_about";
 /// `{ folder }` → `{ format: string | null }`: how the card picked is formatted, when a Wii can't read that.
 pub const WII_CARD_FORMAT: &str = "wiiCard_format";
-/// `{ online, lessLag, custom, folder }` → `{ folder, skins, leftOut: string[], signedIn }`
+/// `{ online, lessLag, custom, profile, folder }` → `{ folder, skins, leftOut: string[], signedIn }`
 pub const WII_CARD_MAKE: &str = "wiiCard_make";
 /// `{}` → `{ success: true }`: the one being made stops.
 pub const WII_CARD_CANCEL: &str = "wiiCard_cancel";
@@ -36,8 +36,8 @@ pub struct Player {
 pub struct WiiCardSetup {
     /// Project+'s card on this PC.
     pub card: Arc<dyn Fn() -> PathBuf + Send + Sync>,
-    /// For a card with Brawl Online, or one without.
-    pub player: Arc<dyn Fn(bool) -> Result<Player, String> + Send + Sync>,
+    /// For a card with Brawl Online, or one without; what the profile of this id has (none: what is on now).
+    pub player: Arc<dyn Fn(bool, Option<String>) -> BoxFuture<'static, Result<Player, String>> + Send + Sync>,
     /// user.json, when a player is logged in.
     pub user: Arc<dyn Fn() -> BoxFuture<'static, Option<Value>> + Send + Sync>,
     pub website: String,
@@ -50,6 +50,9 @@ struct MakePayload {
     less_lag: bool,
     /// With the player's skins, stages and music.
     custom: bool,
+    /// Of which profile (ppo-profiles); none: the one that is on.
+    #[serde(default)]
+    profile: Option<String>,
     folder: String,
 }
 
@@ -80,7 +83,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: WiiCardSetup) {
     });
 
     let m = making.clone();
-    registry.handle(WII_CARD_MAKE, move |MakePayload { online, less_lag, custom, folder }| {
+    registry.handle(WII_CARD_MAKE, move |MakePayload { online, less_lag, custom, profile, folder }| {
         let (d, m, events) = (deps.clone(), m.clone(), events.clone());
         async move {
             let abort = AbortController::new();
@@ -102,9 +105,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: WiiCardSetup) {
             };
             let work = async {
                 let to = card::root_in(folder.as_ref());
-                let p = d.player.clone();
-                let Player { files, skins, left_out } =
-                    tokio::task::spawn_blocking(move || if custom { p(online) } else { Ok(Player::default()) }).await.map_err(|e| e.to_string())?.map_err(|e| e.to_string())?;
+                let Player { files, skins, left_out } = if custom { (d.player)(online, profile).await? } else { Player::default() };
                 let made = card::make(Make {
                     release: &card::official(),
                     website: &d.website,

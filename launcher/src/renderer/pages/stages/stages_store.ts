@@ -4,6 +4,7 @@ import type { StageArtFrom, StageArts, StageLibrary, StageSkin } from "@stages/t
 import { create } from "zustand";
 
 import type { ListingView } from "../skins/listing_browser";
+import { mayRemove } from "../skins/profiles/profiles_store";
 import { errorText } from "../skins/refusal";
 import { FIRST_FILTERS, useSkinsView } from "../skins/skins_store";
 import { sourceKey } from "../skins/source_key";
@@ -109,6 +110,9 @@ export const turnStage = async (sha256: string, on: boolean, layout?: string) =>
   window.launcher.stages.turn(picked(), sha256, on, layout).then(told, failed);
 
 export const removeStages = async (shas: string[]) => {
+  if (!(await mayRemove("stages", shas))) {
+    return;
+  }
   for (const sha of shas) {
     await window.launcher.stages.remove(picked(), sha).then(told, failed);
   }

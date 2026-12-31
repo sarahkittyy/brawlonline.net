@@ -10,6 +10,7 @@ import type {
 } from "@music/types";
 import { create } from "zustand";
 
+import { mayRemove } from "../skins/profiles/profiles_store";
 import { useSkinsView } from "../skins/skins_store";
 import { MusicMessages as Messages } from "./music_page.messages";
 import { placesOf } from "./stages";
@@ -138,6 +139,14 @@ export const withSongs = async <T>(run: () => Promise<T>): Promise<T | null> => 
   } catch (e) {
     setMusicError(e);
     return null;
+  }
+};
+
+/** Removes a song of the player's, once they said so if another profile plays it too; `first` is run before. */
+export const removeSong = async (id: string, first?: () => void) => {
+  if (await mayRemove("songs", [id])) {
+    first?.();
+    await withSongs(() => window.launcher.music.removeSong(id));
   }
 };
 

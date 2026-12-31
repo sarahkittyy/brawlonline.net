@@ -50,6 +50,8 @@ export const SkinsPageMessages = {
   onlyYouSee: () => "Only you see it.",
   // New (card 2352).
   import: () => "Import",
+  // Reused: export (rulesets).
+  export: () => "Export",
   // New (card 2364).
   replaceCostume: () => "Replace a costume",
   // New (board card): the picker's extra costume.

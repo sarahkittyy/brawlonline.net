@@ -20,7 +20,7 @@ async fn main() {
     let online = args[2] == "online";
     let mut player = PlayerFiles::default();
     if let Some(user_data) = args.get(4) {
-        let skins = ppo_skins::library_setup::console_files(user_data.as_ref(), args[0].as_ref(), online).unwrap();
+        let skins = ppo_skins::library_setup::console_files(user_data.as_ref(), args[0].as_ref(), online, None).unwrap();
         println!("{} skins, {} files; left out: {:?}", skins.on, skins.files.len(), skins.left_out);
         player.files = skins.files;
     }

@@ -8,7 +8,7 @@ import { clsx } from "clsx";
 
 import { MusicMessages as Messages } from "./music_page.messages";
 import styles from "./music_page.module.css";
-import { changeMusic, clock, withSongs } from "./music_store";
+import { changeMusic, clock, removeSong, withSongs } from "./music_store";
 import { PlayButton, QueueButton, Wave } from "./parts";
 import { SongPlaylists } from "./playlist_menu";
 import { trackOf } from "./queue";
@@ -93,11 +93,7 @@ const Song = ({ state, art, song, at, onOpen }: SongProps) => (
     <IconButton size="small" aria-label={`${Messages.edit()}: ${song.name}`} onClick={onOpen}>
       <EditOutlinedIcon fontSize="small" />
     </IconButton>
-    <IconButton
-      size="small"
-      aria-label={`${Messages.remove()}: ${song.name}`}
-      onClick={() => void withSongs(() => window.launcher.music.removeSong(song.id))}
-    >
+    <IconButton size="small" aria-label={`${Messages.remove()}: ${song.name}`} onClick={() => void removeSong(song.id)}>
       <DeleteOutlineIcon fontSize="small" />
     </IconButton>
   </div>

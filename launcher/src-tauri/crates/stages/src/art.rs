@@ -280,15 +280,29 @@ impl Library {
         } else {
             [covering(&img, ICON), covering(&img, WIDE)]
         };
-        let before = self.art_files(of, ArtFrom::Own);
+        // (The one before stays: another profile may show it. `prune_own_art` drops those that none does.)
         self.set_chosen(self.art_key(of), Chosen { from: ArtFrom::Own, own: Some(hash(file)) });
         self.write_art(of, ArtFrom::Own, &pictures.map(Some))?;
-        self.save()?;
-        let now = self.art_files(of, ArtFrom::Own);
-        for old in before.filter(|b| Some(b) != now.as_ref()).into_iter().flatten() {
-            let _ = std::fs::remove_file(self.art_path(&old));
+        self.save()
+    }
+
+    /// Keeps `pictures` (the icon and the wide one, PNGs of their sizes) as the player's own of `of`; answers what chooses
+    /// them.
+    pub(crate) fn keep_own_art(&self, of: &str, pictures: [Vec<u8>; 2]) -> Result<Chosen, String> {
+        let own = hash(&pictures.concat());
+        let key = self.art_key(of);
+        for ((kind, size), png) in KINDS.iter().zip(pictures) {
+            let img = decode_png(&png).ok().filter(|i| (i.width, i.height) == *size).ok_or("This is not a PNG or JPEG picture.")?;
+            write(&self.art_path(&format!("{key}-own-{own}-{kind}.png")), &encode_png(&img)?)?;
         }
-        Ok(())
+        Ok(Chosen { from: ArtFrom::Own, own: Some(own) })
+    }
+
+    /// The pictures `chosen` for `of` are, when they are the player's own (icon, wide).
+    pub fn own_art(&self, key: &str, chosen: &Chosen) -> Option<[Vec<u8>; 2]> {
+        let own = chosen.own.as_ref().filter(|_| chosen.from == ArtFrom::Own)?;
+        let read = |kind: &str| std::fs::read(self.art_path(&format!("{key}-own-{own}-{kind}.png"))).ok();
+        Some([read(KINDS[0].0)?, read(KINDS[1].0)?])
     }
 
     /// The layouts whose pictures on the stage select may be others than the game's, each with what they are of.
@@ -596,8 +610,14 @@ mod tests {
         assert!(lib.art_stamp() != before && lib.art(&sha).from == ArtFrom::Own);
         assert!(near(at(&shown(&lib)["MenSelmapIcon.01"], 64, 56), BLUE));
         let first = lib.art(&sha).all["own"].clone();
+        let profile = lib.choices();
         lib.upload_art(&sha, &png((300, 300), BLUE)).unwrap();
-        assert!(!lib.art_path(&first[0]).exists());
+        // (The first is kept until no profile has it.)
+        let has = |c: &crate::library::choices::StageChoices| {
+            lib.prune_own_art(std::iter::once(c));
+            lib.art_path(&first[0]).exists()
+        };
+        assert!(has(&profile) && !has(&Default::default()));
         assert!(lib.upload_art(&sha, b"no picture").is_err());
         lib.choose_art(&sha, ArtFrom::Game).unwrap();
         assert!(shown(&lib).is_empty());

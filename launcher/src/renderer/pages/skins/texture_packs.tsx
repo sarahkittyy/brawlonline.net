@@ -15,6 +15,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { BuildSelect } from "./build_select";
 import { PPLUS } from "./builds";
+import { mayRemove } from "./profiles/profiles_store";
 import { errorText } from "./refusal";
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
@@ -62,6 +63,12 @@ export const TexturePacks = ({ builds, added }: Props) => {
   const run = (work: Promise<unknown>) => {
     setError(null);
     return work.catch((e: Error) => setError(errorText(e))).then(refresh);
+  };
+
+  const removePack = async (pack: TexturePack) => {
+    if (await mayRemove("textures", [`${pack.folder}/${pack.name}`])) {
+      await run(window.launcher.skins.removeTexturePack(pack));
+    }
   };
 
   if (!hd) {
@@ -149,7 +156,7 @@ export const TexturePacks = ({ builds, added }: Props) => {
                   name={pack.name}
                   enabled={pack.enabled}
                   onToggle={(on) => void run(window.launcher.skins.setTexturePack(pack, on))}
-                  onRemove={pack.own ? () => void run(window.launcher.skins.removeTexturePack(pack)) : undefined}
+                  onRemove={pack.own ? () => void removePack(pack) : undefined}
                   onOpen={() => void window.launcher.shell.openPath(pack.path)}
                 />
               </div>

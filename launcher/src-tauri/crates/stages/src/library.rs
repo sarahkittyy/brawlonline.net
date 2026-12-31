@@ -14,6 +14,8 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+pub mod choices;
+
 const LOG: Scope = Scope::new("stages/library");
 
 /// Bumped when the files made for the card change and the checks don't ([`check::CHECK_RULES`]).
@@ -358,6 +360,14 @@ impl Library {
         }
         self.save()?;
         Ok(out)
+    }
+
+    /// Names a skin, not saved.
+    pub(crate) fn rename(&mut self, sha: &str, name: &str) {
+        let name: String = name.trim().chars().take(120).collect();
+        if let Some(s) = self.skins.iter_mut().find(|s| s.sha256 == sha && !name.is_empty()) {
+            s.name = name;
+        }
     }
 
     /// Puts the skin on `layout`, or takes it off.

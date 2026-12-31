@@ -27,6 +27,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
+pub mod choices;
+
 const LOG: Scope = Scope::new("stages");
 /// Project+'s files on its card.
 pub const ROOT: &str = layouts::PPLUS_ROOT;

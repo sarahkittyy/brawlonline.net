@@ -97,7 +97,11 @@ label.name {
   cursor: pointer;
 }
 
-.counts button:hover {
+.counts button[aria-disabled] {
+  cursor: default;
+}
+
+.counts button:not([aria-disabled]):hover {
   color: var(--text-primary);
 }
 
@@ -157,4 +161,64 @@ label.name {
     align-self: center;
     font-size: 6.5px;
   }
+}
+
+/* The profile the customization is of. */
+.profile {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 200px;
+  height: 36px;
+  margin-left: auto;
+  padding: 0 8px 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-size: 14px;
+  background: var(--raised);
+  cursor: pointer;
+}
+
+.profile:hover:not(:disabled),
+.profile[aria-expanded="true"] {
+  background: var(--raised-hover);
+}
+
+.profile:focus-visible {
+  outline: 2px solid var(--accent-primary);
+}
+
+.profile:disabled {
+  color: var(--text-dim);
+  cursor: default;
+}
+
+.profile > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile svg {
+  flex: none;
+  font-size: 20px;
+  color: var(--text-dim);
+}
+
+.profileOption {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 170px;
+  max-width: 280px;
+  margin-right: 12px;
+}
+
+.profileOption > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

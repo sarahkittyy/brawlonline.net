@@ -180,6 +180,70 @@ pub fn remove(user: &str, folder: &str, name: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// A pack: its folder in `Load/Textures`, and its name.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, serde::Deserialize)]
+pub struct PackId {
+    pub folder: String,
+    pub name: String,
+}
+
+impl PackId {
+    /// Project+'s HD textures.
+    pub fn hd() -> PackId {
+        PackId { folder: texture_folder(crate::library::PPLUS), name: PPLUS_HD_PACK.folder.into() }
+    }
+}
+
+/// The packs that are on, Project+'s HD textures too.
+pub fn on_now(user: &str, showing: bool) -> Vec<PackId> {
+    let hd = showing && crate::hd_textures::installed(user).is_some_and(|(_, on)| on);
+    let own = list(user, showing).into_iter().filter(|p| p.enabled).map(|p| PackId { folder: p.folder, name: p.name });
+    own.chain(hd.then(PackId::hd)).collect()
+}
+
+/// Turns the packs `wanted` on, and unless `too` every other one off. Answers why some could not be. (One that is no
+/// longer here is left out.)
+pub fn choose(user: &str, wanted: &[PackId], showing: bool, too: bool) -> Vec<String> {
+    // (While Dolphin's custom textures are off, what is in place is off as well.)
+    let keep: Vec<PackId> = if too { on_now(user, showing) } else { Vec::new() };
+    let mut all: Vec<PackId> = list(user, showing).into_iter().map(|p| PackId { folder: p.folder, name: p.name }).collect();
+    all.extend(crate::hd_textures::installed(user).map(|_| PackId::hd()));
+    let on = |p: &PackId| wanted.contains(p) || keep.contains(p);
+    all.iter().filter_map(|p| move_pack(user, &p.folder, &p.name, on(p)).err()).collect()
+}
+
+/// Notes in a pack the launcher made where it is from.
+pub fn set_source(user: &str, folder: &str, name: &str, source: &crate::library::SkinSource, author: Option<&str>) -> Result<(), String> {
+    let (there, off) = places(user, folder, name)?;
+    let file = [there, off].into_iter().map(|d| d.join(PACK_FILE)).find(|f| ppo_common::fs_stat::is_file(f)).ok_or("No such texture pack")?;
+    let mut about = about_of(&file);
+    about["source"] = serde_json::json!(source);
+    if let Some(a) = author {
+        about["author"] = serde_json::json!(a);
+    }
+    std::fs::write(&file, about.to_string()).map_err(|e| e.to_string())
+}
+
+fn about_of(file: &Path) -> serde_json::Value {
+    let read = std::fs::read(file).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok());
+    read.filter(|v| v.is_object()).unwrap_or_else(|| serde_json::json!({}))
+}
+
+/// Where the pack in `dir` is from, and who made it, when that was noted.
+pub fn source_of(dir: &Path) -> (Option<crate::library::SkinSource>, Option<String>) {
+    let about = about_of(&dir.join(PACK_FILE));
+    (serde_json::from_value(about["source"].clone()).ok(), about["author"].as_str().map(str::to_owned))
+}
+
+/// The files of the pack in `dir`: each with its path below it and its size.
+pub fn files_of(dir: &Path) -> Vec<(PathBuf, String, u64)> {
+    let mut out = Vec::new();
+    folder_textures(dir, "", &mut out);
+    out.iter_mut().for_each(|f| f.1 = f.1.trim_start_matches('/').to_owned());
+    out.sort();
+    out
+}
+
 /// Nothing to import.
 pub const NO_TEXTURES: &str = "No textures found.";
 
@@ -189,7 +253,7 @@ pub fn is_texture_file(path: &Path) -> bool {
 }
 
 /// A texture as Dolphin names it (`tex1_...`), a .png or .dds.
-fn is_texture(path: &str) -> bool {
+pub(crate) fn is_texture(path: &str) -> bool {
     let name = path.rsplit(['/', '\\']).next().unwrap_or(path).to_lowercase();
     name.starts_with("tex1_") && (name.ends_with(".dds") || name.ends_with(".png"))
 }

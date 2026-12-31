@@ -11,7 +11,7 @@ import { SONGS } from "../music/song_picker";
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
 
-const FILES = `.zip,.rar,.7z,.pac,.pcs,${SONGS}`;
+const FILES = `.json,.zip,.rar,.7z,.pac,.pcs,${SONGS}`;
 
 type Props = { busy: boolean; onFiles: (files: File[]) => void; onFolder: () => void };
 

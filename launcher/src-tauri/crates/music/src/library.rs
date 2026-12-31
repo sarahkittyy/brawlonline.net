@@ -7,6 +7,7 @@ use ppo_core::Scope;
 use ppo_mod_pack::archive::{self, Limits};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 const LOG: Scope = Scope::new("music/library");
@@ -322,6 +323,27 @@ impl Library {
         Ok(list.clone())
     }
 
+    /// Exactly these songs are off.
+    pub(crate) fn turn_off(&mut self, off: &BTreeSet<String>) -> Result<(), String> {
+        if self.songs.iter().all(|s| s.on != off.contains(&s.id)) {
+            return Ok(());
+        }
+        self.songs.iter_mut().for_each(|s| s.on = !off.contains(&s.id));
+        self.save()
+    }
+
+    /// These songs are on.
+    pub(crate) fn turn_on(&mut self, on: &BTreeSet<String>) -> Result<(), String> {
+        let off = self.songs.iter().filter(|s| !s.on && !on.contains(&s.id)).map(|s| s.id.clone()).collect();
+        self.turn_off(&off)
+    }
+
+    /// The library as a profile has it whose songs `off` are off, for reading.
+    pub(crate) fn with_off(mut self, off: &BTreeSet<String>) -> Library {
+        self.songs.iter_mut().for_each(|s| s.on = !off.contains(&s.id));
+        self
+    }
+
     /// A song that can play: on, with its file there.
     pub fn playable(&self, id: &str) -> Option<&Song> {
         self.get(id).filter(|s| s.on && ppo_common::fs_stat::is_file(self.path(&s.file)))
@@ -345,7 +367,7 @@ impl Library {
         Ok(song)
     }
 
-    fn original(&self, id: &str) -> PathBuf {
+    pub(crate) fn original(&self, id: &str) -> PathBuf {
         self.folder().join(format!("{id}.src"))
     }
 

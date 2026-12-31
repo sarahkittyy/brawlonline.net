@@ -5,6 +5,7 @@ use futures::future::BoxFuture;
 use futures::FutureExt;
 use ppo_dolphin::manager::{BuildCards, CardListUse, DolphinManager};
 use ppo_music::setup::{Build, Music};
+use ppo_profiles::setup::Profiles;
 use ppo_skins::card_list::{BuildCard, ListUse, PlayerFiles};
 use ppo_skins::library_setup::BuildsSource;
 use ppo_stages::library::For;
@@ -202,25 +203,46 @@ impl BuildCards for SkinCards {
 }
 
 /// The Wii page's cards for a real Wii (docs/wii.md): Project+'s, with the player's skins, stages and music.
-pub fn wii_card(dolphin: &DolphinManager, user_data: PathBuf, music: Arc<Music>, stages: Arc<Stages>, website: String) -> ppo_wii_card::setup::WiiCardSetup {
+/// `profiles`: those of the Skins page, one of which the card is made of.
+pub fn wii_card(dolphin: &DolphinManager, user_data: PathBuf, music: Arc<Music>, stages: Arc<Stages>, profiles: Arc<Profiles>, website: String) -> ppo_wii_card::setup::WiiCardSetup {
     // (Where the card is when it is asked for: Settings can move the game files.)
     let (cards, user) = (dolphin.clone(), dolphin.clone());
     let card = Arc::new(move || PathBuf::from(cards.plain_sd_card_image()));
     let card_now = card.clone();
     ppo_wii_card::setup::WiiCardSetup {
-        player: Arc::new(move |online| {
+        player: Arc::new(move |online, profile| {
             let build = Build { id: ppo_skins::library::PPLUS.into(), name: "Project+".into(), card: card_now(), folder: "Project+".into() };
-            if !ppo_common::fs_stat::is_file(&build.card) {
-                return Ok(Default::default());
+            let (user_data, music, stages, profiles) = (user_data.clone(), music.clone(), stages.clone(), profiles.clone());
+            let build = Build { id: build.id.clone(), name: build.name.clone(), card: build.card.clone(), folder: build.folder.clone() };
+            async move {
+                // (None: what is on now is what the card gets.)
+                let other = match profile {
+                    Some(id) => profiles.choices_of_other(&id).await?,
+                    None => None,
+                };
+                let made = tokio::task::spawn_blocking(move || {
+                    if !ppo_common::fs_stat::is_file(&build.card) {
+                        return Ok(Default::default());
+                    }
+                    let skins = ppo_skins::library_setup::console_files(&user_data, &build.card, online, other.as_ref().map(|c| c.skins.as_slice()))?;
+                    let (mut files, mut hosted) = match &other {
+                        Some(c) => music.card_files_of(&build, &c.music)?,
+                        None => music.card_files(&build, false)?,
+                    };
+                    let build = BuildCard { id: build.id, name: build.name, card: build.card, folder: build.folder };
+                    let for_ = if online { For::Online } else { For::Offline };
+                    hosted.extend(match &other {
+                        Some(c) => stages.card_files_of(&build, for_, &c.stages)?,
+                        None => stages.card_files(&build, for_)?,
+                    });
+                    files.extend(skins.files);
+                    // (The stage select keeps Project+'s pictures: a PC paints its own as it makes its card.)
+                    let files = PlayerFiles { files, hosted, stage_select: Vec::new() };
+                    Ok(ppo_wii_card::setup::Player { files, skins: skins.on, left_out: skins.left_out })
+                });
+                made.await.map_err(|e| e.to_string())?
             }
-            let skins = ppo_skins::library_setup::console_files(&user_data, &build.card, online)?;
-            let (mut files, mut hosted) = music.card_files(&build, false)?;
-            let build = BuildCard { id: build.id.clone(), name: build.name.clone(), card: build.card.clone(), folder: build.folder.clone() };
-            hosted.extend(stages.card_files(&build, if online { For::Online } else { For::Offline })?);
-            files.extend(skins.files);
-            // (The stage select keeps Project+'s pictures: a PC paints its own as it makes its card.)
-            let files = PlayerFiles { files, hosted, stage_select: Vec::new() };
-            Ok(ppo_wii_card::setup::Player { files, skins: skins.on, left_out: skins.left_out })
+            .boxed()
         }),
         card,
         user: Arc::new(move || {

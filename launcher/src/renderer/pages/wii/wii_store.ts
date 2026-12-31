@@ -3,7 +3,13 @@ import { create } from "zustand";
 
 import { errorText } from "../skins/refusal";
 
-type Choice = { online: boolean; lessLag: boolean; custom: boolean };
+type Choice = {
+  online: boolean;
+  lessLag: boolean;
+  custom: boolean;
+  /** The Skins page's profile the customization is of; null: the one that is on. */
+  profile: string | null;
+};
 
 type State = Choice & {
   /** The connect code a card with Brawl Online is signed in as. */
@@ -22,6 +28,7 @@ export const useWii = create<State>(() => ({
   online: true,
   lessLag: true,
   custom: true,
+  profile: null,
   code: null,
   progress: null,
   made: null,
@@ -57,7 +64,7 @@ export const makeCard = async () => {
 
 /** Makes the card in `folder`, whatever its format. */
 export const makeCardIn = async (folder: string) => {
-  const { online, lessLag, custom, progress } = useWii.getState();
+  const { online, lessLag, custom, profile, progress } = useWii.getState();
   if (progress !== null) {
     return;
   }
@@ -65,7 +72,7 @@ export const makeCardIn = async (folder: string) => {
   set({ progress: 0, made: null, error: null, wrongFormat: null });
   const stop = window.launcher.wiiCard.onProgress((now) => set({ progress: now }));
   try {
-    const made = await window.launcher.wiiCard.make({ online, lessLag, custom, folder });
+    const made = await window.launcher.wiiCard.make({ online, lessLag, custom, profile: profile ?? undefined, folder });
     set({ made: { ...made, online } });
   } catch (e) {
     set({ error: cancelled ? null : errorText(e as Error) });

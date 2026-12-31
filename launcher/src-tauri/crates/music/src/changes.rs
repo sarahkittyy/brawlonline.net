@@ -70,6 +70,9 @@ impl ListChange {
 pub struct GameMusic {
     /// The switch of all the player's songs at once.
     pub custom_off: bool,
+    /// What My Music wrote on the card doesn't count: a new profile's music is the build's.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub as_shipped: bool,
     /// Songs replaced in every list.
     pub everywhere: BTreeMap<String, String>,
     pub lists: BTreeMap<String, ListChange>,
@@ -182,7 +185,7 @@ impl GameMusic {
             return c.clone();
         }
         let mut out = ListChange::default();
-        let Some(l) = card.lists.get(list) else { return out };
+        let Some(l) = card.lists.get(list).filter(|_| !self.as_shipped) else { return out };
         for ((key, a), b) in keys(&l.shipped).into_iter().zip(&l.shipped).zip(&l.card) {
             if a.odds != b.odds {
                 out.on.insert(key.clone(), b.odds != 0);
@@ -192,6 +195,21 @@ impl GameMusic {
             }
         }
         out
+    }
+
+    /// The card's file of the list is My Music's, which doesn't count: the build's is written over it.
+    fn hides_card(&self, card: &CardMusic, list: &str) -> bool {
+        self.as_shipped && card.lists.get(list).is_some_and(|l| l.card != l.shipped)
+    }
+
+    /// Takes in what My Music wrote on the card, for lists without changes here.
+    pub fn take_card(&mut self, card: &CardMusic) {
+        for list in card.lists.keys() {
+            let change = self.change(card, list);
+            if change != ListChange::default() {
+                self.lists.insert(list.clone(), change);
+            }
+        }
     }
 
     /// The list differs from what the build ships.
@@ -327,7 +345,7 @@ impl GameMusic {
     /// [`GameMusic::entries`]; `replays`: with the songs that are off after them, at odds 0. A replay asks for the song its
     /// game had (bug report #1127), which may be off since.
     fn entries_for(&self, card: &CardMusic, songs: &Library, list: &str, replays: bool) -> Option<Vec<(String, Entry)>> {
-        if !self.lists.contains_key(list) && !self.replaced_in(card, list) {
+        if !self.lists.contains_key(list) && !self.replaced_in(card, list) && !self.hides_card(card, list) {
             return None;
         }
         let shipped = &card.lists.get(list)?.shipped;
