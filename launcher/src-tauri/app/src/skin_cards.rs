@@ -14,8 +14,9 @@ use std::sync::Arc;
 
 /// The other Brawl builds the launcher installed: the games table's, on the card in the games folder.
 pub fn brawl_builds(dolphin: &DolphinManager) -> BuildsSource {
-    let games = PathBuf::from(dolphin.games_folder());
+    let dolphin = dolphin.clone();
     Arc::new(move || {
+        let games = PathBuf::from(dolphin.games_folder());
         let mut out: Vec<BuildCard> = Vec::new();
         for build in ppo_dolphin_mods::plus_family::plus_family_builds().iter().filter(|b| !b.retired()) {
             let Some(id) = build.catalog_id.clone() else { continue };
@@ -32,14 +33,33 @@ pub fn brawl_builds(dolphin: &DolphinManager) -> BuildsSource {
 
 const LOG: ppo_core::Scope = ppo_core::Scope::new("skins/cards");
 
+/// The Dolphins' folders and Project+'s card, where they are now: Settings can move the game files while the launcher
+/// runs (bug report #1205: skins.json still went to the old folder, and every online game with a skin ended at once).
+struct Folders {
+    online: PathBuf,
+    playback_online: PathBuf,
+    render_online: PathBuf,
+    pplus_card: PathBuf,
+    netplay_user: String,
+}
+
+impl Folders {
+    fn of(dolphin: &DolphinManager) -> Folders {
+        Folders {
+            online: PathBuf::from(dolphin.netplay_online_dir()),
+            playback_online: PathBuf::from(dolphin.playback_online_dir()),
+            render_online: PathBuf::from(dolphin.render_user_folder()).join("Online"),
+            pplus_card: PathBuf::from(dolphin.plain_sd_card_image()),
+            netplay_user: dolphin.netplay_user_folder(),
+        }
+    }
+}
+
 /// ppo-skins' card lists for the Dolphin manager. One at a time: they write the same files.
 pub struct SkinCards {
     user_data: PathBuf,
-    online_dir: PathBuf,
-    playback_online_dir: PathBuf,
-    render_online_dir: PathBuf,
-    pplus_card: PathBuf,
-    netplay_user: String,
+    /// Asked for each list, never kept.
+    folders: Arc<dyn Fn() -> Folders + Send + Sync>,
     builds: BuildsSource,
     music: Arc<Music>,
     stages: Arc<Stages>,
@@ -48,23 +68,13 @@ pub struct SkinCards {
 
 impl SkinCards {
     pub fn new(user_data: PathBuf, dolphin: &DolphinManager, builds: BuildsSource, music: Arc<Music>, stages: Arc<Stages>) -> SkinCards {
-        SkinCards {
-            user_data,
-            online_dir: PathBuf::from(dolphin.netplay_online_dir()),
-            playback_online_dir: PathBuf::from(dolphin.playback_online_dir()),
-            render_online_dir: PathBuf::from(dolphin.render_user_folder()).join("Online"),
-            pplus_card: PathBuf::from(dolphin.plain_sd_card_image()),
-            netplay_user: dolphin.netplay_user_folder(),
-            builds,
-            music,
-            stages,
-            turn: Arc::default(),
-        }
+        let dolphin = dolphin.clone();
+        SkinCards { user_data, folders: Arc::new(move || Folders::of(&dolphin)), builds, music, stages, turn: Arc::default() }
     }
+}
 
-    fn pplus(&self) -> BuildCard {
-        BuildCard { id: ppo_skins::library::PPLUS.into(), name: "Project+".into(), card: self.pplus_card.clone(), folder: "Project+".into() }
-    }
+fn pplus(card: PathBuf) -> BuildCard {
+    BuildCard { id: ppo_skins::library::PPLUS.into(), name: "Project+".into(), card, folder: "Project+".into() }
 }
 
 /// Every build with its card; `card`: one that plays another card than its own.
@@ -90,14 +100,15 @@ impl BuildCards for SkinCards {
             CardListUse::Snapshot => ListUse::Snapshot,
             CardListUse::Textures => ListUse::Textures,
         };
+        let folders = (self.folders)();
         let online_dir = match for_ {
-            ListUse::Replays { .. } => &self.playback_online_dir,
-            ListUse::Renders => &self.render_online_dir,
-            _ => &self.online_dir,
+            ListUse::Replays { .. } => folders.playback_online,
+            ListUse::Renders => folders.render_online,
+            _ => folders.online,
         };
-        let (user_data, online_dir, turn, others) = (self.user_data.clone(), online_dir.clone(), self.turn.clone(), self.builds.clone());
+        let (user_data, turn, others) = (self.user_data.clone(), self.turn.clone(), self.builds.clone());
         let (music, stages) = (self.music.clone(), self.stages.clone());
-        let pplus = self.pplus();
+        let pplus = pplus(folders.pplus_card);
         async move {
             tokio::task::spawn_blocking(move || {
                 let _turn = turn.lock().unwrap_or_else(|e| e.into_inner());
@@ -142,8 +153,9 @@ impl BuildCards for SkinCards {
     }
 
     fn texture_folders(&self, card: Option<(String, String)>) -> BoxFuture<'static, Result<Option<String>, String>> {
-        let (user_data, user, turn, others) = (self.user_data.clone(), self.netplay_user.clone(), self.turn.clone(), self.builds.clone());
-        let pplus = self.pplus();
+        let Folders { netplay_user: user, pplus_card, .. } = (self.folders)();
+        let (user_data, turn, others) = (self.user_data.clone(), self.turn.clone(), self.builds.clone());
+        let pplus = pplus(pplus_card);
         async move {
             tokio::task::spawn_blocking(move || {
                 let _turn = turn.lock().unwrap_or_else(|e| e.into_inner());
@@ -191,11 +203,13 @@ impl BuildCards for SkinCards {
 
 /// The Wii page's cards for a real Wii (docs/wii.md): Project+'s, with the player's skins, stages and music.
 pub fn wii_card(dolphin: &DolphinManager, user_data: PathBuf, music: Arc<Music>, stages: Arc<Stages>, website: String) -> ppo_wii_card::setup::WiiCardSetup {
-    let card = PathBuf::from(dolphin.plain_sd_card_image());
-    let build = Build { id: ppo_skins::library::PPLUS.into(), name: "Project+".into(), card: card.clone(), folder: "Project+".into() };
-    let user = dolphin.clone();
+    // (Where the card is when it is asked for: Settings can move the game files.)
+    let (cards, user) = (dolphin.clone(), dolphin.clone());
+    let card = Arc::new(move || PathBuf::from(cards.plain_sd_card_image()));
+    let card_now = card.clone();
     ppo_wii_card::setup::WiiCardSetup {
         player: Arc::new(move |online| {
+            let build = Build { id: ppo_skins::library::PPLUS.into(), name: "Project+".into(), card: card_now(), folder: "Project+".into() };
             if !ppo_common::fs_stat::is_file(&build.card) {
                 return Ok(Default::default());
             }
@@ -208,7 +222,7 @@ pub fn wii_card(dolphin: &DolphinManager, user_data: PathBuf, music: Arc<Music>,
             let files = PlayerFiles { files, hosted, stage_select: Vec::new() };
             Ok(ppo_wii_card::setup::Player { files, skins: skins.on, left_out: skins.left_out })
         }),
-        card: Arc::new(move || card.clone()),
+        card,
         user: Arc::new(move || {
             let installation = user.get_installation(ppo_dolphin_base::types::DolphinLaunchType::Netplay);
             async move {
@@ -218,5 +232,50 @@ pub fn wii_card(dolphin: &DolphinManager, user_data: PathBuf, music: Arc<Music>,
             .boxed()
         }),
         website,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Mutex;
+
+    /// Bug report #1205: the game files moved while the launcher runs.
+    #[tokio::test]
+    async fn the_game_hears_of_its_skins_where_its_files_are_now() {
+        let dir = std::env::temp_dir().join(format!("brawl-online-skin-cards-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let user_data = dir.join("data");
+        let music = Music::new(ppo_music::setup::MusicSetup { user_data: user_data.clone(), assets: dir.join("assets"), builds: Arc::new(Vec::new), disc: Arc::new(|_| None) });
+        let stages = Stages::new(ppo_stages::setup::StagesSetup {
+            user_data: user_data.clone(),
+            assets: dir.join("assets"),
+            builds: Arc::new(Vec::new),
+            website: String::new(),
+        });
+        let root = Arc::new(Mutex::new(dir.join("before")));
+        let now = root.clone();
+        let folders = move || {
+            let user = now.lock().unwrap().join("User");
+            Folders {
+                online: user.join("Online"),
+                playback_online: user.join("playback"),
+                render_online: user.join("render"),
+                pplus_card: user.join("sd.raw"),
+                netplay_user: user.to_string_lossy().into_owned(),
+            }
+        };
+        let cards = SkinCards { user_data, folders: Arc::new(folders), builds: Arc::new(Vec::new), music, stages, turn: Arc::default() };
+        for name in ["before", "after"] {
+            let folder = dir.join(name);
+            *root.lock().unwrap() = folder.clone();
+            std::fs::create_dir_all(folder.join("User")).unwrap();
+            std::fs::write(folder.join("User/sd.raw"), [0; 512]).unwrap();
+            let list = cards.list(CardListUse::Play { running: false }, None).await.unwrap();
+            assert!(folder.join("User/Online/skins.json").is_file(), "{name}");
+            let list: serde_json::Value = serde_json::from_slice(&std::fs::read(list).unwrap()).unwrap();
+            assert_eq!(list["cards"][0]["card"], folder.join("User").join("sd.raw").to_string_lossy().into_owned());
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
