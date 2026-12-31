@@ -875,6 +875,61 @@ def test_ranked_opponent_leaving_on_the_css_is_their_leave(backend: OnlineBacken
 
 
 @pytest.mark.slow
+def test_ranked_set_after_an_opponent_who_quit_and_left(backend: OnlineBackend,
+                                                        dolphin: Callable[..., DolphinInstance],
+                                                        gpu_backend: str) -> None:
+    """Bug report #1213: the opponent quit game 1 (the PS3 port can in Ranked) and then left the
+    set. The CSS kept "<name> quit - Press START" through the next sets, and none of them started:
+    no step is asked for under that hold, and the ping check, which the new opponent waits for, is
+    measured on the steps. Here B quits game 1 and leaves by the CSS; the two then meet again, and
+    both must get to the stage select. A stayed on its CSS, B went to the menus and back."""
+    test = "ranked-quit-then-left"
+    ua, ub = backend.create_user("rqla", "RQLA"), backend.create_user("rqlb", "RQLB")
+    a = _boot(dolphin, "rkq-a", backend, ua, gpu_backend, test, "gameplay")
+    b = _boot(dolphin, "rkq-b", backend, ub, gpu_backend, test, "gameplay")
+    _both(a.to_main_menu, b.to_main_menu)
+    _both(a.to_online_page, b.to_online_page)
+    _both(lambda: a.to_css("ranked"), lambda: b.to_css("ranked"))
+    _to_ranked_css(a, b)
+    _search_ranked(a)
+    _search_ranked(b)
+    _peer_shown(a, ub)
+    _peer_shown(b, ua)
+    _paired(a, b)
+    host = a if _ranked(a)["local_port"] == 0 else b
+    _strike_to(host, b if host is a else a, STARTERS[0])
+    # Our own games have no quit in Ranked: Unranked's (its client pause, by SESSION's mode) stands
+    # in for the PS3 port's, put in on both while the match loads, before the session runs.
+    online_set.wait(lambda: all(online_set.scene(g.c) == "scMelee" for g in (a, b)), 120, "game 1 loading on both")
+    for g in (a, b):
+        assert online_set.gstatus(g.c)["phase"] != "running", g.name
+        g.c.write_mem(ppom.find_block(g.c).session + 5, bytes([1]))   # Session.mode = MODE_UNRANKED
+    online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running" for g in (a, b)), 240,
+                    "game 1 running on both")
+    b.steps("wait 180", "hold L+R+A+START 90")
+    _both_on([a, b], online_set.CSS, "both back on the CSS")
+    quit_notice = 0x2000000   # debug scratch[10]: "<name> quit" is on the status line
+    online_set.wait(lambda: all(g.debug_scratch()[10] & quit_notice for g in (a, b)), 10, "the quit notice on both")
+    a.shot("01-quit-press-start")
+
+    # B leaves the set for the menus; A stays on the CSS.
+    b.steps("hold B 90", "until muMenuMain 900", "wait 90")
+    _wait(lambda: a.c.mm_status()["state"] == "idle", 30, "A's connection cleaned up")
+    a.steps("wait 330")   # past the notice's own 5 s
+    a.shot("02-opponent-left")
+    b.steps("tap A", "wait 400", "until scSelctCharacter 600")
+
+    _search_ranked(a)
+    _search_ranked(b)
+    _peer_shown(a, ub)
+    _peer_shown(b, ua)
+    _paired(a, b)
+    a.steps("wait 120")
+    a.shot("03-next-set")
+    _both_on([a, b], SSS, "the next set: both on the stage select")
+
+
+@pytest.mark.slow
 def test_ranked_result_on_its_way_shows_on_the_css(backend: OnlineBackend,
                                                    dolphin: Callable[..., DolphinInstance],
                                                    gpu_backend: str) -> None:

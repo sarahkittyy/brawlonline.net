@@ -3068,6 +3068,8 @@ namespace OnlineMenu {
         // after Unranked, Ranked and 2v2 (2026-11-02), on the mode's button (B: WITH ANYONE).
         bool friends = mode == PPOM::MODE_DIRECT || mode == PPOM::MODE_TEAMS;
         g_onlineReturnPage = 0;
+        s.quitHold = false;   // (nor the last visit's quit)
+        s.quitNoticeFrames = 0;
         g_onlineFriendsCursor = friends ? 1 : 0;
         g_anyoneReturn = friends ? 0 : 1;
         if (!friends) NetMenu::setReturnButton(mode == PPOM::MODE_UNRANKED ? 0 : mode == PPOM::MODE_RANKED ? 1 : 2);
@@ -3344,6 +3346,17 @@ namespace OnlineMenu {
     // game), a set's quit game from its first step. Dolphin is asked no step meanwhile (pollStep),
     // so no step's timer runs. True while holding.
     static bool stepSession();
+
+    // The hold is its own session's: gone with it, whoever ended it. quitHolding below runs only
+    // while connected, so an opponent who quit and then left kept the hold on into the next set.
+    // No step is asked for under it, and Dolphin measures Ranked's ping check on those: the new
+    // opponent waited for the check, never got to ready up, and no set started until the game was
+    // restarted; leaving them lost points (bug report #1213).
+    static void dropQuitHold()
+    {
+        if (s.quitHold && !stepSession()) s.quitHold = false;
+    }
+
     static bool quitHolding(u32 pressed, int game, bool locked)
     {
         if (!s.quitHold) return false;
@@ -6054,6 +6067,7 @@ namespace OnlineMenu {
 #ifdef WII_NATIVE
         if (tickLeave()) return;
 #endif
+        dropQuitHold();
         holdBGuard();
         tickRoomLeave();
 
