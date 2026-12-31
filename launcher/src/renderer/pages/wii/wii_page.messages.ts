@@ -22,6 +22,7 @@ export const WiiPageMessages = {
   music: () => "Music",
   // New.
   make: () => "Make SD card",
+  chooseCard: () => "Choose your SD card",
   made: (skins: number) =>
     skins > 0 ? `The SD card is ready, with ${skins} ${skins === 1 ? "skin" : "skins"}.` : "The SD card is ready.",
   wrongFormat: (format: string) => `This SD card is ${format}. A Wii needs FAT32.`,

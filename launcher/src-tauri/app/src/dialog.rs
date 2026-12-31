@@ -271,7 +271,9 @@ mod platform {
 
         // `ApplySettings`: the default path's last part is the name typed in, unless it is a folder.
         let default_path = options.default_path.as_deref().unwrap_or_default();
-        let is_folder = !default_path.is_empty() && ppo_common::fs_stat::is_dir(default_path);
+        // (A shell folder, "::{...}", is no path: "This PC".)
+        let is_shell_folder = default_path.starts_with("::{");
+        let is_folder = is_shell_folder || (!default_path.is_empty() && ppo_common::fs_stat::is_dir(default_path));
         let file_part = if is_folder {
             String::new()
         } else {
@@ -300,7 +302,7 @@ mod platform {
                 dialog.SetDefaultExtension(&specs[index])?;
             }
         }
-        if Path::new(default_path).is_absolute() {
+        if is_shell_folder || Path::new(default_path).is_absolute() {
             // `SetDefaultFolder`: the folder itself, or the file's.
             let folder = if is_folder {
                 default_path.to_string()
@@ -333,6 +335,7 @@ mod platform {
 
     pub fn show(options: &OpenDialogOptions) -> OpenDialogReturn {
         let mut dialog = rfd::FileDialog::new();
+        // (Shown as the panel's message, above the files.)
         if let Some(title) = options.title.as_deref().filter(|t| !t.is_empty()) {
             dialog = dialog.set_title(title);
         }
@@ -388,6 +391,20 @@ mod tests {
         // No options at all: an open-file dialog.
         let none: OpenDialogOptions = serde_json::from_value(serde_json::json!({})).unwrap();
         assert!(none.properties.is_empty() && none.filters.is_empty());
+    }
+
+    /// Opens the Wii page's dialog on the screen, to look at (`--ignored`).
+    #[test]
+    #[ignore = "waits for a person"]
+    fn the_sd_card_dialog_on_the_screen() {
+        let answer = platform::show(&OpenDialogOptions {
+            title: Some("Choose your SD card".into()),
+            button_label: Some("Make SD card".into()),
+            default_path: Some(if cfg!(windows) { "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}" } else { "/Volumes" }.into()),
+            properties: vec!["openDirectory".into()],
+            ..Default::default()
+        });
+        println!("{answer:?}");
     }
 
     #[test]

@@ -55,6 +55,7 @@ beforeEach(() => {
     return () => undefined;
   };
   (window as any).launcher = {
+    bootstrap: { isMac: false, isWindows: true },
     wiiCard: { about, format, make, cancel, onProgress },
     common: { showOpenDialog },
     shell: { openPath },
@@ -89,6 +90,27 @@ describe("the Wii page", () => {
       // What it says is of the card made, not of one with other switches.
       fireEvent.click(switches[1]);
       expect(screen.queryByText(/The SD card is ready/)).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("asks for the SD card by name, from the list of drives", async () => {
+    for (const [system, defaultPath] of [
+      [{ isWindows: true }, "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}"],
+      [{ isMac: true }, "/Volumes"],
+      [{ isLinux: true }, undefined],
+    ]) {
+      useWii.setState(fresh, true);
+      (window as any).launcher.bootstrap = system;
+      await open();
+      fireEvent.click(makeButton());
+      await screen.findByText("The SD card is ready, with 2 skins.");
+      expect(showOpenDialog).toHaveBeenLastCalledWith({
+        title: "Choose your SD card",
+        buttonLabel: "Make SD card",
+        defaultPath,
+        properties: ["openDirectory"],
+      });
       cleanup();
     }
   });

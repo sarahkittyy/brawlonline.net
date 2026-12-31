@@ -13,8 +13,9 @@ export type FileFilter = {
 
 /** What the file dialog (`common.showOpenDialog`) takes; it answers `{ canceled, filePaths }`. */
 export type OpenDialogOptions = {
+  /** (macOS: the text above the files, as its dialogs have no title.) */
   title?: string;
-  /** The file or folder it starts at. */
+  /** The file or folder it starts at. Windows: a shell folder's "::{...}" too ("This PC"). */
   defaultPath?: string;
   /** The text of the button that confirms. */
   buttonLabel?: string;

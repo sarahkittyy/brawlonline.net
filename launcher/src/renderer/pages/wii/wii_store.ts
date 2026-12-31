@@ -2,6 +2,7 @@ import type { WiiCardMade } from "@wii_card/types";
 import { create } from "zustand";
 
 import { errorText } from "../skins/refusal";
+import { WiiPageMessages as Messages } from "./wii_page.messages";
 
 type Choice = {
   online: boolean;
@@ -47,9 +48,23 @@ export const refreshCode = async () => {
 
 let cancelled = false;
 
+/** Where the PC lists its drives, the SD card among them: "This PC", or macOS's folder of them. */
+const drives = () => {
+  const { isMac, isWindows } = window.launcher.bootstrap;
+  if (isWindows) {
+    return "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
+  }
+  return isMac ? "/Volumes" : undefined;
+};
+
 /** Asks where the SD card is, and makes it there, unless a Wii couldn't read it: then the page says so first. */
 export const makeCard = async () => {
-  const picked = await window.launcher.common.showOpenDialog({ properties: ["openDirectory"] });
+  const picked = await window.launcher.common.showOpenDialog({
+    title: Messages.chooseCard(),
+    buttonLabel: Messages.make(),
+    defaultPath: drives(),
+    properties: ["openDirectory"],
+  });
   if (picked.canceled) {
     return;
   }
