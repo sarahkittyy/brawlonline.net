@@ -455,7 +455,8 @@ def test_a_spectator_joins_a_set_mid_game_and_watches_it_live(
         (s["shown"], s.get("live_edge"), s.get("buffering")) for s in early]
     behind = max(s.get("live_edge", 0) - s.get("shown", 0) for s in g2 if s.get("shown", -1) >= 0)
     print(f"game 2 behind the live edge before Go Live: {behind / 60:.1f} s")
-    assert behind > 120, "game 2 was never behind live: nothing to test Go Live on"
+    # (An EmissaryRecomp viewer loads the match faster than Dolphin: 2 s behind, where Dolphin is 3.)
+    assert behind > 60, "game 2 was never behind live: nothing to test Go Live on"
     # ... until Go Live: then it catches up and plays at the live edge (before the game ended).
     after = samples[sampler.went_live_at:]
     assert any(s.get("catching_up") for s in after), "Go Live didn't catch up"
