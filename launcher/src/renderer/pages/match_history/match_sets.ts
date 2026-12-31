@@ -191,6 +191,39 @@ export function myPort(game: FileResult, me: Me): number | undefined {
   return mine?.port;
 }
 
+/**
+ * A game's sides: the player's first (themselves, then their teammates), then the others by port; without teams each
+ * player is one.
+ */
+export function sidesOf({ game }: FileResult, mine: number | undefined): PlayerInfo[][] {
+  const players = [...game.players].sort(
+    (a, b) => Number(b.port === mine) - Number(a.port === mine) || a.port - b.port,
+  );
+  const sides: PlayerInfo[][] = [];
+  for (const player of players) {
+    const side = game.isTeams && player.teamId != null ? sides.find((s) => s[0].teamId === player.teamId) : undefined;
+    if (side) {
+      side.push(player);
+    } else {
+      sides.push([player]);
+    }
+  }
+  return sides;
+}
+
+/** Whether a side (sidesOf) won: a team's win is all its players', also one's who was out of stocks. */
+export const sideWon = (side: readonly PlayerInfo[]): boolean => side.some((p) => p.isWinner);
+
+/** Whether the same players are on the same teams in both games. */
+export function sameTeams(a: FileResult, b: FileResult): boolean {
+  const teamsOf = ({ game }: FileResult) =>
+    game.players
+      .map((p) => `${playerKey(p)}:${p.teamId ?? ""}`)
+      .sort()
+      .join("|");
+  return teamsOf(a) === teamsOf(b);
+}
+
 /** Whether the player won the game (their team, in a team game); undefined when they did not play or nobody won. */
 export function iWon(game: FileResult, me: Me): boolean | undefined {
   const port = myPort(game, me);

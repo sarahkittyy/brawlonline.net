@@ -166,3 +166,40 @@ export const RoomRuns = () => (
     ))}
   </div>
 );
+
+/** A room with random teams: the same four game after game, one row with everyone's wins. */
+const randomTeams = condenseRoomRuns(
+  [
+    ["a", "b"],
+    [ME, "c"],
+    ["a", "c"],
+    [ME, "a"],
+  ].map((winners, i): MatchHistoryItem => {
+    const player = (uid: string, name: string, code: string, port: number) => {
+      const won = winners.includes(uid);
+      return p(uid, name, code, { wins: won ? 1 : 0, port, team: won ? 0 : 1, place: won ? 1 : 2 });
+    };
+    return {
+      ...base,
+      createdAt: `2026-12-30T23:${40 - i * 4}:00Z`,
+      matchId: `random-${i}`,
+      mode: "room",
+      ranked: false,
+      room: { code: "PLNX", mode: "teams" },
+      players: [
+        player("a", "Wario Fan", "WARI#7", 1),
+        player(ME, "Sarah", "SARA#123", 2),
+        player("b", "Ness", "NESS#12", 3),
+        player("c", "Lucas", "LUCA#5", 4),
+      ],
+    };
+  }),
+);
+
+export const RandomTeams = () => (
+  <div style={{ width: 720 }}>
+    {randomTeams.map((m) => (
+      <MatchRow key={m.matchId} set={setOf(m)} me={{ uid: ME }} myUid={ME} />
+    ))}
+  </div>
+);

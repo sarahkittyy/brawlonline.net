@@ -137,18 +137,42 @@ describe("condenseRoomRuns", () => {
     expect(rows.map((r) => r.matchIds)).toEqual([["later"], ["g2", "g1"]]);
   });
 
-  it("keeps a team battle's teams: a team change is a new row", () => {
-    const teams = (aTeam: number) => [
-      player("a", 1, { team: aTeam }),
-      player("b", 1, { team: 0 }),
-      player("c", 0, { team: 1 }),
+  it("makes a team battle's games one row whatever the teams were (random teams are dealt anew every game)", () => {
+    // The winners are team 0: a with b, a with c, then d with a.
+    const teams = (...winners: string[]) =>
+      ["a", "b", "c", "d"].map((uid) =>
+        player(uid, winners.includes(uid) ? 1 : 0, { team: winners.includes(uid) ? 0 : 1 }),
+      );
+    const rows = condenseRoomRuns([
+      roomGame("g3", 9, teams("d", "a"), { mode: "teams" }),
+      roomGame("g2", 6, teams("a", "c"), { mode: "teams" }),
+      roomGame("g1", 3, teams("a", "b"), { mode: "teams" }),
+    ]);
+    expect(rows.map((r) => r.matchIds)).toEqual([["g3", "g2", "g1"]]);
+    // No teams for the row: its players' were not the same all along.
+    expect(rows[0].players.map((p) => [p.uid, p.wins, p.team])).toEqual([
+      ["a", 3, null],
+      ["b", 1, null],
+      ["c", 1, null],
+      ["d", 1, null],
+    ]);
+    expect(formatMatchScore(rows[0], "a")).toBe("3 - 0");
+    expect(formatMatchScore(rows[0], "b")).toBe("1 - 2");
+  });
+
+  it("keeps a team battle run's teams when they stayed the same", () => {
+    const teams = (won: number) => [
+      player("a", won, { team: 0 }),
+      player("b", won, { team: 0 }),
+      player("c", 1 - won, { team: 1 }),
     ];
     const rows = condenseRoomRuns([
-      roomGame("swap", 9, teams(1), { mode: "teams" }),
-      roomGame("g2", 6, teams(0), { mode: "teams" }),
+      roomGame("g2", 6, teams(1), { mode: "teams" }),
       roomGame("g1", 3, teams(0), { mode: "teams" }),
     ]);
-    expect(rows.map((r) => r.matchIds)).toEqual([["swap"], ["g2", "g1"]]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].players.map((p) => p.team)).toEqual([0, 0, 1]);
+    expect(formatMatchScore(rows[0], "a")).toBe("1 - 1");
   });
 
   it("scores a free-for-all run by my wins and the won games I didn't win, without one game's place", () => {

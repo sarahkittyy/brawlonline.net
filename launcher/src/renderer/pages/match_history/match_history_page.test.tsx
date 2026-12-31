@@ -453,7 +453,7 @@ describe("MatchRow", () => {
     expect(row.players).toBe("cy1stbob3rddee");
   });
 
-  it("shows a team battle with my teammate on my side, team colours and the result", () => {
+  it("shows all four players of a team battle, my side first, with the teams' colours and the result", () => {
     const teams = roomGame("teams", [
       roomPlayer("b", "bob", 2, 1, 0),
       roomPlayer("me", "ann", 1, 2, 1),
@@ -464,12 +464,72 @@ describe("MatchRow", () => {
     const row = parts(container);
     expect(row.mode.startsWith("TeamsRoom")).toBe(true);
     expect(row.score).toBe("Won");
-    expect(row.players).toBe("bobcy");
-    const dots = Array.from(container.querySelectorAll("[data-part=players] span[aria-label]")).map((s) =>
-      s.getAttribute("aria-label"),
-    );
-    expect(dots).toEqual(["Red team", "Red team"]);
+    const sides = Array.from(container.querySelectorAll("[data-part=side]"));
+    expect(sides.map((s) => s.textContent)).toEqual(["anndee", "bobcy"]);
+    expect(sides.map((s) => s.querySelector("[aria-label]")?.getAttribute("aria-label"))).toEqual([
+      "Blue team",
+      "Red team",
+    ]);
     expect(container.querySelector("[data-result]")?.getAttribute("data-result")).toBe("win");
+  });
+
+  it("shows a random teams run as one set: all four players with their wins, and my games won and lost", () => {
+    const game = (id: string, winners: string[]) => ({
+      ...roomGame(
+        "teams",
+        [
+          ["b", "bob"],
+          ["me", "ann"],
+          ["c", "cy"],
+          ["d", "dee"],
+        ].map(([uid, name], i) =>
+          roomPlayer(uid, name, winners.includes(uid) ? 1 : 2, i + 1, winners.includes(uid) ? 0 : 1),
+        ),
+      ),
+      matchId: id,
+    });
+    const [run, ...rest] = condenseRoomRuns([
+      game("g4", ["b", "d"]),
+      game("g3", ["me", "c"]),
+      game("g2", ["b", "c"]),
+      game("g1", ["me", "b"]),
+    ]);
+    expect(rest).toEqual([]);
+    const { container } = render(<MatchRow set={setOf(run)} me={ME} myUid="me" />);
+    const row = parts(container);
+    expect(row.score).toBe("2 - 2");
+    expect(row.players).toBe("ann2 winsbob3 winscy2 winsdee1 win");
+    // Even, though bob won more games than me: some of them were mine too.
+    expect(container.querySelector("[data-result]")?.getAttribute("data-result")).toBe("draw");
+  });
+
+  it("names both teams of each game of an opened team set, mine first", () => {
+    const names = ["ann", "bob", "cy", "dee"];
+    const teamGame = (n: number, teams: number[]): FileResult => {
+      const file = gameFile(n);
+      const players = names.map((name, i) => ({
+        ...file.game.players[0],
+        playerIndex: i,
+        port: i + 1,
+        userId: name === "ann" ? "me" : name,
+        connectCode: `${name.toUpperCase()}#${i + 1}`,
+        displayName: name,
+        teamId: teams[i],
+        isWinner: teams[i] === 0,
+      }));
+      return { ...file, game: { ...file.game, isTeams: true, players } };
+    };
+    const games = [teamGame(1, [0, 1, 0, 1]), teamGame(2, [1, 0, 0, 1])];
+    const set = { ...setOf(rankedSet), item: null, games };
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MatchRow set={set} me={ME} myUid="me" open={true} />
+      </QueryClientProvider>,
+    );
+    const lines = Array.from(container.querySelectorAll("[data-part=game] [class*=gameFighters]"));
+    expect(lines.map((l) => l.textContent)).toEqual(["anncyvsbobdee", "anndeevsbobcy"]);
+    // Files alone (no server match): everyone with their wins, as the teams changed.
+    expect(parts(container).players).toBe("ann1 wincy2 winsbob1 windee0 wins");
   });
 
   it("shows a room 1v1 by games won", () => {

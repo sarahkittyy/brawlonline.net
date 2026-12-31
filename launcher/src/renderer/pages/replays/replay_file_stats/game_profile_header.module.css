@@ -7,7 +7,9 @@
 
 .headerLeft {
   display: flex;
+  flex: 1;
   flex-direction: column;
+  min-width: 0;
 }
 
 .headerTop {
@@ -19,8 +21,22 @@
   padding: 8px;
 }
 
+/* The players, a team to a line where they don't all fit on one (a four-player game), so Launch Replay keeps its place. */
 .playerDisplay {
   display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 0;
+  min-width: 0;
+  margin-top: 10px;
+}
+
+.team {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 0;
+  min-width: 0;
 }
 
 .vsText {
@@ -32,6 +48,7 @@
 
 .metadataContainer {
   display: flex;
+  flex-wrap: wrap;
   padding: 0 10px;
 }
 
@@ -64,6 +81,7 @@
 
 .controls {
   display: flex;
+  flex: none;
   flex-direction: column;
   margin: 10px;
 }

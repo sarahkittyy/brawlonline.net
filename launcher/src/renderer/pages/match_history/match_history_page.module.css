@@ -186,16 +186,40 @@
   white-space: nowrap;
 }
 
+/* Everyone of a team battle set whose teams changed, with their wins: in columns. */
+.everyone {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+}
+
+/*
+ * A team battle's side: its colour, then its players under each other. The two sides are side by side where the names
+ * have room, else one under the other.
+ */
+.side {
+  display: flex;
+  flex: 1 1 175px;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sideBar {
+  flex: none;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.sidePlayers {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
 .playerName {
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.teamDot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
 }
 
 .place {
@@ -433,14 +457,28 @@
 
 .gameFighters {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 2px 6px;
   font-size: 12px;
+  min-width: 0;
+}
+
+/* A side of the game: a team's players with their names, the two sides on lines of their own where they don't fit. */
+.gameSide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
   min-width: 0;
 }
 
 .gameFighter {
   display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  white-space: nowrap;
 }
 
 .gameButtons {
@@ -513,9 +551,15 @@
     white-space: normal;
   }
 
+  /* (No wrap: a wrapping column is as wide as its longest name, which ran under the score.) */
   .players {
-    flex-direction: column;
+    flex-flow: column nowrap;
     align-items: stretch;
+  }
+
+  /* (Its basis is a height here.) */
+  .side {
+    flex: none;
   }
 
   .score {

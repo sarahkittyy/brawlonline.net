@@ -38,8 +38,8 @@ const PlayerInfoDisplay = ({ isTeams, players, gameBuild }: PlayerInfoDisplayPro
       />
     ));
     elements.push(
-      <div key={`team-${idx}`} style={{ display: "flex" }}>
-        {...teamEls}
+      <div key={`team-${idx}`} className={styles.team}>
+        {teamEls}
       </div>,
     );
     // Add VS obj in between teams
@@ -52,7 +52,7 @@ const PlayerInfoDisplay = ({ isTeams, players, gameBuild }: PlayerInfoDisplayPro
       );
     }
   });
-  return <div style={{ marginTop: 10, display: "flex", alignItems: "center" }}>{...elements}</div>;
+  return <div className={styles.playerDisplay}>{elements}</div>;
 };
 
 type GameProfileHeaderProps = {
