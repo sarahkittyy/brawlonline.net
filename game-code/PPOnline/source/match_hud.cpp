@@ -242,7 +242,17 @@ namespace MatchHud {
         return true;
     }
     static const float NAME_MAX_W = 130.0f;   // four panels are about 147 apart: a gap between names
+#ifdef WII_PLAYER
+    // A tube TV hides about 5% of the picture on every side, and the names were in the last 5% at
+    // the bottom. Right under the damage digits (which end at line 442) they end at line 456.
+    static const float NAME_TOP = 437.0f;
+    static const float NAME_SIDE = 44.0f;   // a long name of the outer players of four: as wii/chat_ui.cpp
+    // HUD_UNIT is a 16:9 picture's, which a PC's match always is. On a Wii set to 4:3 the game draws the panels
+    // this much further from the middle (measured on the panels of 2 and of 4 players, all the same).
+    static const float HUD_4_3 = 1.364f;
+#else
     static const float NAME_TOP = 449.0f;
+#endif
     // 0.45 of the system font (0.55 until 2026-10-23: smaller and cleaner, as Slippi's, and still
     // readable in a 480p replay). The game's other resident fonts (kinds 2 and 7) are bolder or
     // miss glyphs; the system font at 0.45 still reads in a 480p render (1x internal resolution).
@@ -280,9 +290,15 @@ namespace MatchHud {
             name[len] = 0;
             if (!len) continue;
             float x;
-            const float spacing = LocalAspect::panelSpacing(), maxW = NAME_MAX_W * spacing;
+            const float spacing = LocalAspect::panelSpacing();
+            float maxW = NAME_MAX_W * spacing;
             if (!panelX(i, &x)) x = SCREEN_W * 0.5f + ((float)k - (float)(count - 1) * 0.5f) * PANEL_GAP;
             x += (x - HUD_CENTRE) * (spacing - 1.0f);
+#ifdef WII_PLAYER
+            if (s_aspectX == 1.0f) x = SCREEN_W * 0.5f + (x - SCREEN_W * 0.5f) * HUD_4_3;
+            const float room = 2.0f * ((x < SCREEN_W * 0.5f ? x : SCREEN_W - x) - NAME_SIDE);
+            if (room < maxW && room > 60.0f) maxW = room;
+#endif
             // the width at NAME_SCALE (textWidth reads the CharWriter's scale: set it first)
             setF32(0x24, NAME_SCALE * s_aspectX);
             float w = textWidth(name);

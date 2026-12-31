@@ -440,6 +440,10 @@ two are now dark behind the panel at 4:3. At 16:9 the panel ends about where the
 A tube TV hides the sides of the picture, about 5% on each and often more. So on the Wii the tags and the room's buttons
 stay 7% of the picture's width from its sides at 4:3 and 5% at 16:9 (`safe()` in `room_bar.cpp`; the PC has them nearer
 the edge), and the chat 44 of 640 units (`chat_ui.cpp`). For comparison, Brawl's own LEAVE and player cards start 6% in at 4:3.
+The players' names in a match are 12 lines higher than on the PC, right under the damage digits (`match_hud.cpp`): there
+the bottom 5% hid them. With four players a long name at either end is narrowed to stay 44 units from the side too.
+At 4:3 their places across are the Wii's own as well (`HUD_4_3`): a PC's match is always 16:9, and the game draws the damage
+panels further apart at 4:3.
 
 ## The connection badge
 
