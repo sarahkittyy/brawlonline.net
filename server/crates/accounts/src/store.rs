@@ -84,12 +84,19 @@ fn ban_time_left(left: chrono::Duration) -> String {
     }
 }
 
-/// Trims and lowercases an email and applies a basic shape check.
-pub fn normalize_email(input: &str) -> Result<String, &'static str> {
+/// An email as `users.email` has it (trimmed, lowercased), without the shape check: what a login looks up, so a test
+/// account on staging can have a short name for an email.
+pub fn login_email(input: &str) -> Result<String, &'static str> {
     let e = input.trim().to_lowercase();
     if e.len() > 254 || e.chars().any(|c| c.is_whitespace() || c.is_control()) {
         return Err("Invalid email address");
     }
+    Ok(e)
+}
+
+/// Trims and lowercases an email and applies a basic shape check.
+pub fn normalize_email(input: &str) -> Result<String, &'static str> {
+    let e = login_email(input)?;
     let (local, domain) = e.split_once('@').ok_or("Invalid email address")?;
     if local.is_empty()
         || domain.contains('@')
@@ -614,6 +621,10 @@ mod tests {
         assert_eq!(normalize_email("  Sarah@Example.COM ").unwrap(), "sarah@example.com");
         for bad in ["", "a", "a@", "@b.c", "a@b", "a@@b.c", "a b@c.d", "a@.b", "a@b.", "a@b@c.de"] {
             assert!(normalize_email(bad).is_err(), "{bad}");
+        }
+        assert_eq!(login_email("  Sarah ").unwrap(), "sarah");
+        for bad in ["a b", "a\0b"] {
+            assert!(login_email(bad).is_err(), "{bad:?}");
         }
     }
 

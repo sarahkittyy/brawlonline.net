@@ -1,6 +1,6 @@
 # brawlonline.net
 
-The landing page for Brawl Online. It is a static site with no build step, no analytics, no cookies and no external requests (a Content-Security-Policy meta tag in `index.html` enforces `'self'` only). The page shows a logo with the tagline "rollback netplay for the wii" under its bottom right corner, two lines on what it plays (`.lede`: P+ in lobbies or ranked, and every Wii game), six short feature lines (`.features`), one download button for the visitor's OS ("Download for Windows", with the version and size under it), a tiny "download for other operating systems" toggle, and a dim looping gameplay video behind them. The logo and the button sit on green menu-button frames in the style of Project M's menus. The Ranked leaderboard sits in the top right corner on wide screens and is a second page under the first on phones (below). "FAQ" and "Credits" buttons at the top left open `<dialog>`s (a third, "Blog", goes to `/blog`) (`#faq` and `#credits` in `index.html`; `/#faq` and `/#credits` open them too, and without JavaScript they show through `:target`); the FAQ ends with the same Credits button. The Credits list the Brawlback contributors and what else the project is built on, the same names as the repository README's Credits and the launcher's Settings > Credits. Discord and GitHub icons sit at the bottom right. Keep all text short.
+The landing page for Brawl Online. It is a static site with no build step, no analytics, no cookies and no external requests (a Content-Security-Policy meta tag in `index.html` enforces `'self'` only). The page shows a logo with the tagline "rollback netplay for the wii" under its bottom right corner, two lines on what it plays (`.lede`: P+ in lobbies or ranked, and every Wii game), six short feature lines (`.features`), one download button for the visitor's OS ("Download for Windows", with the version and size under it), a smaller, dark "Play on your real Wii" button to `/wii/`, a tiny "download for other operating systems" toggle, and a dim looping gameplay video behind them. The logo and the button sit on green menu-button frames in the style of Project M's menus. The Ranked leaderboard sits in the top right corner on wide screens and is a second page under the first on phones (below). "FAQ" and "Credits" buttons at the top left open `<dialog>`s (a third, "Blog", goes to `/blog`) (`#faq` and `#credits` in `index.html`; `/#faq` and `/#credits` open them too, and without JavaScript they show through `:target`); the FAQ ends with the same Credits button. The Credits list the Brawlback contributors and what else the project is built on, the same names as the repository README's Credits and the launcher's Settings > Credits. Discord and GitHub icons sit at the bottom right. Keep all text short.
 
 | File | What it is |
 | --- | --- |
@@ -8,7 +8,7 @@ The landing page for Brawl Online. It is a static site with no build step, no an
 | `style.css` | All styles, including the menu-button frame (`.plate`). `--video-opacity` sets how dim the video is; the `--pm-*` variables set the frame colours. |
 | `script.js` | The download links (`DOWNLOADS` at the top), OS detection, video start, the FAQ and Credits dialogs and the Ranked leaderboard. |
 | `assets/fonts/` | The wordmark font (Barlow Condensed Black Italic, OFL) and its licence. |
-| `assets/bg.webm`, `assets/bg.mp4`, `assets/bg-poster.jpg` | Background video and its still frame. **Not present yet.** |
+| `assets/bg.webm`, `assets/bg.mp4`, `assets/bg-poster.jpg` | Background video and its still frame, on the home page and `/wii/`. |
 | `r/index.html`, `r/ruleset.js`, `r/games.js`, `r/ruleset.css` | The ruleset page, `brawlonline.net/r/<code>` (below). |
 | `wii/` | `brawlonline.net/wii`: the steps to an SD card for a real Wii (docs/wii.md), each with its download: Project+ from its own release page, then ours. A visitor can log in (`auth/auth.js`) to get them logged in already: `account.js` puts the account's file into the zip in the browser. `PPlus-Wii-Less-Lag.zip` (Project+'s `RSBE01.GCT` with less input lag) is written by `tools/wii/lag_codes.py --write`. `signin/` is where the code a Wii shows is entered. |
 | `blog/blog.css`, `blog/write/` | The blog's style (accounts renders `/blog` and `/blog/<slug>`) and its editor, `/blog/write/` (below). |
@@ -18,7 +18,7 @@ The landing page for Brawl Online. It is a static site with no build step, no an
 | `robots.txt`, `sitemap.xml` | For search engines (below). |
 | `LICENSES.txt` | Credits for the font, the icons and (later) the video. Deploy it with the site. |
 
-Without the video files the page is plain dark and still looks right. The browser logs 404s for the three missing files until they exist.
+Without the video files the page is plain dark and still looks right.
 
 Preview locally:
 

@@ -298,7 +298,7 @@ pub async fn login(
 ) -> ApiResult<Json<SessionResponse>> {
     let ip = client_ip(&state, &headers, peer);
     rate_limit(&state, format!("login-ip:{}", ip_key(ip)))?;
-    let email = store::normalize_email(&req.email).unwrap_or_default();
+    let email = store::login_email(&req.email).unwrap_or_default();
     rate_limit(&state, format!("login-email:{email}"))?;
     let user = store::user_by_email(&state.pool, &email).await?;
     let stored = user.as_ref().map(|u| u.pw_hash.clone()).unwrap_or_else(|| state.dummy_hash.clone());

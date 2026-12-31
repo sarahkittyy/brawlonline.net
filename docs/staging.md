@@ -180,7 +180,7 @@ python tools/staging/staging.py win run --profile a --engine emissary --controls
 
 `http://<LAN IP>:18097` (`tools/staging/site.py`) is brawlonline.net on staging: the files of this checkout's `website/`,
 so an edit shows on a reload without a build, and accounts' pages and API behind the same address, as nginx has it. Log in
-with a staging account. There is no launcher release on it, so the home page's download buttons lead nowhere.
+with a staging account (Sarah's for trying logins: email `sarah`, password `sarah`). There is no launcher release on it, so the home page's download buttons lead nowhere.
 
 `/wii/` and the launcher's Wii page get their Brawl Online files from the test bench's last build
 (`tools/wii/bench.py publish`, `run/staging/wii/feed`). A card made there plays on staging, not on brawlonline.net, and

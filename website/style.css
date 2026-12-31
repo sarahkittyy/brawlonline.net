@@ -343,6 +343,67 @@ main {
   filter: brightness(0.95);
 }
 
+/* The way to /wii/: a smaller button on the dark plate that page's logo has for "for Wii". */
+.on-wii.plate {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55em;
+  margin-top: 4px;
+  height: 2.5em;
+  padding: 0 1.1em 0 1em;
+  font-size: 17px;
+  color: var(--pm-edge);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.15s;
+}
+
+.on-wii.plate::before {
+  background:
+    linear-gradient(180deg, #2a3a2e 0%, #14201a 60%, #0c1410 100%) padding-box,
+    var(--pm-rim);
+  box-shadow:
+    inset 0 0 0 0.06em rgba(185, 245, 154, 0.45),
+    0 0 0 0.04em rgba(150, 235, 130, 0.2),
+    0 0.3em 1.2em rgba(0, 0, 0, 0.6);
+}
+
+.on-wii svg {
+  flex: none;
+  width: auto;
+  height: 1.5em;
+  transform: rotate(14deg);
+}
+
+.on-wii:hover {
+  transform: translateY(-1px);
+}
+
+.on-wii:hover::before,
+.on-wii:focus-visible::before {
+  filter: brightness(1.35);
+}
+
+.on-wii:active {
+  transform: translateY(1px);
+}
+
+/* Short windows and small phones: closer together, so both buttons are on the first screen. */
+@media (max-height: 740px) {
+  main {
+    gap: 16px;
+  }
+  .pitch {
+    gap: 12px;
+  }
+  .features {
+    row-gap: 6px;
+  }
+  .get {
+    gap: 6px;
+  }
+}
+
 a:focus-visible,
 summary:focus-visible {
   outline: 2px solid var(--fg);

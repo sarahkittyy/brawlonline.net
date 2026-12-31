@@ -5,6 +5,16 @@
 (() => {
   const $ = (id) => document.getElementById(id);
 
+  // The background video, as on the home page (script.js): still for who asks for less motion or data.
+  const video = document.querySelector("video.bg");
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const playVideo = () => {
+    if (reduce.matches || (navigator.connection && navigator.connection.saveData)) video.pause();
+    else video.play().catch(() => {}); // Blocked autoplay leaves the still.
+  };
+  playVideo();
+  reduce.addEventListener("change", playVideo);
+
   fetch("/updates/launcher/latest-wii.yml", { cache: "no-store" })
     .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
     .then((text) => {

@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<!-- Not linked from the home page and kept out of search results until the Wii version is announced. -->
+<!-- Kept out of search results until the Wii version is announced. The home page links here. -->
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#08080b">
@@ -20,6 +20,11 @@
 <script src="/wii/wii.js" defer></script>
 </head>
 <body class="app">
+<!-- The home page's gameplay video, started by wii.js. -->
+<video class="bg" muted loop playsinline preload="none" disablepictureinpicture poster="/assets/bg-poster.jpg" aria-hidden="true" tabindex="-1">
+  <source src="/assets/bg.webm" type="video/webm">
+  <source src="/assets/bg.mp4" type="video/mp4">
+</video>
 <div class="backdrop" aria-hidden="true"></div>
 <main class="wii">
   <h1 class="logo">
