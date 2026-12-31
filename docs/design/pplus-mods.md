@@ -578,6 +578,9 @@ player's own copy) and P+'s `User/Wii/sd.raw`, and writes into them
   it came relocates Master Chief's up-tilt hitbox numbers, so his up-tilt KOd at once in an Other
   Games room of REX or R+ (bug report #772). A room's players all play the host's card, so the
   card's content is in no build hash.
+  Taking an entry off a moveset's table moves the names after it, also the part of the last name that
+  runs past the moveset's stated size (Combo Mode's Roy Ex, stated 4 bytes short): with
+  `statusAnimCmd_Catch` cut to `statusAnimCmd_Ca`, he froze whenever he grabbed (bug report #1199).
 - The fixes read the card's own files, so they are made once per launcher from the card as it came
   (`cardOnlineFiles`: ours come off first) and kept in `<card>.online/files/`.
 - An update makes the next release's card beside the card (`sd.raw.next`) and renames it into its

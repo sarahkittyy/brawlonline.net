@@ -88,6 +88,34 @@ fn takes_them_off_the_table_and_keeps_the_rest_of_the_file_and_its_size() {
     assert!(matches!(without_relocs(&clean, &[]), Cow::Borrowed(b) if std::ptr::eq(b, clean.as_slice())));
 }
 
+/// Combo Mode's Roy Ex: a table entry added by hand and the size left 4 short, so the last name ends past it (#1199).
+#[test]
+fn keeps_a_last_name_that_runs_past_the_stated_size() {
+    let mut before = fighter(true);
+    let size = u32_at(&before, 0x60);
+    put32(&mut before, 0x44, size - 4);
+    put32(&mut before, 0x60, size - 4);
+    let after = without_relocs(&before, &[1]).into_owned();
+    let name = 0x80 + 0x50 + 6 * 4 + 8;
+    assert_eq!(&after[name..name + 5], b"data\0");
+    assert!(after[name + 5..].iter().all(|&b| b == 0));
+    assert_eq!(after.len(), before.len());
+    assert_eq!(u32_at(&after, 0x60), size - 4);
+}
+
+/// A file right after the moveset stays where it is, whatever the names' offsets say.
+#[test]
+fn never_moves_the_archive_s_next_file() {
+    let mut before = fighter(true);
+    let next = (0x60 + u32_at(&before, 0x60) as usize).next_multiple_of(0x20);
+    before.resize(next, 0);
+    before.extend_from_slice(&[0xaa; 0x20]);
+    before.push(0);
+    put32(&mut before, 0x80 + 0x50 + 7 * 4 + 4, 8); // the section's name offset: past "data", in the padding or after it
+    let after = without_relocs(&before, &[1, 2]).into_owned();
+    assert_eq!(after[next..], before[next..]);
+}
+
 // describe("fighterRelocFix")
 
 #[test]

@@ -133,8 +133,30 @@ pub fn stray_collision_relocs(pac: &[u8]) -> Vec<u32> {
     out.into_iter().collect()
 }
 
+/// Where the names of moveset `m`'s sections end in `pac`: its stated end, or past it when the last name runs over it.
+/// Combo Mode's Roy Ex has an entry added to its table and the stated size left 4 short, so its last name,
+/// `statusAnimCmd_Catch`, ends 4 bytes later. Looked for only up to the archive's next file (at a multiple of 0x20).
+fn names_end(pac: &[u8], m: &Moveset) -> usize {
+    let stated = MOVESET_AT + m.size as usize;
+    let arc_end = MOVESET_AT + u32_at(pac, SUBFILE_HEADER + 4) as usize;
+    let limit = arc_end.next_multiple_of(0x20).min(pac.len());
+    // `moveset` found the sections inside the file.
+    let sections_at = MOVESET_AT + DATA_BASE + (m.table + m.count * 4) as usize;
+    let sections = (u32_at(pac, MOVESET_AT + 12) + u32_at(pac, MOVESET_AT + 16)) as usize;
+    let names_at = sections_at + sections * 8;
+    (0..sections)
+        .filter_map(|i| {
+            let name_at = names_at + u32_at(pac, sections_at + 8 * i + 4) as usize;
+            let len = pac.get(name_at..limit)?.iter().position(|&b| b == 0)?;
+            Some(name_at + len + 1)
+        })
+        .fold(stated, usize::max)
+}
+
 /// `pac` with relocation entries `entries` taken off its moveset's table: the entries after them and the sections and
-/// names that follow move up, the bytes freed at the end are zero, and every size is as it was. `Borrowed` (the
+/// names that follow move up (whole: [`names_end`]; the game links a fighter's shared scripts by these names, and Roy
+/// Ex without his `statusAnimCmd_Catch` froze when he grabbed, bug report #1199), the bytes freed at the end are zero,
+/// and every size is as it was. `Borrowed` (the
 /// same bytes) for a file that is not a moveset or no entries.
 pub fn without_relocs<'a>(pac: &'a [u8], entries: &[u32]) -> Cow<'a, [u8]> {
     let Some(m) = moveset(pac) else {
@@ -145,7 +167,7 @@ pub fn without_relocs<'a>(pac: &'a [u8], entries: &[u32]) -> Cow<'a, [u8]> {
     }
     let drop: HashSet<u32> = entries.iter().copied().collect();
     let table_at = (MOVESET_AT + DATA_BASE) as i64 + m.table;
-    let end = MOVESET_AT as i64 + m.size;
+    let end = names_end(pac, &m);
     let mut body: Vec<u8> = Vec::new();
     let mut kept: u32 = 0;
     for i in 0..m.count {
@@ -155,9 +177,9 @@ pub fn without_relocs<'a>(pac: &'a [u8], entries: &[u32]) -> Cow<'a, [u8]> {
             kept += 1;
         }
     }
-    body.extend_from_slice(&pac[(table_at + 4 * m.count) as usize..end as usize]);
+    body.extend_from_slice(&pac[(table_at + 4 * m.count) as usize..end]);
     let mut out = pac.to_vec();
-    out[table_at as usize..end as usize].fill(0);
+    out[table_at as usize..end].fill(0);
     out[table_at as usize..table_at as usize + body.len()].copy_from_slice(&body);
     out[MOVESET_AT + 8..MOVESET_AT + 12].copy_from_slice(&kept.to_be_bytes());
     Cow::Owned(out)
