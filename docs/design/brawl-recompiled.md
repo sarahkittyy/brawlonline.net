@@ -2240,3 +2240,15 @@ The permissions message is most likely Dolphin's Controllers window, which they 
 **Change (recomp `brawlonline/windows-build` 1df0d8a, `vi.cpp`):** frames over 50 ms have 30 lines a minute of their own, and each line ends with `pipelines N built, N queued`. The freezes themselves are not changed.
 
 **Checked:** compiles with the build's flags. Not linked or run.
+
+## 100. Stutter at 60 fps in Exclusive on a fast laptop screen (bug report #1189, 2026-12-30)
+
+**Report:** ZZZZ#481 (launcher 0.2.78, v0.7.41, Windows 11, RTX 5060 Laptop, 2560x1600 at 165 Hz): hitching, lag and stuttering with the frame rate at 60; higher frame rates were fine.
+
+**Cause:** Exclusive takes the fastest mode that is a whole multiple of the frame rate. This screen has no 120 Hz mode, so 60 frames switched it from 165 to 60 Hz, while 180 kept 165 (console.log has both, switched back and forth just before the report). At 60 Hz the frames come exactly as fast as the screen refreshes: one that is a hair late misses its refresh, and the picture before it stays for two. A G-Sync / FreeSync screen cannot follow the frames there either (as #419). The game was not slow: their full online match ran at 59.9 fps with 4 late frames of 13,437.
+
+**Fix (recomp `brawlonline/windows-build` 08bea60, `exclusive_mode.hpp`):** a desktop at least twice as fast as the frames is left only for a mode at twice the frames or more. 165 Hz without a 120 Hz mode now stays at 165 for 60 frames, as in borderless. Unchanged: 144 Hz with a 120 Hz mode takes 120 for 60 and for 120, 240 Hz stays, and 75 Hz takes 60.
+
+On a fixed-rate 165 Hz screen, 60 frames are shown for 2 or 3 refreshes each (12 or 18 ms), a little uneven but without whole-frame hitches.
+
+**Checked:** `exclusive_mode_test.cpp` has the case (it fails with the old rule), and `window.cpp` compiles with the build's flags. Not checked: the whole program, and a real 165 Hz screen; the stutter was not reproduced here.
