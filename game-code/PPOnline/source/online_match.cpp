@@ -32,6 +32,7 @@
 
 #include "build.h"
 #include "online.h"
+#include "menu_song.h"
 #include "meter_hud.h"
 #include "online_menu.h"
 #include "ppom.h"
@@ -288,16 +289,11 @@ namespace OnlineMatch {
     // P+'s menu songs are FC00..), so the CSS's F001 (Kirby Air Riders - Menu) and Castle_Siege.tlst's
     // F001 are two songs with one id: the match opened no stream and the CSS's song went on. Offline
     // the stage select fades the menu's song out on its pick; online every player goes from the CSS
-    // straight into the match (the stage's picker comes back to the CSS from the stage select, whose
-    // song starts again). stopBGM (0x80073F84: the handle at +0x6E0 stopped over 30 frames, +0x6E4
+    // straight into the match (the stage's picker from the stage select, which leaves the song alone
+    // online: menu_song.cpp). stopBGM (0x80073F84: the handle at +0x6E0 stopped over 30 frames, +0x6E4
     // = -1) runs before the match's pick, which then always starts its own song, as after the
     // waiting room (training_room.cpp, bug report #147).
-    typedef void (*StopBgmFn)(void* snd, int fadeFrames);
-    static void stopMenuSong()
-    {
-        void* snd = *(void**)0x805A01D0;   // g_sndSystem
-        if (isPtr((u32)snd)) ((StopBgmFn)0x80073F84)(snd, 30);
-    }
+    static void stopMenuSong() { MenuSong::stop(30); }
 
     static void memoryChangeTo(u8* seq, u32 next, u8 type)
     {

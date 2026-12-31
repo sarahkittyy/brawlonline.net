@@ -19,6 +19,7 @@
 // Every song goes through one of two functions, playBGM (0x80073DB0: starts it) and its twin
 // (0x80074018: prepares it, for a match). A build with the Custom Sound Engine is left alone.
 #include "own_songs.h"
+#include "menu_song.h"
 
 #include <string.h>
 
@@ -156,17 +157,21 @@ namespace OwnSongs {
 
     static int hkPlay(void* snd, u32 id, int a, int b)
     {
+        const u32 before = MenuSong::current();
         const Call c = begin(id);
         const int r = s_origPlay(snd, c.id, a, b);
         end(c);
+        MenuSong::asked(id, before);
         return r;
     }
 
     static int hkPrepare(void* snd, u32 id, int a)
     {
+        const u32 before = MenuSong::current();
         const Call c = begin(id);
         const int r = s_origPrepare(snd, c.id, a);
         end(c);
+        MenuSong::asked(id, before);
         return r;
     }
 

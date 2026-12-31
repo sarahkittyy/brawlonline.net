@@ -27,6 +27,7 @@
 #include <mu/mu_msg.h>
 
 #include "build.h"
+#include "menu_song.h"
 #include "online.h"
 #include "online_menu.h"
 #include "ppom.h"
@@ -631,12 +632,7 @@ namespace TrainingRoom {
     // before the next scene's pick, which then always starts its own song. (Offline P+ never goes
     // from one stage to another without a menu, whose songs are FC00..)
     static const int ROOM_SONG_FADE_FRAMES = 30;
-    typedef void (*StopBgmFn)(void* snd, int fadeFrames);
-    static void stopRoomSong()
-    {
-        void* snd = *(void**)0x805A01D0;   // g_sndSystem
-        if (isPtr((u32)snd)) ((StopBgmFn)0x80073F84)(snd, ROOM_SONG_FADE_FRAMES);
-    }
+    static void stopRoomSong() { MenuSong::stop(ROOM_SONG_FADE_FRAMES); }
 
     // State 6 (text+0x371E0) starts the room's scMelee: the room runs once it is the scene.
     // State 7 (text+0x371FC `lwz r0,0x284(r19)`): the room's scMelee has ended. Ours goes on by
@@ -779,20 +775,6 @@ namespace TrainingRoom {
     // Raturdays and Combo Mode leave P+'s out, and their songs from 0xFE00 up do play.
     typedef int (*BgmEnabledFn)(u32 id);
 
-    // What a song is known by in any list, for replays (bug report #1127, 2026-12-29; PPOM SKINS
-    // songPicked): each player's list is their own, and the ids of the card's songs (0xF000 up) go by
-    // their place in it, so those go by their file's name (+8 of the entry, an offset into the names,
-    // whose own is at +10 of the list).
-    static u32 songKey(const u8* tl, const u8* e)
-    {
-        const u32 id = *(const u32*)e;
-        const u16 at = *(const u16*)(e + 8);
-        if (id < 0xF000 || at == 0xFFFF) return id;
-        u32 h = 0x811C9DC5;   // FNV-1a
-        for (const u8* p = tl + *(const u16*)(tl + 10) + at; *p && p < tl + 0x1000; p++) h = (h ^ *p) * 0x01000193;
-        return h | 0x80000000;
-    }
-
     static int hkPickBgm(void* rate, int a, int b, int c)
     {
         u8* tl = (u8*)TLST;
@@ -812,8 +794,11 @@ namespace TrainingRoom {
         u32 replayed = n;
         for (u32 i = 0; wanted && i < n && replayed == n; i++) {
             const u8* e = tl + 0xC + 16 * i;
-            if (songKey(tl, e) == wanted && ((BgmEnabledFn)0x8004F978)(*(const u32*)e)) replayed = i;
+            if (MenuSong::keyOf(tl, e) == wanted && ((BgmEnabledFn)0x8004F978)(*(const u32*)e)) replayed = i;
         }
+        // A menu keeps the song that plays, when its list has it (menu_song.cpp).
+        const int kept = room || wanted ? -1 : MenuSong::kept(tl, n);
+        if (kept >= 0 && ((BgmEnabledFn)0x8004F978)(*(const u32*)(tl + 0xC + 16 * kept))) replayed = (u32)kept;
         for (u32 i = 0; i < n; i++) {
             u8* e = tl + 0xC + 16 * i;
             const u32 song = *(u32*)e;
@@ -827,7 +812,7 @@ namespace TrainingRoom {
         for (u32 i = 0; i < n; i++) {
             u8* e = tl + 0xC + 16 * i;
             e[7] = s_tlstFrequency[i];
-            if (!picked && *(u32*)e == (u32)id) picked = songKey(tl, e);
+            if (!picked && *(u32*)e == (u32)id) picked = MenuSong::keyOf(tl, e);
         }
 #ifndef WII_PLAYER
         PPOM::g_block.skins.songPicked = picked;

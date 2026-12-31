@@ -45,6 +45,7 @@ namespace wii { void gameTick(unsigned); void installUnpack(CoreApi*); void inst
 #include <string.h>
 
 #include "bgm_start_delay.h"
+#include "menu_song.h"
 #include "own_songs.h"
 #include "build.h"
 #include "potato.h"
@@ -595,6 +596,7 @@ namespace Online {
         SoundGroups::install(api);
         BgmStartDelay::install(api);
         OwnSongs::install(api);
+        MenuSong::install(api);
         StageClock::install(api);
         Text::installFontFallback(api);
     }
