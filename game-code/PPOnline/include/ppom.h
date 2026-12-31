@@ -423,7 +423,14 @@ namespace PPOM {
     // Each player's own values travel with their lock-in; the match applies each port's layout on
     // both machines (online_match.cpp, the ipPadConfig hook), so everyone keeps their own buttons.
     const int LAYOUT_SIZE = 0x2D;
-    enum PortValueFlags { PV_TAG = 1 };   // the values are a tag's (else: the game's defaults)
+    enum PortValueFlags {
+        PV_TAG = 1,       // the values are a tag's (else: the game's defaults)
+        // Locked in on a CSS that shows a player without a slot colour pick in red (any but a
+        // room's, whose panels show each slot's own colour). When every player has it, those
+        // without a pick get red first in the match too (online_match.cpp slotColours). Still v15:
+        // an older Dolphin clears it, and the match is then coloured as before on every machine.
+        PV_SHOWN_RED = 2
+    };
 
     // The most stocks a pick on the STOCKS box can say (stock control; Dolphin's PeerData
     // MAX_PICKED_STOCKS, the server's rules.rs).

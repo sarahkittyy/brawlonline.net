@@ -6,6 +6,12 @@ struct Fighter {
     unsigned kind,costume;
     unsigned char controls[60];
 };
+// A lock-in's controls against the host's copy of them. PV_SHOWN_RED (the first byte's bit 2) may differ: an older PC clears
+// it, and the match then plays by the host's copy, as on that PC.
+inline bool sameControls(const unsigned char* a,const unsigned char* b) {
+    for(unsigned i=0;i<60;++i) if((a[i]^b[i])&(i?255:253)) return false;
+    return true;
+}
 struct Setup {
     unsigned stage,asl;
     Fighter player[2];

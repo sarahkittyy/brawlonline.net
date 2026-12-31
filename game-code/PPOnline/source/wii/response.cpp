@@ -334,7 +334,7 @@ bool readPick(Cursor& c,Pick& out,unsigned number,bool& pastLock) {
                 if(a<0 || b<0) return false;
                 out.controls[i]=(unsigned char)((a<<4)|b);
             }
-            out.controls[0]&=1;
+            out.controls[0]&=3;                 // PV_TAG, PV_SHOWN_RED
             out.controls[1]=0;
             if(out.controls[57]>99) out.controls[57]=0;
             if(out.controls[58]>13) out.controls[58]=0;

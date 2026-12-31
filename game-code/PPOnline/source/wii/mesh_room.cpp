@@ -260,8 +260,7 @@ void MeshRoom::take(unsigned port,const char* text,unsigned n,unsigned now) {
     if(m.haveInit && m.initMatch==index && !haveInit) { for(unsigned i=0;i<32;++i) init[i]=m.init[i]; haveInit=true; }
     if(m.haveSetup && m.setup.game==index+1 && !configured && seeded && mine.ready) {
         const MeshSetup::One& me=m.setup.port[local];
-        bool ok=me.present && me.f.kind==mine.kind && me.f.costume==mine.costume;
-        for(unsigned i=0;ok && i<60;++i) ok=me.f.controls[i]==mine.controls[i];
+        bool ok=me.present && me.f.kind==mine.kind && me.f.costume==mine.costume && sameControls(me.f.controls,mine.controls);
         for(unsigned i=0;i<4;++i) if(m.setup.port[i].present && i!=local && !one[i].expected) ok=false;
         if(ok) { setup=m.setup; configured=true; matchSeeds(seed,index,seeds); }
     }

@@ -506,21 +506,30 @@ namespace OnlineMatch {
     // P+'s slot colours for the match (online_menu.cpp, PortValues.slotColour), the same on every
     // machine: each player's pick on their port, a player without one their port's own colour,
     // or, when a pick has it (P1 picked blue, P2 did not), the first of red, blue, yellow, green
-    // nobody has. Two who picked the same colour keep it, as offline. A team battle is drawn in
+    // nobody has. Outside rooms the CSS shows everyone without a pick in red, whatever port they
+    // get, so there (PV_SHOWN_RED from every player) such a player always gets the first free of
+    // the four: red, or blue when the other is red too. (Bug report #1200: a player who never
+    // changed their colour was red, but blue as P2 against anyone who had picked cyan.) A player
+    // on an older build sends no PV_SHOWN_RED, and every machine then keeps to the ports' colours:
+    // the lines are in the setup the machines compare.
+    // Two who picked the same colour keep it, as offline. A team battle is drawn in
     // the team colours whatever the lines say (P+'s code reads their defaults then).
     static void slotColours(const PPOM::Session& se)
     {
         s8 colour[4] = {-1, -1, -1, -1};
         bool used[PPOM::SLOT_COLOURS] = {};
+        bool shownRed = true;
         for (int i = 0; i < se.numPlayers && i < 4; i++) {
+            if (!se.players[i].present) continue;
+            if (!(se.players[i].pv.flags & PPOM::PV_SHOWN_RED)) shownRed = false;
             u8 c = se.players[i].pv.slotColour;
-            if (!se.players[i].present || c == 0 || c > PPOM::SLOT_COLOURS) continue;
+            if (c == 0 || c > PPOM::SLOT_COLOURS) continue;
             colour[i] = (s8)(c - 1);
             used[c - 1] = true;
         }
         for (int i = 0; i < se.numPlayers && i < 4; i++) {
             if (!se.players[i].present || colour[i] >= 0) continue;
-            int c = i;
+            int c = shownRed ? 0 : i;
             for (int d = 0; d < 4 && used[c]; d++) c = d;
             colour[i] = (s8)c;
             used[c] = true;

@@ -924,6 +924,7 @@ namespace OnlineMenu {
         // player's port on every machine (online_match.cpp).
         noteOwnSlotColour();
         pv.slotColour = lockSlotColour();
+        if (!roomCss()) pv.flags |= PPOM::PV_SHOWN_RED;
         // The coin's CSS id (RANDOM's when on it, which Dolphin shows the others instead of the
         // character drawn: COSTUME_RANDOM), the character drawn.
         // The special modes' picks (v9): the panel's stamina HP, the All-Star roster.

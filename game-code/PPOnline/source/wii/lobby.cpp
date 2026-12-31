@@ -317,7 +317,7 @@ bool Lobby::agrees(const Setup& s) const {
         const Pick& p=match.localPort==i+1 ? local : remote;
         const Fighter& f=s.player[i];
         if(f.kind!=p.kind || f.costume!=p.costume) return false;
-        for(unsigned j=0;j<60;++j) if(p.controls[j]!=f.controls[j]) return false;
+        if(!sameControls(p.controls,f.controls)) return false;
     }
     Pick verify=local;
     verify.stage=s.stage; verify.asl=s.asl;

@@ -434,7 +434,7 @@ TEST(PeerData, PortValuesAndNames)
   std::array<u8, 0x3C> pv;
   pv.fill(0xFF);
   SanitizePortValues(pv);
-  EXPECT_EQ(pv[0], 0x01);
+  EXPECT_EQ(pv[0], 0x03);  // PV_TAG and PV_SHOWN_RED
   EXPECT_EQ(pv[1], 0x00);
   EXPECT_EQ(pv[0x39] | pv[0x3A], 0);
   EXPECT_EQ(pv[0x3B], 0x01);  // the controller: only its Wii bit

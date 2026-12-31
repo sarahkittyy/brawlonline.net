@@ -6,8 +6,9 @@ port's own 0-3) and the CSS and the match HUD are drawn in it. Online every Code
 its default, so everyone played red / blue whatever they picked. Now the player's colour is P1's
 line on the online CSS (the local panel; what P1 had offline, then L / R there): the lock-in's
 port values carry it (+ 1, 0 none) and the match setup writes all four lines from SESSION on every
-machine, a player without a pick in their port's colour or, when a pick has it, the first of red,
-blue, yellow, green nobody has (game-code online_menu.cpp, online_match.cpp slotColours).
+machine, a player without a pick in red as their CSS showed them, or the next of blue, yellow and
+green when somebody has it (game-code online_menu.cpp, online_match.cpp slotColours). In a room,
+whose CSS shows every slot in its own colour, a player without a pick keeps their port's colour.
 
 Two games on the Direct CSS with the gameplay backend (test_online_game.py's setup). Screenshots
 under ``run/artifacts/game-bridge/<test>/``.
@@ -135,6 +136,37 @@ def test_unpicked_colour_moves_off_a_pick(backend: OnlineBackend, dolphin: Calla
     assert online_set.local(a.c)["own"]["slot_colour"] == 2, online_set.local(a.c)["own"]
     assert online_set.local(b.c)["own"]["slot_colour"] == 0, online_set.local(b.c)["own"]
     r = _match_colours(a, b, {a.name: 1, b.name: 0})
+    print(r)
+    for g in (a, b):
+        g.c.mm_cancel()
+
+
+@pytest.mark.parametrize("picker", [0, 1], ids=["first-picks", "second-picks"])
+def test_unpicked_player_stays_red(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                   gpu_backend: str, picker: int) -> None:
+    """One player picks colour 7, the other never changed theirs and is red on the CSS: red in the
+    match too, as P1 and as P2 (bug report #1200: as P2 they were blue, though nobody was red). The
+    two runs have the pick on either side, so the player without one is P2 in one of them."""
+    offline: list[Any] = [None, None]
+    offline[picker] = _offline_lines({0: 7})
+    a, b, ua, ub = _connected_direct(backend, dolphin, gpu_backend, f"slot-colours-red-{picker}",
+                                     ("faye", "gwen"), before_online=(offline[0], offline[1]))
+    games = (a, b)
+    own = [online_set.local(g.c)["own"]["slot_colour"] for g in games]
+    assert own == ([8, 0] if picker == 0 else [0, 8]), own
+    r = _match_colours(a, b, {games[picker].name: 7, games[1 - picker].name: 0})
+    print(r)
+    for g in games:
+        g.c.mm_cancel()
+
+
+def test_nobody_picked_a_colour(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                gpu_backend: str) -> None:
+    """Neither player changed their colour, so both are red on their CSS: P1 stays red, P2 is blue."""
+    a, b, ua, ub = _connected_direct(backend, dolphin, gpu_backend, "slot-colours-none", ("hope", "ines"))
+    port = {g.name: online_set.local(g.c)["local_port"] for g in (a, b)}
+    assert sorted(port.values()) == [0, 1], port
+    r = _match_colours(a, b, port)
     print(r)
     for g in (a, b):
         g.c.mm_cancel()

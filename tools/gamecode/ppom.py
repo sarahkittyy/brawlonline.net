@@ -296,7 +296,7 @@ PV_CONTROLLER = 0x3B    # (still v8) 1: the player locked in with a Wii Remote (
 def port_values(d: bytes) -> dict:
     """PortValues (v3): a player's name tag and its controls (ppom.h)."""
     flags, rumble = d[0], d[1]
-    return {"tag": bool(flags & 1), "rumble": rumble, "tag_name": from_u16s(d[2:12]),
+    return {"tag": bool(flags & 1), "shown_red": bool(flags & 2), "rumble": rumble, "tag_name": from_u16s(d[2:12]),
             "layout": d[12:12 + LAYOUT_SIZE].hex(), "tap_jump": bool(d[12 + 11] & 0x80),
             "stocks": d[PV_STOCKS], "slot_colour": d[PV_SLOT_COLOUR], "wii": bool(d[PV_CONTROLLER] & 1)}
 

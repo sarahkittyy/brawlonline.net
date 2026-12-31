@@ -321,8 +321,8 @@ bool IsPermutation(const std::array<u32, 4>& mine, const std::array<u32, 4>& the
 constexpr size_t PAD_SIZE = 0x40;
 void SanitizePad(u8* pad);
 
-// Port values (ppom.h PortValues, 0x3C bytes) from the peer: only the flag the game knows
-// (PV_TAG) is kept, the rumble byte (local only) is cleared, a picked stock count (stock
+// Port values (ppom.h PortValues, 0x3C bytes) from the peer: only the flags the game knows
+// (PV_TAG, PV_SHOWN_RED) are kept, the rumble byte (local only) is cleared, a picked stock count (stock
 // control) above MAX_PICKED_STOCKS and a slot colour above MAX_SLOT_COLOUR are none, and of the
 // controller byte only PV_WII (the player plays on a Wii Remote: their match controller is it).
 // The controls layout itself is sanitised by the game (online_match.cpp layoutByte), the same on
@@ -334,7 +334,7 @@ template <size_t N>
 void SanitizePortValues(std::array<u8, N>& pv)
 {
   static_assert(N == 0x3C);
-  pv[0] &= 0x01;      // flags: PV_TAG
+  pv[0] &= 0x03;      // flags: PV_TAG, PV_SHOWN_RED
   pv[1] = 0;          // rumble
   // The stock count picked on the STOCKS box (the rules' stock control; 0 none).
   if (pv[0x39] > MAX_PICKED_STOCKS)
