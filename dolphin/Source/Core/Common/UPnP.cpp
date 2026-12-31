@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
@@ -216,7 +217,20 @@ struct OnlineState
   std::string natpmp_external;  // its internet address over NAT-PMP
   std::array<u16, Common::UPnP::MAP_SLOTS> mapped{};          // by MapUdpPort's slot, 0 none
   std::array<bool, Common::UPnP::MAP_SLOTS> mapped_natpmp{};  // mapped over NAT-PMP, not UPnP
+  std::array<std::chrono::steady_clock::time_point, Common::UPnP::MAP_SLOTS> mapped_at{};
+  int losses = 0;             // UPnP mappings the router lost, in a row (CountLoss)
+  std::string losing_router;  // LosingRouter's
 };
+
+// A router that loses the mappings it took. Bug report #1215 (TAU#436; a router at
+// :5431/control/WANIPConnection): removing a mapping older than 40 s always failed, though we ask
+// for 2 hours, and 7 of the 10 matches that began 61-86 s after the mapping went silent both ways
+// 14-24 s in, none of the 16 that began earlier or later. That router keeps the port by itself, so
+// it needs no mapping. One loss can be a router that restarted.
+constexpr int LOSSES_TO_STOP = 2;
+// A mapping still there after this long: the router keeps them (#1215's was gone by 44 s).
+constexpr std::chrono::seconds KEPT_AFTER{120};
+constexpr std::chrono::seconds UPNP_LEASE{7200};
 
 // NAT-PMP's retries: 250, 500 and 1000 ms.
 constexpr int NATPMP_TRIES = 3;
@@ -380,6 +394,31 @@ void StartDiscoveryLocked(OnlineState& state)
   std::thread(&ProbeNatPmp, state.adapter, state.generation).detach();
 }
 
+// What the router said to removing a mapping it had taken `age` ago.
+void CountLoss(OnlineState& state, int result, std::chrono::steady_clock::duration age)
+{
+  if (result == UPNPCOMMAND_SUCCESS)
+  {
+    if (age >= KEPT_AFTER)
+      state.losses = 0;
+    return;
+  }
+  // 714 NoSuchEntryInArray, or a number of the router's own, as #1215's gives (strupnperror's
+  // "UnknownError"). Other codes (402 Invalid Args, which some routers always give) say nothing
+  // about the mapping, nor does no answer (miniupnpc's own errors, below 0).
+  const bool gone = result == 714 ||
+                    (result > 0 && std::strcmp(ErrorText(result), "UnknownError") == 0);
+  if (!gone || age >= UPNP_LEASE)
+    return;
+  if (++state.losses < LOSSES_TO_STOP || !state.losing_router.empty())
+    return;
+  state.losing_router = state.urls.controlURL;
+  WARN_LOG_FMT(NETPLAY,
+               "UPnP: the router lost {} mappings in a row: no more are made on it (a connection "
+               "can break when it drops one)",
+               state.losses);
+}
+
 void UnmapLocked(OnlineState& state, int slot)
 {
   u16& mapped = state.mapped[slot];
@@ -403,8 +442,9 @@ void UnmapLocked(OnlineState& state, int slot)
   if (r == UPNPCOMMAND_SUCCESS)
     INFO_LOG_FMT(NETPLAY, "UPnP: removed the mapping of UDP port {}", mapped);
   else
-    WARN_LOG_FMT(NETPLAY, "UPnP: removing the mapping of UDP port {} failed: {}", mapped,
-                 ErrorText(r));
+    WARN_LOG_FMT(NETPLAY, "UPnP: removing the mapping of UDP port {} failed: {} ({})", mapped,
+                 ErrorText(r), r);
+  CountLoss(state, r, std::chrono::steady_clock::now() - state.mapped_at[slot]);
   mapped = 0;
 }
 
@@ -431,6 +471,7 @@ bool MapUpnpLocked(OnlineState& state, u16 port, int slot)
     return false;
   }
   state.mapped[slot] = port;
+  state.mapped_at[slot] = std::chrono::steady_clock::now();
   NOTICE_LOG_FMT(NETPLAY, "UPnP: mapped UDP port {} to {}", port, state.lan_addr);
   return true;
 }
@@ -485,6 +526,14 @@ bool Common::UPnP::MapUdpPort(u16 port, std::chrono::milliseconds wait, int slot
     return false;
 
   UnmapLocked(state, slot);
+  // Nor over NAT-PMP, which reaches the same router's mappings.
+  if (state.have_igd && !state.losing_router.empty() &&
+      state.losing_router == state.urls.controlURL)
+  {
+    NOTICE_LOG_FMT(NETPLAY, "UPnP: UDP port {} is not mapped: this router loses its mappings",
+                   port);
+    return false;
+  }
   if (state.have_igd && MapUpnpLocked(state, port, slot))
     return true;
   if (state.natpmp_gateway == 0)
@@ -524,6 +573,23 @@ bool Common::UPnP::RouterHasNoIPv4Address()
   OnlineState& state = GetOnlineState();
   std::lock_guard lk(state.mutex);
   return state.done && state.have_igd && state.external.empty();
+}
+
+std::string Common::UPnP::LosingRouter()
+{
+  OnlineState& state = GetOnlineState();
+  std::lock_guard lk(state.mutex);
+  return state.losing_router;
+}
+
+void Common::UPnP::SetLosingRouter(const std::string& control_url)
+{
+  OnlineState& state = GetOnlineState();
+  std::lock_guard lk(state.mutex);
+  if (state.losing_router == control_url)
+    return;
+  state.losing_router = control_url;
+  state.losses = 0;
 }
 
 void Common::UPnP::UnmapUdpPort(u16 only_port)

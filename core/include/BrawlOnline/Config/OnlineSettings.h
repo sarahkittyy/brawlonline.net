@@ -39,6 +39,8 @@ extern const Info<std::string> ONLINE_LAN_IP;
 // for every destination (Matchmaking::StartMatchmaking). Not with a matchmaking server on this
 // machine (the tests).
 extern const Info<bool> ONLINE_UPNP;
+// The router that loses its UPnP mappings (Common::UPnP::LosingRouter), written by the game.
+extern const Info<std::string> ONLINE_UPNP_LOSING_ROUTER;
 // IPv6 beside IPv4 for P2P connections (Online/Ipv6.h): on by default; IPv4 is still tried first
 // and used whenever it connects. Off: nothing is sent over IPv6.
 extern const Info<bool> ONLINE_IPV6;

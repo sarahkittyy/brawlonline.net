@@ -71,11 +71,14 @@ class Call:
 
 class FakeIGD:
     def __init__(self, lan_ip: str, *, external_ip: str = "11.22.33.44",
-                 permanent_leases_only: bool = False):
+                 permanent_leases_only: bool = False, loses_mappings: bool = False):
         self.lan_ip = lan_ip
         self.external_ip = external_ip
         #: Answer a mapping with a lease with 725 OnlyPermanentLeasesSupported, as some routers do.
         self.permanent_leases_only = permanent_leases_only
+        #: Answer every removal with an error number UPnP does not have, as a router that no longer
+        #: has the mapping (bug report #1215).
+        self.loses_mappings = loses_mappings
         self.uuid = "8c1a3f2e-5d4b-4c3a-9e1f-" + format(int(time.time() * 1000) & 0xFFFFFFFFFFFF, "012x")
         self.calls: list[Call] = []
         self.searches = 0
@@ -120,6 +123,8 @@ class FakeIGD:
                 action = m.group(1) if m else ""
                 args = dict(re.findall(r"<(New\w+)>([^<]*)</\1>", body))
                 code, out = igd._handle(self.path, action, args)
+                if action == "DeletePortMapping" and igd.loses_mappings:
+                    code = 899
                 if code:
                     fault = ('<s:Fault><faultcode>s:Client</faultcode><faultstring>UPnPError</faultstring>'
                              '<detail><UPnPError xmlns="urn:schemas-upnp-org:control-1-0">'

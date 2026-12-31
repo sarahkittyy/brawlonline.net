@@ -42,6 +42,11 @@ std::string ExternalAddress();
 // Whether the router answered UPnP without an IPv4 internet address of its own: a DS-Lite line,
 // whose IPv4 leaves through a tunnel to the ISP's carrier NAT (the AFTR), which picks the ports.
 bool RouterHasNoIPv4Address();
+// The UPnP control URL of a router that keeps losing the mappings it took ("" if none is known):
+// MapUdpPort makes none on it. Found out here (two losses in a row), kept by the caller, who sets
+// it again after a start; "" lets the router have mappings again.
+std::string LosingRouter();
+void SetLosingRouter(const std::string& control_url);
 }  // namespace Common::UPnP
 
 #endif

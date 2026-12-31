@@ -476,6 +476,18 @@ void LogFailedConnect(const Match& match, const ENetHost* client,
                  reason);
   }
 }
+
+// Keeps for the next start what is known of the router's UPnP mappings (Common::UPnP::LosingRouter).
+void KeepLosingRouter()
+{
+#ifdef USE_UPNP
+  const std::string router = Common::UPnP::LosingRouter();
+  if (router == Config::Get(Config::ONLINE_UPNP_LOSING_ROUTER))
+    return;
+  Config::SetBaseOrCurrent(Config::ONLINE_UPNP_LOSING_ROUTER, router);
+  Config::Save();
+#endif
+}
 }  // namespace
 
 Matchmaking::Matchmaking(User* user, ConnectedCallback on_connected)
@@ -884,10 +896,13 @@ void Matchmaking::StartMatchmaking()
   // a manually forwarded port, which a router may answer with an error or a second mapping.
   m_upnp_mapped = false;
 #ifdef USE_UPNP
+  if (Common::UPnP::LosingRouter().empty())
+    Common::UPnP::SetLosingRouter(Config::Get(Config::ONLINE_UPNP_LOSING_ROUTER));
   if (!m_manual_port && Config::Get(Config::ONLINE_UPNP) &&
       reinterpret_cast<const u8*>(&addr.host)[0] != 127)
     m_upnp_mapped =
         Common::UPnP::MapUdpPort(m_host_port, UPNP_WAIT, m_search_settings.pair_room ? 1 : 0);
+  KeepLosingRouter();
 #endif
 
   // Not in Slippi: IPv6 beside IPv4 (Online/Ipv6.h). Sent now, before mm's ENet connect, so the
@@ -1382,6 +1397,14 @@ void Matchmaking::HandleMatchmaking()
         m_carrier_changed_port =
             !same_port && !m_upnp_mapped && !m_manual_port &&
             Common::UPnP::RouterHasNoIPv4Address();
+        // A router that gets no mappings because it loses them, and changes the port without one:
+        // one that lasts for a while is better than none.
+        if (!same_port && !m_upnp_mapped && !m_manual_port && !Common::UPnP::LosingRouter().empty())
+        {
+          NOTICE_LOG_FMT(NETPLAY, "[Matchmaking] UPnP mappings are made on this router again");
+          Common::UPnP::SetLosingRouter("");
+          KeepLosingRouter();
+        }
         // The router's own internet address, if it answered UPnP. Another one than the server
         // sees means our traffic leaves through something else too (the ISP's NAT, a second
         // router, a VPN), whose ports the router's mapping does not open.

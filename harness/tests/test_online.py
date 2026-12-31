@@ -315,6 +315,53 @@ def test_direct_match_maps_the_port_with_upnp(dolphin: Callable[..., DolphinInst
         igd.stop()
 
 
+def test_router_that_loses_mappings_gets_no_more(dolphin: Callable[..., DolphinInstance]) -> None:
+    """A router that lost two mappings in a row gets none from the third search on, nor after a
+    restart (`[Online] UPnPLosingRouter`), as a connection can break when it drops one (bug report
+    #1215). The searches still reach the server."""
+    lan = _lan_address()
+    if lan.startswith("127."):
+        pytest.skip("no LAN address")
+    try:
+        igd = FakeIGD(lan, loses_mappings=True).start()
+    except OSError as e:
+        pytest.skip(f"cannot listen for SSDP on {lan}: {e}")
+    be = _make_backend(mm_host=lan)
+    try:
+        user = be.create_user("alice", "ALIC")
+        online = {"MatchmakingHost": lan, "MatchmakingPort": be.mm_port, "AccountsUrl": be.accounts_url}
+
+        def mapped() -> int:
+            return len([c for c in igd.mapping_calls() if c.action == "AddPortMapping" and
+                        c.args.get("NewPortMappingDescription", "").startswith("Brawl Online UDP")])
+
+        def search(i: DolphinInstance) -> None:
+            i.client.mm_search_direct("NOBO#001", session="none")
+            _wait(lambda: i.client.mm_status()["state"] == "matchmaking", 30, "the ticket")
+            i.client.mm_cancel()
+
+        a = _launch(dolphin, "upnp-loses", InstanceConfig(dolphin_ini={"Online": online}), user)
+        _logged_in(a, user)
+        for n in (1, 2, 2):
+            search(a)
+            a.wait_for_log(rf"UPnP: router at {re.escape(igd.control_url)} ", timeout=10)
+            assert mapped() == n
+        a.wait_for_log(r"UPnP: the router lost 2 mappings in a row")
+        a.stop()
+
+        known = {**online, "UPnPLosingRouter": igd.control_url}
+        assert f"UPnPLosingRouter = {igd.control_url}" in \
+            (a.user_dir / "Config" / "Dolphin.ini").read_text(errors="replace")
+        b = _launch(dolphin, "upnp-lost", InstanceConfig(dolphin_ini={"Online": known}), user)
+        _logged_in(b, user)
+        search(b)
+        b.wait_for_log(r"UDP port \d+ is not mapped: this router loses its mappings")
+        assert mapped() == 2
+    finally:
+        be.stop()
+        igd.stop()
+
+
 def test_direct_match_through_netsim(backend: OnlineBackend,
                                      dolphin: Callable[..., DolphinInstance]) -> None:
     """The same with each client's matchmaking traffic going through a netsim proxy (`typical`:

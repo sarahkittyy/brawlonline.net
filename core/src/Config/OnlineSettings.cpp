@@ -39,6 +39,7 @@ const Info<int> ONLINE_NETPLAY_PORT{{System::Main, "Online", "NetplayPort"}, 262
 const Info<bool> ONLINE_FORCE_LAN_IP{{System::Main, "Online", "ForceLanIP"}, false};
 const Info<std::string> ONLINE_LAN_IP{{System::Main, "Online", "LanIP"}, ""};
 const Info<bool> ONLINE_UPNP{{System::Main, "Online", "UPnP"}, true};
+const Info<std::string> ONLINE_UPNP_LOSING_ROUTER{{System::Main, "Online", "UPnPLosingRouter"}, ""};
 const Info<bool> ONLINE_IPV6{{System::Main, "Online", "IPv6"}, true};
 const Info<std::string> ONLINE_MM_HOST6{{System::Main, "Online", "MatchmakingHost6"}, ""};
 
