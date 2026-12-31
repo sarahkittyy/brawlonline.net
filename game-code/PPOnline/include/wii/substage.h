@@ -15,4 +15,12 @@ inline bool pinSubstage(volatile unsigned char* table, unsigned char* init,
     init[20]=table[2];
     return true;
 }
+// The stage has one file, whatever its variant: no substages (operation 0 or 0xff), nor one kept from the init block or
+// a second file with it (flags 0x28).
+inline bool oneFile(const volatile unsigned char* table, const unsigned char* init) {
+    const volatile unsigned char* file = table + 0x80;
+    return file[0]=='S' && file[1]=='T' && file[2]=='E' && file[3]=='X' &&
+        table[0]==init[18] && table[1]==init[19] && !(file[0x15]&0x28) &&
+        (!file[0x16] || file[0x16]==0xff);
+}
 }

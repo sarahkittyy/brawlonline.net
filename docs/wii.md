@@ -226,7 +226,8 @@ there is none. What a big packet costs there has not been measured. So:
   burst. A copy of the same text keeps its number and starts one piece further on, as on the PC, and two pieces go every
   5 ms. When each copy had its own number, one had to arrive whole. The start then waited 4 seconds, gave up, and Brawl
   played the seconds it had lost at full speed: a countdown that races, then "Connection ended".
-- **The start waits up to 20 seconds** (`StartMs` in `staging.cpp`), or 7.2 when nothing at all comes from the opponent.
+- **The start waits up to 60 seconds** (`StartMs` in `staging.cpp`), as the PC does, or 7.2 when nothing at all comes from
+  the opponent.
 - **It runs before the game's thread** (priority 12, the game has 16). Behind it, it only gets what the game leaves of a
   frame, and that can be nothing.
 - **One pass takes up to four packets each way.** With one, packets queue up as soon as there are fewer passes than
@@ -239,6 +240,24 @@ there is none. What a big packet costs there has not been measured. So:
 
 A delay that builds up in our own network code looks like this: a high ping in the match only, deep rollbacks and many
 waits, with a normal ping before the match.
+
+## Loading into a match
+
+Two things made a match take much longer to start here than between two PCs (found 2026-12-31):
+
+- **Both sides load at the same time.** The host's init block, which only says the stage's variant, comes from a PC once
+  the PC is in the match. A joining Wii used to stay in the waiting room (or at the character select) until it had it,
+  and began to load only then. Now it loads as soon as the setup is agreed and takes the block where the stage needs it
+  (`takeInit` in `staging.cpp`): before the stage's file if the variant chooses the file, else at the stage's
+  construction. It is held against the setup as it was when the load began: the game changes its own on the way.
+- **A stage's file goes to an address on a cache line** (`pponline_pinFile`). The game's card code reads straight to such
+  an address, and 512 bytes at a time to any other. The memory a stage asks for besides its file (`+0x24` in its
+  `stageinfo` file) decides the address, and Pokemon Stadium 2 is the only stage of P+ 3.2.1 that asks for an uneven
+  number, `0x209767`. Its file took about 3 seconds instead of 0.2, and every match reads it twice.
+
+Measured with a stand-in whose card costs 0.7 ms a read and 10 MB/s, the Wii joining a PC on Pokemon Stadium 2, from
+"match found" to the fight: 13.6 seconds before, 7.3 after, one match each. A real console's card has not been measured
+with this. A mod whose stages ask for uneven numbers gains the same.
 
 ## How a match ran
 

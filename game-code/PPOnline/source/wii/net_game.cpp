@@ -346,7 +346,7 @@ bool NetGame::matchTick(unsigned ms) {
     setTick(ms);
     if(armed==room.index+1 || finished) return false;
     if(room.state==BothLocked && room.match.host && !room.agreed.configured && !decide(ms)) return false;
-    if(room.state!=BothLocked || !room.agreed.configured || (!room.match.host && !room.agreed.haveInit)) return false;
+    if(room.state!=BothLocked || !room.agreed.configured) return false;   // (the host's init block may come later: staging.cpp takeInit)
     setupError=0;
     noteStage(room.agreed.setup.stage);
     armed=Byte(room.index+1);

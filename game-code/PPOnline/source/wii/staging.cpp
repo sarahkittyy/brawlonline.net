@@ -903,9 +903,9 @@ static bool writeStart() {
     OSReport("[BO-Wii] applied host sync tasks=%u reordered=%u\n",tasks.seen,tasks.changed);
     return true;
 }
-// How long a start waits for the opponent, who may still be loading or on a bad line (the PC: 60 seconds). One nothing
-// at all is heard from is given up sooner (Lobby::step, 7.2 seconds).
-enum : unsigned { StartMs=20000 };
+// How long a start waits for the opponent, who may still be loading or on a bad line: the PC's 60 seconds, as the match
+// loads here before the host has begun its own. One nothing at all is heard from is given up sooner (Lobby::step, 7.2 seconds).
+enum : unsigned { StartMs=60000 };
 #ifdef WII_PLAYER
 void hash128(const void* data,unsigned n,unsigned char* out) {
     const auto h=XXH3_128bits(data,n);
@@ -1018,17 +1018,59 @@ void inspectSetup(const unsigned char* mm,const unsigned char* rules,unsigned pe
     }
 }
 bool traceDesktop() { return cfg.version>=19; }
+// The joiner's match loads as soon as the setup is agreed. The host's init block comes once the host has begun its own
+// load (a PC: when it is in the match), and only the stage's variant is taken from it: it is due where the stage reads it.
+static bool initDue;
+static unsigned char initMine[32];       // this Wii's block as the load began: the game changes its own on the way (byte 5)
+static void takeInit(unsigned char* init,bool wait) {
+    if(!initDue) return;
+    if(!room.agreed.haveInit && wait) {
+        unsigned start,now;
+        asm volatile("mftb %0":"=r"(start));
+        for(;;) {
+            asm volatile("mftb %0":"=r"(now));
+            const unsigned ms=clockMs+(now-start)/60750;
+            RoomState state;
+#ifdef WII_PLAYER
+            if(roomsCode::meshOn()) state=roomsCode::api->meshStep(ms); else
+#endif
+            state=room.step(ms);
+            if(state!=BothLocked || room.agreed.haveInit || ms-clockMs>StartMs) break;
+            OSSleepTicks(60750);
+        }
+        asm volatile("mftb %0":"=r"(now));
+        SAY("[BO-Wii] waited %u ms for the host's init\n",(now-start)/60750);
+    }
+    if(!room.agreed.haveInit && !wait) return;
+    initDue=false;
+    const bool ok=room.agreed.haveInit && mergeVariant(initMine,room.agreed.init);
+    if(ok) init[20]=initMine[20];
+#ifdef WII_PLAYER
+    if(!ok) { SAY("[BO-Wii] the host's init refused, here=%u\n",room.agreed.haveInit); simulationFailed=true; menu.needsClose=true; }
+#endif
+    OSReport("[BO-Wii] variant accepted=%u value=%u\n",ok,init[20]);
+}
 // Keep P+'s file selection in sync even before construction reseeds the RNG.
 extern "C" void pponline_pinFile(unsigned char* mm) {
+    // The memory a stage asks for besides its file (STEX +0x24): the file goes right below it. The card is read straight
+    // to an address on a cache line, and 512 bytes at a time to any other: Pokemon Stadium 2 asks for 0x209767 bytes, and
+    // its 1.5 MB took 3 seconds, twice a match.
+    unsigned* const more=(unsigned*)0x8053f024;
+    if(*(volatile unsigned*)0x8053f000==0x53544558 && (*more&31)) *more=(*more+31)&~31u;
     if(cfg.version<19 || !menu.inRoom || !room.agreed.configured || !mm ||
        mm[26] || mm[27]!=room.agreed.setup.stage) return;
-    if(pinSubstage((volatile unsigned char*)0x8053ef80,mm+8,room.seeds[0],true))
+    volatile unsigned char* table=(volatile unsigned char*)0x8053ef80;
+    takeInit(mm+8,false);
+    if(pinSubstage(table,mm+8,room.seeds[0],true))
         OSReport("[BO-Wii] file stage=%u substage=%u index=%u\n",mm[27],mm[28],room.index);
+    else if(!oneFile(table,mm+8)) takeInit(mm+8,true);
 }
 // Mirror the desktop's second seed at stMelee construction.
 void stagingStage(unsigned char* init) {
     if(cfg.version<19 || !menu.inRoom || !room.agreed.configured ||
        !init || init[18] || init[19]!=room.agreed.setup.stage) return;
+    // A substage from the session's seed is the host's too: the barrier compares it.
+    takeInit(init,!pinSubstage((volatile unsigned char*)0x8053ef80,init,room.seeds[0],false));
     startMemory::prepare(memStart);
     *(volatile unsigned*)0x805a00bc=room.seeds[0];
     *(volatile unsigned*)0x805a0424=room.seeds[1];
@@ -1048,16 +1090,15 @@ void stagingInit(unsigned char* init) {
     *(volatile unsigned*)0x8059ff58=room.seeds[2];
     // Move surviving tasks before the scene creates this match's objects.
     startMemory::begin(memStart);
+    initDue=false;
     if(room.match.host) {
         if(cfg.variant==6 && init[18]==0 && init[19]==33) init[20]=6;
         memcpy(room.init,init,sizeof room.init);
         room.haveInit=true;
     } else {
-        bool ok=room.agreed.haveInit && mergeVariant(init,room.agreed.init);
-#ifdef WII_PLAYER
-        if(!ok) { simulationFailed=true; menu.needsClose=true; }
-#endif
-        OSReport("[BO-Wii] variant accepted=%u value=%u\n",ok,init[20]);
+        initDue=true;
+        memcpy(initMine,init,sizeof initMine);
+        takeInit(init,false);
     }
 }
 static bool desktopStart() {
@@ -1889,7 +1930,7 @@ void gameTick(unsigned ms) {
         unsigned stage=direct?vote.stage:pool[(random>>1)%sizeof(pool)];
         if(!room.configure(room.index?room.agreed.seed:random,stage,direct?vote.asl:0)) return;
     }
-    if(!room.agreed.configured || (!room.match.host && !room.agreed.haveInit)) return;
+    if(!room.agreed.configured) return;        // (the host's init block may come later: takeInit)
     seat.players[0].present=seat.players[1].present=1;
     if(!stageSession(room,seat)) return;
     ++playerRound;
