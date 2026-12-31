@@ -164,6 +164,8 @@ The recomp and Dolphin must simulate identically and speak the same protocol, so
 
 Done already (2026-11-12): the read-only SD card (`BRAWL_SD_VOLATILE_WRITES=1` in PR #2: the image is opened read-only, the game's writes stay in memory); the stage-start hook (fixed differently in PR #2); the launcher's `join-room.json` / `game-status.json` (kalomaze's companion speaks them, Direct and Unranked only). The launcher sets up the rest itself (`launcher/src-tauri/crates/emissary/src/launch.rs`): the card as `UserData/sd.raw` (a hard link), `NETPLAY.GCT` + `gc.txt` from the card as `UserData/Codes/`, the netplay save as `UserData/NAND` with the netplay Dolphin's own Brawl save linked in (below), `dvd_root` and the 16:9 mode in `Config.toml`.
 
+On a drive without links (exFAT, bug report #1208) the launcher names the files instead, to a release that reads them (feature `cardInPlace`): `BRAWL_SD_IMAGE`, the card itself, and `BRAWL_SAVE_DIR`, the netplay Dolphin's Brawl save folder. Nothing is copied. An older release can't play there, and the error says the drive must be NTFS. Replays there play without the HD texture packs.
+
 Still needed:
 
 1. **The online companion as part of the release, native** (§8.2): today it is Python (`tools/online` on `rollback-dolphin-crossplay`) plus our `mmclient`, which the launcher can't ship. Until then Play with EmissaryRecomp starts the game without online play.

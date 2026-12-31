@@ -1530,6 +1530,7 @@ mod release_manifest_and_features {
             switch_snapshots: v["switchSnapshots"] == true,
             multiview: v["multiview"] == true,
             keeps_card_writes: v["keepsCardWrites"] == true,
+            card_in_place: v["cardInPlace"] == true,
         };
         ppo_common::assert_json_eq!(f.to_value(), v);
         f
@@ -1570,6 +1571,10 @@ mod release_manifest_and_features {
         assert!(!release_features(&d).await.keeps_card_writes);
         std::fs::write(join(&[&d, "WiiCompiled"]), "BRAWL_ONLINE_CORE BRAWL_SD_KEEP_WRITES").unwrap();
         assert!(release_features(&d).await.keeps_card_writes);
+        // One that opens the card where it is, on a drive without links.
+        assert!(!release_features(&d).await.card_in_place);
+        std::fs::write(join(&[&d, "WiiCompiled"]), "BRAWL_ONLINE_CORE BRAWL_SD_IMAGE").unwrap();
+        assert!(release_features(&d).await.card_in_place);
         // macOS: Emissary.app/Contents/MacOS/Emissary.
         let macos = join(&[&d, "MacOS"]);
         std::fs::create_dir(&macos).unwrap();

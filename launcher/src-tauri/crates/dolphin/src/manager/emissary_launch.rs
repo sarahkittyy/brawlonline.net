@@ -189,6 +189,7 @@ impl DolphinManager {
                 codeset: None,
                 card_writes: false,
                 present_at_copy: false,
+                card_in_place: emissary.card_in_place(&exe).await,
             };
             let log = |message: &str| LOG.info(format!("(playback) {message}"));
             let build = input.folder.as_deref().and_then(|f| ppo_dolphin_mods::plus_family::plus_family_builds().iter().find(|b| b.folder == f).and_then(|b| b.catalog_id.clone()));
@@ -327,6 +328,7 @@ impl DolphinManager {
             codeset: game.codeset.clone(),
             card_writes: game.card_writes,
             present_at_copy: game.present_at_copy,
+            card_in_place: emissary.card_in_place(&exe).await,
         };
         let log = |message: &str| LOG.info(message);
         let mut env = prepare_emissary_launch(&input, &code_folders(), Some(&log)).await.map_err(from_emissary)?;

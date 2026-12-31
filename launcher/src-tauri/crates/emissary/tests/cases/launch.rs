@@ -192,6 +192,7 @@ mod prepare_emissary_launch {
                 codeset: codeset.map(str::to_owned),
                 card_writes,
                 present_at_copy,
+                card_in_place: false,
             },
             &code_folders(),
             None,
@@ -240,7 +241,7 @@ mod prepare_emissary_launch {
         std::fs::create_dir_all(&user_data).unwrap();
         std::fs::write(user_data.join("sd.raw"), "an old card").unwrap();
         let s = |p: &Path| p.to_string_lossy().into_owned();
-        let input = EmissaryLaunchInput {
+        let mut input = EmissaryLaunchInput {
             user_data: s(&user_data),
             game_folder: s(&dir.join("game")),
             sd_card_image: sd,
@@ -252,11 +253,17 @@ mod prepare_emissary_launch {
             codeset: None,
             card_writes: false,
             present_at_copy: false,
+            card_in_place: false,
         };
         // FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE.
         let held = std::fs::OpenOptions::new().read(true).share_mode(1 | 2 | 4).open(user_data.join("sd.raw")).unwrap();
         let err = prepare_emissary_launch(&input, &code_folders(), None).await.unwrap_err();
         assert!(err.message().contains("Could not link the SD card into EmissaryRecomp's folder"), "{}", err.message());
+        // A release that opens the card where it is needs no link.
+        input.card_in_place = true;
+        let env = prepare_emissary_launch(&input, &code_folders(), None).await.unwrap();
+        assert_eq!(get(&env, "BRAWL_SD_IMAGE"), Some(input.sd_card_image.as_str()));
+        input.card_in_place = false;
         drop(held);
         // As the game holds it (FILE_SHARE_READ | FILE_SHARE_WRITE): started outside the launcher, it is open (#979).
         std::fs::write(user_data.join("sd.raw"), "an old card").unwrap();
@@ -266,6 +273,57 @@ mod prepare_emissary_launch {
         drop(held);
         prepare_emissary_launch(&input, &code_folders(), None).await.unwrap();
         assert_eq!(std::fs::read(user_data.join("sd.raw")).unwrap(), std::fs::read(&input.sd_card_image).unwrap());
+        // Linked: the release opens its own folder's, whatever it can do.
+        input.card_in_place = true;
+        let env = prepare_emissary_launch(&input, &code_folders(), None).await.unwrap();
+        assert_eq!(get(&env, "BRAWL_SD_IMAGE"), None);
+        assert_eq!(get(&env, "BRAWL_SAVE_DIR"), None);
+    }
+
+    /// Bug report #1208: on exFAT neither the card nor the Brawl save can be linked. Needs PPO_TEST_NO_LINKS, an
+    /// empty folder on a drive without links (exFAT, FAT32).
+    #[tokio::test]
+    #[ignore = "needs PPO_TEST_NO_LINKS, a folder on a drive without links"]
+    async fn names_the_card_and_the_save_on_a_drive_without_links_1208() {
+        let dir = std::path::PathBuf::from(std::env::var("PPO_TEST_NO_LINKS").unwrap());
+        let s = |p: &Path| p.to_string_lossy().into_owned();
+        let sd = card(&dir, "card.raw", &[("/Project+/NETPLAY.GCT", "netplay codes"), ("/Project+/gc.txt", GC_TXT)]);
+        std::fs::create_dir_all(dir.join("NetplaySave").join("title")).unwrap();
+        let nand = s(&dir.join("Wii"));
+        let save = brawl_save_dir(&nand);
+        std::fs::create_dir_all(&save).unwrap();
+        std::fs::write(Path::new(&save).join("banner.bin"), vec![0u8; BRAWL_BANNER_SIZE as usize]).unwrap();
+        std::fs::write(Path::new(&save).join("autosv0.bin"), "tags").unwrap();
+        let play = dir.join("UserData");
+        std::fs::create_dir_all(play.join("texture_replacements")).unwrap();
+        let mut input = EmissaryLaunchInput {
+            user_data: s(&play),
+            game_folder: s(&dir.join("game")),
+            sd_card_image: sd.clone(),
+            netplay_save: s(&dir.join("NetplaySave")),
+            netplay_nand: nand,
+            online_user_folder: s(&dir.join("User")),
+            folder: None,
+            boot_file: None,
+            codeset: None,
+            card_writes: false,
+            present_at_copy: false,
+            card_in_place: false,
+        };
+        let err = prepare_emissary_launch(&input, &code_folders(), None).await.unwrap_err();
+        assert!(err.message().contains("Could not link the SD card"), "{}", err.message());
+        input.card_in_place = true;
+        // Twice: what the first start left is no trouble to the next.
+        for _ in 0..2 {
+            let env = prepare_emissary_launch(&input, &code_folders(), None).await.unwrap();
+            assert_eq!(get(&env, "BRAWL_SD_IMAGE"), Some(sd.as_str()));
+            assert_eq!(get(&env, "BRAWL_SAVE_DIR"), Some(save.as_str()));
+            assert!(!play.join("sd.raw").exists());
+            assert_eq!(std::fs::read_to_string(Path::new(&save).join("autosv0.bin")).unwrap(), "tags");
+        }
+        // A replay's folder starts without the texture packs.
+        seed_playback_user_data(&input.user_data, &s(&dir.join("playback"))).await.unwrap();
+        assert!(!dir.join("playback").join("texture_replacements").exists());
     }
 }
 

@@ -324,10 +324,13 @@ pub struct EmissaryFeatures {
     pub multiview: bool,
     /// See [`EmissaryRecomp::keeps_card_writes`].
     pub keeps_card_writes: bool,
+    /// It opens the card and the Brawl save where they are (BRAWL_SD_IMAGE, BRAWL_SAVE_DIR), for a drive without
+    /// links (exFAT, bug report #1208).
+    pub card_in_place: bool,
 }
 
 /// The features' keys and the marker each is found by, in FEATURE_MARKERS' order.
-pub const FEATURE_MARKERS: [(&str, &str); 11] = [
+pub const FEATURE_MARKERS: [(&str, &str); 12] = [
     ("readOnlyCard", "BRAWL_SD_VOLATILE_WRITES"),
     ("core", "BRAWL_ONLINE_CORE"),
     ("playback", "BRAWL_ONLINE_REPLAY_COMM"),
@@ -339,6 +342,7 @@ pub const FEATURE_MARKERS: [(&str, &str); 11] = [
     ("switchSnapshots", "BRAWL_ONLINE_SWITCH_SNAPSHOTS"),
     ("multiview", "Multiview: the window at"),
     ("keepsCardWrites", "BRAWL_SD_KEEP_WRITES"),
+    ("cardInPlace", "BRAWL_SD_IMAGE"),
 ];
 
 impl EmissaryFeatures {
@@ -356,6 +360,7 @@ impl EmissaryFeatures {
             "switchSnapshots" => self.switch_snapshots,
             "multiview" => self.multiview,
             "keepsCardWrites" => self.keeps_card_writes,
+            "cardInPlace" => self.card_in_place,
             _ => false,
         }
     }
@@ -373,6 +378,7 @@ impl EmissaryFeatures {
             "switchSnapshots" => self.switch_snapshots = true,
             "multiview" => self.multiview = true,
             "keepsCardWrites" => self.keeps_card_writes = true,
+            "cardInPlace" => self.card_in_place = true,
             _ => {}
         }
     }
@@ -1422,6 +1428,14 @@ impl EmissaryRecomp {
     pub async fn keeps_card_writes(&self, exe: &str) -> bool {
         match self.read_json("current.json").await {
             Some(current) => self.has_feature(&current, exe, "keepsCardWrites").await,
+            None => false,
+        }
+    }
+
+    /// See [`EmissaryFeatures::card_in_place`].
+    pub async fn card_in_place(&self, exe: &str) -> bool {
+        match self.read_json("current.json").await {
+            Some(current) => self.has_feature(&current, exe, "cardInPlace").await,
             None => false,
         }
     }

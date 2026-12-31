@@ -734,12 +734,14 @@ impl DolphinManager {
             codeset: None,
             card_writes: false,
             present_at_copy: false,
+            card_in_place: emissary.card_in_place(&exe).await,
         };
         let log = |message: &str| LOG.info(format!("(snapshot maker) {message}"));
         let mut env = prepare_emissary_launch(&input, &code_folders(), Some(&log)).await.map_err(from_emissary)?;
         // The player's skins, as the game that switches to this snapshot has them.
         self.share_skins(&mut env, CardListUse::Snapshot, &target.card, None).await;
         // A copy of the player's save, never theirs (prepareEmissaryLaunch links it): the maker writes nothing of theirs.
+        env.retain(|(name, _)| name != "BRAWL_SAVE_DIR");
         let maker_nand = node_path::join(&[&user_data, "NAND"]);
         unlink_brawl_save(&maker_nand).await.map_err(from_emissary)?;
         if exists_sync(&brawl_save_dir(&nand)) {
