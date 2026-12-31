@@ -1,44 +1,20 @@
-/* A ruleset's name in a line of text: as tall as the line, whatever its font. */
+/* A ruleset's name in a line of text: the text's own font, size and colour, underlined as a chat's web links are. */
 .link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 100%;
-  box-sizing: border-box;
-  margin: 0 1px;
-  padding: 0 7px 0 5px;
-  border: 1px solid rgb(255 255 255 / 18%);
-  border-radius: 6px;
-  background-color: rgb(255 255 255 / 9%);
-  color: var(--text-primary);
-  font: inherit;
-  line-height: 18px;
-  text-align: left;
-  vertical-align: bottom;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 45%);
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 
 .link:hover {
-  background-color: rgb(255 255 255 / 17%);
-  border-color: rgb(255 255 255 / 35%);
-}
-
-.link:focus-visible {
-  outline: 2px solid var(--accent-primary);
+  text-decoration-color: currentcolor;
 }
 
 .icon {
-  flex: none;
-  font-size: 15px !important;
-  opacity: 0.8;
-}
-
-.name {
-  min-width: 0;
-  font-family: var(--font-title, inherit);
-  overflow-wrap: anywhere;
-}
-
-.version {
+  margin-right: 3px;
+  font-size: 1.1em !important;
+  vertical-align: -0.18em;
   opacity: 0.7;
 }

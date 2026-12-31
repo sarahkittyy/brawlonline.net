@@ -1,3 +1,4 @@
+import { BASE_DOMAIN } from "@common/product";
 import { splitRulesetLinks } from "@common/ruleset_links";
 import RuleOutlinedIcon from "@mui/icons-material/RuleOutlined";
 import { useQuery } from "@tanstack/react-query";
@@ -10,9 +11,9 @@ import { useServices } from "@/services";
 import styles from "./ruleset_link.module.css";
 
 /**
- * A link to a ruleset (brawlonline.net/r/<code>) in a chat line or a notification: its name, in the title font; a
- * click opens it on the Rulesets page. The link itself until the name is known, plain text when no ruleset has the
- * code. A published version never changes, so it is looked up once.
+ * A link to a ruleset (brawlonline.net/r/<code>) in a chat line or a notification: its name, in the text's own font
+ * and underlined as the other links are; a click opens it on the Rulesets page. The link itself until the name is
+ * known, plain text when no ruleset has the code. A published version never changes, so it is looked up once.
  */
 export const RulesetLink = ({ code, text }: { code: string; text: string }) => {
   const { backendService } = useServices();
@@ -29,22 +30,22 @@ export const RulesetLink = ({ code, text }: { code: string; text: string }) => {
     return <>{text}</>;
   }
   return (
-    <button
-      type="button"
+    <a
       className={styles.link}
+      href={`https://${BASE_DOMAIN}/r/${code}`}
       title={data ? rulesetTitle(data) : undefined}
       data-testid="ruleset-link"
-      onClick={() => openRuleset(code)}
+      onClick={(e) => {
+        e.preventDefault();
+        // A drag that selected text across the link isn't a click on it.
+        if (window.getSelection()?.isCollapsed !== false) {
+          openRuleset(code);
+        }
+      }}
     >
       <RuleOutlinedIcon className={styles.icon} />
-      {data ? (
-        <span className={styles.name}>
-          {data.ruleset.name} <span className={styles.version}>v{data.ruleset.version}</span>
-        </span>
-      ) : (
-        text
-      )}
-    </button>
+      {data ? `${data.ruleset.name} v${data.ruleset.version}` : text}
+    </a>
   );
 };
 
