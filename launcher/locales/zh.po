@@ -7,7 +7,7 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0\n"
 "x-generator: i18next-auto-keys CLI\n"
 "Language: zh-CN\n"
-"PO-Revision-Date: 2026-12-31T20:32:56.649Z\n"
+"PO-Revision-Date: 2026-12-31T21:27:21.262Z\n"
 
 #: src/renderer/pages/quick_start/steps/iso_selection_step/iso_selection_step.messages.ts:12:26
 msgid " if you're not here for Project Plus."
@@ -203,7 +203,7 @@ msgstr "高级"
 msgid ""
 "Against Ice Climbers (not as Meta Knight), Final Destination takes their "
 "first strike or ban."
-msgstr "对阵攀冰者时（使用魅塔骑士除外），“终点”会占用对手的第一次划除或禁用。"
+msgstr "对阵攀冰者时（使用魅塔骑士除外），Final Destination 会占用对手的第一次划除或禁用。"
 
 #: src/renderer/pages/settings/game_settings/game_settings.messages.ts:27:31
 msgid "Aggressive"
