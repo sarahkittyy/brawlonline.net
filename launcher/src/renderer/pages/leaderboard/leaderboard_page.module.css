@@ -70,8 +70,7 @@
 }
 
 /* Column widths from LeaderboardColumns only, never from the rows loaded so far (they moved as pages loaded). */
-.list table,
-.me table {
+.list table {
   table-layout: fixed;
 }
 
@@ -109,11 +108,60 @@
   font-weight: 600;
 }
 
-/* The player's own row, pinned under the list while it isn't loaded in it yet (it is then below). */
-.me {
-  flex: none;
-  padding: 6px 0 10px;
-  border-top: 1px solid var(--line);
+/* Every row is this tall, loaded or not, in every font (the emblem with its padding is 55px at the most): only the ones
+   near the view are drawn, and the room of the others is counted from one's height (use_row_window.ts). */
+.list tr[data-row] {
+  height: 56px;
+}
+
+.loadingName {
+  display: inline-block;
+  width: 120px;
+  max-width: 100%;
+  height: 10px;
+  border-radius: 5px;
+  background-color: var(--raised-hover);
+  vertical-align: middle;
+}
+
+/* The row the "#" box went to. */
+.list tr[data-marked] td {
+  animation: wentTo 2s ease-out;
+}
+
+@keyframes wentTo {
+  0%,
+  40% {
+    background-color: color-mix(in srgb, var(--accent-primary) 45%, transparent);
+  }
+}
+
+/* The "#" head: a box to type a place in. */
+.placeBox {
+  box-sizing: border-box;
+  width: 58px;
+  margin: -4px 0 -4px -10px;
+  padding: 3px 5px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font: inherit;
+  text-align: right;
+  color: inherit;
+  background-color: transparent;
+}
+
+.placeBox::placeholder {
+  color: inherit;
+  opacity: 1;
+}
+
+.placeBox:hover {
+  background-color: var(--raised-hover);
+}
+
+.placeBox:focus {
+  outline: none;
+  border-color: var(--accent-primary);
 }
 
 .meRow {
@@ -191,13 +239,6 @@
   scrollbar-gutter: stable;
 }
 
-/* The same room beside the pinned row, so its columns line up with the list's. Hidden both ways: with overflow-y alone
-   it scrolled sideways by itself, away from the list's columns. */
-.me {
-  overflow: hidden;
-  scrollbar-gutter: stable;
-}
-
 /* A mod's own leaderboard (the client switched to it in the logo's menu): its name after the title. */
 .titleGame {
   color: var(--text-secondary);
@@ -237,22 +278,27 @@
   }
 
   .list th,
-  .list td,
-  .me td {
+  .list td {
     padding-right: 5px;
     padding-left: 5px;
   }
 
   /* (Clear of the "?" after Rank.) */
   .list th:nth-child(3),
-  .list td:nth-child(3),
-  .me td:nth-child(3) {
+  .list td:nth-child(3) {
     padding-left: 10px;
   }
 
   .list th:first-child,
-  .list td:first-child,
-  .me td:first-child {
+  .list td:first-child {
+    text-align: center;
+  }
+
+  .placeBox {
+    width: 100%;
+    margin-left: 0;
+    padding-inline: 1px;
+    font-size: 12px;
     text-align: center;
   }
 

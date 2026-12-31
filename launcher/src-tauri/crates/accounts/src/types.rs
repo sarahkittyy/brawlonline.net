@@ -289,6 +289,8 @@ fn search_found_value(found: &SearchFound) -> Value {
 pub struct LeaderboardQuery {
     pub limit: Js,
     pub after: Js,
+    /// The position (1-based) the page starts at, instead of `after`.
+    pub from: Js,
     pub q: Js,
     pub game: Js,
 }

@@ -252,7 +252,7 @@ impl AccountsHttpClient {
     }
 
     pub async fn leaderboard(&self, query: &LeaderboardQuery) -> Result<Js, Thrown> {
-        let q = query_string(&[("limit", &query.limit), ("after", &query.after), ("q", &query.q), ("game", &query.game)]);
+        let q = query_string(&[("limit", &query.limit), ("after", &query.after), ("from", &query.from), ("q", &query.q), ("game", &query.game)]);
         self.json("GET", &format!("/v1/ranked/leaderboard{q}"), Opts::default()).await
     }
 

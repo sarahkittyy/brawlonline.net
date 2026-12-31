@@ -559,6 +559,12 @@ class MockBackendClient implements BackendService {
   }
 
   @delayAndMaybeError(SHOULD_ERROR)
+  async fetchLeaderboardFrom(from: number, limit: number): Promise<LeaderboardPage> {
+    const entries = mockLeaderboard.slice(from - 1, from - 1 + limit);
+    return { entries, next: null, total: mockLeaderboard.length };
+  }
+
+  @delayAndMaybeError(SHOULD_ERROR)
   async fetchOpponents(q: string): Promise<MatchOpponent[]> {
     const needle = q.toLowerCase();
     return mockLeaderboard

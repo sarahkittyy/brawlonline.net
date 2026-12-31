@@ -131,9 +131,11 @@ export interface BackendService {
   fetchTwitchStreams(): Promise<TwitchStream[]>;
   /**
    * One leaderboard page; `after` is the previous page's `next`. With `search`, only the players whose
-   * name or connect code contains it.
+   * name or connect code contains it. {@link fetchLeaderboardFrom}: the `limit` rows (at most
+   * 100) from a position (from 1) on.
    */
   fetchLeaderboard(after?: string, search?: string, game?: string): Promise<LeaderboardPage>;
+  fetchLeaderboardFrom(from: number, limit: number, game?: string): Promise<LeaderboardPage>;
   /**
    * One page of the logged-in player's matches, newest first; `before` is the previous page's `next`. With `matches`
    * (match ids), only these and the other games of their room sets.

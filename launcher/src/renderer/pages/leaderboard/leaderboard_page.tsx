@@ -14,7 +14,7 @@ import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useQuery } from "@tanstack/react-query";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Flag } from "@/components/flag/flag";
 import { InfiniteScrollContainer } from "@/components/infinite_scroll_container/infinite_scroll_container";
@@ -26,10 +26,9 @@ import { SocialMessages } from "@/components/social/social.messages";
 import { UserName } from "@/components/user_name/user_name";
 import { useHomeGames } from "@/lib/home_games/use_home_games";
 import { useAccount } from "@/lib/hooks/use_account";
-import type { CursorPage } from "@/lib/hooks/use_cursor_pages";
 import { useCursorPages } from "@/lib/hooks/use_cursor_pages";
 import { useOnlineGame } from "@/lib/hooks/use_online_game";
-import { useRowsShown } from "@/lib/hooks/use_rows_shown";
+import { useRowWindow } from "@/lib/hooks/use_row_window";
 import { useSearchText } from "@/lib/hooks/use_search_text";
 import { formatRating, formatRecord, RATING_DOWN_COLOR, RATING_UP_COLOR } from "@/lib/ranked_format";
 import { MatchHistoryPageMessages as MatchHistoryMessages } from "@/pages/match_history/match_history_page.messages";
@@ -39,33 +38,25 @@ import type { LeaderboardEntry } from "@/services/backend/types";
 
 import { LeaderboardPageMessages as Messages } from "./leaderboard_page.messages";
 import styles from "./leaderboard_page.module.css";
+import { PlaceBox } from "./place_box";
 import { RankChartHead } from "./rank_chart";
+import { useBoard } from "./use_board";
 
-type LeaderboardPageData = CursorPage<LeaderboardEntry> & { total: number };
-
-/** How long a search's loaded pages (the whole board's too) are shown again without a request. */
+/** How long loaded pages (a search's, the whole board's) are shown again without a request. */
 const SEARCH_STALE_MS = 60_000;
+/** How long the row the player went to is marked. */
+const WENT_TO_MS = 2000;
 
 /**
  * The ranked leaderboard: everyone with a rated set, by Elo rating. Slippi has its leaderboards
  * on slippi.gg rather than in the launcher; this is a plain table in the launcher's style.
- * Pages load as the list scrolls near its end. The search box (right of the title) finds players
- * by name or connect code on the server, as the player types: it waits for a pause in the typing
- * and sends at most one search a second ({@link useSearchText}), a search typed again (or the
- * cleared box) within {@link SEARCH_STALE_MS} shows its pages without asking again, and the last
- * list stays (dimmed) until the new one arrives.
+ * The list has its whole height from the start, but only the rows near the view are drawn ({@link useRowWindow}) and
+ * only the pages the player stops at are loaded ({@link useBoard}); the "#" head takes a place to go to
+ * ({@link PlaceBox}). The search box (right of the title) finds players by name or connect code on the server, as the
+ * player types: it waits for a pause in the typing and sends at most one search a second ({@link useSearchText}), a
+ * search typed again (or the cleared box) within {@link SEARCH_STALE_MS} shows its pages without asking again, and the
+ * last list stays (dimmed) until the new one arrives.
  */
-/** The element `el` scrolls in. */
-const scrollerOf = (el: HTMLElement): HTMLElement | null => {
-  for (let p = el.parentElement; p; p = p.parentElement) {
-    const { overflowY } = getComputedStyle(p);
-    if (overflowY === "auto" || overflowY === "scroll") {
-      return p;
-    }
-  }
-  return null;
-};
-
 export const LeaderboardPage = React.memo(function LeaderboardPage() {
   const { backendService } = useServices();
   const myUid = useAccount((s) => s.user?.uid);
@@ -104,19 +95,26 @@ export const LeaderboardPage = React.memo(function LeaderboardPage() {
   });
 
   const fetchPage = useCallback(
-    async (after: string | undefined): Promise<LeaderboardPageData> => {
+    async (after: string | undefined) => {
       const page = await backendService.fetchLeaderboard(after, search || undefined, game);
-      return { items: page.entries, next: page.next, total: page.total };
+      return { items: page.entries, next: page.next };
     },
     [backendService, search, game],
   );
   const pages = useCursorPages<LeaderboardEntry>({
     queryKey: ["leaderboard", search, game],
     fetchPage,
+    enabled: search !== "",
     keepPrevious: true,
     staleTime: SEARCH_STALE_MS,
   });
-  const total = (pages.firstPage as LeaderboardPageData | undefined)?.total;
+  // The search whose matches are listed, "" for the whole board: it stays until the first search's matches are here.
+  const [listed, setListed] = useState("");
+  const listedNow = search === "" || (!pages.isLoading && !pages.isPrevious) ? search : listed;
+  if (listedNow !== listed) {
+    setListed(listedNow);
+  }
+  const list = scope === "friends" ? "friends" : listedNow === "" ? "board" : "search";
   const needle = search.toLowerCase();
   const friendsRows = useMemo(
     () =>
@@ -125,60 +123,86 @@ export const LeaderboardPage = React.memo(function LeaderboardPage() {
       ),
     [friendsBoard.data, needle],
   );
-  // The friends' board comes whole: its rows are drawn a step at a time as it is scrolled down (All's come a page at a
-  // time from the server).
-  const friendsShown = useRowsShown(friendsRows.length, { reset: `${game}:${search}` });
-  const rows = useMemo(
-    () => (scope === "friends" ? friendsRows.slice(0, friendsShown.shown) : pages.items),
-    [scope, friendsRows, friendsShown.shown, pages.items],
-  );
+  const matches = list === "friends" ? friendsRows : pages.items;
+
+  // Only the rows near the view are drawn: all of a deep scroll's rows stayed on the page, thousands of them, and the
+  // whole launcher slowed down with them (bug report #1188).
+  const { ref: tableRef, from, to, stuck, rowHeight, update: updateWindow, scrollToRow } = useRowWindow();
+  const board = useBoard({ game, from, to, active: list === "board", staleTime: SEARCH_STALE_MS });
+  const count = list === "board" ? board.total ?? 0 : matches.length;
+  // The player's own row is always drawn, at its place among the rows left out too: it is sticky (Sarah's board), under
+  // the column heads when the list is scrolled below it, at the list's foot when it is still below, in its place while
+  // that is on screen, so it slides in and out of the list at either edge. Stuck, a line splits it from the rows.
   const me = myRow.data;
-  const meListed = rows.some((e) => e.uid === myUid);
-  // The player's own row in the list is sticky (Sarah's board): under the column heads when the list is scrolled
-  // below it, at the list's foot when it is still below; in its place while it is on screen, so it slides in and out
-  // of the list at either edge. Stuck, a line splits it from the rows (Chromium 132 has no stuck queries in CSS: this
-  // finds where its place is). Not loaded yet, it is always below: pinned under the list instead.
-  const listRef = useRef<HTMLDivElement>(null);
-  const [stuck, setStuck] = useState<"top" | "bottom" | null>(null);
+  let mine: { index: number; entry: LeaderboardEntry } | null = null;
+  if (list === "board") {
+    const entry = board.loaded.find((e) => e.uid === myUid) ?? me;
+    mine = entry && entry.position <= count ? { index: entry.position - 1, entry } : null;
+  } else {
+    const index = matches.findIndex((e) => e.uid === myUid);
+    mine = index < 0 ? null : { index, entry: matches[index] };
+  }
+  const myIndex = mine?.index;
+  useEffect(() => updateWindow(count, myIndex), [updateWindow, count, myIndex]);
+
+  // The row the "#" box went to, marked for a moment.
+  const [wentTo, setWentTo] = useState<number | null>(null);
   useEffect(() => {
-    const list = listRef.current;
-    const row = meListed ? list?.querySelector<HTMLElement>("tbody tr[data-me]") : null;
-    const scroller = row ? scrollerOf(row) : null;
-    if (!list || !row || !scroller) {
-      setStuck(null);
+    if (wentTo == null) {
       return;
     }
-    let frame = 0;
-    const check = () => {
-      frame = 0;
-      const head = list.querySelector("thead")?.getBoundingClientRect().height ?? 0;
-      list.style.setProperty("--leaderboard-head", `${head}px`);
-      const view = scroller.getBoundingClientRect();
-      // Its place: under the row before it (a sticky row's own box is where it is stuck).
-      const before = row.previousElementSibling ?? row.parentElement;
-      const top = before
-        ? before === row.parentElement
-          ? before.getBoundingClientRect().top
-          : before.getBoundingClientRect().bottom
-        : 0;
-      const bottom = top + row.offsetHeight;
-      setStuck(top < view.top + head - 0.5 ? "top" : bottom > view.bottom + 0.5 ? "bottom" : null);
-    };
-    check();
-    const onChange = () => {
-      if (!frame) {
-        frame = requestAnimationFrame(check);
+    const timer = setTimeout(() => setWentTo(null), WENT_TO_MS);
+    return () => clearTimeout(timer);
+  }, [wentTo]);
+  const goToPlace = useCallback(
+    (place: number) => {
+      const index = Math.min(Math.max(place, 1), count) - 1;
+      if (index >= 0) {
+        scrollToRow(index);
+        setWentTo(index);
       }
-    };
-    scroller.addEventListener("scroll", onChange, { passive: true });
-    const resized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(onChange);
-    resized?.observe(scroller);
-    return () => {
-      scroller.removeEventListener("scroll", onChange);
-      resized?.disconnect();
-      cancelAnimationFrame(frame);
-    };
-  }, [meListed, rows]);
+    },
+    [count, scrollToRow],
+  );
+
+  const drawn: React.ReactNode[] = [];
+  let next = 0;
+  const draw = (index: number) => {
+    if (index > next) {
+      drawn.push(<SpacerRow key={`space-${drawn.length}`} rows={index - next} rowHeight={rowHeight} />);
+    }
+    next = index + 1;
+    const entry = index === myIndex ? mine?.entry : list === "board" ? board.entryAt(index) : matches[index];
+    drawn.push(
+      entry ? (
+        <LeaderboardRow
+          key={index === myIndex ? "me" : `${index}-${entry.uid}`}
+          entry={entry}
+          isMe={index === myIndex}
+          stuck={index === myIndex ? stuck : undefined}
+          marked={index === wentTo}
+        />
+      ) : (
+        <LoadingRow key={index} position={index + 1} />
+      ),
+    );
+  };
+  const last = Math.min(to, count);
+  if (myIndex != null && myIndex < from) {
+    draw(myIndex);
+  }
+  for (let i = from; i < last; i++) {
+    draw(i);
+  }
+  if (myIndex != null && myIndex >= Math.max(last, from)) {
+    draw(myIndex);
+  }
+  if (next < count) {
+    drawn.push(<SpacerRow key="space-end" rows={count - next} rowHeight={rowHeight} />);
+  }
+  const dimmed =
+    list !== "friends" && (search !== listedNow || (list === "board" ? board.isPrevious : pages.isPrevious));
+  const { total } = board;
 
   return (
     // Its names' hover cards and profiles show this game's rank (docs/design/profiles.md §11), not the player's pick.
@@ -239,7 +263,7 @@ export const LeaderboardPage = React.memo(function LeaderboardPage() {
               ),
               endAdornment: (
                 <InputAdornment position="end" sx={{ width: 28, justifyContent: "center" }}>
-                  {pages.isPrevious ? (
+                  {search !== "" && (pages.isPrevious || pages.isLoading) ? (
                     <CircularProgress color="inherit" size={14} />
                   ) : text !== "" ? (
                     <IconButton size="small" aria-label={Messages.clearSearch()} onClick={() => setText("")}>
@@ -260,53 +284,38 @@ export const LeaderboardPage = React.memo(function LeaderboardPage() {
             onPick={setPickedKey}
           />
         )}
-        <div className={styles.list} ref={listRef}>
+        <div className={styles.list}>
           <InfiniteScrollContainer
             onLoadMore={pages.loadMore}
-            hasMore={scope === "all" && pages.hasMore && !pages.error}
-            isLoading={scope === "all" ? pages.isLoading || pages.isLoadingMore : friendsBoard.isLoading}
-            resetKey={`${scope}:${search}`}
+            hasMore={list === "search" && pages.hasMore && !pages.error}
+            isLoading={list === "search" && (pages.isLoading || pages.isLoadingMore)}
+            resetKey={`${list}:${listedNow}:${game}`}
           >
-            {scope === "all" && pages.error && pages.items.length === 0 ? null : (
+            {count === 0 && (list === "board" ? board.error : list === "search" && pages.error) ? null : (
               <Table
+                ref={tableRef}
                 size="small"
                 stickyHeader={true}
-                style={{ opacity: scope === "all" && pages.isPrevious ? 0.5 : 1, transition: "opacity 150ms" }}
+                style={{ opacity: dimmed ? 0.5 : 1, transition: "opacity 150ms" }}
               >
                 <LeaderboardColumns />
-                <LeaderboardHead game={game} />
-                <TableBody>
-                  {rows.map((e) => (
-                    <LeaderboardRow
-                      key={e.uid}
-                      entry={e}
-                      isMe={e.uid === myUid}
-                      stuck={e.uid === myUid ? stuck : undefined}
-                    />
-                  ))}
-                </TableBody>
+                <LeaderboardHead game={game} onPlace={list === "board" && count > 0 ? goToPlace : undefined} />
+                <TableBody>{drawn}</TableBody>
               </Table>
             )}
-            {scope === "all" && !pages.isLoading && !pages.error && pages.items.length === 0 && (
-              <Typography variant="body2" color="text.secondary" sx={{ padding: 2 }}>
-                {search ? Messages.noMatches(search) : Messages.empty()}
-              </Typography>
-            )}
-            {scope === "friends" && friendsShown.shown < friendsRows.length && (
-              <div ref={friendsShown.marker} style={{ height: 1 }} aria-hidden={true} />
-            )}
-            {scope === "all" && <PagedListStatus pages={pages} />}
+            {count === 0 &&
+              (list === "board" ? total === 0 : list === "search" && !pages.isLoading && !pages.error) && (
+                <Typography variant="body2" color="text.secondary" sx={{ padding: 2 }}>
+                  {list === "search" ? Messages.noMatches(listedNow) : Messages.empty()}
+                </Typography>
+              )}
+            {list === "search" && <PagedListStatus pages={pages} />}
+            {list === "board" && count === 0 && <PagedListStatus pages={board} />}
           </InfiniteScrollContainer>
         </div>
-        {me && !meListed && !search && (
-          <div className={styles.me} data-testid="leaderboard-me">
-            <Table size="small">
-              <LeaderboardColumns />
-              <TableBody>
-                <LeaderboardRow entry={me} isMe={true} />
-              </TableBody>
-            </Table>
-          </div>
+        {/* Rows still to load say so themselves; a wait or an error is said under the list, wherever it is scrolled to. */}
+        {list === "board" && count > 0 && (board.error || board.rateLimitedFor != null) && (
+          <PagedListStatus pages={board} />
         )}
       </div>
     </ProfileGameContext.Provider>
@@ -314,7 +323,7 @@ export const LeaderboardPage = React.memo(function LeaderboardPage() {
 });
 
 /**
- * The columns' widths, the same in the list and the pinned row under it. The table's layout is fixed (the CSS): sized
+ * The columns' widths. The table's layout is fixed (the CSS): sized
  * from its rows, the columns moved left and right as pages of other names and numbers loaded in while scrolling
  * (Sarah's board). Each width holds its widest content (padding included): the position with a change beside it
  * ("1234 ▼-123"), the badge, the main, "9999.9", "999-999"; the player's column takes the rest. The widths are the
@@ -333,12 +342,19 @@ export const LeaderboardColumns = React.memo(function LeaderboardColumns() {
   );
 });
 
-export const LeaderboardHead = React.memo(function LeaderboardHead({ game }: { game?: string }) {
+export const LeaderboardHead = React.memo(function LeaderboardHead({
+  game,
+  onPlace,
+}: {
+  game?: string;
+  /** Goes to a place on the board: the "#" is then a box to type it in. */
+  onPlace?: (place: number) => void;
+}) {
   return (
     <TableHead>
       <TableRow>
         <TableCell>
-          <span className={styles.position}>{Messages.position()}</span>
+          {onPlace ? <PlaceBox onPlace={onPlace} /> : <span className={styles.position}>{Messages.position()}</span>}
         </TableCell>
         <TableCell align="center" sx={{ whiteSpace: "nowrap" }}>
           {/* The word, and a "?" for the cutoffs and how rare each tier is (Sarah's board). */}
@@ -359,15 +375,24 @@ export const LeaderboardRow = React.memo(function LeaderboardRow({
   entry,
   isMe,
   stuck,
+  marked,
 }: {
   entry: LeaderboardEntry;
   isMe: boolean;
   /** The player's own row in the list, stuck to the list's top or foot (see LeaderboardPage). */
   stuck?: "top" | "bottom" | null;
+  /** Just gone to from the "#" box. */
+  marked?: boolean;
 }) {
   const strong = isMe ? { fontWeight: "bold" } : undefined;
   return (
-    <TableRow data-me={isMe || undefined} data-stuck={stuck ?? undefined} className={isMe ? styles.meRow : undefined}>
+    <TableRow
+      data-row={true}
+      data-me={isMe || undefined}
+      data-stuck={stuck ?? undefined}
+      data-marked={marked || undefined}
+      className={isMe ? styles.meRow : undefined}
+    >
       <TableCell sx={{ whiteSpace: "nowrap", ...strong }}>
         <span className={styles.position}>{entry.position}</span>
         <PositionChange change={entry.positionChange} />
@@ -395,6 +420,31 @@ export const LeaderboardRow = React.memo(function LeaderboardRow({
       <TableCell align="right" sx={{ whiteSpace: "nowrap", ...strong }}>
         {formatRecord(entry.wins, entry.losses)}
       </TableCell>
+    </TableRow>
+  );
+});
+
+/** The room of `rows` rows that are not drawn. */
+const SpacerRow = ({ rows, rowHeight }: { rows: number; rowHeight: number }) => (
+  <tr aria-hidden={true} data-spacer={rows}>
+    <td colSpan={6} style={{ height: rows * rowHeight, padding: 0, border: 0 }} />
+  </tr>
+);
+
+/** A row whose page is not loaded yet: its place, and a bar where the name will be. */
+const LoadingRow = React.memo(function LoadingRow({ position }: { position: number }) {
+  return (
+    <TableRow data-row={true} data-loading={true}>
+      <TableCell sx={{ whiteSpace: "nowrap" }}>
+        <span className={styles.position}>{position}</span>
+      </TableCell>
+      <TableCell />
+      <TableCell>
+        <span className={styles.loadingName} />
+      </TableCell>
+      <TableCell />
+      <TableCell />
+      <TableCell />
     </TableRow>
   );
 });

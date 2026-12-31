@@ -46,7 +46,7 @@ pub const SIGNUP_IP_WINDOWS: [Window; 2] = [Window::new(3, HOUR), Window::new(10
 pub const MAIL_RECIPIENT_WINDOWS: [Window; 3] = [Window::new(1, MINUTE), Window::new(3, HOUR), Window::new(5, DAY)];
 
 /// Leaderboard pages per client IP (IPv6 per /64), searches included: 30 per minute and 600 per
-/// hour. The launcher loads a page of 50 as the player scrolls, so this is 1,500 rows a minute;
+/// hour. The launcher loads the pages of 100 the player stops at, so this is 3,000 rows a minute;
 /// its search box waits for a pause in typing and sends at most one search a second.
 pub const LEADERBOARD_IP_WINDOWS: [Window; 2] = [Window::new(30, MINUTE), Window::new(600, HOUR)];
 

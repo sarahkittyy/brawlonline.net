@@ -10,20 +10,20 @@ import type { Services } from "@/services/types";
 import { LeaderboardPage } from "./leaderboard_page";
 
 const tiers: RankTier[] = ["legendary", "master", "diamond", "emerald", "gold", "silver", "bronze"];
-const players: LeaderboardEntry[] = Array.from({ length: 137 }, (_, i) => {
+const players: LeaderboardEntry[] = Array.from({ length: 6163 }, (_, i) => {
   const setsPlayed = 5 + ((i * 37) % 120);
-  const wins = Math.round(setsPlayed * (0.75 - i / 400));
+  const wins = Math.round(setsPlayed * (0.75 - i / 20_000));
   return {
     position: i + 1,
     uid: `p${i + 1}`,
     displayName: `Player ${i + 1}`,
     connectCode: `PLYR#${100 + i}`,
-    rating: 2300 - i * 10.5,
+    rating: 2300 - i * 0.25,
     setsPlayed,
     wins,
     losses: setsPlayed - wins,
     rank: {
-      tier: tiers[Math.min(tiers.length - 1, Math.floor(i / 20))],
+      tier: tiers[Math.min(tiers.length - 1, Math.floor(i / 900))],
       division: i < 20 ? null : ((1 + (i % 3)) as 1 | 2 | 3),
     },
     setsToPlace: 0,
@@ -51,6 +51,10 @@ const backendService = {
       next: start + 50 < rows.length ? String(start + 50) : null,
       total: players.length,
     };
+  },
+  async fetchLeaderboardFrom(from: number, limit: number) {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    return { entries: players.slice(from - 1, from - 1 + limit), next: null, total: players.length };
   },
   async fetchRankCounts() {
     const ranks = RANK_FLOORS.map((floor, i) => ({
