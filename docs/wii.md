@@ -403,6 +403,10 @@ A room's ruleset, stage choice and host lines are on a dark panel at the left of
 grid nearly reaches the screen's edge, so the panel was behind Mario and Pikachu with its words on top of them. Those
 two are now dark behind the panel at 4:3. At 16:9 the panel ends about where the grid starts.
 
+A tube TV hides the sides of the picture, about 5% on each and often more. So on the Wii the tags and the room's buttons
+stay 7% of the picture's width from its sides at 4:3 and 5% at 16:9 (`safe()` in `room_bar.cpp`; the PC has them nearer
+the edge), and the chat 44 of 640 units (`chat_ui.cpp`). For comparison, Brawl's own LEAVE and player cards start 6% in at 4:3.
+
 ## The connection badge
 
 Every screen of the app has Online (green), Connecting (amber) or Offline (red) at the top right. It says whether the Wii

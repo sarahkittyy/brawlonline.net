@@ -552,6 +552,17 @@ namespace RoomBar {
         g.book = book;
     }
 
+#ifdef WII_NATIVE
+    // How far from the screen's sides everything to read or press stays: a tube TV hides the
+    // picture's sides, about 5% on each and often more. Brawl's own LEAVE and player cards start
+    // 6% in at 4:3. 16:9 (some 82 units across, 4:3 some 66) is mostly a flat TV, which hides less.
+    static float safe()
+    {
+        const float across = s.edge[1] - s.edge[0];
+        return across * (across < 74.0f ? 0.07f : 0.05f);
+    }
+#endif
+
     // A tag is a line of words. Each side's tags share one dark panel with soft round edges
     // (softPanel), PANEL_IN around their words and fading out over PANEL_RX / PANEL_RY past that,
     // with no edge or colour of its own; it starts half the look's margin in from the screen's edge.
@@ -559,7 +570,11 @@ namespace RoomBar {
     static const float TAG_PAD = 18 * PX, BOOK_H = 40 * PY;
     static const float PANEL_IN = 10 * PX, PANEL_RX = 44 * PX, PANEL_RY = 34 * PY, PANEL_INSET_Y = 10 * PY;
     static const float TAG_MAX = 14.0f;   // a tag's widest (a long ruleset's name is narrowed)
+#ifdef WII_NATIVE
+    static const float TAG_MIN = 7.5f;    // (they start further in, see safe())
+#else
     static const float TAG_MIN = 8.0f;
+#endif
 
     static const float TAG_SQUEEZE = 0.8f, TAG_SMALL = 0.75f;   // the narrowest letters, the smallest
 
@@ -602,7 +617,14 @@ namespace RoomBar {
     }
 
     // The words' side from the screen's edge: the panel's soft edge fits in the look's margin.
-    static float tagInset(const Look& look) { return look.tagMargin * 0.5f + PANEL_RX + PANEL_IN; }
+    static float tagInset(const Look& look)
+    {
+        const float in = look.tagMargin * 0.5f + PANEL_RX + PANEL_IN;
+#ifdef WII_NATIVE
+        if (in < safe()) return safe();
+#endif
+        return in;
+    }
 
     static void layTags(const Look& look)
     {
@@ -682,7 +704,11 @@ namespace RoomBar {
         }
         // the buttons from the screen's right edge leftwards: SIT OUT, the room's, the mode, RULES
         const float BW = 92 * PX, BH = 92 * PY, GAP = 14 * PX;
+#ifdef WII_NATIVE
+        float right = s.edge[1] - safe();
+#else
         float right = s.edge[1] - 26 * PX;
+#endif
         if (right > HAND_RIGHT + BW * 0.5f - 0.3f) right = HAND_RIGHT + BW * 0.5f - 0.3f;
         float top = L.mid + BH * 0.5f, bottom = L.mid - BH * 0.5f;
         for (int b = BUTTONS - 1; b >= 0; b--) {
@@ -737,7 +763,11 @@ namespace RoomBar {
         float tw = text(w, Labels::FONT_BOLD, 0, 0, cap, 1.0f, 0, false);
         float cx = (r[0] + r[1]) * 0.5f, top = r[2] - 104 * PY;
         float x0 = cx - tw * 0.5f - padX, x1 = cx + tw * 0.5f + padX;
+#ifdef WII_NATIVE
+        const float edge = s.edge[1] - safe();
+#else
         const float edge = s.edge[1] - 6 * PX;
+#endif
         if (x1 > edge) {   // (SIT OUT's, at the screen's edge)
             x0 -= x1 - edge;
             x1 = edge;

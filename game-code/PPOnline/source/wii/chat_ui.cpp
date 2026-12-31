@@ -24,8 +24,8 @@ void setU(unsigned o,unsigned v) { *(unsigned*)(cw+o)=v; }
 bool ptr(unsigned p) { return (p>=0x80000000 && p<0x81800000) || (p>=0x90000000 && p<0x93400000); }
 // On the character select everything is at the bottom right, over the slots of players 3 and 4: empty in a match of
 // two, and never over the fighters to pick, the hand's way to them, LEAVE or the line that says what START does.
-// Up: a letter of size Text stands that much too low in its row. Right, Bottom: inside what a TV cuts off. Ceiling: under the fighters. In a match: top left, beside the timer.
-constexpr float Text=12,Row=15,Up=2,Pad=4,Right=616,Bottom=452,Ceiling=270,PanelW=276,MatchX=24,MatchY=24,MatchW=232,Glyph=24;   // Glyph: the font's line at scale 1
+// Up: a letter of size Text stands that much too low in its row. Right, Bottom, MatchX: inside what a TV cuts off (a tube TV 5% of each side and more). Ceiling: under the fighters. In a match: top left, beside the timer.
+constexpr float Text=12,Row=15,Up=2,Pad=4,Right=596,Bottom=452,Ceiling=270,PanelW=276,MatchX=44,MatchY=24,MatchW=212,Glyph=24;   // Glyph: the font's line at scale 1
 constexpr unsigned NoticeMs=3000,ShowMs=5000,ShowMsPerByte=50,FadeMs=400,CssRows=6,MatchRows=4,HistoryRows=4;
 const unsigned NameColor[4]={0xff6e6eff,0x6ea0ffff,0xf5d75aff,0x6ed778ff};
 enum : unsigned { White=0xffffffff,Grey=0xaaaab4ff,Dim=0x808080ff,Back=0x111217ee };
