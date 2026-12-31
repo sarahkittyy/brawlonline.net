@@ -283,6 +283,15 @@ async fn reads_the_status_missing_stale_or_fresh() {
 }
 
 #[test]
+fn says_whether_the_game_still_searches_for_an_opponent() {
+    let searching = |s: Value| GameStatus(s.as_object().unwrap().clone()).searching();
+    let search = json!({ "mode": "ranked", "games": ["Project+"], "startedAt": "2026-12-30T16:31:08.000Z" });
+    assert!(searching(json!({ "state": "busy", "screen": "searching", "search": search })));
+    // Connected: the same screen in the game, no search.
+    assert!(!searching(json!({ "state": "busy", "screen": "searching" })));
+}
+
+#[test]
 fn says_whether_the_games_window_is_in_front_when_the_game_does() {
     let focused = |s: Value| GameStatus(s.as_object().unwrap().clone()).focused();
     assert_eq!(focused(json!({ "state": "idle", "focused": true })), Some(true));

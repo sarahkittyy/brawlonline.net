@@ -33,6 +33,9 @@ using Clock = std::chrono::steady_clock;
 
 constexpr auto HTTP_TIMEOUT = std::chrono::seconds(4);
 constexpr auto ASK_AGAIN = std::chrono::seconds(60);
+// How long a lock-in waits for the answer (0.2-1.7 s in bug report #1173's log). HTTP_TIMEOUT is the
+// connect's and a stalled transfer's, not the whole request's.
+constexpr auto MAX_WAIT = std::chrono::seconds(5);
 
 enum class Verdict
 {
@@ -45,7 +48,7 @@ enum class Verdict
 struct Entry
 {
   Verdict verdict = Verdict::Asking;
-  Clock::time_point at{};
+  Clock::time_point at{};  // asked, then answered
 };
 
 std::mutex s_mutex;  // guards everything below
@@ -123,10 +126,10 @@ void Enqueue(const std::u16string& tag)
 }
 }  // namespace
 
-bool MayShow(const std::u16string& tag)
+Answer Check(const std::u16string& tag)
 {
   if (tag.empty())
-    return true;
+    return Answer::Show;
   {
     std::lock_guard lk(s_mutex);
     if (const auto it = s_tags.find(tag); it != s_tags.end())
@@ -138,15 +141,17 @@ bool MayShow(const std::u16string& tag)
         e.at = Clock::now();
         Enqueue(tag);
       }
-      return e.verdict == Verdict::Shown || e.verdict == Verdict::Failed;
+      if (e.verdict == Verdict::Asking)
+        return Clock::now() - e.at < MAX_WAIT ? Answer::Wait : Answer::Hide;
+      return e.verdict == Verdict::Hidden ? Answer::Hide : Answer::Show;
     }
   }
   if (!Client::GetUser().IsLoggedIn())
-    return true;
+    return Answer::Show;
   std::lock_guard lk(s_mutex);
-  if (s_tags.try_emplace(tag).second)
+  if (s_tags.try_emplace(tag, Entry{Verdict::Asking, Clock::now()}).second)
     Enqueue(tag);
-  return false;
+  return Answer::Wait;
 }
 
 void Shutdown()

@@ -15,7 +15,6 @@
 #include <iterator>
 #include <mutex>
 #include <optional>
-#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -67,8 +66,6 @@ constexpr std::array<ImU32, 4> NAME_COLORS = {
     IM_COL32(110, 215, 120, 255),
 };
 constexpr ImU32 SYSTEM_COLOR = IM_COL32(170, 170, 180, 255);
-constexpr ImU32 SPOILER_COLOR = IM_COL32(58, 60, 68, 255);
-constexpr ImU32 SPOILER_HOVER_COLOR = IM_COL32(78, 80, 90, 255);
 // The chat's text height, in logical pixels (times the backbuffer scale, the screen's DPI scale):
 // about standard ImGui's 13 px in a 720-line window, growing with the cube root-ish of the
 // window's height (14.7 at 1080, 16 at 1440, 18 at 2160), so a big window doesn't get big text.
@@ -130,7 +127,6 @@ struct UiState
 {
   std::optional<Online::Chat::View> view;
   u64 serial = 0;
-  std::set<u64> revealed;  // ids of ignored players' lines clicked open
   std::array<char, Online::ChatText::MAX_MESSAGE_BYTES + 1> input{};
   bool focus_input = false;
   int refocus_frames = 0;
@@ -376,16 +372,23 @@ bool AllOthersIgnored(const Online::Chat::View& v)
   return anyone;
 }
 
-// Other players' messages that came while the window was folded (an ignored player's don't count).
+// A message from an ignored player: not shown (DisplayFrame leaves these out of s.view). A sender
+// who has left the group is no member any more: ask Chat (rare).
+bool FromIgnored(const Line& line)
+{
+  if (line.kind != Line::Kind::Message)
+    return false;
+  const Online::Chat::Member* m = FindMember(line.uid);
+  return m ? m->hidden : Online::Chat::IsHidden(line.uid);
+}
+
+// Other players' messages that came while the window was folded.
 int UnreadCount()
 {
   int unread = 0;
   for (auto it = s.view->lines.rbegin(); it != s.view->lines.rend() && it->id > s.read_up_to; ++it)
   {
-    if (it->kind != Line::Kind::Message)
-      continue;
-    const Online::Chat::Member* m = FindMember(it->uid);
-    if (!(m ? m->hidden : Online::Chat::IsHidden(it->uid)))
+    if (it->kind == Line::Kind::Message)
       ++unread;
   }
   return unread;
@@ -479,17 +482,10 @@ void NameButton(std::string_view text, ImU32 color, const std::string& uid, bool
   }
 }
 
-// A line's text as it is copied: "bob: hello", "bob:" for an ignored player's hidden message, a
-// system line's own text.
+// A line's text as it is copied: "bob: hello", a system line's own text.
 std::string CopyText(const Line& line)
 {
-  if (line.kind == Line::Kind::System)
-    return line.text;
-  const bool hidden = line.kind != Line::Kind::Own && !s.revealed.contains(line.id) && [&] {
-    const Online::Chat::Member* m = FindMember(line.uid);
-    return m ? m->hidden : Online::Chat::IsHidden(line.uid);
-  }();
-  return hidden ? line.name + ":" : line.name + ": " + line.text;
+  return line.kind == Line::Kind::System ? line.text : line.name + ": " + line.text;
 }
 
 // Where a line's text starts in its CopyText.
@@ -550,7 +546,7 @@ void DrawText(const std::string& text, ImU32 color, size_t line, size_t offset)
   }
 }
 
-void DrawLine(const Line& line, size_t index, float scale)
+void DrawLine(const Line& line, size_t index)
 {
   if (line.kind == Line::Kind::System)
   {
@@ -561,30 +557,7 @@ void DrawLine(const Line& line, size_t index, float scale)
   const bool own = line.kind == Line::Kind::Own;
   NameButton(line.name + ":", ColorOf(line.color), line.uid, !own, 0.0f, index);
   ImGui::SameLine(0.0f, ImGui::CalcTextSize(" ").x);
-
-  // A sender who has left the group is no member any more: ask Chat (rare).
-  const Online::Chat::Member* m = FindMember(line.uid);
-  const bool ignored = !own && (m ? m->hidden : Online::Chat::IsHidden(line.uid)) &&
-                       !s.revealed.contains(line.id);
-  if (ignored)
-  {
-    // The spoiler: a box the size the text would take; a click shows this message only.
-    const float avail = std::max(ImGui::GetContentRegionAvail().x, 1.0f);
-    ImVec2 size = ImGui::CalcTextSize(line.text.data(), line.text.data() + line.text.size(), false,
-                                      avail);
-    size.x = std::max(size.x, 8.0f * scale);
-    const ImVec2 pos = ImGui::GetCursorScreenPos();
-    if (ImGui::InvisibleButton("##spoiler", size))
-      s.revealed.insert(line.id);
-    ImGui::GetWindowDrawList()->AddRectFilled(
-        pos, {pos.x + size.x, pos.y + size.y},
-        ImGui::GetColorU32(ImGui::IsItemHovered() ? SPOILER_HOVER_COLOR : SPOILER_COLOR),
-        4.0f * scale);
-  }
-  else
-  {
-    DrawText(line.text, ImGui::GetColorU32(ImGuiCol_Text), index, TextOffset(line));
-  }
+  DrawText(line.text, ImGui::GetColorU32(ImGuiCol_Text), index, TextOffset(line));
   ImGui::PopID();
 }
 
@@ -753,8 +726,8 @@ void CopySelection()
 // The mouse on the lines, after they are drawn (in the lines' child window): a press on text
 // starts a selection (a double click selects a word, a triple click the line), dragging extends
 // it (scrolling past the top or bottom), a press anywhere else clears it, Ctrl+C copies it and a
-// right click opens a menu with Copy. Names and an ignored player's hidden messages, drawn first,
-// keep their clicks; the space under the last line still moves the window.
+// right click opens a menu with Copy. Names, drawn first, keep their clicks; the space under the
+// last line still moves the window.
 void SelectText()
 {
   ImGuiWindow* const window = ImGui::GetCurrentWindow();
@@ -1321,9 +1294,6 @@ void DrawMemberMenu()
     }
     if (toggled)
     {
-      // Ignoring starts from all of their messages covered again.
-      if (!m->hidden)
-        s.revealed.clear();
       Online::Chat::SetHidden(m->uid, !m->hidden);
       ImGui::CloseCurrentPopup();
     }
@@ -1920,16 +1890,12 @@ void DisplayFrame(float scale)
   {
     s.serial = view->serial;
     s.view = std::move(view);
-    std::erase_if(s.revealed, [](u64 id) {
-      return std::ranges::none_of(s.view->lines, [id](const Line& l) { return l.id == id; });
-    });
-    const u64 newest = s.view->lines.empty() ? 0 : s.view->lines.back().id;
-    if (newest != s.newest_line)
-    {
-      s.newest_line = newest;
-      if (s.at_bottom)
-        s.scroll_to_bottom = true;
-    }
+    // Ignored players' messages are left out of the window. Unignoring brings them back: that is a
+    // new view with every line (those that came while the window was open count as read).
+    s.newest_line = s.view->lines.empty() ? 0 : s.view->lines.back().id;
+    std::erase_if(s.view->lines, FromIgnored);
+    if (s.at_bottom)
+      s.scroll_to_bottom = true;
     OnNewView();
   }
   const bool in_match = Online::Rooms::GetScreen() == Online::Rooms::Screen::Match;
@@ -2123,7 +2089,7 @@ void DisplayFrame(float scale)
       draw->ChannelsSplit(2);
       draw->ChannelsSetCurrent(1);
       for (size_t i = 0; i < s.view->lines.size(); ++i)
-        DrawLine(s.view->lines[i], i, scale);
+        DrawLine(s.view->lines[i], i);
       SelectText();
       draw->ChannelsSetCurrent(0);
       const auto selected = Selection();

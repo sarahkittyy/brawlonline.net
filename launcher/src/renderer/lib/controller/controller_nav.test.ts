@@ -292,6 +292,23 @@ describe("the buttons", () => {
   });
 });
 
+describe("the theme's colour wheel", () => {
+  it("follows the stick itself once A has hold of it: no arrow keys, and the ring stays", () => {
+    document.body.innerHTML = `<main><div id="wheel" role="slider" tabindex="0" data-color-wheel="" data-box="240 160 300 300"></div>
+      <button id="apply" data-box="240 500 80 30"></button></main>`;
+    const keys: string[] = [];
+    const wheel = document.getElementById("wheel")!;
+    wheel.addEventListener("keydown", (e) => keys.push(e.key));
+    wheel.focus();
+    act("confirm", noSettings);
+    expect(press("up", "down", "left")).toEqual(["wheel", "wheel", "wheel"]);
+    expect(keys).toEqual([]);
+    act("confirm", noSettings);
+    expect(press("left", "down")).toEqual(["wheel", "apply"]);
+    expect(keys).toEqual(["ArrowLeft"]);
+  });
+});
+
 describe("the right stick", () => {
   /** A list 200 px high of four rows, 100 px each: jsdom has no layout, so the boxes follow its scrollTop. */
   const list = () => {

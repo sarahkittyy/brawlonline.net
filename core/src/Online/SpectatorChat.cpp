@@ -417,11 +417,7 @@ void ApplyLocked(std::string_view text)
   }
   while (lines.size() > Chat::MAX_LINES)
     lines.erase(lines.begin());
-  if (!lines.empty() && (s.lines.empty() || lines.back().id != s.lines.back().id) &&
-      !lines.back().notice)
-  {
-    s.last_message_ms = Common::Timer::NowMs();
-  }
+  const u64 last_known = s.lines.empty() ? 0 : s.lines.back().id;
   s.lines = std::move(lines);
   // (Only the lines shown keep their numbers.)
   std::erase_if(s.local_ids, [](const auto& kv) {
@@ -464,6 +460,13 @@ void ApplyLocked(std::string_view text)
       hidden.erase(i.text);
   }
   s.hidden = std::move(hidden);
+  // (An ignored player's message is not shown: it doesn't bring the faded window back.)
+  if (std::ranges::any_of(s.lines, [&](const FileLine& l) {
+        return l.id > last_known && !l.notice && !s.hidden.contains(l.uid);
+      }))
+  {
+    s.last_message_ms = Common::Timer::NowMs();
+  }
   Touch();
 }
 }  // namespace

@@ -1250,6 +1250,7 @@ pub struct MmStatus {
     pub queue_eta: Option<QueueEta>,
     /// The queues and the players in matches per game, by the build's id in mm's games table
     /// (`pplus` for Project+): Home's game chips show a game's own counts (docs/design/every-game.md).
+    /// A search of several games is in each one's, so these can add up to more than `queues`.
     /// Absent from an older mm.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub by_game: std::collections::BTreeMap<String, GameCounts>,

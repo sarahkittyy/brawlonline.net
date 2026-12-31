@@ -1,7 +1,7 @@
 import type { QueueState, SocialModsRoom, SocialRoom } from "@social/types";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type AlertState, awayFromGame, matchAlert } from "./match_alert";
+import { type AlertState, awayFromGame, matchAlert, matchConnected } from "./match_alert";
 
 const searching = (mode: QueueState["mode"] = "unranked"): QueueState => ({
   state: "searching",
@@ -61,6 +61,47 @@ describe("matchAlert", () => {
     expect(matchAlert(state({ room: room(2) }), state({ room: room(3, { status: "in-game" }) }))).toBe(null);
     const matched = playing("ranked", 2, [1, 0]);
     expect(matchAlert(state({ queue: matched, room: room(1) }), state({ queue: matched, room: room(2) }))).toBe(null);
+  });
+});
+
+describe("matchConnected", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it("waits for the game to be connected to the opponent", async () => {
+    let searching = true;
+    let result: boolean | undefined;
+    void matchConnected(
+      () => Promise.resolve(searching),
+      () => true,
+    ).then((connected) => (result = connected));
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(result).toBe(undefined);
+    searching = false;
+    await vi.advanceTimersByTimeAsync(300);
+    expect(result).toBe(true);
+  });
+
+  it("is off when the connect fails and the search goes on (bug report #1175)", async () => {
+    let matched = true;
+    let result: boolean | undefined;
+    void matchConnected(
+      () => Promise.resolve(true),
+      () => matched,
+    ).then((connected) => (result = connected));
+    await vi.advanceTimersByTimeAsync(8000);
+    matched = false;
+    await vi.advanceTimersByTimeAsync(300);
+    expect(result).toBe(false);
+  });
+
+  it("does not wait for a game that doesn't say it searches", async () => {
+    expect(
+      await matchConnected(
+        () => Promise.resolve(false),
+        () => true,
+      ),
+    ).toBe(true);
   });
 });
 

@@ -17,12 +17,15 @@ list. Names under it do not open their hover card, which would cover the rows be
 | --- | --- |
 | Stick, D-pad | Moves to the nearest control in that direction, down from the page's last one to the bar; changes a slider |
 | Right stick / C-stick | Scrolls the list the ring is in, else the page's largest; the next move goes on from what is on the screen |
-| A | Clicks it (a highlight: plays it, as a double click does); takes hold of the theme's colour wheel, whose marker the stick then moves, and lets go of it |
+| A | Clicks it (a highlight: plays it, as a double click does); takes hold of the theme's colour wheel, whose marker the stick then moves any way, faster the further it is tilted, and lets go of it |
 | B | Lets go of the colour wheel; else Escape: closes the pop-up on top, else goes back, else to the bar |
 | X | Right click: the row's own menu (a replay's: Launch replay, Reveal location, Delete), else its player menu |
 | Y | To the players' column and back |
-| LB, RB / L, R | The page before, the page after |
+| LB, RB or LT, RT / L, R or Z | The page before, the page after (Z: after) |
 | Start | Settings and back |
+
+Two fingers sideways on a trackpad turn the page too (`trackpad_swipe.ts`), once a swipe, except over what scrolls
+sideways itself.
 
 Text is typed on the keyboard.
 
@@ -72,6 +75,12 @@ Dolphin as closed, for the ordinary controllers too.
 
 main.log has a line ("Controller mode: ...") whenever what is read changes: the adapter and how many controllers are in
 it, no adapter, another program that has it, a game that is open, or how reading it failed.
+
+What plays replays never has the adapter: replays, spectating, Multiview, videos being rendered and the live previews of
+Skins and Stages. Nothing in them reads a controller, and with the adapter there a game started meanwhile had none until
+they closed (bug report #1174: Play while a stage's preview ran). Dolphin leaves it alone when it follows a comm file
+(`UICommon::InitControllers`), and the launcher starts EmissaryRecomp's playback with `SDL_JOYSTICK_HIDAPI_GAMECUBE=0`.
+In EmissaryRecomp the adapter's controllers therefore do not open its options menu over a replay.
 
 A game started outside of the launcher gets the adapter when its window takes the focus from the launcher's. Dolphin
 tries every 500 ms. EmissaryRecomp tries every second (SDL's patch "GameCube adapter waited for"); versions before that

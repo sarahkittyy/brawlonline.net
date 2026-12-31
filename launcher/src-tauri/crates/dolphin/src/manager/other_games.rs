@@ -402,14 +402,15 @@ impl DolphinManager {
     }
 
     /// Whether the netplay game's window is the one in front (game-status.json `focused`): false with no game open,
-    /// `None` when the open one doesn't say (one still starting, or from before the field).
-    pub async fn netplay_focused(&self) -> Option<bool> {
+    /// `None` when the open one doesn't say (one still starting, or from before the field). And whether the game is
+    /// still in an Unranked or Ranked search, not connected to an opponent yet (`search`).
+    pub async fn netplay_focused(&self) -> (Option<bool>, bool) {
         if !self.is_netplay_running() {
-            return Some(false);
+            return (Some(false), false);
         }
         match read_game_status(&self.netplay_online_dir(), now_ms()).await {
-            StatusRead::Fresh { status } => status.focused(),
-            _ => None,
+            StatusRead::Fresh { status } => (status.focused(), status.searching()),
+            _ => (None, false),
         }
     }
 

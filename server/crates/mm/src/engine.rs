@@ -1565,19 +1565,21 @@ impl Engine {
         }
     }
 
-    /// [`MmStatus::by_game`]: each game's searches (its tickets' build) and players in matches
-    /// (its match's build), `pplus` for Project+'s.
+    /// [`MmStatus::by_game`]: each game's searches (its tickets' build, and every other game a search
+    /// of several plays) and players in matches (its match's build), `pplus` for Project+'s.
     fn counts_by_game(&self) -> std::collections::BTreeMap<String, common::rooms::GameCounts> {
         let key = |g: &str| if g.is_empty() { "pplus".to_string() } else { g.to_string() };
         let mut by: std::collections::BTreeMap<String, common::rooms::GameCounts> = Default::default();
         for (mode, queue) in [(Mode::Unranked, &self.unranked), (Mode::Ranked, &self.ranked), (Mode::Twos, &self.twos)] {
             for id in queue.iter() {
                 let Some(Conn { state: State::Waiting(w), .. }) = self.conns.get(id) else { continue };
-                let c = by.entry(key(&w.game)).or_default();
-                match mode {
-                    Mode::Unranked => c.queues.unranked += 1,
-                    Mode::Ranked => c.queues.ranked += 1,
-                    _ => c.queues.twos += 1,
+                for game in std::iter::once(&w.game).chain(w.also.iter().map(|(id, _)| id)) {
+                    let c = by.entry(key(game)).or_default();
+                    match mode {
+                        Mode::Unranked => c.queues.unranked += 1,
+                        Mode::Ranked => c.queues.ranked += 1,
+                        _ => c.queues.twos += 1,
+                    }
                 }
             }
         }
@@ -9237,6 +9239,24 @@ mod tests {
     /// The `play-in` a ticket ended with, if it did.
     fn play_in(out: &[Output], conn: ConnId) -> Option<Value> {
         sent(out, conn).into_iter().find_map(|m| m.get("playIn").cloned())
+    }
+
+    /// A search of several games is in each one's counts, not only the game it runs (bug report #1177); it is one
+    /// player in the queue's total, and once matched only in the game played.
+    #[test]
+    fn a_search_of_several_games_counts_in_each_of_them() {
+        let mut h = Harness::new(default_rules());
+        let u = h.users(2);
+        h.connect(1, 41001);
+        h.connect(2, 41002);
+        assert!(matches(&search_of(&mut h, 1, &u[0], 1, COBALT, &[PPLUS, PEX])).is_empty());
+        let s = h.e.status(Utc::now());
+        let searching: Vec<_> = s.by_game.iter().map(|(g, c)| (g.as_str(), c.queues.unranked)).collect();
+        assert_eq!(searching, [("cobalt-1.35.2", 1), ("pex-1.8", 1), ("pplus", 1)]);
+        assert_eq!(s.queues.unranked, 1);
+        assert_eq!(matches(&h.ticket_of(2, &u[1], "", 1, COBALT)).len(), 1);
+        let s = h.e.status(Utc::now());
+        assert!(s.by_game.values().all(|c| c.queues.unranked == 0), "{:?}", s.by_game);
     }
 
     /// Two searches that both run a game they play meet there as any two of the queue (no switch).

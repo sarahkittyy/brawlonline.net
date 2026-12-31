@@ -2360,7 +2360,8 @@
    "channel": "netplayFocused",
    "payload": {},
    "result": {
-    "focused": false
+    "focused": false,
+    "searching": false
    },
    "events": [],
    "opened": [],

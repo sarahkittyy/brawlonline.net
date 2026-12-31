@@ -454,6 +454,19 @@ TEST_F(ChatTest, HiddenPlayersAreKept)
   EXPECT_FALSE(Chat::IsHidden(BOB));
 }
 
+// The faded window comes back for a new message, but not for one it doesn't show.
+TEST_F(ChatTest, AnIgnoredPlayersMessageDoesntWakeTheWindow)
+{
+  Peer bob(BOB, 2), carol(CAROL, 3);
+  const CC::Key32 my_kx = Join({&bob, &carol});
+  Chat::SetHidden(BOB, true);
+  ASSERT_TRUE(Chat::OnServerMessage(Msg(BOB, bob.Box(GROUP, my_kx, ME, "psst"))));
+  ASSERT_EQ(Texts(), std::vector<std::string>{"psst"});  // kept, for a report
+  EXPECT_EQ(Chat::GetView(0)->last_message_ms, 0u);
+  ASSERT_TRUE(Chat::OnServerMessage(Msg(CAROL, carol.Box(GROUP, my_kx, ME, "hi"))));
+  EXPECT_NE(Chat::GetView(0)->last_message_ms, 0u);
+}
+
 // The launcher reads and writes the same chat-hidden.json (ignore user / unignore user there
 // ignores and unignores here too): a temporary file renamed over it, in the same format.
 TEST_F(ChatTest, IgnoreListIsSharedWithTheLauncher)

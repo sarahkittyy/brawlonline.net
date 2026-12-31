@@ -26,6 +26,7 @@ import { pathsOf, SONG_FILES } from "./song_picker";
 import { StagePicker } from "./stage_picker";
 import type { Place } from "./stages";
 import { placesWith } from "./stages";
+import { precise, TimeField } from "./time_field";
 import { useZoom } from "./use_zoom";
 
 /** The shortest loop that can be set, in seconds. */
@@ -33,12 +34,6 @@ const SHORTEST = 1;
 
 /** The bars of the waveform that are in sight. */
 const BARS = 240;
-
-const precise = (seconds: number, digits: number) => {
-  const unit = 10 ** digits;
-  const parts = Math.round(seconds * unit);
-  return `${Math.floor(parts / unit / 60)}:${((parts % (60 * unit)) / unit).toFixed(digits).padStart(3 + digits, "0")}`;
-};
 
 /** A song's volume is 0-127 in the game's lists; every whole percent has a value of its own there. */
 const LOUDEST = 127;
@@ -64,8 +59,8 @@ export const SongView = ({ state, art, places, song, onBack }: Props) => {
   const { frame, zoom, from, most, zoomBy } = useZoom(song.seconds);
   /** The marker that was taken last: the buttons zoom in on it. */
   const last = useRef<0 | 1>(0);
-  /** The digits of a second that can be told apart: an arrow key moves a marker by one of the last. */
-  const digits = song.seconds / zoom > 20 ? 1 : song.seconds / zoom > 2 ? 2 : 3;
+  /** How far an arrow key moves a marker, in seconds: the closer the song is, the less. */
+  const step = song.seconds / zoom > 20 ? 0.1 : song.seconds / zoom > 2 ? 0.01 : 0.001;
   const zoomed = zoom > 1;
   const [outline, setOutline] = useState<number[] | null>(null);
   useEffect(() => {
@@ -162,7 +157,7 @@ export const SongView = ({ state, art, places, song, onBack }: Props) => {
       aria-valuemin={0}
       aria-valuemax={song.seconds}
       aria-valuenow={loop![end]}
-      aria-valuetext={precise(loop![end], digits)}
+      aria-valuetext={precise(loop![end])}
       onFocus={() => (last.current = end)}
       onPointerDown={(e) => {
         e.stopPropagation();
@@ -196,7 +191,7 @@ export const SongView = ({ state, art, places, song, onBack }: Props) => {
         settle();
       }}
       onKeyDown={(e) => {
-        const by = { ArrowLeft: -(10 ** -digits), ArrowRight: 10 ** -digits }[e.key];
+        const by = { ArrowLeft: -step, ArrowRight: step }[e.key];
         if (by) {
           e.preventDefault();
           keep(moved(end, loop![end] + by));
@@ -258,8 +253,10 @@ export const SongView = ({ state, art, places, song, onBack }: Props) => {
         <span className={styles.grow} />
         {loop && (
           <>
-            <span className={styles.time}>
-              {precise(loop[0], digits)} – {precise(loop[1], digits)}
+            <span className={styles.loopTimes}>
+              <TimeField seconds={loop[0]} onSet={(to) => keep(moved(0, to))} />
+              –
+              <TimeField seconds={loop[1]} onSet={(to) => keep(moved(1, to))} />
             </span>
             <IconButton
               size="small"

@@ -623,7 +623,7 @@ pub fn fitted(skin: &Read, stock: &Read, by: &Match) -> (Vec<u8>, usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::made_up::{collisions, entry, keyed, swapping, swinging, textured, loose, misnamed, model, moving, simple, stage, twin, DRAW_LIST, forest, scenes_file, with_faces};
+    use crate::made_up::{found_second, collisions, entry, keyed, swapping, swinging, textured, loose, misnamed, model, moving, simple, stage, twin, DRAW_LIST, forest, scenes_file, with_faces};
     use crate::pac::MISC;
 
     fn read(entries: Vec<Entry>) -> Read {
@@ -1096,6 +1096,15 @@ mod tests {
         assert_eq!(own.outline.lines.iter().map(|l| l.from.1).collect::<Vec<_>>(), [0.0, 20.0]);
         let known = Read::new(&stage(twice)).unwrap().outline.small();
         assert_eq!(compare(&own.outline, &known, MAX_STAGE.into()).findings, []);
+    }
+
+    #[test]
+    fn of_two_bones_with_one_name_the_ground_hangs_on_the_one_the_game_finds() {
+        let mut twice = simple(60.0, 20.0, 2, "Stock");
+        twice[3].data = found_second(&twin(&model("StgPlat", "PlatM", (0.0, 20.0), true), "PlatM")).into();
+        let own = Read::new(&stage(twice)).unwrap();
+        // (The second hangs on the first: 20 and 90.)
+        assert_eq!(own.outline.lines.iter().map(|l| l.from.1).collect::<Vec<_>>(), [0.0, 110.0]);
     }
 
     #[test]

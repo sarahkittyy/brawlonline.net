@@ -2226,3 +2226,41 @@ The permissions message is most likely Dolphin's Controllers window, which they 
 **Fix (recomp `brawlonline/windows-build` 119118f):** the menu reads the controllers while a row waits, and hears nothing until the button is let go (a second at most, for a trigger that never rests). Home (guide), or Back and START, do not close the menu while a row waits.
 
 **Checked** with the real menu and prompt code and virtual controllers, an Xbox pad and a GameCube controller: 12 of 17 bindings moved or closed the menu before, none now, and L and R still change the tab otherwise. The whole program links. Not checked: a real controller, keyboard bindings, macOS and Linux. The "completely remapped" part is not explained.
+
+## 99. Freezes in a match that the log left out (bug report #1179, 2026-12-30)
+
+**Report:** BEDB#847 (launcher 0.2.78, v0.7.41, Windows 11, i5-12450H with an RTX 3050 Laptop, Vulkan): lag in matches. Their first day on EmissaryRecomp.
+
+**What the logs show:** eight Unranked matches, all at 59.3-59.9 fps. The two played to the end have no late frame. They quit the other six within 5-29 s: one was a bad line (112 ms ping, jitter 19-22 ms on both sides, 5 and 7 waits), one was clean, and the other four each have one freeze of about 90-137 ms. What the game did in them (card, disc, drawing) is not known: none of the four is in console.log.
+
+**Not found:** what the freezes are. The first suspect is shaders seen for the first time (400 built in that run at 10-17 ms on average, the longest 168 ms), but only one freeze sits next to such a line. Of 826 matches in other recent reports' logs, 84 have a freeze over 90 ms.
+
+**Why the log could not say:** console.log takes 30 `slow frame` lines a minute. Frames of 20-25 ms, most of them in the menus, used all 30 in each of 16 minutes (480 lines, 420 of them under 25 ms), so four freezes have no line.
+
+**Change (recomp `brawlonline/windows-build` 1df0d8a, `vi.cpp`):** frames over 50 ms have 30 lines a minute of their own, and each line ends with `pipelines N built, N queued`. The freezes themselves are not changed.
+
+**Checked:** compiles with the build's flags. Not linked or run.
+
+## 100. Stutter at 60 fps in Exclusive on a fast laptop screen (bug report #1189, 2026-12-30)
+
+**Report:** ZZZZ#481 (launcher 0.2.78, v0.7.41, Windows 11, RTX 5060 Laptop, 2560x1600 at 165 Hz): hitching, lag and stuttering with the frame rate at 60; higher frame rates were fine.
+
+**Cause:** Exclusive takes the fastest mode that is a whole multiple of the frame rate. This screen has no 120 Hz mode, so 60 frames switched it from 165 to 60 Hz, while 180 kept 165 (console.log has both, switched back and forth just before the report). At 60 Hz the frames come exactly as fast as the screen refreshes: one that is a hair late misses its refresh, and the picture before it stays for two. A G-Sync / FreeSync screen cannot follow the frames there either (as #419). The game was not slow: their full online match ran at 59.9 fps with 4 late frames of 13,437.
+
+**Fix (recomp `brawlonline/windows-build` 08bea60, `exclusive_mode.hpp`):** a desktop at least twice as fast as the frames is left only for a mode at twice the frames or more. 165 Hz without a 120 Hz mode now stays at 165 for 60 frames, as in borderless. Unchanged: 144 Hz with a 120 Hz mode takes 120 for 60 and for 120, 240 Hz stays, and 75 Hz takes 60.
+
+On a fixed-rate 165 Hz screen, 60 frames are shown for 2 or 3 refreshes each (12 or 18 ms), a little uneven but without whole-frame hitches.
+
+**Checked:** `exclusive_mode_test.cpp` has the case (it fails with the old rule), and `window.cpp` compiles with the build's flags. Not checked: the whole program, and a real 165 Hz screen; the stutter was not reproduced here.
+
+## 101. A drive that stopped answering cost a Ranked set (bug report #1193, 2026-12-31)
+
+**Report:** REIN#636 (launcher 0.2.78, v0.7.41, Windows 10, i5-7500, GTX 1660 SUPER; #768 in §74 was the same PC): "laggy player disconnected but somehow i lost? i was up 1-0".
+
+**What the logs show:** it was the reporter's own game that stopped. Game 2 passed the start barrier at 43:45.6, then its window did not respond for about 18 s. The opponent's game gave up after 10 s ("the countdown's input never came"), and the server heard nothing from the reporter's game for 8 s, so the set counted as theirs to lose. The stack logged during the stop is `IsoDisc::Read` under `DVDReadPrio_HLE`; the file is `item/littlemac/ItmLittlemacParam.pac`, 13 KB. The disc image is on C:. The same drive took 16.1 s for one line of dolphin.log in the session before, with nothing waiting for it that time.
+
+**Cause:** the drive stops answering for about 16 s at a time, which is not ours. But the game should not have needed it then. Brawl picks an Assist Trophy and Pokemon for each match and reads their files from the disc in the match's first frames, on the thread the game runs on. In 23 matches in the report's logs, `item/` and `info/portrite/` are all the game read from the disc once a match ran, beside songs already in memory (§68). The read cache (§43) never had them: it fills its 1 GiB in disc order, 397 MiB of it with `dummy1.dat`, `dummy2.dat` and `border.dat`, the disc's padding, and ends inside `fighter/`.
+
+**Fix (recomp `brawlonline/windows-build` 91d5d72, `dvd.cpp` `PreloadRank`):** the cache takes `item/` and `info/portrite/` first (977 files, 20 MB) and leaves the padding out, so all of `fighter/` and the menus fit too. A PC with little free memory, whose cache is small, has the items as well. Windows only, as the cache is.
+
+**Checked:** built with rbuild.cmd and booted with a Rev 1 ISO: `read cache: 2901 file(s), 1023 MiB`, the number worked out from the disc's file list for the new order (1216 before, as in the report's logs). Not checked: a match, a drive that stalls, the reporter's PC. A song or a mod's file on the SD card still waits for the drive, and so does the thread that talks to the server (its silences count against a player in Ranked).

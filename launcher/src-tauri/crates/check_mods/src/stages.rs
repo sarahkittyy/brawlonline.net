@@ -7,7 +7,7 @@ use ppo_stages::check::{check as check_stage, stages_in, CHECK_RULES, MAX_DOWNLO
 use ppo_stages::layouts::Stock;
 
 pub const KIND: Kind =
-    Kind { name: "stages", list: "checked-stages.json", rules: CHECK_RULES, basis: env!("STAGES_BASIS"), largest: MAX_DOWNLOAD, all, check };
+    Kind { name: "stages", list: "checked-stages.json", rules: CHECK_RULES, basis: env!("STAGES_BASIS"), largest: MAX_DOWNLOAD, hidden: &[], all, check };
 
 fn all() -> BoxFuture<'static, Result<Vec<ListingItem>, String>> {
     Box::pin(async {

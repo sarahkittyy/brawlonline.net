@@ -14,7 +14,14 @@ const loadOn = (): boolean => {
   }
 };
 
-export const NO_CONTROLLERS: ControllerState = { gameOpen: false, adapter: "none", controllers: 0, buttons: 0 };
+export const NO_CONTROLLERS: ControllerState = {
+  gameOpen: false,
+  adapter: "none",
+  controllers: 0,
+  buttons: 0,
+  stickX: 0,
+  stickY: 0,
+};
 
 type ControllerMode = {
   on: boolean;

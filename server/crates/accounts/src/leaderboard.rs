@@ -20,6 +20,11 @@
 //! `changes=false` (the website, which doesn't show the moves) that query is skipped and
 //! `positionChange` is null.
 //!
+//! `from=<position>` starts the page at that place on the board instead of after a cursor
+//! (2026-12-31, bug report #1188): the launcher's list has its whole height from the start and
+//! loads only the pages the player stops at, so the last of 6,000 players is one request away and
+//! not 120. A page at the end takes about 20 ms (6,200 players).
+//!
 //! With `q`, the pages hold only the players whose display name or connect code contains it
 //! (case-insensitive; the launcher's search box, Sarah's board 2026-11-09), still in leaderboard
 //! order and with their positions on the whole leaderboard. A search page counts against the
@@ -150,7 +155,21 @@ pub async fn page(
     search: Option<&str>,
     changes: bool,
 ) -> sqlx::Result<Page> {
-    page_of(pool, game, after, limit, search, None, changes).await
+    page_of(pool, game, after.map_or(Start::Top, Start::After), limit, search, None, changes).await
+}
+
+/// `limit` rows of `game`'s leaderboard from the 1-based position `from` on (none past its end).
+pub async fn page_from(pool: &PgPool, game: &str, from: u32, limit: u32, changes: bool) -> sqlx::Result<Page> {
+    page_of(pool, game, Start::At(from.max(1)), limit, None, None, changes).await
+}
+
+/// Where a page starts.
+#[derive(Debug, Clone, Copy)]
+enum Start {
+    Top,
+    After(Key),
+    /// At this position on the whole leaderboard, from 1 (not with a search).
+    At(u32),
 }
 
 /// [`page`], with `only`: only these players' rows (each with its position on the whole
@@ -158,13 +177,18 @@ pub async fn page(
 async fn page_of(
     pool: &PgPool,
     game: &str,
-    after: Option<Key>,
+    start: Start,
     limit: u32,
     search: Option<&str>,
     only: Option<&[Uuid]>,
     changes: bool,
 ) -> sqlx::Result<Page> {
     let limit = i64::from(limit);
+    let (after, skip) = match start {
+        Start::Top => (None, 0),
+        Start::After(key) => (Some(key), 0),
+        Start::At(from) => (None, i64::from(from) - 1),
+    };
     let mut tx = pool.begin().await?;
     // The page and the counts from one snapshot, so the positions match the rows.
     sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY").execute(&mut *tx).await?;
@@ -188,6 +212,10 @@ async fn page_of(
         sql.push_str(&format!(" AND r.uid = ANY(${n})"));
     }
     sql.push_str(" ORDER BY r.rating DESC, r.uid LIMIT $1");
+    if skip > 0 {
+        n += 1;
+        sql.push_str(&format!(" OFFSET ${n}"));
+    }
     let mut query = sqlx::query_as(&sql).bind(limit + 1).bind(game);
     if let Some(k) = after {
         query = query.bind(k.rating).bind(k.uid);
@@ -198,8 +226,12 @@ async fn page_of(
     if let Some(uids) = only {
         query = query.bind(uids);
     }
+    if skip > 0 {
+        query = query.bind(skip);
+    }
     let mut rows: Vec<Row> = query.fetch_all(&mut *tx).await?;
-    // Rows up to and including the cursor's (none without one), and everyone.
+    // Rows up to and including the cursor's (none without one; `skip` of them without a cursor),
+    // and everyone.
     let (ahead, total): (i64, i64) = sqlx::query_as(&format!(
         "SELECT count(*) FILTER (WHERE rating > $1 OR (rating = $1 AND uid <= $2)), count(*)
            FROM ratings WHERE sets_played >= {PLACED} AND game = $3"
@@ -265,7 +297,7 @@ async fn page_of(
         .map(|(i, r)| {
             let position = match positions.get(&r.uid) {
                 Some(&p) => p.max(1) as u64,
-                None => ahead.max(0) as u64 + 1 + i as u64,
+                None => (ahead.max(0) + skip) as u64 + 1 + i as u64,
             };
             let tier = stored_tier(r.rank, r.rd);
             let sets_played = r.sets_played.max(0) as u32;
@@ -308,6 +340,9 @@ pub async fn placement(pool: &PgPool, uid: Uuid, game: &str, standing: Standing)
 pub struct LeaderboardQuery {
     pub limit: Option<u32>,
     pub after: Option<String>,
+    /// The position (from 1) the page starts at, on the whole leaderboard; not read with `after`
+    /// or a search.
+    pub from: Option<u32>,
     /// Search text (trimmed, at most [`MAX_QUERY_CHARS`]); empty is no search.
     pub q: Option<String>,
     /// The game ([`crate::ranked::GameQuery`]); P+'s without it.
@@ -316,7 +351,7 @@ pub struct LeaderboardQuery {
     pub changes: Option<bool>,
 }
 
-/// `GET /v1/ranked/leaderboard?limit=&after=&q=&game=&changes=`. Public; limited per client IP
+/// `GET /v1/ranked/leaderboard?limit=&after=&from=&q=&game=&changes=`. Public; limited per client IP
 /// ([`common::ratelimit::LEADERBOARD_IP_WINDOWS`]), searches included.
 pub async fn leaderboard(
     State(state): State<AppState>,
@@ -336,7 +371,11 @@ pub async fn leaderboard(
     let n = cursor::page_limit(q.limit, DEFAULT_LIMIT, MAX_LIMIT);
     let search = search_text(q.q.as_deref());
     let game = crate::ranked::game_param(q.game.as_deref())?;
-    Ok(Json(page(&state.pool, &game, after, n, search.as_deref(), q.changes.unwrap_or(true)).await?))
+    let changes = q.changes.unwrap_or(true);
+    if let (Some(from), None, None) = (q.from, after, &search) {
+        return Ok(Json(page_from(&state.pool, &game, from, n, changes).await?));
+    }
+    Ok(Json(page(&state.pool, &game, after, n, search.as_deref(), changes).await?))
 }
 
 /// `GET /v1/me/friends/leaderboard`: the caller's and their friends' rows of the leaderboard
@@ -362,7 +401,8 @@ pub async fn friends_leaderboard(
 
 /// The rows of `uids` that are on `game`'s leaderboard, as [`friends_leaderboard`] serves them.
 pub async fn friends_page(pool: &PgPool, game: &str, uids: &[Uuid]) -> sqlx::Result<Page> {
-    let mut page = page_of(pool, game, None, uids.len().min(u32::MAX as usize) as u32, None, Some(uids), true).await?;
+    let mut page =
+        page_of(pool, game, Start::Top, uids.len().min(u32::MAX as usize) as u32, None, Some(uids), true).await?;
     page.next = None;
     page.total = page.entries.len() as u64;
     Ok(page)

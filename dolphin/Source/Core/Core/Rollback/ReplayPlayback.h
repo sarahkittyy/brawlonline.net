@@ -15,7 +15,7 @@
 // still being written; games are added at its end under the same commandId, a game whose rest
 // won't come has `"cut": true`, and `streamOver`, `closeOnEnd` and `banner` say what to do at the
 // stream's end. The status adds "mirror", "at_end", "live_edge", "buffering", "catching_up",
-// "catch_rate", "complete", "closeIn", and the states "between" (the set's next game is coming)
+// "catch_rate", "complete", "closeIn", "splash" (BetweenGames), and the states "between" (the set's next game is coming)
 // and "close" (the end's countdown ran out: the launcher closes Dolphin).
 //
 // Ours, `highlights` (the launcher's stats page): {"mode": "highlights", "queue": [{"path",
@@ -190,6 +190,10 @@ struct NextCountdown
   double total_seconds = 5;
 };
 NextCountdown GetNextCountdown();
+// Spectating, between two games: the splash that covers the game's screen (the overlay fades it in
+// and out). From a moment after a game's ending while the next one is awaited (a set's, or Auto
+// play's once its countdown ran out) until its match is there. Any thread, every frame.
+bool BetweenGames();
 // The countdown's X: stay on this game (any thread but the GPU thread: it takes the playback lock).
 void CancelNext();
 // The overlay's clip mode, which holds the countdown (any thread, every frame).

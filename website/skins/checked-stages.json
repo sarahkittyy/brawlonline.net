@@ -1,4 +1,4 @@
-{"v":1,"rules":6,"mods":{
+{"v":1,"rules":7,"mods":{
 "49313":{"file":408213,"md5":"5264d23601f4502c01521b93f2977455","updated":1620507736,"costumes":29,"online":19,"offline":9},
 "49331":{"file":435084,"md5":"d92d240234f690d54cb4ab07a0d340f0","updated":1622476217,"costumes":1,"online":0,"offline":1},
 "49332":{"file":461822,"md5":"1a051d280aac1f0acec298724201a170","updated":1621933400,"costumes":0,"online":0,"offline":0},
@@ -895,5 +895,6 @@
 "750532":{"file":1917827,"md5":"c2dd2aa2674e834c758f24c4dc8f3922","updated":1796351578,"costumes":8,"online":4,"offline":0},
 "750654":{"file":1918275,"md5":"ff1e83d56c3317e54307ead7ef508891","updated":1796376354,"costumes":1,"online":0,"offline":0},
 "752830":{"file":1924402,"md5":"be98ffcc28e91ca2150d9e42a25db7b4","updated":1796695262,"costumes":1,"online":0,"offline":0},
-"754290":{"file":1928583,"md5":"21e7d6d8a550ea6c23f8a8741e810d1e","updated":1797200385,"costumes":2,"online":0,"offline":0}
+"754290":{"file":1928583,"md5":"21e7d6d8a550ea6c23f8a8741e810d1e","updated":1797200385,"costumes":2,"online":0,"offline":0},
+"766766":{"file":1963441,"md5":"6387c38baf8c4f6b0ce03925347fbd57","updated":1798652988,"costumes":1,"online":1,"offline":0}
 }}

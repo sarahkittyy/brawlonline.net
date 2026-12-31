@@ -54,8 +54,8 @@ import type { BackendService, MatchOpponent, RankedProfile, UserData } from "./t
  * | getLatestDolphin.version       | `latestVersion` in /v1/me         |
  */
 
-/** Leaderboard rows per page (the server's default and at most 100). */
-export const LEADERBOARD_PAGE_SIZE = 50;
+/** A leaderboard search's rows per page (the server's most). */
+export const LEADERBOARD_PAGE_SIZE = 100;
 /** Public ruleset list rows per page (at most 100). */
 export const PUBLIC_RULESETS_PAGE_SIZE = 30;
 /** Match history rows per page (at most 50). */
@@ -187,6 +187,10 @@ class AccountsBackendClient implements BackendService {
 
   async fetchLeaderboard(after?: string, search?: string, game?: string): Promise<LeaderboardPage> {
     return await this._api.leaderboard({ limit: LEADERBOARD_PAGE_SIZE, after, q: search, game });
+  }
+
+  async fetchLeaderboardFrom(from: number, limit: number, game?: string): Promise<LeaderboardPage> {
+    return await this._api.leaderboard({ limit, from, game });
   }
 
   async fetchMatchHistory(

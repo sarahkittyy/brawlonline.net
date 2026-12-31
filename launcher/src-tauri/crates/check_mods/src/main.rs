@@ -44,6 +44,8 @@ pub struct Kind {
     pub basis: &'static str,
     /// The largest file the launcher installs.
     pub largest: u64,
+    /// Mods (GameBanana's ids) we keep off the launcher's page: not checked, and hidden in the list.
+    pub hidden: &'static [u64],
     /// Every mod of the kind there is.
     pub all: fn() -> BoxFuture<'static, Result<Vec<ListingItem>, String>>,
     /// What is in a mod's file (its name on GameBanana, its bytes). Run in the mod's own process. An error
@@ -118,6 +120,24 @@ impl State {
 fn read_list(path: &Path, rules: u32) -> Option<CheckedMods> {
     let list: CheckedMods = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
     (list.v == VERSION && list.rules == rules).then_some(list)
+}
+
+/// Takes the `hidden` mods out of what is to be looked at and hides them in the list; one that no longer is hidden is
+/// looked at again.
+fn hide(hidden: &[u64], mods: &mut BTreeMap<u64, ListingItem>, list: &mut CheckedMods, state: &mut State) {
+    list.mods.retain(|id, m| {
+        let shown_again = m.is_hidden() && !hidden.contains(id);
+        if shown_again {
+            state.mods.remove(id);
+        }
+        !shown_again
+    });
+    for id in hidden {
+        state.mods.remove(id);
+        if mods.remove(id).is_some() {
+            list.mods.insert(*id, CheckedMod::hidden());
+        }
+    }
 }
 
 /// The list to go on from and its state: the one there, else `seed`'s, else an empty one.
@@ -273,13 +293,14 @@ async fn update(kind: &'static Kind, args: &Args, card: &Path, disc: &Path, basi
     let (mut list, mut state) = start(&path, state_path.as_deref(), seed.as_deref(), kind.rules, basis);
     let only: Option<BTreeSet<u64>> = args.0.get("ids").map(|ids| ids.split(',').filter_map(|i| i.parse().ok()).collect());
 
-    let mods: BTreeMap<u64, ListingItem> = (kind.all)().await?.into_iter().filter_map(|i| Some((i.id.parse().ok()?, i))).collect();
+    let mut mods: BTreeMap<u64, ListingItem> = (kind.all)().await?.into_iter().filter_map(|i| Some((i.id.parse().ok()?, i))).collect();
     // (A site that answers with less than it has must not empty the list.)
     if mods.len() * 5 < list.mods.len() * 4 {
         return Err(format!("GameBanana lists {} mods, and {} are known", mods.len(), list.mods.len()));
     }
     list.mods.retain(|id, _| mods.contains_key(id));
     state.mods.retain(|id, _| mods.contains_key(id));
+    hide(kind.hidden, &mut mods, &mut list, &mut state);
     let todo: Vec<(u64, ListingItem)> = mods
         .iter()
         .filter(|(id, i)| only.as_ref().map_or_else(|| state.wants(i, **id, basis), |o| o.contains(id)))
@@ -414,6 +435,22 @@ mod tests {
         s.mods.get_mut(&7).unwrap().failed = TRIES;
         assert!(!s.wants(&item(5), 7, "a"), "given up on");
         assert!(s.wants(&item(6), 7, "a"));
+    }
+
+    #[test]
+    fn a_hidden_mod_is_not_looked_at_until_it_is_shown_again() {
+        let site = || BTreeMap::from([(7, item(5)), (8, item(5))]);
+        let (mut l, mut mods) = (list(1, 5), site());
+        let mut s = State { mods: [(7, Seen { basis: "a".into(), updated: 5, failed: 0 })].into() };
+        // 9 is gone from GameBanana.
+        hide(&[7, 9], &mut mods, &mut l, &mut s);
+        assert_eq!(mods.keys().collect::<Vec<_>>(), [&8]);
+        assert_eq!(l.mods, [(7, CheckedMod::hidden())].into());
+        assert_ne!(CheckedMod::hidden().standing(), Standing::Verified);
+
+        let mut mods = site();
+        hide(&[], &mut mods, &mut l, &mut s);
+        assert!(l.mods.is_empty() && mods.contains_key(&7) && s.wants(&item(5), 7, "a"));
     }
 
     #[test]

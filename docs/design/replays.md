@@ -331,6 +331,7 @@ The live session already makes two machines with different menu histories identi
 10. **Check.** At each loop top, `FrameChecksum` (GS:682-695) of the previous frame is compared with the file (section 7).
 11. **End.** After the last recorded frame:
     - game set: neutral input until the plugin's state 10 leaves the match (the end sequence runs as it does on each machine after a live session ends, STATUS:358-361). Then "Replay finished", and Dolphin waits for a new `commandId` or the next queue item. The next replay starts from the CSS without a reboot, because the barrier writes make any menu history equivalent;
+    - held at the end (the last replay asked for, a spectated game), the ending still plays out: the recording stops 18 frames after the game set, as "GAME!" begins, so the session runs on without inputs until the ending is over (the match rules' state byte, stOperatorRuleMelee `+0x40`, goes from 2 to 5, about 2 s after a stock game set or a time-out; its slow motion runs at a quarter of the speed) and holds there, about 11 frames before the match scene goes (2026-12-30, `PlaybackPlaysEnding`). Those frames are not the file's: the status and the seek bar stay at its last frame, no keyframe is taken and nothing is checked. A clip or a rendered video that ends with the file still ends on its last frame;
     - disconnect, LRAS or incomplete: pause at the last frame with an OSD line naming the reason.
 
 ### 6.2 Starting the playback Dolphin
@@ -356,7 +357,7 @@ Dolphin side:
 - `UICommon/CommandLineParse.cpp:85-131`: add `-i/--replay-comm` (free today).
 - Playback needs the same disc, P+ files and plugin as Play. The launcher ships one Dolphin build for both (`L/src-tauri/crates/dolphin/src/manager`, `L/src-tauri/crates/dolphin_install/src/paths.rs`). Give the playback instance the netplay install's patched SD card with SD writes off, instead of a second 2 GB copy (open question 8). `PlaybackDolphinInstance.play` must add the `-e` boot arguments it does not pass today (`instance.rs`).
 - The playback User folder has no `user.json`, so nothing logs in or opens a socket.
-- The playback Dolphin's GameCube controllers read neutral (`SI_DeviceGCController.cpp` `NeutralForPlayback`, while `Playback::Following()`), still connected or not as they are. Nothing but the replay plays it: the session writes the recorded inputs into the game's pad slots, GameBridge drives the menus, and the viewer's controls are Dolphin hotkeys. A controller or one of its settings must not steer the game: P+'s boot (Boot Directly to CSS) takes a held L or R for Training and Z for Replays, and a trigger threshold of 0 holds L and R on every frame, so a viewer booted to the Training CSS and never asked for the replay (bug report #59). The harness's `replay_play` (no comm file) keeps its pads.
+- The playback Dolphin's GameCube controllers read neutral (`SI_DeviceGCController.cpp` `NeutralForPlayback`, while `Playback::Following()`), still connected or not as they are. Nothing but the replay plays it: the session writes the recorded inputs into the game's pad slots, GameBridge drives the menus, and the viewer's controls are Dolphin hotkeys. It never opens the GameCube adapter, which a game started meanwhile needs (bug report #1174). A controller or one of its settings must not steer the game: P+'s boot (Boot Directly to CSS) takes a held L or R for Training and Z for Replays, and a trigger threshold of 0 holds L and R on every frame, so a viewer booted to the Training CSS and never asked for the replay (bug report #59). The harness's `replay_play` (no comm file) keeps its pads.
 - The playback Dolphin closes with its game (`MainWindow::OnStopComplete`, while `Playback::Following()`): Esc, Stop or the game window closed end the emulation at once (no Wii power button, which a paused or held replay never runs to take) and Dolphin with it, so the launcher's next replay starts a new one. Left open without a game, the next highlight said "Starting the replay..." until the player closed Dolphin (2026-10-21).
 
 **Forced settings** (decided 2026-10-09). Playback forces every setting that affects the simulation, but never changes the user's own config:
@@ -371,7 +372,7 @@ Dolphin side:
 - The match as played: HUD, stock icons, timer. **No in-game names.** Name tags over fighters are not used online (`docs/game-code.md:441`), and a tag index in `gmSelCharData` selects controls, so writing one would change the match.
 - Names, codes, mode and game number go on a Dolphin overlay (ImGui, like the OSD) and in the window title ("Brawl Online Playback | Alice vs Bob | Direct · Game 2").
 - A seek bar overlay, Slippi's: time "m:ss / m:ss", click or drag to seek, toggled by a hotkey (`ISH/DolphinWX/Frame.cpp:1640-1662`).
-- Next to the time, "Frame N" (the frame shown, 0 at the bar's start, as the time counts), and after -5 / +5 two buttons, Frame Back and Frame Forward, that pause and step one frame as the hotkeys do (core/ui ReplayOverlayUI.cpp; replays and spectating alike, so the recomp, which has no replay keys, gets them too).
+- Next to the time, "Frame N" (the frame shown, 0 at the bar's start, as the time counts), and after -5 / +5 two buttons, Frame Back and Frame Forward, that pause and step one frame as the hotkeys do (core/ui ReplayOverlayUI.cpp; replays and spectating alike). EmissaryRecomp takes the same keys as Dolphin's default hotkeys, below (its `CoreUiPlaybackKey`).
 
 ### 6.4 Controls, seeking and rewind
 
@@ -404,6 +405,7 @@ Dolphin side:
 - The plugin writes the song it drew into PPOM SKINS `songPicked` (`training_room.cpp` `hkPickBgm`): a song of the disc by its id, one of the card's by its file name hashed (its id only says where it stood in that player's list). The recorder puts it in `SETP` as `song`.
 - Playback writes that number to `songWanted`, and the draw takes that song if the list has it. The draw makes the same random calls either way.
 - The playback Dolphin's card has the player's own lists and songs, as Play's does (`docs/design/music.md` §5.1), and also the songs that are off, at odds 0, so a song switched off since the game still plays in its replay.
+- A watched game (spectating, or a room's from the room) takes no notice of `song` and draws from the watcher's own list (bug report #1185, 2026-12-30): the players nearly always hear one of the game's songs, and the watcher's list has that one too, at odds 0, so their own song never played.
 - A file without `song` (a game from before this), and a song this machine hasn't got (another player's own, one deleted or taken off the stage), play a song drawn from the viewer's list.
 - Test: `harness/tests/test_music.py::test_a_replay_plays_the_games_song`.
 

@@ -45,6 +45,27 @@ fn group(b: &[u8], at: usize) -> Option<Vec<(String, usize)>> {
         .collect()
 }
 
+/// Where the thing is that the game finds by `name` in the resource group at `at`. It goes by the group's search tree, and
+/// that leads to only one of two with the same name: not always the first.
+fn found(b: &[u8], at: usize, name: &str) -> Option<usize> {
+    let item = |n: u16| {
+        let e = at + 8 + usize::from(n) * 16;
+        Some((u16_at(b, e)?, u16_at(b, e + 4)?, u16_at(b, e + 6)?, e))
+    };
+    let mut from = item(0)?;
+    let mut to = item(from.1)?;
+    // (Each step goes by one bit of the name, a lower one every time.)
+    while from.0 > to.0 {
+        let is_set = name.as_bytes().get(usize::from(to.0 >> 3)).is_some_and(|c| c >> (to.0 & 7) & 1 == 1);
+        (from, to) = (to, item(if is_set { to.2 } else { to.1 })?);
+    }
+    let e = to.3;
+    if text(b, shifted(at, i32_at(b, e + 8)?)?)? != name {
+        return None;
+    }
+    shifted(at, i32_at(b, e + 12)?)
+}
+
 /// The scenes (lights, fog) in the BRRES `b`, in their order.
 pub fn scenes(b: &[u8]) -> Vec<String> {
     let of = || group(b, group(b, usize::from(u16_at(b, 0x0C)?) + 8)?.into_iter().find(|(name, _)| name == "AnmScn(NW4R)")?.1);
@@ -106,11 +127,15 @@ pub struct Models {
 
 fn bones(b: &[u8], model: usize) -> Option<BTreeMap<String, Bone>> {
     let mut by_place = BTreeMap::new();
-    let mut list = group(b, shifted(model, i32_at(b, model + 0x14)?)?)?;
-    // (Some have two of one name: the game finds the first.)
-    let mut names = BTreeSet::new();
+    let list_at = shifted(model, i32_at(b, model + 0x14)?)?;
+    let mut list = group(b, list_at)?;
+    // (Some have two of one name: the one the game finds keeps it.)
+    let mut names: BTreeMap<String, usize> = BTreeMap::new();
+    for (name, at) in &list {
+        names.entry(name.clone()).or_insert_with(|| found(b, list_at, name).unwrap_or(*at));
+    }
     for (name, at) in &mut list {
-        if !names.insert(name.clone()) {
+        if names[name] != *at {
             *name = format!("{name}\0{at}");
         }
         by_place.insert(*at, name.clone());

@@ -303,6 +303,9 @@ async fn pages_the_leaderboard_and_the_match_history_and_passes_on_a_429s_retry_
     assert_eq!(server.calls()[3].target, "/v1/ranked/leaderboard?limit=50&q=beef%235+");
     let _ = manager.leaderboard(&LeaderboardQuery { q: Js::from(""), ..Default::default() }).await;
     assert_eq!(server.calls()[4].target, "/v1/ranked/leaderboard");
+    // A page by its first position.
+    let _ = manager.leaderboard(&LeaderboardQuery { limit: js(json!(100)), from: js(json!(6101)), ..Default::default() }).await;
+    assert_eq!(server.calls()[5].target, "/v1/ranked/leaderboard?limit=100&from=6101");
 
     limited.store(true, Ordering::SeqCst);
     assert_eq!(

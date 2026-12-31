@@ -9,6 +9,16 @@
   border-left: 1px solid var(--line-soft);
 }
 
+/* Opening (use_fold_motion.ts): what is in it has its full width from the start. */
+.rail[data-opening] {
+  overflow: hidden;
+}
+
+.rail[data-opening] > :first-child,
+.rail[data-opening] > section {
+  width: var(--open-content);
+}
+
 /* The Online / Friends panel fills the rail: no box of its own. */
 .block {
   border: none !important;

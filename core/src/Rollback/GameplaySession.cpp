@@ -113,6 +113,10 @@ constexpr s64 PING_DISPLAY_INTERVAL = 60;  // frames (Slippi's SLIPPI_PING_DISPL
 // game paused until the session has ended (docs/game-code.md, the pause-screen quit), so no
 // rollback crosses the teardown.
 constexpr s64 END_AFTER_GAME_SET = MAX_ROLLBACK_FRAMES + 12;
+// A playback that holds at its end plays the game's ending on until it is over, at most this many
+// frames after the game set (PlaybackPlaysEnding). It is over about 2 s after a stock game set or a
+// time-out, some 40 frames: in its slow motion they are four times as long.
+constexpr s64 ENDING_FRAMES = 240;
 constexpr u32 REGION_CHUNK = 4096;
 // While a barrier waits, what each player still lacks is logged this often.
 constexpr auto WAIT_LOG_INTERVAL = std::chrono::seconds(5);
@@ -5814,7 +5818,7 @@ void EndRunning(Core::System& system, const std::string& reason)
                  s.pb.frames_checked,
                  s.pb.desync_frame < 0 ? std::string("no desync") :
                                          fmt::format("desynced at frame {}", s.pb.desync_frame));
-    if (!s.pb.stopped)
+    if (!s.pb.stopped && (!s.pb.live || s.pb.room_watch))
       OSD::AddMessage("Replay finished", OSD::Duration::NORMAL);
   }
   else
@@ -9435,16 +9439,33 @@ bool PlaybackFrameUnseen(s64 f)
          !((s.pb.clip_ff || s.pb.seek_ff) && f % CLIP_SHOW_EVERY == 0);
 }
 
-// The frame on screen (the last one run), and the next one.
-s64 PlaybackShown()
-{
-  return static_cast<s64>(s.pb.file->first_frame + s.pb.next) - 1;
-}
-
 // The file's last frame (a live one's grows).
 s64 PlaybackLast()
 {
   return static_cast<s64>(s.pb.file->first_frame + s.pb.file->pads.size()) - 1;
+}
+
+// The frame on screen (the last one run; the file's last while the game's ending plays after it).
+s64 PlaybackShown()
+{
+  const s64 shown = static_cast<s64>(s.pb.file->first_frame + s.pb.next) - 1;
+  return s.pb.loop_from < 0 ? std::min(shown, PlaybackLast()) : shown;
+}
+
+// Whether a playback about to hold at the file's end first runs frame `f`, past the last recorded
+// one: the recording stops 18 frames after the game set (END_AFTER_GAME_SET), as "GAME!" starts,
+// so held there the end was a freeze in mid-animation (board card, 2026-12-30). The game plays its
+// ending on without inputs and holds as it is over, before the match scene goes. Not after a quit,
+// a disconnect or a cut game (nothing ends on screen), nor for a clip that ends with the file (a
+// highlight's, clip mode's, a render's: its last frame is where it stops).
+bool PlaybackPlaysEnding(const Guest& g, s64 f)
+{
+  const auto& pb = s.pb;
+  const s64 last = PlaybackLast();
+  return f > last && pb.hold_at_end && !pb.at_end && pb.loop_from < 0 && !pb.clip_record &&
+         (pb.clip_end < 0 || pb.clip_end < last) && (pb.stop_end < 0 || pb.stop_end < last) &&
+         s.game_set_frame >= 0 && !s.game_set_quit && f <= s.game_set_frame + ENDING_FRAMES &&
+         !GameSetEndingOver(g);
 }
 
 // Whether the whole game is there: always for a replay, once its ENDG came for a live one.
@@ -9700,7 +9721,8 @@ PlaybackStep PlaybackLoopTopControls(Core::System& system)
         pb.step = 0;
       }
     }
-    if (f > last && !ff && !waiting && pb.loop_from < 0)
+    if (f > last && !ff && !waiting && pb.loop_from < 0 &&
+        !PlaybackPlaysEnding(GuestOf(system), f))
     {
       EndClipSegment(system);
       if (pb.live && pb.cut && pb.file->endg.empty() && !pb.at_end)
@@ -9714,7 +9736,9 @@ PlaybackStep PlaybackLoopTopControls(Core::System& system)
         pb.at_end = true;
         pb.paused = true;
         pb.step = 0;
-        OSD::AddMessage("Replay finished", OSD::Duration::NORMAL);
+        // (A spectated game's end has its own: the next game's splash, or the countdown.)
+        if (!pb.live)
+          OSD::AddMessage("Replay finished", OSD::Duration::NORMAL);
       }
       if (!pb.paused)
         return PlaybackStep::End;
@@ -9770,7 +9794,9 @@ PlaybackStep PlaybackLoopTopControls(Core::System& system)
   }
   // Keyframes: the state before frame f (none in a live preview: it is never sought, and it plays
   // on for as long as it is watched).
-  if (pb.loop_from < 0 && ((f - first) % KEYFRAME_EVERY == 0 ||
+  // Nor past the file's last frame (its ending): no seek goes there.
+  const bool ending = pb.loop_from < 0 && f > PlaybackLast();
+  if (pb.loop_from < 0 && !ending && ((f - first) % KEYFRAME_EVERY == 0 ||
       (ff && pb.ff_until - f <= KEYFRAME_EVERY && (f - first) % DENSE_EVERY == 0)))
   {
     if (!s.pb_keys->Has(f))
@@ -9782,7 +9808,9 @@ PlaybackStep PlaybackLoopTopControls(Core::System& system)
         s.tunes_at_key[f] = *tunes;
     }
   }
-  PadSlots slots = file.pads[PadIndex(pb)];
+  PadSlots slots{};  // (its ending: nobody presses anything)
+  if (!ending)
+    slots = file.pads[PadIndex(pb)];
   // A live preview's P1 walks where it stands (PreviewWalk).
   if (pb.loop_from >= 0)
   {
@@ -10199,7 +10227,8 @@ bool RunFrame(const Core::CPUThreadGuard& guard)
         s.game_set_final = true;
     }
     if (s.game_set_frame >= 0 && !s.resim_pass &&
-        static_cast<s64>(s.ops.adv_frame[i]) >= s.game_set_frame + END_AFTER_GAME_SET)
+        static_cast<s64>(s.ops.adv_frame[i]) >= s.game_set_frame + END_AFTER_GAME_SET &&
+        !(s.mode == Mode::Playback && s.pb.loop_from < 0 && frame > PlaybackLast()))
     {
       EndRunning(system, s.game_set_quit ? "quit" : "game set");
       SetLoopDefault();
@@ -11649,7 +11678,9 @@ PlaybackView GetPlaybackView()
   v.live = s.pb.live;
   v.buffering = s.pb.buffering;
   v.skins = s.pb.skins;
-  v.song = s.pb.song;
+  // A game being watched has the watcher's own music, by their own odds (bug report #1185): the
+  // players' song is nearly always one of the game's, which the watcher's list has too, switched off.
+  v.song = s.pb.live || s.pb.room_watch ? 0 : s.pb.song;
   return v;
 }
 
@@ -11669,7 +11700,10 @@ picojson::object PlaybackStatus()
   o["started"] = picojson::value(s.pb.started);
   o["finished"] = picojson::value(s.pb.finished);
   o["error"] = picojson::value(s.pb.error);
-  o["frame"] = picojson::value(static_cast<double>(playback ? s.current_frame : -1));
+  // (No further than the file's last frame, as "shown": its ending plays after that.)
+  o["frame"] = picojson::value(static_cast<double>(
+      !playback ? -1 : s.pb.file && !s.pb.file->pads.empty() && s.pb.loop_from < 0 ?
+                  std::min<s64>(s.current_frame, PlaybackLast()) : s.current_frame));
   if (s.pb.file)
   {
     o["first_frame"] = picojson::value(static_cast<double>(s.pb.file->first_frame));

@@ -298,7 +298,7 @@ export type LeaderboardEntry = {
 
 /**
  * `GET /v1/ranked/leaderboard?limit=&after=&q=`: `next` is the `after` of the next page, null on the
- * last. With `q`, only the players whose name or connect code contains it (positions still on the
+ * last. `from` starts the page at that position instead (not with `after` or `q`). With `q`, only the players whose name or connect code contains it (positions still on the
  * whole leaderboard).
  */
 export type LeaderboardPage = {
@@ -692,7 +692,13 @@ export interface AccountsApi {
   /** Disconnects this account's Discord account. */
   discordDisconnect(uid: string): Promise<void>;
   /** One leaderboard page (public); `q` searches names and connect codes. */
-  leaderboard(query: { limit?: number; after?: string; q?: string; game?: string }): Promise<LeaderboardPage>;
+  leaderboard(query: {
+    limit?: number;
+    after?: string;
+    from?: number;
+    q?: string;
+    game?: string;
+  }): Promise<LeaderboardPage>;
   /** Players this account has played with whose name or code contains `q` (Match history's player filter). */
   opponents(uid: string, q: string): Promise<MatchOpponent[]>;
   /** The leaderboard rows of this account and its friends (positions on the whole leaderboard), best first. */

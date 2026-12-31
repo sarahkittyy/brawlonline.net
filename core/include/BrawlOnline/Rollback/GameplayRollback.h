@@ -82,6 +82,7 @@ constexpr u32 SCM_OPERATOR_RULE_MELEE = 0x54;
 constexpr u32 OPR_IS_GAME_SET = 0x74;
 // stOperator::m_condition (the match's gmGlobalModeMelee) and stOperatorRuleMelee::m_resultInfo,
 // what its isSuddenDeath (sora_melee 0x8095517C) reads: SuddenDeathFollows.
+constexpr u32 OPR_STATE = 0x40;  // u8: 2 from a game set while "GAME!" plays, 5 once it is over
 constexpr u32 OPR_CONDITION = 0x44;
 constexpr u32 OPR_RESULT_INFO = 0xCC;
 // scMelee's state flags: 0x80 from the frame of a game set until the scene goes on (to its end, or
@@ -197,6 +198,9 @@ bool StockTimeOut(const Guest& g);
 // The match scene shows a game set (scMelee's own flag): also a sudden death's, where the rule's
 // game set byte has stayed set since the tie.
 bool SceneShowsGameSet(const Guest& g);
+// A game set's ending ("GAME!" in slow motion) is over: the match rules' state went on from it, and
+// the scene goes about 11 frames later (also true when the match is no longer there).
+bool GameSetEndingOver(const Guest& g);
 // The match timer in frames (stOperatorRuleMelee m_remainingFrameTime; one that ran out reads 1),
 // 0 when the match has no time limit (gmGlobalModeMelee's) or none is running.
 u32 RemainingFrames(const Guest& g);

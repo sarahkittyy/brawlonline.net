@@ -179,6 +179,7 @@ workManage = u32[enum+0x64]  general works @+0x20 (instance: ids 0x1nnnnnnn) / +
 | Field | Read | Notes |
 |---|---|---|
 | `m_isGameSet` | u8 `rule+0x74` | |
+| state | u8 `rule+0x40` | 1 while the match is played, 2 from the game set ("GAME!" in slow motion), 5 once that is over, about 2 s later; the scene goes about 11 frames after. Verified live (P+ v3.2, playback), stock game set and time-out. |
 | `m_isStart` | u8 `rule+0xDF` | |
 | `m_remainingFrameTime` | u32 `rule+0xE0` | the match timer, in frames |
 | `m_framesElapsed` | u32 `rule+0xE4` | |

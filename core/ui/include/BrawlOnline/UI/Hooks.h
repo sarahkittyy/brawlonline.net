@@ -54,6 +54,9 @@ struct Hooks
   // A small picture (a PNG) the game switch's card shows in its corner while it waits for the new
   // game (EmissaryRecomp: its emblem). Empty: none.
   std::string card_mark;
+  // The emblem (a PNG) of the splash between two spectated games (OSD::DrawNextGameSplash). Empty:
+  // card_mark.
+  std::string splash_mark;
   // Whether the game's window has the focus (Dolphin: the render window's; the recomp: its SDL
   // window's), read every frame drawn. A click on the game that brings its window to the front
   // does not pause a replay; the next one does. Unset: always focused.

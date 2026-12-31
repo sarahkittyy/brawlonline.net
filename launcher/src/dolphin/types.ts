@@ -508,6 +508,13 @@ export type MainFolderMoveOutcome =
   | { action: "cancelled" }
   | { action: "error"; message: string };
 
+export type NetplayFocus = {
+  /** The game's window is the one in front: false with no game open, null when it doesn't say. */
+  focused: boolean | null;
+  /** An Unranked or Ranked search runs in it: until it is connected to the opponent the server found. */
+  searching: boolean;
+};
+
 export interface DolphinService {
   installRosetta(): Promise<{ exitCode: number }>;
   downloadDolphin(dolphinType: DolphinLaunchType): Promise<void>;
@@ -595,8 +602,8 @@ export interface DolphinService {
   gameSwitchRequest(): Promise<{ gameId: string; mode: "unranked" | "ranked"; at: string } | null>;
   /** Closes the netplay game for that switch. */
   closeNetplayForSwitch(): Promise<void>;
-  /** Whether the netplay game's window is the one in front: false with no game open, null when it doesn't say. */
-  netplayFocused(): Promise<boolean | null>;
+  /** Whether the player is at the netplay game, and whether it still searches. */
+  netplayFocused(): Promise<NetplayFocus>;
   /** Leaves a room request (a create with its ruleset code, if any) for the game that Play is about to start. */
   prepareRoomLaunch(code: string, ruleset?: string, visibility?: RoomVisibility): Promise<{ id: string }>;
   /** Takes a prepared room request back. */

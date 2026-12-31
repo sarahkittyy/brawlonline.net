@@ -131,7 +131,7 @@ def test_chat_in_a_room(backend: OnlineBackend, dolphin: Callable[..., DolphinIn
         rust.stop()
     until_chat(a, lambda s: "rust left" in texts(s, "system"), "the Rust member leaving")
 
-    # Ignore: kept in chat-hidden.json; still received (the window covers it).
+    # Ignore: kept in chat-hidden.json; still received (the window leaves it out).
     a.c.call("chat_hide", uid=ub.uid, hidden=True)
     assert next(m for m in chat(a)["members"] if m["uid"] == ub.uid)["hidden"]
     hidden_file = a.online_dir() / "chat-hidden.json"

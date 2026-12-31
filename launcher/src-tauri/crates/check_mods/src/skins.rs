@@ -7,7 +7,12 @@ use ppo_skins::library::{Library, SkinSource, CHECK_RULES};
 use ppo_skins::listing::{gamebanana_category, Gamebanana, ListingItem, ListingQuery, SkinListing, MAX_DOWNLOAD};
 use std::collections::BTreeSet;
 
-pub const KIND: Kind = Kind { name: "skins", list: "checked.json", rules: CHECK_RULES, basis: env!("SKINS_BASIS"), largest: MAX_DOWNLOAD, all, check };
+pub const KIND: Kind = Kind { name: "skins", list: "checked.json", rules: CHECK_RULES, basis: env!("SKINS_BASIS"), largest: MAX_DOWNLOAD, hidden: &HIDDEN, all, check };
+
+/// Kept off the Skins page.
+const HIDDEN: [u64; 1] = [
+    442363, // Midnight Zelda
+];
 
 fn all() -> BoxFuture<'static, Result<Vec<ListingItem>, String>> {
     Box::pin(async {

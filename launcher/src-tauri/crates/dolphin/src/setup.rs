@@ -784,7 +784,10 @@ pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinMa
     let m = dolphin_manager.clone();
     handle(registry, NETPLAY_FOCUSED, move |_| {
         let m = m.clone();
-        async move { Ok(json!({ "focused": m.netplay_focused().await })) }
+        async move {
+            let (focused, searching) = m.netplay_focused().await;
+            Ok(json!({ "focused": focused, "searching": searching }))
+        }
     });
 
     let m = dolphin_manager.clone();

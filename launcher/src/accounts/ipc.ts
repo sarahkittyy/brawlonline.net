@@ -156,7 +156,7 @@ export const ipc_accountsLauncherSettings = makeEndpoint.main(
 
 export const ipc_accountsLeaderboard = makeEndpoint.main(
   "accounts_leaderboard",
-  <{ limit?: number; after?: string; q?: string; game?: string }>_,
+  <{ limit?: number; after?: string; from?: number; q?: string; game?: string }>_,
   <R<LeaderboardPage>>_,
 );
 

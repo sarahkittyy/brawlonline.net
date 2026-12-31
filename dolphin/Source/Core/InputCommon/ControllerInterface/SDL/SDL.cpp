@@ -87,6 +87,11 @@ private:
   const std::shared_ptr<InitState> m_init_state = std::make_shared<InitState>();
   // SDL is up and its event types are registered: SDL may be called from other threads.
   std::atomic<bool> m_sdl_ready{false};
+  // Held while a controller is being opened, and by UpdateInput only if it is free: opening holds
+  // SDL's joystick lock, and a Bluetooth Switch Pro Controller that stopped answering keeps it for
+  // 10 s and more (SDL waits 1 s for each write, 5 tries each). UpdateInput waited on that lock
+  // with the devices mutex held, so the game and the Controllers window froze (bug report #1181).
+  std::mutex m_open_mutex;
   Uint32 m_stop_event_type = 0;
   Uint32 m_populate_event_type = 0;
   std::thread m_hotplug_thread;
@@ -500,6 +505,12 @@ void InputBackend::UpdateInput(std::vector<std::weak_ptr<ciface::Core::Device>>&
   if (!m_sdl_ready)
     return;
 
+  // Nor while the hotplug thread opens a controller (m_open_mutex): the next update after it
+  // catches up.
+  std::unique_lock open_lk(m_open_mutex, std::try_to_lock);
+  if (!open_lk.owns_lock())
+    return;
+
 #ifdef _WIN32
   m_update_started_ms.store(SteadyNowMs(), std::memory_order_relaxed);
   SDL_UpdateGamepads();
@@ -545,8 +556,36 @@ void InputBackend::WatchUpdates()
 
 void InputBackend::OpenAndAddDevice(SDL_JoystickID instance_id)
 {
-  SDL_Gamepad* gc = SDL_OpenGamepad(instance_id);
-  SDL_Joystick* js = SDL_OpenJoystick(instance_id);
+  const auto started = std::chrono::steady_clock::now();
+  const bool is_gamepad = SDL_IsGamepad(instance_id);
+  SDL_Gamepad* gc = nullptr;
+  SDL_Joystick* js = nullptr;
+  std::string error;
+  {
+    std::lock_guard lk(m_open_mutex);
+    gc = SDL_OpenGamepad(instance_id);
+    if (gc == nullptr && is_gamepad)
+    {
+      // It did not answer. Once more as a gamepad: opened as a plain joystick below, it would come
+      // in without the inputs its mapping names ("Button E", "Left X+").
+      error = SDL_GetError();
+      gc = SDL_OpenGamepad(instance_id);
+    }
+    if (gc != nullptr || !is_gamepad)
+      js = SDL_OpenJoystick(instance_id);
+  }
+
+  // CORE: players' logs do not have CONTROLLERINTERFACE.
+  const auto took_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                           std::chrono::steady_clock::now() - started)
+                           .count();
+  if (is_gamepad && (!error.empty() || js == nullptr || took_ms >= 1000))
+  {
+    const char* const name = SDL_GetGamepadNameForID(instance_id);
+    WARN_LOG_FMT(CORE, "Controller \"{}\" {} after {} ms{}{}", name != nullptr ? name : "?",
+                 js != nullptr ? "opened" : "did not answer and is left out", took_ms,
+                 error.empty() ? "" : ": ", error);
+  }
 
   if (js != nullptr)
   {

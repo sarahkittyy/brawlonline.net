@@ -80,6 +80,10 @@ void ClearMessages();
 // when the new game is up the picture slams, and the banner swipes out to the right. Both engines,
 // after their other overlays.
 void DrawGameSwitchCard();
+// Spectating, between two games (Playback::BetweenGames): the game fades out to a splash in the
+// emissary's purple, its emblem over "NEXT GAME COMING SOON", and the next match fades in. Behind
+// every window (the chat, the seek bar). Both engines, once per frame, `shown` or not.
+void DrawNextGameSplash(bool shown);
 // The card's lettering (UI::AddFonts: Barlow Condensed Black Italic, where the engine's resources
 // have it); null: the current font.
 void SetCardFont(ImFont* font);

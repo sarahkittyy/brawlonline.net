@@ -2,6 +2,7 @@ export const LeaderboardPageMessages = {
   leaderboard: () => "Leaderboard",
   rankedPlayers: (n: number) => (n === 1 ? "1 ranked player" : `${n} ranked players`),
   position: () => "#",
+  goToPlace: () => "Type a place to go to it",
   rank: () => "Rank",
   rankChart: () => "Rank ELO Chart",
   close: () => "Close",

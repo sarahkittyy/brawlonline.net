@@ -9,6 +9,8 @@ to the match.
   game plays it and shows the skin, the other's plays the stage's own, and the confirmed frames agree.
 - test_a_replay_plays_the_games_song: an Unranked game of one player with a song of their own, then its replay with
   another song set as the stage's one track since (bug #1127): the replay plays the song of the game, in sync.
+- test_a_watched_game_has_the_watchers_music: the same game as its other player streamed it, with one of the
+  build's songs, watched by the one whose own song is the stage's one track (bug #1185): their song plays. Any build.
 - test_the_waiting_room_plays_the_players_songs: two songs for the online waiting room (bug #1021), whose stage keeps its own:
   the room draws one of the two, by the odds in the stage's file.
 - test_a_list_too_long_leaves_the_fighters_commands_alone: more songs on Battlefield than the game has room for, as an
@@ -452,6 +454,45 @@ def test_a_replay_plays_the_games_song(two_stages: OnlineBackend, dolphin: Calla
     played = _streams(game_output(inst))
     print("the replay played", played)
     assert played[-1] == mine and since not in played, played
+
+
+@pytest.mark.server
+def test_a_watched_game_has_the_watchers_music(two_stages: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                               gpu_backend: str, tmp_path: Path) -> None:
+    folder, user_data = os.environ.get("PPHARNESS_MOD_FOLDER") or "Project+", tmp_path / "launcher"
+    build = ("pplus" if folder == "Project+" else folder.lower(), folder)
+    songs: list[str] = []
+
+    def own(d: Path) -> None:
+        got = music_setup(user_data, d / "Online", "play", build, d / "Wii" / "sd.raw",
+                          f"import:{_tones(tmp_path / 'tones.wav')}", *_one_track("Battlefield", "Final_Destination"))
+        songs.append(f"bo/{got['songs'][0][0][:6]}")
+
+    made: list[DolphinInstance] = []
+
+    def kept(*args: Any, **kw: Any) -> DolphinInstance:
+        made.append(dolphin(*args, **kw))
+        return made[-1]
+
+    _, streams = owner_and_other(two_stages, kept, gpu_backend, tmp_path, user_data, own, short=False)
+    assert songs[0] in streams[0] and songs[0] not in streams[1], streams
+    fb = R.read(next(iter(made[1].user_dir.rglob("*.brep"))))
+    print("the other player's song", hex(int(fb.setup.get("song", 0))))
+    assert fb.setup.get("song", 0) != 0, fb.setup.keys()
+
+    def watcher(d: Path) -> None:
+        music_setup(user_data, d / "Online", "replays", build, d / "Wii" / "sd.raw")
+
+    cards = str(user_data / "skins" / "cards" / "replays.json")
+    v, inst, _ = _comm_viewer(two_stages, dolphin, gpu_backend, fb, tmp_path, core_ini={"WiiSDCardList": cards},
+                              before_launch=watcher, live=True)
+    end = time.monotonic() + 300
+    while (st := v.c.call("replay_status")).get("frames_checked", 0) < 600:
+        assert st["phase"] != "error" and time.monotonic() < end, st
+        time.sleep(1)
+    played = _streams(game_output(inst))
+    print("the watched game played", played)
+    assert st["desync_frame"] == -1 and played and played[-1] == songs[0], (played, st)
 
 
 def _tones_heard(dump: Path, part: tuple[int, int], tones: list[int]) -> float:

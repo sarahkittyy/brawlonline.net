@@ -10,6 +10,7 @@ import type {
   DolphinLaunchType,
   MainFolderMoveOutcome,
   MissingDll,
+  NetplayFocus,
   NetplayLaunchResult,
   PlaybackOverlayFile,
   PlayKey,
@@ -184,7 +185,7 @@ export const ipc_gameSwitchRequest = makeEndpoint.main(
 export const ipc_closeNetplayForSwitch = makeEndpoint.main("closeNetplayForSwitch", <EmptyPayload>_, <SuccessPayload>_);
 
 /** Whether the netplay game's window is the one in front (game-status.json `focused`), or null when it doesn't say. */
-export const ipc_netplayFocused = makeEndpoint.main("netplayFocused", <EmptyPayload>_, <{ focused: boolean | null }>_);
+export const ipc_netplayFocused = makeEndpoint.main("netplayFocused", <EmptyPayload>_, <NetplayFocus>_);
 
 /** A room in the list was clicked while the game may be running (docs/rooms-protocol.md). */
 export const ipc_joinRoomInGame = makeEndpoint.main(

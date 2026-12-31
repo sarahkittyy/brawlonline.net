@@ -556,6 +556,7 @@ pub fn setup(registry: &mut Registry, events: Events, stages: &Arc<Stages>, prev
         async move {
             let query = ListingQuery { section: Some(STAGES), search: search.unwrap_or_default(), sort, featured, since, ..Default::default() };
             let mut page = Gamebanana.list(&query, page).await.map_err(IpcError::new)?;
+            checked.drop_hidden(&mut page.items).await;
             // (The list has what the checks say of Project+'s stages.)
             page.checked = build == PPLUS && checked.mark(&mut page.items, &Gamebanana).await;
             Ok(json!({ "page": page }))

@@ -110,6 +110,7 @@ pub fn setup(registry: &mut Registry, _events: Events, deps: AccountsSetup) -> A
     endpoint!(ACCOUNTS_LEADERBOARD, Some("limit"), |m, p| m.leaderboard(&LeaderboardQuery {
         limit: f(&p, "limit"),
         after: f(&p, "after"),
+        from: f(&p, "from"),
         q: f(&p, "q"),
         game: f(&p, "game"),
     }));

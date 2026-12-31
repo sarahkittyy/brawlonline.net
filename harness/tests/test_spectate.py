@@ -435,6 +435,10 @@ def test_a_spectator_joins_a_set_mid_game_and_watches_it_live(
         # (A catch-up can be a few frames long, the viewer just behind live: then there is next to nothing to drop.)
         assert muted, "the recomp's catch-up was not muted"
     assert "loading" in states, "it waited for the game's first frames"
+    # The splash between the games: up after game 1's end, gone once game 2 plays.
+    splash = [(s["file"].get("index"), s["file"].get("state")) for s in samples if s["file"].get("splash")]
+    print("splash up in:", sorted(set(splash)))
+    assert splash and all(state in ("between", "waiting", "loading") for _, state in splash), splash
     # Game 2, there from its start (the user, 2026-10-14): from its first frame at normal speed,
     # behind the players by the stream's delay, never catching up by itself...
     assert sampler.went_live_at is not None, "game 2 never played 5 s"
@@ -451,7 +455,8 @@ def test_a_spectator_joins_a_set_mid_game_and_watches_it_live(
         (s["shown"], s.get("live_edge"), s.get("buffering")) for s in early]
     behind = max(s.get("live_edge", 0) - s.get("shown", 0) for s in g2 if s.get("shown", -1) >= 0)
     print(f"game 2 behind the live edge before Go Live: {behind / 60:.1f} s")
-    assert behind > 120, "game 2 was never behind live: nothing to test Go Live on"
+    # (An EmissaryRecomp viewer loads the match faster than Dolphin: 2 s behind, where Dolphin is 3.)
+    assert behind > 60, "game 2 was never behind live: nothing to test Go Live on"
     # ... until Go Live: then it catches up and plays at the live edge (before the game ended).
     after = samples[sampler.went_live_at:]
     assert any(s.get("catching_up") for s in after), "Go Live didn't catch up"

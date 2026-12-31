@@ -252,7 +252,7 @@ async fn call(manager: &AccountsManager, client: &AccountsHttpClient, target: Op
         "twitchStreams" => m.twitch_streams(&s(0)).await,
         "launcherSettings" => m.launcher_settings().await,
         "leaderboard" => {
-            m.leaderboard(&LeaderboardQuery { limit: f(0, "limit"), after: f(0, "after"), q: f(0, "q"), game: f(0, "game") }).await
+            m.leaderboard(&LeaderboardQuery { limit: f(0, "limit"), after: f(0, "after"), from: f(0, "from"), q: f(0, "q"), game: f(0, "game") }).await
         }
         "matchHistory" => {
             let query = MatchHistoryQuery { mode: f(1, "mode"), limit: f(1, "limit"), before: f(1, "before"), opponent: f(1, "opponent"), ..Default::default() };

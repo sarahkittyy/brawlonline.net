@@ -58,6 +58,16 @@ pub struct CheckedMod {
 }
 
 impl CheckedMod {
+    /// The entry of a mod we keep off the page (check_mods' `Kind::hidden`): one of no date, which no check makes.
+    /// Launchers from before there were such entries know nothing of the mod by it, so it isn't verified there.
+    pub fn hidden() -> CheckedMod {
+        CheckedMod::default()
+    }
+
+    pub fn is_hidden(&self) -> bool {
+        self.updated == 0
+    }
+
     pub fn standing(&self) -> Standing {
         if self.online > 0 && self.online == self.costumes {
             Standing::Verified
@@ -194,6 +204,13 @@ impl Checked {
         list
     }
 
+    /// Takes the mods we keep off the page out of `items`.
+    pub async fn drop_hidden(&self, items: &mut Vec<ListingItem>) {
+        if let Some(list) = self.list().await {
+            items.retain(|i| !i.id.parse().ok().and_then(|id: u64| list.mods.get(&id)).is_some_and(CheckedMod::is_hidden));
+        }
+    }
+
     /// Says of each of GameBanana's `items` what is known of it. False when there is no list.
     pub async fn mark(&self, items: &mut [ListingItem], source: &dyn SkinListing) -> bool {
         let Some(list) = self.list().await else { return false };
@@ -309,5 +326,18 @@ mod tests {
         assert!(checked.mark(&mut items, &Files).await);
         let known: Vec<_> = items.iter().map(|i| i.checked).collect();
         assert_eq!(known, [Some(Standing::Verified), Some(Standing::Verified), None, None, None]);
+    }
+
+    #[tokio::test]
+    async fn a_hidden_mod_is_not_listed() {
+        let dir = std::env::temp_dir().join(format!("ppo-checked-hidden-{}", std::process::id()));
+        let checked = Checked::new("http://127.0.0.1:9", &dir);
+        let list = CheckedMods { v: VERSION, rules: CHECK_RULES, mods: [(1, entry(10, 100, (1, 1, 0))), (2, CheckedMod::hidden())].into() };
+        // (As it is published.)
+        let list = CheckedMods::read(list.write().as_bytes()).unwrap();
+        *checked.held() = Held { list: Some(Arc::new(list)), asked: Some(std::time::Instant::now()), ..Default::default() };
+        let mut items = vec![item("1", 100), item("2", 200), item("3", 300)];
+        checked.drop_hidden(&mut items).await;
+        assert_eq!(items.iter().map(|i| i.id.as_str()).collect::<Vec<_>>(), ["1", "3"]);
     }
 }

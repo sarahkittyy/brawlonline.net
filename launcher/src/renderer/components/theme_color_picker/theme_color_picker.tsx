@@ -12,6 +12,8 @@ import log from "electron-log";
 import React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
+import { readTilt } from "@/lib/controller/controller_pads";
+import { useControllerMode } from "@/lib/controller/use_controller_mode";
 import { useLauncherFont, useThemeColor } from "@/lib/hooks/use_settings";
 import { launcherFontFamily, launcherFontOf } from "@/styles/game_theme";
 import { useDefaultThemeColor, useShownLauncherFont, useThemeColorDraft } from "@/styles/game_theme_provider";
@@ -34,6 +36,8 @@ import { closeThemeColorPicker, saveThemeColor, useThemeColorPickerOpen } from "
 const WHEEL_SIZE = 300;
 /** An arrow key's step on the wheel, of its radius. */
 const KEY_STEP = 0.05;
+/** The marker's speed with a controller's stick all the way, in the wheel's radius a second. */
+const STICK_SPEED = 0.85;
 /** Fixed, with the moving colours in variables: an sx that changes on every move adds an emotion rule each time. */
 const BRIGHTNESS_SX = {
   "& .MuiSlider-rail": { background: "var(--brightness-track)", opacity: 1, height: 8 },
@@ -176,6 +180,42 @@ export const ThemeColorPicker = React.memo(() => {
   return <ThemeColorPickerPanel />;
 });
 
+/** While a controller has hold of the wheel (controller_nav.ts), its stick moves the marker: any way, at any speed. */
+const useStickOnWheel = (wheelRef: React.RefObject<HTMLElement>, moveBy: (dx: number, dy: number) => void) => {
+  React.useEffect(() => {
+    const wheel = wheelRef.current;
+    if (!wheel) {
+      return;
+    }
+    let frame = 0;
+    let last = 0;
+    const step = (now: number) => {
+      frame = requestAnimationFrame(step);
+      const seconds = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const { state } = useControllerMode.getState();
+      const { x, y } = state.gameOpen || !document.hasFocus() ? { x: 0, y: 0 } : readTilt(state);
+      if (x !== 0 || y !== 0) {
+        moveBy(x * STICK_SPEED * seconds, y * STICK_SPEED * seconds);
+      }
+    };
+    const onGrab = () => {
+      cancelAnimationFrame(frame);
+      if (wheel.hasAttribute("data-controller-grabbed")) {
+        last = performance.now();
+        frame = requestAnimationFrame(step);
+      }
+    };
+    const observer = new MutationObserver(onGrab);
+    observer.observe(wheel, { attributes: true, attributeFilter: ["data-controller-grabbed"] });
+    onGrab();
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [wheelRef, moveBy]);
+};
+
 const ThemeColorPickerPanel = () => {
   const navigate = useNavigate();
   const [setting] = useThemeColor();
@@ -226,6 +266,23 @@ const ThemeColorPickerPanel = () => {
     },
     [],
   );
+
+  // The marker goes that way on the wheel, as far as its edge. (From the last pick: keys and the stick can come faster
+  // than the page draws.)
+  const shown = React.useRef(position);
+  shown.current = position;
+  const moveBy = React.useCallback(
+    (dx: number, dy: number) => {
+      const at = pending.current ?? shown.current;
+      const angle = (at.h * Math.PI) / 180;
+      const x = Math.cos(angle) * at.r + dx;
+      const y = Math.sin(angle) * at.r + dy;
+      const r = Math.min(1, Math.hypot(x, y));
+      pick({ ...at, r, h: r > 0.001 ? ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360 : at.h });
+    },
+    [pick],
+  );
+  useStickOnWheel(wheelRef, moveBy);
 
   const typeHex = (text: string) => {
     setHexText(text);
@@ -302,14 +359,7 @@ const ThemeColorPickerPanel = () => {
       return;
     }
     e.preventDefault();
-    // The marker goes the arrow's way on the wheel, as far as its edge. (From the last pick: keys can come faster than
-    // the page draws.)
-    const at = pending.current ?? position;
-    const angle = (at.h * Math.PI) / 180;
-    const x = Math.cos(angle) * at.r + step[0] * KEY_STEP;
-    const y = Math.sin(angle) * at.r + step[1] * KEY_STEP;
-    const r = Math.min(1, Math.hypot(x, y));
-    pick({ ...at, r, h: r > 0.001 ? ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360 : at.h });
+    moveBy(step[0] * KEY_STEP, step[1] * KEY_STEP);
   };
 
   const markerAngle = (position.h * Math.PI) / 180;
@@ -329,6 +379,7 @@ const ThemeColorPickerPanel = () => {
           style={{ width: WHEEL_SIZE, height: WHEEL_SIZE }}
           role="slider"
           tabIndex={0}
+          data-color-wheel=""
           aria-label={Messages.colorWheel()}
           aria-valuetext={color}
           onPointerDown={onPointerDown}

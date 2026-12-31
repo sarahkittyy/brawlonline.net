@@ -594,6 +594,16 @@ bool StockTimeOut(const Guest& g)
   return left && *left == 0;
 }
 
+bool GameSetEndingOver(const Guest& g)
+{
+  const auto scene = CurrentScene(g);
+  if (!scene || !IsSceneMelee(g))
+    return true;
+  const auto rule = g.Ptr32(*scene + Addr::SCM_OPERATOR_RULE_MELEE);
+  const u8* p = rule ? g.Ptr(*rule + Addr::OPR_STATE, 1) : nullptr;
+  return !p || *p == 5;
+}
+
 bool SceneShowsGameSet(const Guest& g)
 {
   const auto scene = CurrentScene(g);

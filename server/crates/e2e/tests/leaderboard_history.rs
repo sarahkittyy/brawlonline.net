@@ -131,6 +131,29 @@ async fn leaderboard_pages_positions_and_ties() {
     // limit is at least 1.
     assert_eq!(board(&stack, "?limit=0").await["entries"].as_array().unwrap().len(), 1);
 
+    // `from`: the page starts at that position, whatever pages came before it; `next` carries on
+    // from there; past the end is an empty page with the total; 0 is the top. A cursor or a search
+    // goes before it.
+    let at = |page: &Value| -> Vec<(u64, Uuid)> {
+        page["entries"].as_array().unwrap().iter().map(|e| (e["position"].as_u64().unwrap(), uid_of(e))).collect()
+    };
+    let rows =
+        |range: std::ops::Range<usize>| -> Vec<(u64, Uuid)> { range.map(|i| (i as u64 + 1, want[i].0)).collect() };
+    let deep = board(&stack, "?limit=7&from=12").await;
+    assert_eq!(at(&deep), rows(11..18));
+    assert_eq!(deep["total"], 25);
+    let next = deep["next"].as_str().unwrap();
+    assert_eq!(at(&board(&stack, &format!("?limit=7&after={next}")).await), rows(18..25));
+    assert_eq!(at(&board(&stack, &format!("?limit=7&from=2&after={next}")).await), rows(18..25));
+    let end = board(&stack, "?limit=7&from=22").await;
+    assert_eq!(at(&end), rows(21..25));
+    assert!(end["next"].is_null());
+    let past = board(&stack, "?from=26").await;
+    assert!(past["entries"].as_array().unwrap().is_empty() && past["next"].is_null(), "{past}");
+    assert_eq!(past["total"], 25);
+    assert_eq!(at(&board(&stack, "?limit=3&from=0").await), rows(0..3));
+    assert_eq!(board(&stack, "?q=player24&from=20").await["entries"].as_array().unwrap().len(), 1);
+
     // `/user/{uid}` places every player the same way.
     for (i, (uid, _)) in want.iter().enumerate().step_by(4) {
         let (_, u) = stack.get(&format!("/user/{uid}?additionalFields=chatMessages,rank"), None).await;

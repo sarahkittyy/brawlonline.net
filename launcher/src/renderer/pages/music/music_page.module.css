@@ -764,6 +764,32 @@ span.grip {
   font-weight: 700;
 }
 
+.loopTimes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.timeField {
+  box-sizing: border-box;
+  width: 76px;
+  height: 26px;
+  padding: 0 4px;
+  border: none;
+  border-bottom: 1px solid var(--edge);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.timeField:hover,
+.timeField:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
 .songVolume {
   width: 160px !important;
 }

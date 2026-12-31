@@ -55,6 +55,7 @@ import { type EdgeSizes, clampWidth, ResizeEdge } from "./resize_edge";
 import { ShellMessages as Messages } from "./shell.messages";
 import styles from "./sidebar.module.css";
 import { LauncherUpdateRing, SetupRing } from "./update_ring";
+import { useFoldMotion } from "./use_fold_motion";
 import { WindowDragStrip } from "./window_drag_strip";
 
 const isMac = window.launcher.bootstrap.isMac;
@@ -106,6 +107,7 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
   const toolTip = folded ? "right" : undefined;
   const foldLabel = folded ? Messages.openSidebar() : Messages.foldSidebar();
   const fit = useFoldedFit(folded);
+  useFoldMotion(fit.asideRef, folded, { open: width, folded: SIDEBAR_SIZES.folded });
   const { navRef, indicatorRef } = useNavIndicator(folded);
 
   return (
