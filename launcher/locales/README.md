@@ -18,4 +18,5 @@ Languages and their original Slippi Launcher translators:
 
 Added for Brawl Online:
 - `zh` - Chinese, Simplified (简体中文)
+- `it` - Italian (Italiano)
 

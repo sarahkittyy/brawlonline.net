@@ -1,7 +1,7 @@
 import type { FormatOptions } from "date-fns";
 import { format, intervalToDuration } from "date-fns";
 import type { Locale } from "date-fns/locale";
-import { es, ja, ptBR, ru, zhCN } from "date-fns/locale";
+import { es, it, ja, ptBR, ru, zhCN } from "date-fns/locale";
 
 import type { SupportedLanguage } from "@/services/i18n/util";
 
@@ -65,6 +65,8 @@ export function getLocale(language: SupportedLanguage): Locale | undefined {
       return ptBR;
     case "zh":
       return zhCN;
+    case "it":
+      return it;
     case "en":
       return undefined;
     // Intentionally do not use a default case here catch errors when a new language is supported
