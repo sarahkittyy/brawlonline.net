@@ -29,8 +29,8 @@ type Props = {
 
 /**
  * Packs of custom textures (docs/design/skins.md §4), each with a switch: the games' HD textures, each
- * installed in one click, and the player's own, brought in with the page's import for the game picked here. They show in Dolphin,
- * replays and EmissaryRecomp from the next game start.
+ * with Install until it is here, and the player's own, brought in with the page's import for the game picked here. They
+ * show in Dolphin, replays and EmissaryRecomp from the next game start.
  */
 export const TexturePacks = ({ builds, added }: Props) => {
   const { build, show } = useSkinsView();
@@ -71,42 +71,20 @@ export const TexturePacks = ({ builds, added }: Props) => {
   }
   const games = [PPLUS, ...builds];
   const gameName = (id: string) => games.find((b) => b.id === id)?.name ?? id;
-  /** Until they are installed, a game's HD textures are only a small button over the list. */
-  const isListed = (h: HdTexturesState) => h.installed || h.progress.state === "installing";
-  const listed = hd.filter(isListed);
-  const offered = hd.filter((h) => !isListed(h) && games.some((b) => b.id === h.build));
+  const listed = hd.filter(
+    (h) => h.installed || h.progress.state === "installing" || games.some((b) => b.id === h.build),
+  );
 
   return (
     <div className={styles.textures} data-testid="texture-packs">
-      {(builds.length > 0 || offered.length > 0) && (
+      {builds.length > 0 && (
         <div className={styles.filters}>
-          {builds.length > 0 && (
-            <BuildSelect value={build} builds={builds} onChange={(b) => show({ build: b })} testId="texture-build" />
-          )}
-          {offered.map((h) => (
-            <Tooltip
-              key={h.build}
-              title={h.progress.state === "error" ? Messages.retry() : Messages.install()}
-              describeChild={true}
-            >
-              <Button
-                size="small"
-                variant="outlined"
-                className={styles.headButton}
-                startIcon={<DownloadIcon />}
-                onClick={() => void window.launcher.skins.installHdTextures(h.build)}
-                data-testid={`hd-textures-install-${h.build}`}
-              >
-                {Messages.hdTextures(h.game)}
-                <span className={styles.buttonSize}>{formatBytes(h.size)}</span>
-              </Button>
-            </Tooltip>
-          ))}
+          <BuildSelect value={build} builds={builds} onChange={(b) => show({ build: b })} testId="texture-build" />
         </div>
       )}
       {listed.length > 0 && (
         <div className={styles.packs}>
-          {listed.map(({ build: of, game, enabled, size, progress }) => (
+          {listed.map(({ build: of, game, installed, enabled, size, progress }) => (
             <div key={of} className={styles.pack} data-testid={`hd-textures-${of}`}>
               <HdIcon className={styles.packIcon} />
               <div className={styles.packText}>
@@ -125,6 +103,17 @@ export const TexturePacks = ({ builds, added }: Props) => {
                 {progress.state === "installing" ? (
                   <Button size="small" onClick={() => void window.launcher.skins.cancelHdTextures(of)}>
                     {Messages.cancel()}
+                  </Button>
+                ) : !installed ? (
+                  <Button
+                    size="small"
+                    variant="contained"
+                    startIcon={<DownloadIcon />}
+                    aria-label={`${Messages.install()} ${Messages.hdTextures(game)}`}
+                    onClick={() => void window.launcher.skins.installHdTextures(of)}
+                    data-testid={`hd-textures-install-${of}`}
+                  >
+                    {progress.state === "error" ? Messages.retry() : Messages.install()}
                   </Button>
                 ) : (
                   <PackActions

@@ -79,7 +79,7 @@ describe("TexturePacks", () => {
     await waitFor(() => expect(skins.setHdTextures).toHaveBeenCalledWith("pplus", false));
   });
 
-  it("offers the HD textures as a small button until they are installed, then lists them", async () => {
+  it("lists the HD textures with Install until they are installed, then with a switch and Remove", async () => {
     let installed = false;
     let tell: (build: string, p: HdTexturesProgress) => void = () => undefined;
     skins.onHdTexturesProgress.mockImplementation(((handle: typeof tell) => {
@@ -91,18 +91,27 @@ describe("TexturePacks", () => {
       hdOf("cobalt-x", "Cobalt X", 1_615_000_000, installed),
     ]);
     render(<TexturePacks builds={BUILDS} added={0} />);
-    const button = await screen.findByTestId("hd-textures-install-cobalt-x");
-    expect(button.textContent).toBe("Cobalt X HD textures1.6 GB");
-    expect(screen.queryByTestId("hd-textures-cobalt-x")).toBeNull();
+    const row = await screen.findByTestId("hd-textures-cobalt-x");
+    expect(within(row).getByText("Cobalt X HD textures")).toBeTruthy();
+    expect(within(row).getByText("1.6 GB")).toBeTruthy();
+    expect(within(row).queryByRole("checkbox")).toBeNull();
+    expect(within(row).queryByRole("button", { name: "Remove" })).toBeNull();
+    const button = within(row).getByTestId("hd-textures-install-cobalt-x");
+    expect(button.textContent).toBe("Install");
     fireEvent.click(button);
     expect(skins.installHdTextures.mock.calls).toEqual([["cobalt-x"]]);
     act(() => tell("cobalt-x", { state: "installing", current: 1, total: 2 }));
     expect(screen.queryByTestId("hd-textures-install-cobalt-x")).toBeNull();
     expect(screen.getByTestId("hd-textures-install-pplus")).toBeTruthy();
     expect(within(screen.getByTestId("hd-textures-cobalt-x")).getByRole("button", { name: "Cancel" })).toBeTruthy();
+    act(() => tell("cobalt-x", { state: "error", current: 0, total: 0, error: "fetch failed" }));
+    expect(screen.getByTestId("hd-textures-install-cobalt-x").textContent).toBe("Retry");
+    expect(screen.getByText("fetch failed")).toBeTruthy();
+    act(() => tell("cobalt-x", { state: "installing", current: 1, total: 2 }));
     installed = true;
     act(() => tell("cobalt-x", { state: "idle", current: 0, total: 0 }));
     expect(await within(await screen.findByTestId("hd-textures-cobalt-x")).findByRole("checkbox")).toBeTruthy();
+    expect(screen.queryByTestId("hd-textures-install-cobalt-x")).toBeNull();
   });
 
   it("offers a game's HD textures only when the game is there", async () => {
@@ -112,7 +121,7 @@ describe("TexturePacks", () => {
     ]);
     render(<TexturePacks builds={[]} added={0} />);
     expect(await screen.findByTestId("hd-textures-install-pplus")).toBeTruthy();
-    expect(screen.queryByTestId("hd-textures-install-cobalt-x")).toBeNull();
+    expect(screen.queryByTestId("hd-textures-cobalt-x")).toBeNull();
   });
 
   it("has the game textures are brought in for, and reads the list again when some were", async () => {

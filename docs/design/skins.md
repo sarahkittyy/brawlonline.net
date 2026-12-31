@@ -177,8 +177,8 @@ needs of the Dolphin manager is its `SkinsDolphin` trait, implemented in
 ## 4. HD textures
 
 `crates/skins/src/hd_textures.rs`. Two games have HD textures of their own: Project+ and Cobalt X. On the page each is a
-small button beside the game (Cobalt X's only when the game is installed) until it is installed, then a pack in the
-list. They download, turn on and go independently.
+row (Cobalt X's only when the game is installed): with Install until it is installed, then with a switch and Remove.
+They download, turn on and go independently.
 
 **Project+.** The P+ team's pack is a release asset of
 `Project-Plus-Development-Team/Project-Plus-Dolphin` (v3.2.1b; v3.2.0 and v3.2.1 have the same

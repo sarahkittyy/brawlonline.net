@@ -128,7 +128,10 @@ const stub: Partial<SkinsApi> = {
   },
   async hdTextures() {
     const progress = { state: "idle" as const, current: 0, total: 0 };
-    return [{ build: "pplus", game: "Project+", installed: true, enabled: true, size: 602_603_376, progress }];
+    return [
+      { build: "pplus", game: "Project+", installed: false, enabled: false, size: 602_603_376, progress },
+      { build: "cobalt-x", game: "Cobalt X", installed: false, enabled: false, size: 1_615_839_596, progress },
+    ];
   },
   async texturePacks() {
     return [];
