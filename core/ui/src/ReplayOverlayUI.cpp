@@ -780,6 +780,9 @@ void Display(float scale)
   s_was_focused = focused;
   const bool focus_click = io.MouseClicked[0] && (!focused || now - s_focused_at < FOCUS_CLICK);
   MultiviewButtons(scale, now);
+  // Between two spectated games, also while the next one's match loads (no replay plays then).
+  const bool splash = Gprb::Replay::Playback::BetweenGames();
+  OSD::DrawNextGameSplash(splash);
   if (!info.active)
   {
     s_dragging = false;
@@ -849,9 +852,15 @@ void Display(float scale)
   // The renders asked for here, while the launcher has them (also with the bar hidden).
   Toasts(view, accent, scale);
 
+  // Held at a spectated game's end it stays away over the next game's splash (until the mouse
+  // moves), and until the splash is due or it is known that none comes, so it does not blink.
+  static Clock::time_point s_held_since{};
+  if (!info.live || !info.at_end)
+    s_held_since = now;
+  const bool awaiting = info.live && info.at_end && (splash || now - s_held_since < std::chrono::milliseconds(1200));
   // Spectating: also while catching up, buffering, or with something to say (the banner, Auto
   // play's countdown).
-  const bool wanted = info.paused || info.seeking || s_dragging || s_mark_held >= 0 || s_clip_mode ||
+  const bool wanted = (info.paused && !awaiting) || info.seeking || s_dragging || s_mark_held >= 0 || s_clip_mode ||
                       info.catching_up || info.buffering || !info.banner.empty() || next.shown ||
                       now - s_mouse_moved < SHOW_AFTER_MOUSE;
   if (!wanted)

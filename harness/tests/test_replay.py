@@ -111,6 +111,12 @@ def _song(v: Game) -> int:
     return song if handle and song != -1 else 0
 
 
+def _rule_state(v: Game) -> int:
+    """stOperatorRuleMelee's state: 2 while a game set's "GAME!" plays, 5 once it is over."""
+    scene = v.c.read_u32(v.c.read_u32(0x805A0060) + 4)
+    return v.c.read_mem(v.c.read_u32(scene + 0x54) + 0x40, 1)[0]
+
+
 def _seek_around(v: Game, path: Path) -> dict[str, Any]:
     """Plays `path` holding at its end, and on the way: pause, steps forward and back, jumps of
     5 s back and 10 s forward, a seek to the start, on to the end, and back from it. Every frame run again
@@ -158,6 +164,9 @@ def _seek_around(v: Game, path: Path) -> dict[str, Any]:
     ctl("play")
     st = _wait(lambda: (lambda s: s if s["at_end"] else None)(_status(v)), 600, "the end, held")
     v.shot(f"{path.stem[:30]}-end")
+    # Held once "GAME!" has played, past the file's last frame, with the match still there.
+    assert st["shown"] == st["last_frame"], st
+    assert v.scene() == "scMelee" and _rule_state(v) == 5, (v.scene(), _rule_state(v))
     # The game stopped its song as the match ended (~17 frames before the last): back from there the
     # replay has it again (bug report #1124).
     assert not _song(v), "the song plays on at the end"
@@ -678,7 +687,16 @@ def test_launcher_comm_file_saves_manual_clips(backend: OnlineBackend,
     def save(clip: tuple[int, int]) -> dict[str, Any]:
         return v.c.call("replay_save_clip", start=clip[0], end=clip[1])
 
-    r = _wait(lambda: (lambda r: r if r["can_save"] else None)(save(a)), 300, "a clip to be saveable")
+    # (One can be saved just after it was found not saveable yet: saved, and tried again.)
+    early: list[bool] = []
+
+    def saveable() -> dict[str, Any] | None:
+        r = save(a)
+        if r["can_save"]:
+            return r
+        early.append(r["saved"])
+        return None
+    r = _wait(saveable, 300, "a clip to be saveable")
     assert r["saved"], r
     v.shot("clip-saved")
     want_a = {"path": str(fa.path), "startFrame": a[0], "endFrame": a[1]}
@@ -851,7 +869,7 @@ def test_launcher_comm_file_saves_manual_clips(backend: OnlineBackend,
                "the replay's last frame")
     assert st["phase"] != "error" and st["desync_frame"] == -1, st
     log = inst.log.read()
-    assert log.count("replay: clip saved") == 5 and log.count("render 3 asked for") == 1
+    assert log.count("replay: clip saved") == 5 + sum(early) and log.count("render 3 asked for") == 1
 
     # Auto play at a spectated stream's end (the finished game as a stream that is over).
     def mirror(command: str) -> None:
@@ -882,6 +900,8 @@ def test_launcher_comm_file_saves_manual_clips(backend: OnlineBackend,
     assert fs["nextIn"] > 3.5, fs
     _wait(lambda: file_status().get("state") == "next" or None, 15, "the countdown to run out")
     assert _status(v)["next"] == {"shown": True, "waiting": True}
+    # The next game's splash, from then until it plays.
+    _wait(lambda: file_status().get("splash") or None, 10, "the splash")
     # Its X: the game stays, for good.
     mirror("M2")
     at_the_end("M2", serial)
@@ -889,7 +909,7 @@ def test_launcher_comm_file_saves_manual_clips(backend: OnlineBackend,
     v.c.call("replay_next", action="cancel")
     time.sleep(7)
     fs = file_status()
-    assert fs["commandId"] == "M2" and fs["state"] == "ended" and "nextIn" not in fs, fs
+    assert fs["commandId"] == "M2" and fs["state"] == "ended" and "nextIn" not in fs and not fs["splash"], fs
     assert not _status(v)["next"]["shown"]
 
 

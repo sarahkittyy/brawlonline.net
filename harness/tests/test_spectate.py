@@ -435,6 +435,10 @@ def test_a_spectator_joins_a_set_mid_game_and_watches_it_live(
         # (A catch-up can be a few frames long, the viewer just behind live: then there is next to nothing to drop.)
         assert muted, "the recomp's catch-up was not muted"
     assert "loading" in states, "it waited for the game's first frames"
+    # The splash between the games: up after game 1's end, gone once game 2 plays.
+    splash = [(s["file"].get("index"), s["file"].get("state")) for s in samples if s["file"].get("splash")]
+    print("splash up in:", sorted(set(splash)))
+    assert splash and all(state in ("between", "waiting", "loading") for _, state in splash), splash
     # Game 2, there from its start (the user, 2026-10-14): from its first frame at normal speed,
     # behind the players by the stream's delay, never catching up by itself...
     assert sampler.went_live_at is not None, "game 2 never played 5 s"

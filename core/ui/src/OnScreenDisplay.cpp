@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <map>
 #include <memory>
@@ -481,6 +482,88 @@ void DrawGameSwitchCard()
     Glow(dl, ImVec2(p1.x - w * 0.5f, p1.y - h * 0.5f), ImVec2(w * 0.9f, h * 0.9f), Col(Mix(bright, white, 0.4f), 0.35f * a));
     dl->AddImage(static_cast<ImTextureID>(mark->Id()), ImVec2(p1.x - w, p1.y - h), p1, ImVec2(0, 0),
                  ImVec2(1, 1), Col(white, a));
+  }
+}
+
+// The splash between two spectated games: the picture fades to the emissary's dark purple, then the
+// emblem (breathing on its glow) and the words come up on it, a light running along the stripes
+// around them as on the game switch's banner. The next match fades in from it.
+void DrawNextGameSplash(bool shown)
+{
+  constexpr float FADE_IN_S = 0.7f, FADE_OUT_S = 0.45f;
+  static float s_level = 0.0f;  // 0 the game, 1 the splash
+  static float s_up = 0.0f;     // seconds since it began to come up
+  static std::chrono::steady_clock::time_point s_last{};
+  const auto now = std::chrono::steady_clock::now();
+  // (A frame long in coming, as a match loads, does not skip the fade.)
+  const float dt = std::clamp(std::chrono::duration<float>(now - s_last).count(), 0.0f, 0.05f);
+  s_last = now;
+  s_level = std::clamp(s_level + (shown ? dt / FADE_IN_S : -dt / FADE_OUT_S), 0.0f, 1.0f);
+  if (s_level <= 0.0f)
+  {
+    s_up = 0.0f;
+    return;
+  }
+  s_up += dt;
+  ImDrawList* dl = ImGui::GetBackgroundDrawList();
+  const ImVec2 size = ImGui::GetIO().DisplaySize;
+  const float W = size.x, H = size.y;
+  if (W <= 0.0f || H <= 0.0f)
+    return;
+  // (Sized by the height, less in a narrow window: a Multiview cell.)
+  const float S = std::min(H, W * 0.75f);
+
+  const Rgb purple{0.36f, 0.13f, 0.55f}, black{0, 0, 0}, white{1, 1, 1};
+  // The dark first, what is on it in the fade's second half.
+  const float dark = std::min(1.0f, s_level * 1.6f);
+  const float on = std::clamp(s_level * 2.0f - 1.0f, 0.0f, 1.0f);
+  const float cx = W * 0.5f, cy = H * 0.5f;
+  dl->AddRectFilled(ImVec2(0, 0), size, Col(Mix(black, purple, 0.10f), dark));
+  Glow(dl, ImVec2(cx, cy), ImVec2(W * 0.75f, H * 0.95f), Col(Mix(black, purple, 0.42f), on));
+
+  // The words' line: two thin stripes rising to the right, a light running along them.
+  const float line = cy + S * 0.20f;
+  const float slope = -0.05f;
+  const auto stripe = [&](float dy, float thick, float x0, float x1, ImU32 left, ImU32 right) {
+    const auto y = [&](float x) { return line + dy + slope * (x - cx); };
+    Quad(dl, ImVec2(x0, y(x0)), ImVec2(x1, y(x1)), ImVec2(x1, y(x1) + thick), ImVec2(x0, y(x0) + thick), left,
+         right, right, left);
+  };
+  const Rgb bright = Mix(purple, white, 0.35f);
+  for (const float dy : {-S * 0.082f, S * 0.076f})
+  {
+    const float thick = S * 0.006f, reach = S * 0.62f;
+    stripe(dy, thick, cx - reach, cx, Col(bright, 0.0f), Col(bright, 0.8f * on));
+    stripe(dy, thick, cx, cx + reach, Col(bright, 0.8f * on), Col(bright, 0.0f));
+    const float t = std::fmod(s_up, 1.8f) / 1.2f;
+    if (t < 1.0f)
+    {
+      const float x = cx - reach + 2.0f * reach * t, w = S * 0.14f;
+      const float a = on * std::sin(t * 3.1415927f);
+      stripe(dy, thick, x - w, x, Col(white, 0.0f), Col(white, a));
+      stripe(dy, thick, x, x + w, Col(white, a), Col(white, 0.0f));
+    }
+  }
+
+  ImFont* font = s_card_font ? s_card_font : ImGui::GetFont();
+  constexpr const char* TEXT = "NEXT GAME COMING SOON";
+  const float px = S * 0.092f;
+  const ImVec2 text = font->CalcTextSizeA(px, W * 2.0f, 0.0f, TEXT);
+  const ImVec2 at(cx - text.x * 0.5f, line - text.y * 0.5f);
+  dl->AddText(font, px, ImVec2(at.x + S * 0.004f, at.y + S * 0.005f), Col(black, 0.65f * on), TEXT);
+  dl->AddText(font, px, at, Col(Mix(white, purple, 0.08f), on), TEXT);
+
+  // The emblem, on a soft light: the mask is dark, as the splash is.
+  const auto& hooks = BrawlOnline::UI::GetHooks();
+  const BrawlOnline::UI::IconTexture* mark = CardImage(hooks.splash_mark.empty() ? hooks.card_mark : hooks.splash_mark);
+  if (mark && mark->Height() > 0)
+  {
+    const float breath = std::sin(s_up * 2.4f);
+    const float h = S * 0.30f * (1.0f + 0.012f * breath), w = h * mark->Width() / mark->Height();
+    const ImVec2 c(cx, cy - S * 0.11f);
+    Glow(dl, c, ImVec2(w * 0.85f, h * 0.95f), Col(Mix(purple, white, 0.45f), (0.42f + 0.10f * breath) * on));
+    dl->AddImage(static_cast<ImTextureID>(mark->Id()), ImVec2(c.x - w * 0.5f, c.y - h * 0.5f),
+                 ImVec2(c.x + w * 0.5f, c.y + h * 0.5f), ImVec2(0, 0), ImVec2(1, 1), Col(white, on));
   }
 }
 

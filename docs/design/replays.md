@@ -331,6 +331,7 @@ The live session already makes two machines with different menu histories identi
 10. **Check.** At each loop top, `FrameChecksum` (GS:682-695) of the previous frame is compared with the file (section 7).
 11. **End.** After the last recorded frame:
     - game set: neutral input until the plugin's state 10 leaves the match (the end sequence runs as it does on each machine after a live session ends, STATUS:358-361). Then "Replay finished", and Dolphin waits for a new `commandId` or the next queue item. The next replay starts from the CSS without a reboot, because the barrier writes make any menu history equivalent;
+    - held at the end (the last replay asked for, a spectated game), the ending still plays out: the recording stops 18 frames after the game set, as "GAME!" begins, so the session runs on without inputs until the ending is over (the match rules' state byte, stOperatorRuleMelee `+0x40`, goes from 2 to 5, about 2 s after a stock game set or a time-out; its slow motion runs at a quarter of the speed) and holds there, about 11 frames before the match scene goes (2026-12-30, `PlaybackPlaysEnding`). Those frames are not the file's: the status and the seek bar stay at its last frame, no keyframe is taken and nothing is checked. A clip or a rendered video that ends with the file still ends on its last frame;
     - disconnect, LRAS or incomplete: pause at the last frame with an OSD line naming the reason.
 
 ### 6.2 Starting the playback Dolphin

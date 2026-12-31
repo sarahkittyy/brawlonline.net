@@ -113,6 +113,8 @@ void SetUIHooks()
     texture->Load(0, width, height, width, rgba.data(), sizeof(u32) * width * height);
     return std::make_unique<IconTexture>(std::move(texture));
   };
+  // (The recomp sets card_mark, its own copy of the emblem.)
+  hooks.splash_mark = File::GetSysDirectory() + DIR_SEP + RESOURCES_DIR + DIR_SEP + "emissary-emblem.png";
   BrawlOnline::UI::SetHooks(std::move(hooks));
 }
 }  // namespace
@@ -301,6 +303,13 @@ void OnScreenUI::DrawImGui()
   // Set up common state for drawing.
   g_gfx->SetPipeline(m_imgui_pipeline.get());
   g_gfx->SetSamplerState(0, RenderState::GetPointSamplerState());
+  // The font's texels are the screen's pixels; a picture (a game switch's, the emblem) is drawn at
+  // any size, so it is smoothed.
+  bool smooth = false;
+  const auto is_picture = [this](const AbstractTexture* texture) {
+    return std::none_of(m_imgui_textures.begin(), m_imgui_textures.end(),
+                        [texture](const auto& t) { return t.get() == texture; });
+  };
   g_vertex_manager->UploadUtilityUniforms(&ubo, sizeof(ubo));
 
   for (int i = 0; i < draw_data->CmdListsCount; i++)
@@ -327,7 +336,14 @@ void OnScreenUI::DrawImGui()
               static_cast<int>(cmd.ClipRect.x), static_cast<int>(cmd.ClipRect.y),
               static_cast<int>(cmd.ClipRect.z), static_cast<int>(cmd.ClipRect.w)),
           g_gfx->GetCurrentFramebuffer()));
-      g_gfx->SetTexture(0, reinterpret_cast<const AbstractTexture*>(cmd.GetTexID()));
+      const auto* texture = reinterpret_cast<const AbstractTexture*>(cmd.GetTexID());
+      if (is_picture(texture) != smooth)
+      {
+        smooth = !smooth;
+        g_gfx->SetSamplerState(0, smooth ? RenderState::GetLinearSamplerState() :
+                                           RenderState::GetPointSamplerState());
+      }
+      g_gfx->SetTexture(0, texture);
       g_gfx->DrawIndexed(base_index, cmd.ElemCount, base_vertex);
       base_index += cmd.ElemCount;
     }
