@@ -33,14 +33,29 @@ pub struct Store {
     index: Index,
 }
 
-/// `Profile 1`, `Profile 2`: the first that none is called.
-fn numbered(profiles: &[Profile]) -> String {
-    free(profiles, |n| format!("Profile {n}"), profiles.len() + 1)
+fn taken(profiles: &[Profile], name: &str) -> bool {
+    profiles.iter().any(|p| p.name.to_lowercase() == name.to_lowercase())
 }
 
-fn free(profiles: &[Profile], name: impl Fn(usize) -> String, from: usize) -> String {
-    let taken = |name: &String| profiles.iter().any(|p| p.name.eq_ignore_ascii_case(name));
-    (from..).map(name).find(|n| !taken(n)).unwrap_or_default()
+/// `Profile 1`, `Profile 2`: the first that none is called.
+fn numbered(profiles: &[Profile]) -> String {
+    (profiles.len() + 1..).map(|n| format!("Profile {n}")).find(|n| !taken(profiles, n)).unwrap_or_default()
+}
+
+/// `name`, or with a number after it when another is called that: `Retro`, `Retro (2)`, `Retro (3)`. (The page's import
+/// shows it before: `freeName` of profiles_store.ts.)
+fn free(profiles: &[Profile], name: &str) -> String {
+    if !taken(profiles, name) {
+        return name.to_owned();
+    }
+    let number = |s: &str| s.strip_suffix(')').and_then(|s| s.rsplit_once(" (")).filter(|(b, n)| !b.is_empty() && n.parse::<u32>().is_ok()).map(|(b, _)| b.to_owned());
+    let base = number(name).unwrap_or_else(|| name.to_owned());
+    let with = |n: usize| {
+        let after = format!(" ({n})");
+        let base: String = base.chars().take(MAX_NAME - after.len()).collect();
+        format!("{}{after}", base.trim_end())
+    };
+    (2..).map(with).find(|n| !taken(profiles, n)).unwrap_or_default()
 }
 
 /// A name as it is kept; none of an empty one.
@@ -109,12 +124,7 @@ impl Store {
     /// the next `Profile <n>`.
     pub fn add(&mut self, name: Option<&str>, choices: &Choices) -> Result<Profile, String> {
         let name = match name.and_then(clean_name) {
-            // ("Retro", "Retro 2", "Retro 3")
-            Some(name) if self.index.profiles.iter().any(|p| p.name.eq_ignore_ascii_case(&name)) => {
-                let (base, from) = name.rsplit_once(' ').and_then(|(b, n)| Some((b, n.parse::<usize>().ok()?.checked_add(1)?))).unwrap_or((&name, 2));
-                free(&self.index.profiles, |n| format!("{base} {n}"), from)
-            }
-            Some(name) => name,
+            Some(name) => free(&self.index.profiles, &name),
             None => numbered(&self.index.profiles),
         };
         let now = ppo_skins::library::now_ms();
@@ -126,10 +136,12 @@ impl Store {
         Ok(profile)
     }
 
+    /// Also with a number after it when another one is called that.
     pub fn rename(&mut self, id: &str, name: &str) -> Result<(), String> {
         self.get(id)?;
+        let others: Vec<Profile> = self.index.profiles.iter().filter(|p| p.id != id).cloned().collect();
         if let (Some(name), Some(p)) = (clean_name(name), self.index.profiles.iter_mut().find(|p| p.id == id)) {
-            p.name = name;
+            p.name = free(&others, &name);
         }
         self.save()
     }
@@ -192,9 +204,19 @@ mod tests {
         let second = s.add(None, &with_pack("a")).unwrap();
         let named = s.add(Some("  Retro\n "), &Choices::default()).unwrap();
         let again = s.add(Some("retro"), &Choices::default()).unwrap();
-        assert_eq!([&second, &named, &again].map(|p| p.name.as_str()), ["Profile 2", "Retro", "retro 2"]);
+        assert_eq!([&second, &named, &again].map(|p| p.name.as_str()), ["Profile 2", "Retro", "retro (2)"]);
         let copy = s.add(Some("Profile 1"), &Choices::default()).unwrap();
-        assert_eq!(copy.name, "Profile 3");
+        assert_eq!(copy.name, "Profile 1 (2)");
+        // A copy of the copy counts on, and a long name keeps to its length.
+        assert_eq!(free(s.all(), "Profile 1 (2)"), "Profile 1 (3)");
+        let long = "x".repeat(MAX_NAME);
+        let all = [Profile { id: "l".into(), name: long.clone() }];
+        assert_eq!(free(&all, &long), format!("{} (2)", "x".repeat(MAX_NAME - 4)));
+        // Renamed to another's name, or to its own.
+        s.rename(&copy.id, "RETRO").unwrap();
+        assert_eq!(s.get(&copy.id).unwrap().name, "RETRO (3)");
+        s.rename(&copy.id, "Retro (3)").unwrap();
+        assert_eq!(s.get(&copy.id).unwrap().name, "Retro (3)");
         s.remove(&copy.id).unwrap();
         s.rename(&named.id, "Old").unwrap();
         s.rename(&again.id, "   ").unwrap();
@@ -202,7 +224,7 @@ mod tests {
         assert!(s.remove("first").is_err() && s.remove(&second.id).is_err());
         assert!(!s.file(&second.id).exists());
         let s = Store::open(&dir);
-        assert_eq!(s.all().iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["Profile 1", "Old", "retro 2"]);
+        assert_eq!(s.all().iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["Profile 1", "Old", "retro (2)"]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -56,3 +56,19 @@ export const mayRemove = async (kind: keyof ProfileOn, ids: string[]): Promise<b
     set({ asking: { names, answer } });
   });
 };
+
+/** `name`, or with a number after it when a profile is called that, as the launcher names it (store.rs `free`). */
+export const freeName = (name: string, state: ProfilesState | null) => {
+  const taken = new Set(state?.profiles.map((p) => p.name.toLowerCase()));
+  if (!taken.has(name.toLowerCase())) {
+    return name;
+  }
+  const base = name.replace(/(.) \(\d+\)$/, "$1");
+  for (let n = 2; ; n++) {
+    const after = ` (${n})`;
+    const free = `${base.slice(0, 60 - after.length).trimEnd()}${after}`;
+    if (!taken.has(free.toLowerCase())) {
+      return free;
+    }
+  }
+};

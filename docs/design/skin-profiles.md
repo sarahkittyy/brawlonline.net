@@ -19,6 +19,8 @@ Code: `launcher/src-tauri/crates/profiles` (`ppo-profiles`), `launcher/src/profi
 So a download is on the disk once, and deleting a profile deletes no download. Removing a download that is on in another
 profile asks first and names the profile; "remove those that are off" leaves such downloads alone.
 
+No two have the same name: a new, imported, duplicated or renamed one gets a number after it ("Retro (2)").
+
 ## 2. Switching (`store.rs`, `setup.rs`)
 
 - The profile that is on is what the libraries say. Its own file, `<userData>/skin-profiles/<id>.json`, is written when

@@ -14,7 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { ALL_PARTS, PartRows, PARTS } from "./parts";
 import { ProfilesMessages as Messages } from "./profiles.messages";
 import styles from "./profiles.module.css";
-import { currentProfile, useProfiles } from "./profiles_store";
+import { currentProfile, freeName, useProfiles } from "./profiles_store";
 
 export type Shared = { path: string; profile: SharedProfile };
 
@@ -29,7 +29,7 @@ export const ImportDialog = ({ path, profile, onClose, onImported, onError }: Pr
   const current = useProfiles((s) => currentProfile(s.state));
   const [parts, setParts] = useState(ALL_PARTS);
   const [asNew, setAsNew] = useState(true);
-  const [name, setName] = useState(profile.name);
+  const [name, setName] = useState(() => freeName(profile.name, useProfiles.getState().state));
   const [progress, setProgress] = useState<ProfileProgress | null>(null);
   const [stopping, setStopping] = useState(false);
   const input = useRef<HTMLInputElement>(null);

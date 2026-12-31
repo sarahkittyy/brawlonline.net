@@ -40,7 +40,7 @@ export const fixtureApi = (first: ProfilesState): ProfilesApi => {
     state: async () => state,
     async create(from) {
       const like = state.profiles.find((p) => p.id === from);
-      return like ? add(`${like.name} 2`, like.on) : add(`Profile ${state.profiles.length + 1}`, {});
+      return like ? add(`${like.name} (2)`, like.on) : add(`Profile ${state.profiles.length + 1}`, {});
     },
     switchTo: async (id) => changed({ ...state, current: id }),
     rename: async (id, name) =>

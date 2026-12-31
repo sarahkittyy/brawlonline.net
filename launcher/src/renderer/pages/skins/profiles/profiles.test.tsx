@@ -217,6 +217,17 @@ describe("the Skins page's profiles", () => {
     expect(screen.getByTestId("profile-switcher").textContent).toBe("Retro set");
   });
 
+  it("offers a free name for a profile called as one that is here", async () => {
+    api.look.mockResolvedValue({ ...SHARED, name: "Profile 1" });
+    render(<SkinsPage />);
+    await screen.findByTestId("profile-switcher");
+    pickFile("profile.json");
+    await screen.findByText('Import "Profile 1"');
+    expect(screen.getByLabelText<HTMLInputElement>("Profile name").value).toBe("Profile 1 (2)");
+    fireEvent.click(screen.getByTestId("profile-import-run"));
+    expect(api.importFrom).toHaveBeenCalledWith("C:/files/profile.json", expect.anything(), "Profile 1 (2)");
+  });
+
   it("adds a profile's file to the one that is on, and leaves other files to the import", async () => {
     api.look.mockResolvedValueOnce(null).mockResolvedValue(SHARED);
     render(<SkinsPage />);
