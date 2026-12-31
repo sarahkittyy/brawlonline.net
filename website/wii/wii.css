@@ -129,21 +129,22 @@
 /* ---- The panel: the SD card, and beside it a row for each step: its number, what to do and the button ---- */
 .picker {
   display: grid;
-  grid-template-columns: 232px minmax(0, 1fr);
-  width: min(1060px, 100%);
+  grid-template-columns: 244px minmax(0, 1fr);
+  width: min(1090px, 100%);
   overflow: hidden;
-  background: rgba(17, 17, 22, 0.92);
+  background:
+    radial-gradient(circle at 122px 50%, rgba(116, 222, 85, 0.17), rgba(116, 222, 85, 0.05) 190px, rgba(116, 222, 85, 0) 340px),
+    rgba(17, 17, 22, 0.92);
 }
 
 .art {
   display: grid;
   place-items: center;
-  background: radial-gradient(circle, rgba(116, 222, 85, 0.17), transparent 170px);
 }
 
 .steps {
   margin: 0;
-  padding: 0 32px 0 4px;
+  padding: 0 32px 0 24px;
   list-style: none;
   counter-reset: step;
 }
@@ -456,6 +457,7 @@
   .picker {
     grid-template-columns: minmax(0, 1fr);
     max-width: 800px;
+    background: rgba(17, 17, 22, 0.92);
   }
 
   .art {
