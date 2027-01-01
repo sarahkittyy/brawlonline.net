@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import socket
 import struct
 import sys
@@ -216,7 +217,7 @@ def link() -> tuple[NetSim | None, dict[str, dict[str, Any]]]:
 
 def boot_wii(dolphin: Callable[..., DolphinInstance], name: str, user: OnlineUser, video: str, test: str,
              low_lag: bool = True, signed_in: bool = True, env: dict[str, str] | None = None,
-             wide: bool = True) -> WiiGame:
+             wide: bool = True, files: dict[str, bytes] | None = None) -> WiiGame:
     cfg = InstanceConfig(cpu_thread=False, video_backend=video, standard_controllers=(0,),
                          # Debugging turns the JIT's call/return shortcut off: a protection fault inside a function
                          # leaves its stack uneven, and Dolphin then crashed in the console's self-test.
@@ -242,6 +243,8 @@ def boot_wii(dolphin: Callable[..., DolphinInstance], name: str, user: OnlineUse
         card.write_file(PROFILE, profile(user))
     if WAITING:
         card.write_file("/Project+/pf/plugins/bo-norb.bin", b"\0")
+    for path, data in (files or {}).items():
+        card.write_file(path, data)
     card.flush()
     getattr(card, "f", None) and card.f.close()
     inst.launch()
@@ -372,6 +375,83 @@ def test_wii_direct(backend: OnlineBackend, dolphin: Callable[..., DolphinInstan
     # Off again once the match is over.
     assert m["on"] == 1 or rep["pc"]["end_reason"] == "game set", ("the Wii played without rollback", m["reason"])
     assert m["reason"] == 0, m
+    assert m["frames"] > 600 and m["checks"] > 100 and m["desyncs"] == 0, m
+    assert rep["pc"]["phase"] == "running" or rep["pc"]["end_reason"], rep["pc"]
+
+
+def skin_files(out: Path) -> dict[str, bytes]:
+    """A Fox skin with pictures of its own, as the launcher's Make SD card puts it on a card: a costume of Project+'s own
+    (so its bones are right) that the others see as costume 10, with a magenta battle portrait and stock icon."""
+    import io
+    import zipfile
+
+    import test_skin_online as S
+    from PIL import Image
+
+    template = Path(S.patch_sd.TEMPLATE_SD)
+    with open(template, "rb") as f:
+        pac = fat32.Fat32(f).read_file(S.SKIN_SOURCE)
+    out.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(out / "fox-skin.zip", "w") as z:
+        z.writestr("FitFox06.pac", pac)
+        for name, size in {"csp": (128, 160), "bp": (48, 56), "stc": (32, 32)}.items():
+            png = io.BytesIO()
+            Image.new("RGBA", size, (255, 0, 255, 255)).save(png, "PNG")
+            z.writestr(f"{name}.png", png.getvalue())
+    user, card = out / "user-data", out / "card"
+    for d in (user, card):
+        shutil.rmtree(d, ignore_errors=True)
+        d.mkdir(parents=True)
+    print(S._play_setup(user, template, out / "online", out / "fox-skin.zip", "--wii", str(card), "--others", "10"))
+    return {"/" + p.relative_to(card).as_posix(): p.read_bytes() for p in card.rglob("*") if p.is_file()}
+
+
+def test_wii_own_skin(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
+    """A skin of the launcher's on a Wii's card is a costume slot of its own after Project+'s, as on a PC. Online the other
+    player gets the costume it stands for, the Wii plays and shows the skin, and every confirmed frame is the same."""
+    import test_skin_online as S
+
+    test = "wii-own-skin"
+    files = skin_files(T.ARTIFACTS / test)
+    slots = files["/Project+/pf/plugins/bo-skins.bin"]
+    assert slots[:8] == b"BOSK" + struct.pack(">I", 1), slots.hex()
+    kind, slot, base, shown = slots[8:12]
+    assert kind == S.FOX_KIND and slot >= 15 and base == 10 and shown == 1, slots.hex()
+    ua, ub = backend.create_user("Wendy", "WEND"), backend.create_user("Percy", "PERC")
+    wii = boot_wii(dolphin, "wii", ua, gpu_backend, test, files=files)
+    sim, ini = link()
+    pc = T._boot(dolphin, "wii-pc", backend, ub, gpu_backend, test, "gameplay", dolphin_ini=ini)
+    T._both(wii.to_main_menu, pc.to_main_menu)
+    T._both(wii.to_online_page, pc.to_online_page)
+    T._both(lambda: wii.to_css("direct"), lambda: pc.to_css("direct"))
+    S.pick_slot(wii, slot)
+    wii.steps("wait 60")
+    wii.shot("03-css-skin")
+    wii.open_keypad()
+    wii.type_code(ub.connect_code)
+    time.sleep(2.2)
+    pc.open_keypad()
+    pc.type_code(ua.connect_code)
+    T._peer_shown(pc, ua)
+    _wait(lambda: T.online_set.scene(pc.c) == "scSelStage" and T.online_set.scene(wii.c) == "scSelStage", 90, "both stage selects")
+    assert wii.local()["lock"]["costume"] == base, wii.local()["lock"]
+    wii.steps("wait 180")
+    wii.shot("04-stage-select")
+    pc.steps("tap START 8")
+    _wait(lambda: T.online_set.gstatus(pc.c)["phase"] == "running" and wii.match()["frames"] > 30, 60, "the match")
+    costumes = [[p["costume"] for p in side["players"][:2]] for side in (wii.session(), ppom.read_session(pc.c, ppom.find_block(pc.c)))]
+    assert costumes[0] == costumes[1] and max(costumes[0]) < 15, costumes
+    assert S.tag_path(wii).endswith(f"/fox/FitFox${ppom.own_skin_hex(slot)}.pac"), S.tag_path(wii)
+    assert all(t >= 0x78 for t in pc.c.read_mem(S.TAG_COSTUME_TAG, 4)), "the PC has a skin"
+    wii.steps("wait 240")
+    wii.shot("05-match-start")
+    pc.shot("05-match-start")
+    rep = play(pc, wii, float(os.environ.get("PPHARNESS_WII_SECONDS", "40")))
+    if sim:
+        rep["link"] = sim.format_stats()
+        sim.stop()
+    print(json.dumps(rep, indent=1))
+    m = rep["wii"]
     assert m["frames"] > 600 and m["checks"] > 100 and m["desyncs"] == 0, m
     assert rep["pc"]["phase"] == "running" or rep["pc"]["end_reason"], rep["pc"]
 

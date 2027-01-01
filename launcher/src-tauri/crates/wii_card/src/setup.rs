@@ -7,6 +7,7 @@ use ppo_core::Scope;
 use ppo_dolphin_install::fetch::{AbortController, NodeFetch, WithLocalFiles};
 use ppo_ipc::{Empty, Events, IpcError, Registry, Success};
 use ppo_skins::card_list::PlayerFiles;
+use ppo_skins::library_setup::ConsoleCard;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::path::PathBuf;
@@ -32,15 +33,15 @@ pub const WII_CARD_PROGRESS: &str = "wiiCard_progress";
 pub struct Player {
     pub files: PlayerFiles,
     pub skins: usize,
-    /// Skins there was no costume for.
+    /// Skins there was no slot or costume for.
     pub left_out: Vec<String>,
 }
 
 pub struct WiiCardSetup {
     /// Project+'s card on this PC.
     pub card: Arc<dyn Fn() -> PathBuf + Send + Sync>,
-    /// For a card with Brawl Online, or one without; what the profile of this id has (none: what is on now).
-    pub player: Arc<dyn Fn(bool, Option<String>) -> BoxFuture<'static, Result<Player, String>> + Send + Sync>,
+    /// For which card; what the profile of this id has (none: what is on now).
+    pub player: Arc<dyn Fn(ConsoleCard, Option<String>) -> BoxFuture<'static, Result<Player, String>> + Send + Sync>,
     /// user.json, if there is one: the account that pressed Play last, not always the one logged in now.
     pub user: Arc<dyn Fn() -> BoxFuture<'static, Option<Value>> + Send + Sync>,
     pub website: String,
@@ -149,13 +150,20 @@ pub fn setup(registry: &mut Registry, events: Events, deps: WiiCardSetup) {
                 })
                 .await
                 .map_err(|e| e.to_string())?;
-                let Player { files, skins, left_out } = if custom { (d.player)(online, profile).await? } else { Player::default() };
+                // (file: zips, for a test set-up.)
+                let fetch = WithLocalFiles(&NodeFetch);
+                let Player { files, skins, left_out } = match custom {
+                    true => {
+                        let slots = !online || card::knows_slots(&d.website, less_lag, &fetch, Some(&signal)).await.map_err(|e| e.message)?;
+                        (d.player)(ConsoleCard { online, slots }, profile).await?
+                    }
+                    false => Player::default(),
+                };
                 let made = card::make(Make {
                     release: &card::official(),
                     lite: &card::official_lite(),
                     website: &d.website,
-                    // (file: zips, for a test set-up.)
-                    fetch: &WithLocalFiles(&NodeFetch),
+                    fetch: &fetch,
                     card: &(d.card)(),
                     player: files,
                     kind: Kind { online, less_lag },

@@ -14,6 +14,7 @@ use ppo_dolphin_install::fetch::{throw_if_aborted, AbortSignal, Fetch};
 use ppo_dolphin_install::remote_zip::{extract_remote_entries, open_remote_zip, ExtractItem, ExtractRemoteEntries, OpenRemoteZip, RemoteZip, ZipEntry};
 use ppo_dolphin_install::{InstallError, InstallResult};
 use ppo_skins::card_list::PlayerFiles;
+use ppo_skins::library_setup::WII_SLOTS;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -72,6 +73,25 @@ const KEPT: [&str; 2] = ["Project+/saves/", "Project+/launcher/"];
 fn ours(website: &str, less_lag: bool) -> String {
     let stock = if less_lag { "" } else { "-Stock-Lag" };
     format!("{}/downloads/BrawlOnline-Wii{stock}.zip", website.trim_end_matches('/'))
+}
+
+/// Whether the plugin a card gets from the website knows of extra costume slots (ppo-skins' [`ConsoleCard`]): then it has
+/// their file's name in it.
+///
+/// [`ConsoleCard`]: ppo_skins::library_setup::ConsoleCard
+pub async fn knows_slots(website: &str, less_lag: bool, fetch: &dyn Fetch, signal: Option<&AbortSignal>) -> InstallResult<bool> {
+    let zip = open_remote_zip(&ours(website, less_lag), OpenRemoteZip { fetch: Some(fetch), signal }).await?;
+    let Some((_, entry)) = entries_of(&zip, false)?.into_iter().find(|(p, _)| p == PLUGIN) else { return Ok(false) };
+    static LOOKS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = LOOKS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let file = std::env::temp_dir().join(format!("brawl-online-wii-plugin-{}-{n}.rel", std::process::id()));
+    let item = ExtractItem { entry, file: file.to_string_lossy().into_owned() };
+    let got = download(&zip, &[item], fetch, signal, &mut |_, _| {}).await;
+    let data = std::fs::read(&file);
+    let _ = std::fs::remove_file(&file);
+    got?;
+    let name = WII_SLOTS.trim_start_matches("/Project+/pf/").as_bytes();
+    Ok(data.map_err(io(&file))?.windows(name.len()).any(|w| w == name))
 }
 
 pub struct Make<'a> {
@@ -142,6 +162,14 @@ fn write(file: &Path, data: &[u8]) -> InstallResult<()> {
     // (Under another name first: a card pulled out half way has no half file under the right one.)
     let part = file.with_file_name(format!("{}.part", file.file_name().unwrap_or_default().to_string_lossy()));
     std::fs::write(&part, data).and_then(|()| std::fs::rename(&part, file)).map_err(io(file))
+}
+
+/// Deletes `file`, if it is there.
+fn remove(file: &Path) -> InstallResult<()> {
+    match std::fs::remove_file(file) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(io(file)(e)),
+        _ => Ok(()),
+    }
 }
 
 /// The game finds its plugins with a search that passes over files without the archive flag. A file that is right but
@@ -345,6 +373,11 @@ pub async fn make(m: Make<'_>) -> InstallResult<Made> {
         (m.progress)(done as f64 / total);
     }
     throw_if_aborted(m.signal)?;
+    // (The slots of a card made before are gone with the lists above.)
+    let slots = WII_SLOTS.trim_start_matches('/');
+    if !own_paths.contains(&slots.to_lowercase()) {
+        remove(&on(m.to, slots))?;
+    }
 
     match ours {
         Some((zip, files)) => {
@@ -360,10 +393,7 @@ pub async fn make(m: Make<'_>) -> InstallResult<Made> {
         }
         None => {
             // (Project+ loads whatever is in this folder: a card that had Brawl Online would keep it.)
-            match std::fs::remove_file(on(m.to, PLUGIN)) {
-                Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(io(&on(m.to, PLUGIN))(e)),
-                _ => {}
-            }
+            remove(&on(m.to, PLUGIN))?;
             if m.kind.less_lag {
                 let file = on(m.to, CODES);
                 let mut stock = Vec::new();

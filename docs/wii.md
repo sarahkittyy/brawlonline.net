@@ -195,14 +195,30 @@ either can be unzipped over the other.
 
 **From the launcher** (the Wii page) any of the four is made in a folder or on a card, signed in already, with the player's
 skins, stages and music unless Include customization is off. Project+'s files come from the PC card, which has all of the Wii
-release's but 14: those (2.6 MB) are read out of Project+'s own zip on GitHub. A Wii has no extra costume slots, so a
-skin takes the place of the costume it is made for; one too large for that place is left out and named. With Brawl Online
-that includes a Zelda or Sheik over 1.05 MiB packed: they load a costume during a match, and the rollback leaves no more
-room than that (`WII_MATCH_STORED`; keep it with `Costume` in `rb_mem.cpp`). A card that is not FAT32 gets a warning before
+release's but 14: those (2.6 MB) are read out of Project+'s own zip on GitHub. Each
+skin is a costume slot of its own after Project+'s, as on the PC, or has the place of the costume the player put it in
+(below). A Zelda or Sheik over 1.05 MiB packed plays offline only on a card with Brawl Online (in a costume's place it is left
+out and named): they load a costume during a match, and the rollback leaves no more room than that (`WII_MATCH_STORED`; keep
+it with `Costume` in `rb_mem.cpp`). A card that is not FAT32 gets a warning before
 anything is written (`wrong_format`): cards over 32 GB are sold as exFAT, which a Wii can't read. Making the card
 again changes only the files that differ, so switching between the four takes a second or two. Subspace saves and the
 settings of Project+'s launcher that are on the card stay (`KEPT` in `card.rs`), and so does everything that isn't
 Project+'s; its other files are put back to the release's.
+
+**Skins in slots of their own** (`library_setup.rs console_files`). Until 2027-01-01 every skin took the place of a costume on a
+Wii, whatever it was on the PC. The slots themselves are files of Project+'s (its costume lists, the portraits, the stock
+icons: skins-library.md §3), so a card without Brawl Online needs nothing else. Online no other player may get the number
+of a slot they don't have. A PC's Dolphin tells the plugin of the slots; here the launcher writes them on the card:
+
+- `pf/plugins/bo-skins.bin`: "BOSK", how many, and the plugin's own map entries (`ppom.h SkinSlot`): which of Project+'s
+  costumes each slot stands for, and whether it may show online. Read once, on the menu (`skins.cpp readCard`).
+- `Fit<Name>$E001E0<slot>.pac`: the skin again, under the name the match loads it by. So a skin takes its size twice.
+- `pf/plugins/skins/<kind><slot>.brres`: its battle portrait and stock icon, at most 6 KB, read at the match's setup.
+
+The launcher looks into the plugin it is about to write (`card.rs knows_slots`): one from before this has no
+`bo-skins.bin` in it, would lock in with the slot's own number, and gets the skins in costumes' places as before. The
+map goes when the card is made without skins. Two players with the same skin still see it only on PCs (§8.1).
+Test: `test_wii_online.py::test_wii_own_skin`.
 
 **A plugin needs its archive flag.** Project+ finds `pf/plugins/*.rel` with a search that passes over files without FAT's
 archive flag, and then starts as plain Project+ without a word (PLAY ONLINE, "Discontinued"). Windows' own unpacking and

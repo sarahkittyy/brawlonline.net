@@ -8,7 +8,8 @@
 use ppo_dolphin_install::fetch::{NodeFetch, WithLocalFiles};
 use ppo_dolphin_install::remote_zip::{open_remote_zip, OpenRemoteZip};
 use ppo_skins::card_list::PlayerFiles;
-use ppo_wii_card::card::{list_hash, make, official, official_lite, Kind, Make};
+use ppo_skins::library_setup::ConsoleCard;
+use ppo_wii_card::card::{knows_slots, list_hash, make, official, official_lite, Kind, Make};
 use std::path::Path;
 
 #[tokio::main]
@@ -23,13 +24,14 @@ async fn main() {
         return;
     }
     let online = args[2] == "online";
+    let website = std::env::var("PPO_WEBSITE").unwrap_or("https://brawlonline.net".into());
     let mut player = PlayerFiles::default();
     if let Some(user_data) = args.get(4) {
-        let skins = ppo_skins::library_setup::console_files(user_data.as_ref(), args[0].as_ref(), online, None).unwrap();
+        let slots = !online || knows_slots(&website, args[3] == "less-lag", &WithLocalFiles(&NodeFetch), None).await.unwrap();
+        let skins = ppo_skins::library_setup::console_files(user_data.as_ref(), args[0].as_ref(), ConsoleCard { online, slots }, None).unwrap();
         println!("{} skins, {} files; left out: {:?}", skins.on, skins.files.len(), skins.left_out);
-        player.files = skins.files;
+        (player.files, player.hosted) = (skins.files, skins.hosted);
     }
-    let website = std::env::var("PPO_WEBSITE").unwrap_or("https://brawlonline.net".into());
     let free: Option<f64> = std::env::var("FREE_BYTES").ok().map(|n| n.parse().unwrap());
     let free_bytes = move |_: &str| -> ppo_dolphin_install::BoxFuture<'static, Option<f64>> { Box::pin(async move { free }) };
     let started = std::time::Instant::now();

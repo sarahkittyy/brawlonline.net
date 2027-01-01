@@ -123,6 +123,8 @@ Project+ has 44 Masquerade lists, `pf/info/costumeslots/<cosmetic:02>.masq`. Eac
 - Slots and numbers are recomputed from the manifest and the card each time the game starts.
   They are never sent anywhere (§8).
 
+A real Wii's card has the same slots, written on it by Make SD card (docs/wii.md, "Skins in slots of their own").
+
 The card itself is never written while the game runs. What the game saves on it is kept and put on
 the card afterwards (§7.1).
 

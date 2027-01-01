@@ -8,6 +8,7 @@
 #include "wii/replay.h"
 #include "wii/game_log.h"
 #include "online.h"
+#include "skins.h"
 #include <gf/gf_file_io_handle.h>
 #include <gf/gf_heap_manager.h>
 #include <gf/gf_memory_pool.h>
@@ -134,6 +135,7 @@ void playerTick(unsigned ms) {
         rb::readSwitch();
 #endif
         suggest::readSwitch();
+        Skins::readCard();
         if(!readProfile()) {
             localLog("missing profile\n");
             liveAuth=1;

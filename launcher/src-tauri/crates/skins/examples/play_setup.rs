@@ -9,7 +9,8 @@
 //! of the one it is named after (or the best one). `--tool <DolphinTool>`: `--disc` is an image. `--offline`: the list of a game alone, `--training`: Training Mode's, `--replays`: a replay's. `--keep`, without skins: what the game saved in the
 //! last Dolphin goes on the card (`keep_written`). `--pplus-no <n>`: in Project+ the skins take the place of its
 //! costume file `n`, instead of being extra costumes. `--others <slot>`: the others see them as the costume of that
-//! CSS slot of Project+.
+//! CSS slot of Project+. `--wii <folder>`: what a real Wii's card with Brawl Online gets for the skins (`console_files`),
+//! written there instead.
 //!
 //! Prints each skin's verdict and the own slots the game is told about.
 
@@ -19,6 +20,7 @@ use ppo_skins::card_list::{BuildCard, ListUse};
 use ppo_skins::fighters::by_cosmetic;
 use ppo_skins::import::{find_skins, ArchiveFile};
 use ppo_skins::library::{Library, SkinSource};
+use ppo_skins::library_setup::{console_files, ConsoleCard};
 use ppo_skins::pack::{disc_reader, wanted};
 use ppo_skins::replace::{default_slot, named_number, BuildCostumes};
 use std::path::{Path, PathBuf};
@@ -56,6 +58,10 @@ fn main() -> Result<(), String> {
     let others = args.iter().position(|a| a == "--others").map(|i| {
         args.remove(i);
         args.remove(i).parse::<u32>().expect("--others <slot>")
+    });
+    let wii = args.iter().position(|a| a == "--wii").map(|i| {
+        args.remove(i);
+        PathBuf::from(args.remove(i))
     });
     if args.get(1).is_some_and(|a| a == "--keep") {
         ppo_skins::card_list::keep_written(Path::new(&args[0]));
@@ -119,6 +125,16 @@ fn main() -> Result<(), String> {
         for r in &result.refused {
             println!("refused: {r:?}");
         }
+    }
+    if let Some(to) = wii {
+        let made = console_files(&user_data, &card, ConsoleCard { online: true, slots: true }, None)?;
+        println!("{} skins; left out: {:?}", made.on, made.left_out);
+        let hosted = made.hosted.into_iter().map(|f| (f.path, std::fs::read(&f.host).expect("a library file")));
+        for (path, data) in made.files.into_iter().map(|f| (f.path, f.data)).chain(hosted) {
+            let file = to.join(path.trim_start_matches('/'));
+            std::fs::create_dir_all(file.parent().unwrap()).and_then(|()| std::fs::write(&file, data)).map_err(|e| format!("{}: {e}", file.display()))?;
+        }
+        return Ok(());
     }
     let mut builds = vec![BuildCard { id: "pplus".into(), name: "Project+".into(), card, folder: "Project+".into() }];
     builds.extend(other.map(|(id, folder, card)| BuildCard { id: id.clone(), name: id, card, folder }));

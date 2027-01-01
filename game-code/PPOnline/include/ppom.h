@@ -1137,11 +1137,7 @@ namespace PPOM {
         Debug debug;
         Build build;
         Layout layout;
-#ifndef WII_PLAYER
-        Skins skins;
-#else
-        struct { u8 ownSlot, looks[SESSION_PLAYERS], _pad[3]; } skins;   // never set: a console has none
-#endif
+        Skins skins;          // (a console's own: no Dolphin there, and its headers don't name it)
     };
 
     // The lock-in (LOCAL): write it and bump its sequence.

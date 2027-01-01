@@ -73,8 +73,21 @@ pub fn prune(dir: &Path, keep: &HashSet<String>) {
 
 /// The pictures file of a skin with these pictures; None when it has none.
 pub fn pictures_file(csp: Option<&Image>, stc: Option<&Image>, bp: Option<&Image>) -> Result<Option<Vec<u8>>, String> {
+    file_of([("bp", bp, BP_SIZE), ("stc", stc, STC_SIZE), ("csp", csp, CSP_SIZE)], PICTURES_SIZE)
+}
+
+/// The same for a real Wii, whose plugin reads it off the card into less memory (skins.cpp): the battle portrait as
+/// large as Project+'s own, and no CSS portrait.
+pub fn console_file(stc: Option<&Image>, bp: Option<&Image>) -> Result<Option<Vec<u8>>, String> {
+    file_of([("bp", bp, (48, 56)), ("stc", stc, STC_SIZE)], CONSOLE_SIZE)
+}
+
+/// The most [`console_file`] may hold.
+pub const CONSOLE_SIZE: u32 = 0x1800;
+
+fn file_of<const N: usize>(pictures: [(&str, Option<&Image>, (u32, u32)); N], most: u32) -> Result<Option<Vec<u8>>, String> {
     let mut textures = Vec::new();
-    for (name, img, (w, h)) in [("bp", bp, BP_SIZE), ("stc", stc, STC_SIZE), ("csp", csp, CSP_SIZE)] {
+    for (name, img, (w, h)) in pictures {
         if let Some(img) = img.filter(|i| i.width > 0 && i.height > 0) {
             textures.push(NewTexture { name: name.to_owned(), source: img.pixels(w, h) });
         }
@@ -83,8 +96,8 @@ pub fn pictures_file(csp: Option<&Image>, stc: Option<&Image>, bp: Option<&Image
         return Ok(None);
     }
     let file = new_brres(&textures)?;
-    if file.len() > PICTURES_SIZE as usize {
-        return Err(format!("The pictures file is {} bytes, over {PICTURES_SIZE}", file.len()));
+    if file.len() > most as usize {
+        return Err(format!("The pictures file is {} bytes, over {most}", file.len()));
     }
     Ok(Some(file))
 }
@@ -121,6 +134,9 @@ mod tests {
         let only = pictures_file(None, Some(&image(32, 32)), None).unwrap().unwrap();
         assert_eq!(parse_brres(&only).unwrap().files.iter().filter(|f| f.tag == "TEX0").count(), 1);
         assert!(pictures_file(None, None, None).unwrap().is_none());
+        // A Wii's has room for both (console_file fails past it).
+        let wii = console_file(Some(&image(64, 64)), Some(&image(96, 112))).unwrap().unwrap();
+        assert_eq!(parse_brres(&wii).unwrap().files.iter().filter(|f| f.tag == "TEX0").count(), 2);
     }
 
     #[test]

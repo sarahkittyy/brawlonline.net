@@ -227,6 +227,22 @@ async fn the_players_files_go_over_the_releases_and_off_again() {
 }
 
 #[tokio::test]
+async fn extra_slots_need_a_plugin_that_knows_them_and_go_with_the_skins() {
+    let set = set_up("slots").await;
+    let fetch = WithLocalFiles(&NodeFetch);
+    assert!(!knows_slots(&set.site, true, &fetch, None).await.unwrap());
+    std::fs::write(set.dir.join("downloads/BrawlOnline-Wii.zip"), zip_of(&[(PLUGIN, b"new: plugins/bo-skins.bin")])).unwrap();
+    assert!(knows_slots(&set.site, true, &fetch, None).await.unwrap());
+    let online = Kind { online: true, less_lag: true };
+    let player = PlayerFiles { files: vec![CardFile { path: WII_SLOTS.into(), data: b"BOSK".to_vec() }], ..Default::default() };
+    set.make(online, player, None, None).await.unwrap();
+    assert!(set.has(&WII_SLOTS[1..]));
+    // Without skins the lists are Project+'s again, and no slot is told of.
+    set.make(online, PlayerFiles::default(), None, None).await.unwrap();
+    assert!(!set.has(&WII_SLOTS[1..]));
+}
+
+#[tokio::test]
 async fn the_players_files_and_brawl_onlines_are_part_of_the_progress() {
     let set = set_up("progress").await;
     let mine: Vec<PathBuf> = (0..4).map(|i| set.dir.join("to").join(format!("Project+/pf/sound/strm/Mine{i}.brstm"))).collect();

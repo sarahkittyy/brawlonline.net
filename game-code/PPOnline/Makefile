@@ -161,9 +161,8 @@ CFILES		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
 CHAT_BLOCK	:= chat_core.cpp chat_crypto.cpp chat_jobs.cpp chat_text.cpp chat_quick.cpp chat_thread.cpp chat_ui.cpp chat_demo.cpp json.cpp
 # Rooms too (../PPOnlineRooms, wii/rooms_api.h), with the session of 3 and 4 players (mesh*.cpp).
 ROOMS_BLOCK	:= rooms.cpp net_game.cpp net_ranked.cpp ranked_play.cpp set_play.cpp set_steps.cpp rules.cpp game_ticket.cpp mmlink.cpp mesh.cpp mesh_room.cpp mesh_game.cpp
-# The PC launcher's skins need its files and Dolphin's memory; its added songs are vBrawl's.
-# skins.h and own_songs.h have a console's answers.
-PC_ONLY		:=	$(if $(filter 1,$(WII_NATIVE)),skins.cpp own_songs.cpp)
+# The PC launcher's added songs are vBrawl's. own_songs.h has a console's answers.
+PC_ONLY		:=	$(if $(filter 1,$(WII_NATIVE)),own_songs.cpp)
 # prediction.cpp is the plugin's too: the 1v1 guesses with it, the mesh in the block with its own copy.
 CPPFILES	:=	$(filter-out $(CHAT_BLOCK) $(ROOMS_BLOCK) $(PC_ONLY),$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.cpp))))
 sFILES		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.s)))

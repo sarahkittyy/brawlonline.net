@@ -9,14 +9,14 @@ use crate::card_costumes::online_costumes;
 use crate::build_pictures::costumes_shown;
 use crate::card_list::{write_list, BuildCard, ListUse, PlayerFiles, VANILLA};
 use crate::checked::Checked;
-use crate::card_overlay::{play_room, write_play_overlay, CardFile};
+use crate::card_overlay::{play_room, write_play_overlay, CardFile, VirtualFile};
 use crate::costume_slots::costume_file_no;
-use crate::extra_slots::{overlay_files, read_fighter, replace_pictures, ReplacedLook, SkinData, PPLUS_ROOT};
+use crate::extra_slots::{overlay_files, read_fighter, replace_pictures, Placement, ReplacedLook, SkinData, PPLUS_ROOT};
 use crate::fighters::{by_cosmetic, by_kind, missing_from, Fighter};
 use crate::import::{find_skins, ArchiveFile, Found};
 use crate::installs::{turn_of, Installs, Looking, Telling};
 use crate::ipc::*;
-use crate::library::{ImportRefusal, ImportResult, Library, LibrarySkin, OnCostume, SkinSource, PPLUS};
+use crate::library::{ImportRefusal, ImportResult, Library, LibrarySkin, OnCostume, SkinSource, MAX_SKINS_ON, PPLUS};
 use crate::looked;
 use crate::texture_skins;
 use crate::stock_pictures::StockPictures;
@@ -26,6 +26,7 @@ use crate::online::{online_files, pictures};
 use crate::pack::DiscRead;
 use crate::replace::{default_slot, named_number, BuildCostumes, ReplaceSlot};
 use ppo_mod_pack::sources::{fetch_link, parse_source, OnBytes, SourceRef};
+use ppo_mod_pack::verify::Verdict;
 use crate::thumbnail_service::{ThumbDeps, ThumbnailService};
 use base64::Engine;
 use ppo_core::Scope;
@@ -150,12 +151,7 @@ fn skins_overlay(
     let vol = open_card(card)?;
     let mut files = Vec::new();
     if extra_slots {
-        let mut skins = Vec::new();
-        for p in &placements {
-            let pac = std::fs::read(library.pac_path(&p.sha256)).map_err(|e| e.to_string())?;
-            let [csp, stc, bp] = library.pictures(&p.sha256);
-            skins.push(SkinData { placement: p.clone(), pac, csp, stc, bp });
-        }
+        let skins: Vec<SkinData> = placements.iter().map(|p| skin_data(&library, p)).collect::<Result<_, _>>()?;
         files = overlay_files(&vol, PPLUS_ROOT, &fighters, &skins, disc_of_settings().as_ref())?;
         LOG.info(format!("Play: {} skins in extra slots ({} files)", skins.len(), files.len()));
     }
@@ -238,9 +234,11 @@ fn log_skins(out: &Path, lines: Vec<String>) {
 /// The skins on a card for a real Wii ([`console_files`]).
 pub struct ConsoleSkins {
     pub files: Vec<CardFile>,
+    /// Those that are the library's as they are.
+    pub hosted: Vec<VirtualFile>,
     /// How many are on it.
     pub on: usize,
-    /// The names of those that found no costume to replace, or are too large to load in a match there.
+    /// The names of those that found no slot or costume there, or are too large to load in a match in a costume's place.
     pub left_out: Vec<String>,
 }
 
@@ -254,10 +252,24 @@ fn loads_on_wii(kind: u32, data: &[u8], online: bool) -> bool {
     !online || !matches!(kind, 0x0e | 0x0f) || data.starts_with(b"ARC\0") || data.len() <= WII_MATCH_STORED
 }
 
-/// The files that put the skins that are on in Project+ on a card for a real Wii. No plugin gives them extra slots
-/// there, so each takes the place of a costume: the one it has, or one that is still free. `online`: only where the
-/// skin may show online. `choices`: another profile's skins than those on now. The library stays as it is.
-pub fn console_files(user_data: &Path, card: &Path, online: bool, choices: Option<&[crate::library::choices::SkinChoice]>) -> Result<ConsoleSkins, String> {
+/// The file on a Wii's card that tells the plugin of its extra slots (skins.cpp readCard).
+pub const WII_SLOTS: &str = "/Project+/pf/plugins/bo-skins.bin";
+
+/// Which card for a real Wii the skins are for ([`console_files`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConsoleCard {
+    /// With Brawl Online.
+    pub online: bool,
+    /// Skins can have extra costume slots there: without Brawl Online, or with a plugin that reads [`WII_SLOTS`]. One from
+    /// before would give the other player the number of a slot they don't have.
+    pub slots: bool,
+}
+
+/// The files that put the skins that are on in Project+ on a card for a real Wii: in extra slots as on this PC, or in the
+/// place of the costume the player put them in. Without extra slots there every skin takes a costume's place, one that is
+/// still free. `choices`: another profile's skins than those on now. The library stays as it is.
+pub fn console_files(user_data: &Path, card: &Path, to: ConsoleCard, choices: Option<&[crate::library::choices::SkinChoice]>) -> Result<ConsoleSkins, String> {
+    let online = to.online;
     let mut library = open_library(user_data).only_read();
     if let Err(e) = library.recheck(Some(card)) {
         LOG.warn(format!("Wii: skins not checked again: {e}"));
@@ -266,27 +278,100 @@ pub fn console_files(user_data: &Path, card: &Path, online: bool, choices: Optio
         library.choose(choices)?;
     }
     let wanted: Vec<LibrarySkin> = library.all().iter().filter(|s| s.enabled).cloned().collect();
-    let mut out = ConsoleSkins { files: Vec::new(), on: 0, left_out: Vec::new() };
+    let mut out = ConsoleSkins { files: Vec::new(), hosted: Vec::new(), on: 0, left_out: Vec::new() };
     if wanted.is_empty() {
         return Ok(out);
     }
     let vol = open_card(card)?;
     let mut costumes = Costumes::default();
-    for skin in wanted.iter().filter(|s| !s.replaces.contains_key(PPLUS)) {
-        let of = costumes.of(&vol, skin.kind)?;
-        let pac = std::fs::read(library.pac_path(&skin.sha256)).map_err(|e| e.to_string())?;
-        let taken = library.replaced(PPLUS, skin.fighter, &skin.sha256);
-        let mut slots = of.costumes.slots(&pac);
-        slots.retain(|s| (s.online || !online) && !taken.contains(&s.no));
-        let named = by_kind(skin.kind).and_then(|f| named_number(skin.origin.as_deref(), f));
-        if let Some(no) = default_slot(&slots, named, &taken) {
-            library.set_replace(&skin.sha256, PPLUS, Some(no))?;
+    let mut placements = Vec::new();
+    if to.slots {
+        let (fighters, placed) = library.assign(card)?;
+        let skins: Vec<SkinData> = placed.iter().map(|p| skin_data(&library, p)).collect::<Result<_, _>>()?;
+        out.files = overlay_files(&vol, PPLUS_ROOT, &fighters, &skins, disc_of_settings().as_ref())?;
+        placements = placed;
+    } else {
+        for skin in wanted.iter().filter(|s| !s.replaces.contains_key(PPLUS)) {
+            let of = costumes.of(&vol, skin.kind)?;
+            let pac = std::fs::read(library.pac_path(&skin.sha256)).map_err(|e| e.to_string())?;
+            let taken = library.replaced(PPLUS, skin.fighter, &skin.sha256);
+            let mut slots = of.costumes.slots(&pac);
+            slots.retain(|s| (s.online || !online) && !taken.contains(&s.no));
+            let named = by_kind(skin.kind).and_then(|f| named_number(skin.origin.as_deref(), f));
+            if let Some(no) = default_slot(&slots, named, &taken) {
+                library.set_replace(&skin.sha256, PPLUS, Some(no))?;
+            }
         }
     }
-    let done = replace_costumes(&library, &vol, &mut out.files, online, |kind, data| loads_on_wii(kind, data, online))?;
-    out.on = done.len();
-    out.left_out = wanted.iter().filter(|s| !done.iter().any(|(d, _, _)| d.sha256 == s.sha256)).map(|s| s.name.clone()).collect();
+    let replaced = replace_costumes(&library, &vol, &mut out.files, online, |kind, data| loads_on_wii(kind, data, online))?;
+    let is_on = |s: &LibrarySkin| placements.iter().any(|p| p.sha256 == s.sha256) || replaced.iter().any(|(r, _, _)| r.sha256 == s.sha256);
+    out.left_out = wanted.iter().filter(|s| !is_on(s)).map(|s| s.name.clone()).collect();
+    out.on = placements.len() + replaced.len();
+    if online && to.slots {
+        console_online(&library, &vol, &mut costumes, placements, replaced, &mut out)?;
+    }
     Ok(out)
+}
+
+/// What the plugin on a Wii's card needs for the skins in matches online, as [`skins_overlay`] has it for a PC's: their
+/// files under their markers, which costume the others see for each, and the pictures. (It doesn't know other players'
+/// skins, so one in a costume's place needs this only when the others are to see another costume.)
+fn console_online(
+    library: &Library,
+    vol: &Fat32Volume,
+    costumes: &mut Costumes,
+    placements: Vec<Placement>,
+    replaced: Vec<(LibrarySkin, u32, Vec<u32>)>,
+    out: &mut ConsoleSkins,
+) -> Result<(), String> {
+    let mut skin_of = |skin: LibrarySkin, place: Option<u32>| -> Result<OnlineSkin, String> {
+        let mut of = costumes.online_skin(library, vol, skin, place)?;
+        let loads = match &of.fitted {
+            Some(data) => loads_on_wii(of.skin.kind, data, true),
+            None => loads_on_wii(of.skin.kind, &std::fs::read(library.pac_path(&of.skin.sha256)).map_err(|e| e.to_string())?, true),
+        };
+        if !loads {
+            LOG.warn(format!("Wii: {} is too large for a match online", of.skin.name));
+            of.skin.checks.verdict = Some(Verdict::OfflineOnly);
+        }
+        Ok(of)
+    };
+    let mut placed = Vec::new();
+    for p in placements {
+        if let Some(skin) = library.get(&p.sha256) {
+            placed.push((p, skin_of(skin.clone(), None)?));
+        }
+    }
+    let mut seen_as_another = Vec::new();
+    for (skin, no, css) in replaced.into_iter().filter(|(s, _, _)| s.fallback.is_some()) {
+        seen_as_another.push((skin_of(skin, Some(no))?, css));
+    }
+    let play = play_files::plan(PPLUS_ROOT, &placed, &seen_as_another, &|sha| library.pac_path(sha), &|_| PathBuf::new(), u64::MAX);
+    for ((kind, slot), sha) in &play.skins {
+        let [_, stc, bp] = library.pictures(sha);
+        if let Some(data) = pictures::console_file(stc.as_ref(), bp.as_ref())? {
+            out.files.push(CardFile { path: format!("{PPLUS_ROOT}/pf/plugins/skins/{kind:02X}{slot:02X}.brres"), data });
+        }
+    }
+    out.files.push(CardFile { path: WII_SLOTS.into(), data: slots_file(&play) });
+    out.files.extend(play.files);
+    out.hosted.extend(play.virtual_files);
+    Ok(())
+}
+
+/// [`WII_SLOTS`]: "BOSK", how many, and for each slot what the plugin's map has (ppom.h SkinSlot).
+fn slots_file(play: &play_files::PlayFiles) -> Vec<u8> {
+    let own = play.own.iter().map(|o| [o.kind, o.slot, o.base_slot, u32::from(o.online), 0]);
+    let replaced = play.replaced.iter().filter_map(|r| Some((r, r.base_slot?))).flat_map(|(r, base)| r.costumes.iter().map(move |c| [r.kind, *c, base, 1, r.slot]));
+    let entries: Vec<[u8; 8]> = own.chain(replaced).take(MAX_SKINS_ON).map(|e| [e[0] as u8, e[1] as u8, e[2] as u8, e[3] as u8, e[4] as u8, 0, 0, 0]).collect();
+    [&b"BOSK"[..], &(entries.len() as u32).to_be_bytes(), &entries.concat()].concat()
+}
+
+/// A placed skin's files out of the library.
+fn skin_data(library: &Library, p: &Placement) -> Result<SkinData, String> {
+    let pac = std::fs::read(library.pac_path(&p.sha256)).map_err(|e| e.to_string())?;
+    let [csp, stc, bp] = library.pictures(&p.sha256);
+    Ok(SkinData { placement: p.clone(), pac, csp, stc, bp })
 }
 
 /// Puts the skins that take the place of a costume of Project+'s in `files`, with their pictures. Everyone who
@@ -1369,6 +1454,16 @@ mod tests {
             assert!(loads_on_wii(kind, &[&b"ARC\0"[..], &more].concat(), true));
         }
         assert!(loads_on_wii(mario, &more, true));
+    }
+
+    #[test]
+    fn a_wii_is_told_which_costume_each_slot_stands_for() {
+        let own = |slot, base_slot, online| play_files::OwnSlot { kind: 7, slot, base_slot, online, ids: String::new(), pictures: None };
+        let replaced = |costumes: &[u32], base_slot| play_files::ReplacedSlot { kind: 0x32, slot: 0x80, costumes: costumes.to_vec(), base_slot, ids: String::new(), pictures: None };
+        // (One in a costume's place that the others see as that costume needs no word.)
+        let play = play_files::PlayFiles { own: vec![own(15, 1, true), own(16, 2, false)], replaced: vec![replaced(&[4, 5], Some(3)), replaced(&[6], None)], ..Default::default() };
+        let entries = [[7, 15, 1, 1, 0, 0, 0, 0], [7, 16, 2, 0, 0, 0, 0, 0], [0x32, 4, 3, 1, 0x80, 0, 0, 0], [0x32, 5, 3, 1, 0x80, 0, 0, 0]];
+        assert_eq!(slots_file(&play), [&b"BOSK\0\0\0\x04"[..], &entries.concat()].concat());
     }
 
     #[test]

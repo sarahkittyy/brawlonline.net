@@ -3,6 +3,11 @@
 #include "sss_portraits.h"
 #include <memory.h>
 #include <string.h>
+#ifdef WII_PLAYER
+#include <gf/gf_file_io_handle.h>
+#include <gf/gf_memory_pool.h>
+#include <stdio.h>
+#endif
 
 // Tests (harness, through PPOnlineMain.map): a skin's pictures in the match.
 extern "C" struct SkinPicsDebug {
@@ -87,6 +92,11 @@ namespace Skins {
 
     u8 panelCostume(int port, u8 costume)
     {
+#ifdef WII_PLAYER
+        // (Nobody says what the others have on: this player's own alone, on the stage select.)
+        if (port == PPOM::g_block.local.localPort && ownCssSlot() >= 0 && costume == PPOM::g_block.local.lockIn.costume)
+            return s_ownCss;
+#endif
         if (port < 0 || port >= PPOM::SESSION_PLAYERS || (costume & ~PPOM::COSTUME_COLOUR)) return costume & PPOM::COSTUME_COLOUR;
         const u8 slot = PPOM::g_block.skins.panels[port];
         return slot ? (u8)(slot - 1) : costume;
@@ -112,7 +122,15 @@ namespace Skins {
     // colour, the team's in a team battle, where a red player's skin had its pictures on every red
     // player (bug report #1081). P+ sets the icons first, so the port's icons are set again with its portrait, and
     // any icon set later on one of those objects gets the skin's too.
+    //
+    // On a Wii that memory is IOS's. There only this player's port can have a skin, and its pictures file, as
+    // small as the stock pictures, is read off the card into a buffer of the plugin's at the match's setup.
+#ifdef WII_PLAYER
+    static const u32 PICS_SIZE = 0x1800;      // (pictures.rs CONSOLE_SIZE)
+    alignas(32) static u8 s_ownPics[PICS_SIZE];
+#else
     static const u32 PICS_BASE = 0x937C0000, PICS_SIZE = 0x10000;
+#endif
     static const u8 HAS_BP = 1, HAS_STC = 2;
     typedef void (*ResInitFn)(u32* res);
     typedef void (*SetTexFn)(u8* obj, u32 mat, const char* tex, u32* res);
@@ -126,7 +144,42 @@ namespace Skins {
     };
     static Pics s_pics[4];
 
-    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x94000000); }
+#ifdef WII_PLAYER
+    static const u32 GAME_MEM2_END = 0x93400000;   // (past it is IOS's: a read there stops a console's game)
+#else
+    static const u32 GAME_MEM2_END = 0x94000000;
+#endif
+    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < GAME_MEM2_END); }
+
+#ifdef WII_PLAYER
+    static u8* picsBuf(int) { return s_ownPics; }
+
+    // A whole small file of the card (`path` from "pf/") into `to`; its size, 0 when there is none or it is larger.
+    static u32 readFile(const char* path, Heaps::HeapType heap, void* to, u32 most)
+    {
+        gfFileIOHandle file;
+        file.read(path, heap, 0);
+        void* p = file.getBuffer();
+        u32 n = p ? (u32)file.getSize() : 0;
+        if (n > most) n = 0;
+        memcpy(to, p, n);
+        if (p) free(p);
+        file.release();
+        return n;
+    }
+
+    void readCard()
+    {
+        // "BOSK", how many, then SKINS' entries as they are.
+        struct { u32 magic, count; PPOM::SkinSlot map[PPOM::SKIN_MAP]; } file;
+        const u32 n = readFile("plugins/bo-skins.bin", Heaps::MenuInstance, &file, sizeof(file));
+        if (n < 8 || file.magic != 0x424F534B || file.count > (u32)PPOM::SKIN_MAP || n != 8 + 8 * file.count) return;
+        PPOM::Skins& k = PPOM::g_block.skins;
+        memcpy(k.map, file.map, 8 * file.count);
+        k.count = (u8)file.count;
+        k.seq++;
+    }
+#else
     static u8* picsBuf(int port) { return (u8*)(PICS_BASE + port * PICS_SIZE); }
 
     // That memory is free: MEM2 past what the game was given (OS globals: 0x80003120 its end,
@@ -148,6 +201,7 @@ namespace Skins {
         for (; a < end; a += 32) asm volatile("dcbf 0, %0" : : "r"(a) : "memory");
         asm volatile("sync" ::: "memory");
     }
+#endif
 
     void setPictures(int port, u8 kind, const u16* name)
     {
@@ -155,7 +209,9 @@ namespace Skins {
         PPOM::Skins& k = PPOM::g_block.skins;
         u32 key = 0;
         if (name && name[0] == PPOM::SKIN_MARK_LOCAL) key = PPOM::SKIN_PICS_OWN | ((u32)kind << 8) | (name[1] & 0xFF);
+#ifndef WII_PLAYER
         if (!k.picsBase) key = 0;
+#endif
         s_pics[port].key = 0;
         s_pics[port].res = 0;
         s_pics[port].ifp = NULL;
@@ -164,6 +220,16 @@ namespace Skins {
         g_skinPics.state[port] = key ? 1 : 0;
         g_skinPics.has[port] = 0;
         if (key) g_skinPics.reads++;
+#ifdef WII_PLAYER
+        k.picsHave[port] = 0;
+        if (!key) return;
+        char path[40];
+        sprintf(path, "plugins/skins/%02X%02X.brres", kind, name[1] & 0xFF);
+        memset(s_ownPics, 0, sizeof(s_ownPics));
+        if (!readFile(path, Heaps::Network, s_ownPics, sizeof(s_ownPics))) return;
+        flush(s_ownPics, sizeof(s_ownPics));
+        k.picsHave[port] = key;
+#endif
     }
 
     // Port `port`'s pictures when Dolphin put them in its buffer (taken once a game).
@@ -175,7 +241,9 @@ namespace Skins {
         if (!want || k.picsHave[port] != want) return 0;
         if (s.key != want) {
             u8* b = picsBuf(port);
+#ifndef WII_PLAYER
             dropCache(b, PICS_SIZE);
+#endif
             u8 has = 0;
             if (*(u32*)b == 0x62726573 /* bres */) {
                 if (SssPortraits::bresHas(b, PICS_SIZE, "Textures(NW4R)", "bp")) has |= HAS_BP;
@@ -247,9 +315,11 @@ namespace Skins {
 
     void install(CoreApi* api)
     {
+#ifndef WII_PLAYER
         PPOM::Skins& k = PPOM::g_block.skins;
         k.picsBase = memOk() ? PICS_BASE : 0;
         g_skinPics.off = k.picsBase ? 0 : 1;
+#endif
         api->syReplaceFunc(0x800B7224, reinterpret_cast<void*>(hkSetTex), (void**)&s_origSetTex);
     }
 }
