@@ -37,6 +37,11 @@ pub struct PlusFamilyBuild {
     /// them on; docs/design/pplus-mods.md §3). Only ever `Some(true)`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub own_launcher: Option<bool>,
+    /// It boots P+'s Offline Launcher, online too: the codes its makers keep up (`RSBE01.GCT`, `BOOST.GCT`,
+    /// `data.cmnu`), not the netplay copies of them its card has from P+ (docs/design/pplus-mods.md section 4).
+    /// Only ever `Some(true)`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub offline_boot: Option<bool>,
     /// Its game in Other Games' catalog (`rex-raturdays-te`), and the catalog's release it is
     /// ("1.1.1"; none: the catalog's newest).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -52,6 +57,9 @@ impl PlusFamilyBuild {
     pub fn own_launcher(&self) -> bool {
         self.own_launcher == Some(true)
     }
+    pub fn offline_boot(&self) -> bool {
+        self.offline_boot == Some(true)
+    }
     pub fn retired(&self) -> bool {
         self.retired == Some(true)
     }
@@ -65,6 +73,7 @@ struct CatalogEntry {
     folder: String,
     codes: Option<Vec<String>>,
     own_launcher: Option<bool>,
+    offline_boot: Option<bool>,
     catalog_id: Option<String>,
     catalog_release: Option<String>,
     retired: Option<bool>,
@@ -108,6 +117,7 @@ fn builds_of(json: &str) -> Vec<PlusFamilyBuild> {
                 folder: g.folder,
                 codes: g.codes.unwrap_or_default(),
                 own_launcher: g.own_launcher.filter(|v| *v),
+                offline_boot: g.offline_boot.filter(|v| *v),
                 catalog_id: g.catalog_id.filter(|v| !v.is_empty()),
                 catalog_release: g.catalog_release.filter(|v| !v.is_empty()),
                 retired: g.retired.filter(|v| *v),
@@ -246,10 +256,23 @@ pub struct PlusFamilyGame {
     pub launcher_path: Option<String>,
 }
 
+/// The file a build boots: the game's own launcher, P+'s Offline Launcher (beside the Netplay one, `pplus_boot_file`)
+/// or P+'s Netplay Launcher.
+fn boot_file_of(build: &PlusFamilyBuild, game: &PlusFamilyGame, pplus_boot_file: &str) -> Option<String> {
+    let boot = if build.own_launcher() {
+        game.launcher_path.clone()?
+    } else if build.offline_boot() {
+        ppo_common::node_path::join(&[&ppo_common::node_path::dirname(pplus_boot_file), ppo_common::product::PPLUS_OFFLINE_LAUNCHER_DOL])
+    } else {
+        pplus_boot_file.to_owned()
+    };
+    Some(boot).filter(|b| !b.is_empty())
+}
+
 /// Which supported mod of P+ a game is, or null: no card, a card that can't be read, P+'s own card,
 /// another mod, or another release of a supported one. The game's card (`sdPath`) booted from P+'s
-/// Netplay Launcher (`pplusBootFile`), or for a build with launchers of its own from the game's
-/// (`launcherPath`). The files are only read.
+/// Netplay Launcher (`pplusBootFile`) or its Offline Launcher beside it (`offlineBoot`), or for a build
+/// with launchers of its own from the game's (`launcherPath`). The files are only read.
 pub async fn identify_plus_family_card(game: &PlusFamilyGame, pplus_boot_file: &str) -> Option<PlusFamilyCard> {
     identify_plus_family_card_in(plus_family_builds(), game, pplus_boot_file).await
 }
@@ -271,21 +294,26 @@ fn identify_sync(builds: &[PlusFamilyBuild], game: &PlusFamilyGame, pplus_boot_f
     let result = (|| -> Option<Option<PlusFamilyCard>> {
         let mut boot_sha: HashMap<String, String> = HashMap::new();
         for build in builds {
-            let boot_file = if build.own_launcher() { game.launcher_path.as_deref() } else { Some(pplus_boot_file) };
-            let Some(boot_file) = boot_file.filter(|b| !b.is_empty()) else {
+            let Some(boot_file) = boot_file_of(build, game, pplus_boot_file) else {
                 continue;
             };
             let dir = fat.stat(&format!("/{}", build.folder)).ok()?;
             if !dir.is_some_and(|d| d.is_directory) {
                 continue;
             }
-            if !boot_sha.contains_key(boot_file) {
-                boot_sha.insert(boot_file.to_owned(), sha256_hex(&std::fs::read(boot_file).ok()?));
+            if !boot_sha.contains_key(&boot_file) {
+                let boot = match std::fs::read(&boot_file) {
+                    Ok(boot) => boot,
+                    // (A P+ install without its Offline Launcher still has the builds on the Netplay one.)
+                    Err(_) if build.offline_boot() => continue,
+                    Err(_) => return None,
+                };
+                boot_sha.insert(boot_file.clone(), sha256_hex(&boot));
             }
             let codesets = read_codesets(&mut fat, &build.folder).ok()?;
-            let key = game_key_of(&build.folder, &boot_sha[boot_file], &codesets);
+            let key = game_key_of(&build.folder, &boot_sha[&boot_file], &codesets);
             if build.codes.iter().any(|code| key == format!("{}:{code}", build.folder)) {
-                return Some(Some(PlusFamilyCard { build: build.clone(), key, boot_file: boot_file.to_owned() }));
+                return Some(Some(PlusFamilyCard { build: build.clone(), key, boot_file }));
             }
         }
         Some(None)

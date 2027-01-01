@@ -34,6 +34,9 @@ pub(crate) struct CatalogGame {
     /// (read by ppo-dolphin-mods' plus_family from the same table: checked here)
     #[allow(dead_code)]
     pub own_launcher: Option<bool>,
+    /// (likewise: it boots P+'s Offline Launcher, online too)
+    #[allow(dead_code)]
+    pub offline_boot: Option<bool>,
     pub starters: Option<Vec<u32>>,
     pub counterpicks: Option<Vec<u32>>,
     /// By mode, in the file's order.

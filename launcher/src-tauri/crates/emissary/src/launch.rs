@@ -63,6 +63,15 @@ pub const PPLUS_FOLDER: &str = "Project+";
 pub const NETPLAY_CODESET: &str = "NETPLAY.GCT";
 pub const OFFLINE_CODESET: &str = "RSBE01.GCT";
 
+/// The codeset a boot file loads: `RSBE01.GCT` for P+'s Offline Launcher (a mod on its normal codes, `offlineBoot`),
+/// else `NETPLAY.GCT`.
+pub fn boot_codeset(boot_file: Option<&str>) -> &'static str {
+    match boot_file {
+        Some(boot) if node_path::basename(boot) == ppo_common::product::PPLUS_OFFLINE_LAUNCHER_DOL => OFFLINE_CODESET,
+        _ => NETPLAY_CODESET,
+    }
+}
+
 pub fn netplay_codeset(folder: &str, codeset: &str) -> String {
     format!("/{folder}/{codeset}")
 }
@@ -158,8 +167,7 @@ pub struct EmissaryLaunchInput {
     pub folder: Option<String>,
     /// The file the netplay Dolphin would boot for the game (BRAWL_ONLINE_BOOT_FILE), if known.
     pub boot_file: Option<String>,
-    /// The codeset in `folder` that file loads, which the recomp installs: the Netplay Launcher's
-    /// (`NETPLAY.GCT`) when absent, `RSBE01.GCT` for P+'s Offline Launcher (Project Punch).
+    /// The codeset in `folder` that file loads, which the recomp installs. Absent: `boot_codeset`'s.
     pub codeset: Option<String>,
     /// The game writes to its card (Project Punch's own card, as Dolphin lets it); otherwise its writes stay in memory.
     pub card_writes: bool,
@@ -518,7 +526,7 @@ pub async fn prepare_emissary_launch(
     }
 
     let (image, folder) = (input.sd_card_image.clone(), input.folder.clone().unwrap_or_else(|| PPLUS_FOLDER.into()));
-    let (codeset, boot) = (input.codeset.clone().unwrap_or_else(|| NETPLAY_CODESET.into()), input.boot_file.clone());
+    let (codeset, boot) = (input.codeset.clone().unwrap_or_else(|| boot_codeset(input.boot_file.as_deref()).into()), input.boot_file.clone());
     let folders = code_folders.clone();
     // The codeset is written before gc.txt is looked for (a card without gc.txt
     // still leaves RSBE01.gct); the card is closed whatever happens.

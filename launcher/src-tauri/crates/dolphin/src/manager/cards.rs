@@ -64,12 +64,18 @@ fn sd_files(files: Vec<CardFile>) -> Vec<SdFile> {
 /// And a mod whose codes load no plugins (Brawl Minus): Syringe's codes and its core.
 fn online_files_maker(image: &str, card: &PlusFamilyCard) -> impl FnOnce() -> BoxFuture<'static, ManagerResult<Vec<SdFile>>> + Clone + Send + 'static {
     let (image, folder, id) = (image.to_owned(), card.build.folder.clone(), card.build.id.clone());
+    let netplay_boot = !card.build.offline_boot();
     move || {
         async move {
             let log: Arc<dyn Fn(&str) + Send + Sync> = Arc::new(|message: &str| LOG.info(message));
-            let mut files = sd_files(netplay_menu_fix(&image, &folder, Some(log.clone())).await);
+            let mut files = Vec::new();
+            // What only the netplay boot loads (dnet.cmnu, SwitchFF.rss). A build on its normal codes must not have
+            // them: the Code Menu add-ons' index would point at the other menu's lines.
+            if netplay_boot {
+                files.extend(sd_files(netplay_menu_fix(&image, &folder, Some(log.clone())).await));
+                files.extend(sd_files(netplay_stage_switch_fix(&image, &folder, &id, Some(log.clone())).await));
+            }
             files.extend(sd_files(room_stage_fix(&image, &folder, Some(log.clone())).await));
-            files.extend(sd_files(netplay_stage_switch_fix(&image, &folder, &id, Some(log.clone())).await));
             files.extend(sd_files(substage_fix(&image, &folder, Some(log.clone())).await));
             files.extend(sd_files(fighter_reloc_fix(&image, &folder, Some(log.clone())).await));
             files.extend(sd_files(alt_etc_fix(&image, &folder, Some(log.clone())).await));

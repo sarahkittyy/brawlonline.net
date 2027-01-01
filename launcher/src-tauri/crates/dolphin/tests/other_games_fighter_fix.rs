@@ -98,6 +98,7 @@ fn card() -> PlusFamilyCard {
             folder: "rex_".into(),
             codes: Vec::new(),
             own_launcher: None,
+            offline_boot: None,
             catalog_id: None,
             catalog_release: None,
             retired: None,

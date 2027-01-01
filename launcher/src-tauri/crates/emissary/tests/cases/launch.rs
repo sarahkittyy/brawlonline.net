@@ -225,6 +225,15 @@ mod prepare_emissary_launch {
         assert_eq!(get(&env, "BRAWL_EARLY_PRESENT"), Some("0"));
     }
 
+    #[test]
+    fn takes_the_codeset_its_boot_file_loads() {
+        assert_eq!(boot_codeset(None), NETPLAY_CODESET);
+        assert_eq!(boot_codeset(Some("C:/User/Launcher/Project+ Netplay Launcher.dol")), NETPLAY_CODESET);
+        assert_eq!(boot_codeset(Some("C:/User/Launcher/Project+ Offline Launcher.dol")), OFFLINE_CODESET);
+        // REX's own offline launcher is no boot of ours: its netplay codes, as before.
+        assert_eq!(boot_codeset(Some("C:/rex/REX Offline Launcher.elf")), NETPLAY_CODESET);
+    }
+
     /// The card link's `unlink` is libuv's (ppo-common's `node_fs::unlink_path`): an old sd.raw
     /// another program holds open shared for delete stays pending, its name taken, so the new link
     /// fails until that program closes it.

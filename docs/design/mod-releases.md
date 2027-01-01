@@ -262,6 +262,11 @@ deploy that has migration 0063 on):
    `games` once no launcher older than level 3 plays). Catalog last, so no launcher downloads a card mm does not
    know.
 
+**Cobalt's next release** goes on its normal codes (`pplus-mods.md` section 4): its entry gets `"offlineBoot": true` and
+in `codes` only the Offline Launcher's key (`game_key.py` with `Project+ Offline Launcher.dol`), and 1.35.2 is retired
+with both of its keys. Publish it only once the launcher that knows `offlineBoot` is out, and mm with it: an older
+launcher does not find the release's card in the table and cannot play Cobalt online until it updates.
+
 **What still needs a launcher:** a release whose stage select, Code Menu stage files or fighter list changed (its
 tables are new: add them under its id), a new mod, and anything outside the table (a new rule, menu or file of the
 card the launcher patches). Older launchers (level 2 and below) keep their built-in table: a release for them still

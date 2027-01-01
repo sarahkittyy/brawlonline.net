@@ -630,6 +630,22 @@ both); Brawl Minus and Legacy TE have no Code Menu. A Cobalt player on an older 
 the mechanics on, and nothing in the setup tells the two apart: a match between them desyncs once
 one of them is used. A Cobalt replay recorded before this plays back with them off.
 
+**A build on its normal codes** (`"offlineBoot": true` in games.json, 2027-01-01). A P+ card has its codes twice:
+`RSBE01.GCT`, `BOOST.GCT` and `data.cmnu`, which P+'s Offline Launcher boots, and netplay copies of them
+(`NETPLAY.GCT`, `NETBOOST.GCT`, `dnet.cmnu`, `SwitchFF.rss`), which its Netplay Launcher boots and Play uses. Cobalt's
+makers keep up only the first set (their usual build script does not make the other) and play netplay themselves on
+the Offline Launcher. Four of our Cobalt fixes were for its netplay copies alone: the Code Menu add-ons above, the
+stage select, Robin's costumes and the auto L-cancel default; and 1.35.2's fix of Zero's hold-L entry is in
+`BOOST.GCT`, not in `NETBOOST.GCT`.
+With the flag the launcher boots `Project+ Offline Launcher.dol` for the build everywhere (Play, replays, spectating,
+snapshots), EmissaryRecomp installs `RSBE01.GCT` (`emissary/src/launch.rs boot_codeset`), and the card gets neither the
+netplay Code Menu's files nor the netplay stage switch: the add-ons' index would point at the other menu's lines. Every
+other fix of the card stays. The entry's `codes` are that boot's key alone, so a player on the netplay codes is another
+build to mm and never paired with one on these. Set it on a new release's entry, never on one that is out: a replay
+plays on the codes it was recorded on, and one card cannot hold both sets of files (`idx.dat`). No entry has it yet.
+What only the netplay codes have (`Source/Extras/Netplay.asm`): the v-sync wait moved after the picture's copy, which
+should change nothing since pictures are shown at the frame's end (`frame-end-present.md`; not measured), and the strap screen skipped.
+
 **The waiting room's stage** (`dolphin_mods/src/room_stage.rs`, board card 2026-12-09). Unranked's and Ranked's
 waiting room is Brawl's own one-player match on stage kind `0x37` (Online Training), which P+'s
 stage files load as the card has it: `pf/stage/stageslot/37.asl` names a param for each held button

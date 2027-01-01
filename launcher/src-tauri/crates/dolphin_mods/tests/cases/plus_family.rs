@@ -151,6 +151,31 @@ async fn knows_a_card_by_its_folder_its_codesets_and_the_boot_file() {
 }
 
 #[tokio::test]
+async fn boots_a_build_on_its_normal_codes_from_pplus_offline_launcher() {
+    let root = TempDir::new("plus-family-");
+    let netplay = root.join(&["Project+ Netplay Launcher.dol"]);
+    let offline = root.join(&["Project+ Offline Launcher.dol"]);
+    std::fs::write(&netplay, pattern(4096, 7)).unwrap();
+    let codesets = vec![pattern(1000, 1), pattern(1200, 2), pattern(900, 3), pattern(800, 4)];
+    let image = card(&root, "cobalt.raw", &codesets_in("Cobalt", &codesets));
+    let code = |boot: &[u8]| key_of("Cobalt", boot, &codesets).split(':').nth(1).unwrap().to_owned();
+    let first_cobalt = plus_family_builds().iter().find(|b| b.folder == "Cobalt").unwrap().id.clone();
+    let (mut builds, _) = with_codes(&first_cobalt, vec![code(&pattern(4096, 8))]);
+    builds.iter_mut().find(|b| b.id == first_cobalt).unwrap().offline_boot = Some(true);
+    let game = game(Some(&image), None);
+    // Without that launcher it is not found, and the builds after it still are.
+    assert_eq!(identify_plus_family_card_in(&builds, &game, &netplay).await, None);
+    let mut with_old = builds.clone();
+    with_old.iter_mut().rfind(|b| b.folder == "Cobalt").unwrap().codes = vec![code(&pattern(4096, 7))];
+    let old = identify_plus_family_card_in(&with_old, &game, &netplay).await.unwrap();
+    assert!(old.build.id != first_cobalt && old.boot_file == netplay);
+    std::fs::write(&offline, pattern(4096, 8)).unwrap();
+    let found = identify_plus_family_card_in(&builds, &game, &netplay).await.unwrap();
+    assert_eq!((found.build.id.as_str(), found.boot_file.as_str()), (first_cobalt.as_str(), offline.as_str()));
+    assert_eq!(found.key, key_of("Cobalt", &pattern(4096, 8), &codesets));
+}
+
+#[tokio::test]
 async fn reads_combo_modes_codesets_from_its_code_folder_the_one_above_its_files_core_code_folders() {
     assert_eq!(code_folders("Project+"), ["Project+"]);
     assert_eq!(code_folders("ComboMode+/rsbe"), ["ComboMode+/rsbe", "ComboMode+"]);

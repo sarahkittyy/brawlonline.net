@@ -555,7 +555,9 @@ impl DolphinManager {
         // launcher a build with its own (REX): the key mm knows the build by is of that boot file.
         let pplus_boot = installation.netplay_launcher_dol();
         // P+'s launcher files, which a P+Ex build boots from: a player who only plays mods has no Project+ install.
-        if !file_exists(&pplus_boot).await {
+        // (The Offline Launcher too: a build on its normal codes boots that one.)
+        let offline_boot = node_path::join(&[&node_path::dirname(&pplus_boot), PPLUS_OFFLINE_LAUNCHER_DOL]);
+        if !file_exists(&pplus_boot).await || !file_exists(&offline_boot).await {
             self.ensure_mod_boot_files(&installation).await?;
         }
         let game = PlusFamilyGame { sd_path: build.sd_path.clone(), launcher_path: build.launcher_path.clone() };

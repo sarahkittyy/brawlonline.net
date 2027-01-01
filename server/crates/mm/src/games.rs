@@ -113,6 +113,10 @@ pub struct Game {
     /// build boots its own launcher file instead of P+'s Netplay Launcher. mm does not use it.
     #[serde(default)]
     pub own_launcher: bool,
+    /// The launcher's: the build boots P+'s Offline Launcher online too, so it plays on the codes its makers keep up
+    /// and not on its card's netplay copies of them. Its `codes` are then that boot's key alone. mm does not use it.
+    #[serde(default)]
+    pub offline_boot: bool,
     /// An older table's key (which of the plugin's files the build took, before one file served every build): read
     /// and ignored, so an `MM_GAMES_FILE` written before it went still starts mm.
     #[serde(default, rename = "plugin")]
