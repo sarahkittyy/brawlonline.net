@@ -56,8 +56,14 @@ A PC runs the game several times faster than the screen and saves its whole stat
   as they reach the game, and only while Project+'s own input code is the one that was checked; any other input code
   rolls back as before. The rules and their limits are the PC's (`docs/gameplay-rollback-status.md`, "Corrections the
   game cannot see") and `tests/test_wii_same_pads.py` compares the two: change them together.
-- **It isn't free.** A rollback deeper than the time left in a refresh shows the last picture once more. Input delay
-  makes them rarer, below.
+- **It isn't free, but one picture is in hand.** A correction and the new frame after it seldom fit in one refresh.
+  A finished picture is always waiting for the screen, though, so a frame that is done up to a refresh late is still
+  shown in time, and the frames after it make up for it. Only when that is used up does the screen show the last picture
+  once more. Input delay makes corrections rarer, below.
+- **What comes during a correction counts at once.** Before each frame that is played again, every input that arrived
+  meanwhile is taken: it is used for the frames still to come, and if it makes one just played wrong, the console goes
+  back right away (`rollbackTop`; rooms: `MeshRb::top`). Until 2027-01-01 it waited for the next new frame, which then
+  began a second correction, and with a stick in motion that was the usual reason for a repeated picture.
 - **Memory decides the cost.** The CPU reads the second memory (MEM2) at some 140 MB/s, and saving a frame copies
   about 220 pages. So `l2Features` switches on what the game leaves off in the L2 cache (64-byte fetches, a second
   castout buffer, a second miss under way), as libogc's `L2Enhance` does. That happens once, when the module is loaded

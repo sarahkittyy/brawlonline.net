@@ -405,6 +405,43 @@ void MeshRb::close(MeshGame& g) {
     g.port->rb->unload();
     g.port->rb->match->on=0;
 }
+// rb_match.inc rollbackTake: every input that came for a frame before the next new one. `wrong`: the first of the frames
+// before `played` that was played with others. False: the match can't go on.
+static bool take(MeshGame& g,MeshRb& d,unsigned played,unsigned ms,unsigned& wrong) {
+    const rb::Api& a=A(g); Mesh& in=g.s.inputs;
+    Link::Pad raw[4]; unsigned gb;
+    wrong=~0u;
+    while(d.confirmed<d.cur && in.consume(d.confirmed,raw,gb,ms)) {
+        const unsigned c=d.confirmed;
+        for(unsigned p=0;p<4;++p) if(p!=g.s.local && g.s.setup.port[p].present) {
+            if(d.guess[p].confirm(int(c),raw[p].data)==-2) return false;
+            d.real[c%MeshRb::Kept][p]=raw[p];
+        }
+        d.realGone[c%MeshRb::Kept]=(unsigned char)gb;
+        ++d.confirmed;
+        Link::Pad now[4]; unsigned char ng;
+        if(!build(g,d,c,now,ng)) return false;
+        if(c<played && wrong==~0u) {
+            bool same=ng==d.gone[c%MeshRb::Kept];
+            for(unsigned p=0;same && p<4;++p) same=a.same(d.pads[c%MeshRb::Kept][p].data,now[p].data,p); // rb_match.inc
+            if(!same) wrong=c;
+        }
+        replayPads(c,now,ng);
+    }
+    return true;
+}
+// rollbackCorrect: back to the last snapshot before the frame `wrong`.
+static bool back(MeshGame& g,MeshRb& d,unsigned wrong) {
+    const rb::Api& a=A(g);
+    const unsigned from=a.base(wrong);
+    if(from==~0u || !a.restore(from)) return false;
+    g.port->rb->rolledBack(d.plugin[from%MeshRb::Kept],true); d.early=0;
+    if(g.port->rb->held->pending && g.port->rb->held->sim>=from) g.port->rb->held->pending=false;
+    average(d.back,a.stats->restoreTicks);
+    a.confirm(wrong);
+    d.sim=from;
+    return true;
+}
 bool MeshRb::top(MeshGame& g,unsigned game) {
     if(!on) return false;
     const rb::Api& a=A(g);
@@ -437,9 +474,15 @@ bool MeshRb::top(MeshGame& g,unsigned game) {
         m.lastBytes=st.lastBytes; m.mostBytes=st.mostBytes; m.packTicks=st.packTicks; m.peakRaw=st.peakImages; m.beginTicks=st.beginTicks;
         m.traps=st.traps; m.pages=st.most;
     }
-    if(sim<cur) { g.step(g.port->ms());       // rb_match.inc rollbackTop
-        if(!::wii::again(g,*this,sim)) { close(g); return false; } return true; }
-    return false;
+    if(sim>=cur) return false;
+    // What came during a correction counts from here on (rb_match.inc rollbackTop).
+    const unsigned ms=g.port->ms();
+    g.step(ms);               // rb_match.inc rollbackTop
+    unsigned wrong;
+    bool ok=take(g,*this,sim,ms,wrong);
+    if(ok && wrong!=~0u) { ++g.port->rb->match->rollbacks; ok=::wii::back(g,*this,wrong); }
+    if(!ok || !::wii::again(g,*this,sim)) { close(g); return false; }
+    return true;
 }
 // The delay from here on, and how many of the last player's inputs are missing as frame f is played (delay_tuner.h).
 void MeshRb::began(MeshGame& g,unsigned f) { entered=f+1; lead=g.tuner.now; }
@@ -467,23 +510,9 @@ int MeshRb::frame(MeshGame& g,unsigned f) {
         if(g.step(ms)!=BothLocked || in.failed) return -1;
         if(g.s.desynced) return 0;
         // Every input that came for a frame already played.
-        unsigned wrong=~0u;
+        unsigned wrong;
         Link::Pad raw[4]; unsigned gb;
-        while(confirmed<f && in.consume(confirmed,raw,gb,ms)) {
-            const unsigned c=confirmed;
-            for(unsigned p=0;p<4;++p) if(p!=g.s.local && g.s.setup.port[p].present) {
-                if(guess[p].confirm(int(c),raw[p].data)==-2) return -1;
-                real[c%MeshRb::Kept][p]=raw[p];
-            }
-            realGone[c%MeshRb::Kept]=(unsigned char)gb;
-            ++confirmed;
-            Link::Pad now[4]; unsigned char ng;
-            if(!build(g,*this,c,now,ng)) return -1;
-            bool same=ng==gone[c%MeshRb::Kept];
-            for(unsigned p=0;same && p<4;++p) same=a.same(pads[c%MeshRb::Kept][p].data,now[p].data,p); // rb_match.inc
-            if(!same && wrong==~0u) wrong=c;
-            replayPads(c,now,ng);
-        }
+        if(!take(g,*this,f,ms,wrong)) return -1;
         m.confirmed=confirmed;
         for(Mesh::Peer& o:in.peer) if(o.present && !o.left) {
             // They run a frame ahead of a console that would need more than one of delay (delay_tuner.h).
@@ -491,16 +520,10 @@ int MeshRb::frame(MeshGame& g,unsigned f) {
             o.link->advantage=(signed char)(told>100?100:told<-100?-100:told);
         }
         if(wrong!=~0u) {
-            const unsigned from=a.base(wrong);
-            if(from==~0u || !a.restore(from)) return -1;
-            g.port->rb->rolledBack(plugin[from%Kept],true); early=0;
-            if(g.port->rb->held->pending && g.port->rb->held->sim>=from) g.port->rb->held->pending=false;
-            average(back,a.stats->restoreTicks);
-            a.confirm(wrong);
+            if(!::wii::back(g,*this,wrong)) return -1;
             const unsigned depth=f-wrong;
             ++m.rollbacks; ++m.depth[depth&7]; if(depth>m.deepest) m.deepest=depth;
-            sim=from;
-            return ::wii::again(g,*this,from)?2:-1;
+            return ::wii::again(g,*this,sim)?2:-1;
         }
         { const unsigned last=a.base(confirmed); if(last!=~0u && last) a.confirm(last-1); }
         if(!checks(g,*this)) { m.desyncs++; return 0; }

@@ -66,7 +66,7 @@ static bool setSeen() { return me().set>=0; }
 static MatchPort ports[4];
 struct Toy { unsigned state,alive,frames; int set; unsigned char gone[4],quitPorts,quitStays; };
 static Toy saved[4][64]; static unsigned savedFrame[4][64]; static rb::Stats rstats[4]; static volatile bool rerun[4]; static void (*render[4])(); alignas(32) static unsigned char tables[4][rb::Api::MeshStoreBytes];
-static rb::Match rmatch[4]; static RbPort::Held heldR[4]; static MeshRb rbs[4]; static bool useRb; static unsigned rbFrames[4],restores[4];
+static rb::Match rmatch[4]; static RbPort::Held heldR[4]; static MeshRb rbs[4]; static bool useRb; static unsigned slow; static unsigned rbFrames[4],restores[4];
 static Toy toyNow() { Console& c=me(); Toy x={c.state,c.alive,c.frames,c.set,{c.gone[0],c.gone[1],c.gone[2],c.gone[3]},c.quitPorts,c.quitStays}; return x; }
 struct Held8 { unsigned at[8],n; void drop() { for(unsigned i=1;i<n;++i) at[i-1]=at[i]; --n; } }; static Held8 kept[4];     // oldest first, as rb_mem.cpp has them
 static bool fBegin(unsigned f) { auto& k=kept[turn]; if(k.n && k.at[k.n-1]>=f) __builtin_trap(); if(k.n==rb::Span) k.drop(); k.at[k.n++]=f; saved[turn][f%64]=toyNow(); savedFrame[turn][f%64]=f; return true; }
@@ -91,6 +91,8 @@ static void audit(unsigned f,unsigned sum) {
     ++auditTotal[turn];
 }
 namespace wii { unsigned hostTicks() { return unsigned(ms()*60750ull); } }
+// A frame played again takes its time, and the match reads what comes meanwhile (menu.cpp tick, once a pass).
+static void replayed(MeshGame& m) { if(slow) { for(unsigned j=0;j<slow;++j) sleep_(); m.step(ms()); } }
 static void refresh(unsigned n) { const int p=turn; for(unsigned i=0;i<n;++i) { g[p].step(ms()); for(unsigned j=0;j<16;++j) sleep_(); } }
 static bool kill(unsigned at) { return turn==plan.killer && me().games==0 && me().frames>=at; }
 static End run() {
@@ -121,13 +123,13 @@ static End run() {
             if(kill(plan.when)) { if(m.rollback && c.games<4) for(unsigned x=m.rbs->confirmed;x<900;++x) c.trace[c.games][x]=0; return Killed; }
             if(p==plan.late && c.set>=0 && int(f)==c.set+5) { m.leave(); return Killed; }        // the game set is seen, its last frames are not played
             if(p==plan.teller && f==plan.when) m.s.tellDesync(f);
-            if(m.rollback && m.rbs->on && m.rbs->top(m,119+m.rbs->played())) { --f; continue; }      // the loop top: a frame played again
+            if(m.rollback && m.rbs->on && m.rbs->top(m,119+m.rbs->played())) { --f; replayed(m); continue; }      // the loop top: a frame played again
             if(c.set>=0 && int(f)>=c.set+19 && (!m.rollback || !m.rbs->on || m.rbs->confirmed>unsigned(c.set+19))) {     // boLoopTick: matchEnded, reportEnd (with rollback: held until the game set's frames are final)
                 if(c.games<4) for(unsigned x=c.set+20;x<900;++x) c.trace[c.games][x]=0;      // later frames may still be guesses
                 break;
             }
             const unsigned at=now_; const int got=m.frame(f); const bool ok=got>0;
-            if(got==2) { --f; continue; }
+            if(got==2) { --f; replayed(m); continue; }
             if(m.rollback) ++rbFrames[p];
             if(now_-at>c.waited) c.waited=now_-at;
             if(c.finished) { m.step(ms()); if(m.rollback && c.games<4) for(unsigned x=m.rbs->confirmed;x<900;++x) c.trace[c.games][x]=0; return m.out==MeshGame::Quit?QuitOut:DesyncOut; }
@@ -154,7 +156,7 @@ EXPORT unsigned dropped() { return overflow; }
 EXPORT void more(int late,int teller,int a,int b) { plan.late=late; plan.teller=teller; cutA=a; cutB=b; }
 static int keepLate=-1,keepTeller=-1;
 EXPORT int size() { return sizeof(MeshGame); }
-EXPORT void rollback(int on) { useRb=on!=0; }
+EXPORT void rollback(int on,unsigned again) { useRb=on!=0; slow=again; }
 EXPORT unsigned audited(unsigned p) { return auditTotal[p]; }
 EXPORT unsigned rolled(unsigned p) { return rmatch[p].rollbacks; }
 EXPORT unsigned rbPlayed(unsigned p) { return rbFrames[p]; }
@@ -260,8 +262,9 @@ for mask,cut in ((7,(0,1)),(7,(1,2)),(15,(1,3)),(15,(0,2))):
     ends,a=go(mask,0,cut=cut); n+=1
     assert set(ends.values())=={LostIt},(a,ends,L.say())
 print("PASS",n,"sessions where two could not reach each other: nobody plays (not two against nobody)")
-L.rollback(1); n=0; rolls=0; deep=0; spared=0
-for mask,host in ((15,0),(15,2),(7,0),(7,2),(0b1101,2),(0b1011,3),(0b0101,0),(0b1010,3)):
+n=0; rolls=0; deep=0; spared=0
+for i,(mask,host) in enumerate(((15,0),(15,2),(7,0),(7,2),(0b1101,2),(0b1011,3),(0b0101,0),(0b1010,3))):
+    L.rollback(1,(0,4)[i&1])        # every other one: a frame played again takes 4 ms, and inputs come in the middle of a correction
     for rtt,jitter,loss in ((16,2,0),(60,8,1),(150,20,3)):
         ends,a=go(mask,host,2,rtt=rtt,jitter=jitter,loss=loss); n+=1
         assert set(ends.values())=={Played},(a,ends,L.say())
@@ -287,5 +290,5 @@ for mask in (7,0b1101,15):
 for d in range(3):
     ends,a=go(7,0,desyncer=d,when=120); assert set(ends.values())=={DesyncOut},(a,ends,L.say())
 print("PASS with rollback:",n,"sessions with a leaver or a quit, gone from the same frame; 3 desyncs found")
-L.rollback(0)
+L.rollback(0,0)
 print("frames played:",total,"state of the session",L.size(),"bytes (with 8-byte pointers)")

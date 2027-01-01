@@ -286,6 +286,43 @@ static void rollbackLimit() {
     else if(rb::api->room()<need) { limit=0; drive.why=rb::Room; }
     m.limit=limit;
 }
+static void replayPads(unsigned f,const Link::Pad* both);
+// Every input that arrived for a frame before the next new one. The first of the frames before `played`, which this state
+// has behind it, that was played with another: ~0 none. Also when it fails (simulationFailed).
+static unsigned rollbackTake(unsigned played,unsigned port) {
+    auto& d=drive; auto& stream=link1v1;
+    unsigned wrong=~0u;
+    while(stream.next<d.cur && stream.next<stream.received) {
+        const unsigned c=stream.next;
+        Link::Pad own,other;
+        if(!stream.consume(c,own,other) || gameplayPrediction.confirm(int(c),other.data)==-2) {
+            rollbackFail(Fail::InputOrder,c);
+            return ~0u;
+        }
+        rollbackInput(other,1-port,c);
+        // The input is another, but the game reads it as the guess: nothing to correct (rb_same.h).
+        if(c<played && wrong==~0u && !rb::api->same(d.used[c%Drive::Kept][1-port].data,other.data,1-port)) wrong=c;
+        Link::Pad both[2];
+        both[port]=d.used[c%Drive::Kept][port]; both[1-port]=other;
+        replayPads(c,both);
+    }
+    return wrong;
+}
+// Back to the last snapshot before the frame `wrong`; the frames from there on are played again, one a pass.
+static bool rollbackCorrect(unsigned wrong,unsigned port) {
+    auto& d=drive; auto& m=rb::match;
+    const unsigned from=rb::api->base(wrong);
+    if(from==~0u || !rb::api->restore(from)) return rollbackFail(Fail::Restore,wrong);
+    OnlineMatch::rolledBack(d.plugin[from%Drive::Kept],true);
+    d.early=0;
+    // An end seen in a frame that is played again counts only if it comes again.
+    if(d.result.pending && d.result.sim>=from) d.result.pending=false;
+    average(m.restore,(*rb::api->stats).restoreTicks);
+    m.pages=(*rb::api->stats).restorePages;
+    d.sim=from;
+    rb::api->confirm(wrong);
+    return true;
+}
 // At the loop top: what the pass before did. True: a frame is being played again, nothing else to do.
 static bool rollbackTop(unsigned game,unsigned port) {
     auto& d=drive; auto& m=rb::match;
@@ -319,6 +356,11 @@ static bool rollbackTop(unsigned game,unsigned port) {
     }
     if(d.sim>=d.cur) return false;
     room.step(clockNow());    // no tick of the plugin's reads the packets in between (online.cpp hkPadUpdate)
+    // A correction takes long enough for the next input to come, and when the stick moves that one is another too. It counts
+    // from here on. Left for the next new frame, it began a second correction there, and the picture came late.
+    const unsigned wrong=rollbackTake(d.sim,port);
+    if(simulationFailed) return true;
+    if(wrong!=~0u) { ++m.rollbacks; if(!rollbackCorrect(wrong,port)) return true; }
     rollbackAgain(d.sim,port);
     return true;
 }
@@ -363,19 +405,8 @@ static bool rollbackFrame(unsigned f,unsigned port,unsigned start) {
         const unsigned t=ticks(),elapsed=(t-start)/60750;
         if(room.step(clockNow())!=BothLocked || elapsed>4000) return rollbackFail(Fail::Opponent,f);
         // Every input that arrived for a frame already played.
-        unsigned wrong=~0u;
-        while(stream.next<f && stream.next<stream.received) {
-            unsigned c=stream.next;
-            Link::Pad own,other;
-            if(!stream.consume(c,own,other) || gameplayPrediction.confirm(int(c),other.data)==-2)
-                return rollbackFail(Fail::InputOrder,c);
-            rollbackInput(other,1-port,c);
-            // The input is another, but the game reads it as the guess: nothing to correct (rb_same.h).
-            if(!rb::api->same(d.used[c%Drive::Kept][1-port].data,other.data,1-port) && wrong==~0u) wrong=c;
-            Link::Pad both[2];
-            both[port]=d.used[c%Drive::Kept][port]; both[1-port]=other;
-            replayPads(c,both);
-        }
+        unsigned wrong=rollbackTake(f,port);
+        if(simulationFailed) return false;
         m.confirmed=stream.next;
         int ahead=int(f)-int(stream.received)+1;
         // GekkoNet counts the sender's input delay in (game_session.cpp, SendInputAck). Without it the PC
@@ -393,30 +424,19 @@ static bool rollbackFrame(unsigned f,unsigned port,unsigned start) {
         }
 #endif
         if(wrong!=~0u) {
-            const unsigned from=rb::api->base(wrong);
-            if(from==~0u || !rb::api->restore(from)) return rollbackFail(Fail::Restore,wrong);
-            OnlineMatch::rolledBack(d.plugin[from%Drive::Kept],true);
-            d.early=0;
-            // An end seen in a frame that is played again counts only if it comes again.
-            if(d.result.pending && d.result.sim>=from) d.result.pending=false;
-            average(m.restore,(*rb::api->stats).restoreTicks);
-            m.pages=(*rb::api->stats).restorePages;
+            if(!rollbackCorrect(wrong,port)) return false;
 #ifdef WII_BENCH
             if(forced) {
                 auto& c=trial.cost;
                 c.restore+=(*rb::api->stats).restoreTicks; c.pages+=m.pages;
-                d.sim=from;
-                rb::api->confirm(wrong);
-                rollbackAgain(from,port);
+                rollbackAgain(d.sim,port);
                 return false;
             }
 #endif
-            rb::api->confirm(wrong);
             unsigned depth=f-wrong;
             ++m.rollbacks; ++m.depth[depth&7];
             if(depth>m.deepest) m.deepest=depth;
-            d.sim=from;
-            rollbackAgain(from,port);
+            rollbackAgain(d.sim,port);
             return false;
         }
         rollbackConfirm();
