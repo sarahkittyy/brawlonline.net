@@ -34,13 +34,13 @@ fn url(file: &Path) -> String {
     format!("file:///{}", file.to_string_lossy().replace('\\', "/").trim_start_matches('/'))
 }
 
-/// A release of eight files, and a PC card with two of them, one changed.
+/// A release of nine files, and a PC card with two of them, one changed.
 async fn set_up(name: &str) -> Set {
     let dir = std::env::temp_dir().join(format!("wii-card-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("downloads")).unwrap();
     let codes = gct(1);
-    let files: [(&str, &[u8]); 8] = [
+    let files: [(&str, &[u8]); 9] = [
         ("P (Wii)/Project+/", b""),
         ("P (Wii)/Project+/RSBE01.GCT", &codes),
         ("P (Wii)/Project+/pf/fighter/mario/FitMario00.pac", b"mario"),
@@ -49,6 +49,7 @@ async fn set_up(name: &str) -> Set {
         ("P (Wii)/Project+/saves/adventure/AdvEx00.sav", b"blank"),
         ("P (Wii)/Project+/launcher/loader.cfg", b"default"),
         ("P (Wii)/apps/project+/boot.dol", b"loader"),
+        ("P (Wii)/Project+/pf/plugins/AsyncRSP.rel", b"AsyncRSP.rel"),
     ];
     std::fs::write(dir.join("release.zip"), zip_of(&files)).unwrap();
     for (stock, lag) in [("", b"ON 1"), ("-Stock-Lag", b"OFF1")] {
@@ -108,7 +109,7 @@ async fn the_release_comes_from_the_pc_card_and_the_rest_is_downloaded() {
     let set = set_up("plain").await;
     let made = set.make(PLAIN, PlayerFiles::default(), None, None).await.unwrap();
     // The codes, the loader, the save, the settings and the file the player's card has otherwise.
-    assert_eq!(made, Made { written: 7, downloaded: 5, signed_in: false });
+    assert_eq!(made, Made { written: 8, downloaded: 6, signed_in: false });
     assert_eq!((set.read(SAVE), set.read(SETTINGS)), (b"blank".to_vec(), b"default".to_vec()));
     assert_eq!((set.read(CODES), set.read("Project+/pf/menu/Changed.pac"), set.read("apps/project+/boot.dol")), (gct(1), b"stock!".to_vec(), b"loader".to_vec()));
     assert!(!set.has("Project+/NETPLAY.GCT") && !set.has(PLUGIN));
@@ -153,6 +154,37 @@ async fn a_plugin_windows_unpacked_without_the_archive_flag_gets_it() {
     assert_eq!(flag(), 0);
     set.make(online, PlayerFiles::default(), None, None).await.unwrap();
     assert_eq!((flag(), set.read(PLUGIN)), (0x20, b"plugin".to_vec()));
+}
+
+#[tokio::test]
+async fn other_mods_plugins_make_room_for_brawl_onlines() {
+    let set = set_up("others").await;
+    let dir = on(&set.dir.join("to"), "Project+/pf/plugins");
+    let put = |name: &str, data: &[u8]| std::fs::write(dir.join(name), data).unwrap();
+    std::fs::create_dir_all(&dir).unwrap();
+    for name in ["TrainingMode.rel", "ponline.REL", "AsyncRSP.rel", "._PPOnline.rel", "bo-player.bin"] {
+        put(name, name.as_bytes());
+    }
+    let there = || {
+        let mut names: Vec<String> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+        names.sort();
+        names
+    };
+    // Without Brawl Online they are the player's business.
+    set.make(PLAIN, PlayerFiles::default(), None, None).await.unwrap();
+    assert!(there().contains(&"TrainingMode.rel".to_owned()) && !dir.join("Old").exists());
+
+    let online = Kind { online: true, less_lag: true };
+    set.make(online, PlayerFiles::default(), None, None).await.unwrap();
+    assert_eq!(there(), ["._PPOnline.rel", "AsyncRSP.rel", "Old", "PPOnline.rel", "bo-player.bin"]);
+    assert_eq!(set.read("Project+/pf/plugins/Old/TrainingMode.rel"), b"TrainingMode.rel");
+    assert!(set.has("Project+/pf/plugins/Old/ponline.REL"));
+    assert_eq!(set.read("Project+/pf/plugins/Old/README.txt"), b"Moved to make room for BrawlOnline's In-Game plugin\r\n");
+
+    // Put back, and moved again: the first one stays.
+    put("TrainingMode.rel", b"newer");
+    set.make(online, PlayerFiles::default(), None, None).await.unwrap();
+    assert_eq!((set.read("Project+/pf/plugins/Old/TrainingMode.rel"), set.read("Project+/pf/plugins/Old/TrainingMode (2).rel")), (b"TrainingMode.rel".to_vec(), b"newer".to_vec()));
 }
 
 #[tokio::test]

@@ -143,6 +143,10 @@ archive flag, and then starts as plain Project+ without a word (PLAY ONLINE, "Di
 that were made before, the launcher writes such a file anew and the app sets the flag when it has verified the plugin.
 By hand: `attrib +A "E:\Project+\pf\plugins\PPOnline.rel"`.
 
+**Other mods' plugins move out of the way.** Project+ loads every plugin in that folder, and some crash the game beside
+ours (Training Mode's does). Make SD card moves each one that is neither Project+ 3.2.1's nor ours to `pf/plugins/Old`, which the
+game doesn't search, with a `README.txt` that says why. Cards without Brawl Online keep theirs where they are.
+
 ## The app's start
 
 Home shows as soon as the card has been looked at; nothing there waits for the server. In Dolphin with an SD slot as slow

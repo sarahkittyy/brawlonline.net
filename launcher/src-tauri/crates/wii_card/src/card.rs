@@ -145,6 +145,37 @@ fn findable(file: &Path) -> InstallResult<()> {
     Ok(())
 }
 
+/// Other mods' plugins in the card's plugin folder go to its folder "Old", where the game doesn't look: it loads every
+/// one beside ours, and some crash it that way (Training Mode's). `ours`: the ones that belong there. Returns the names.
+fn move_other_plugins(to: &Path, ours: &[PathBuf]) -> InstallResult<Vec<String>> {
+    let dir = on(to, PLUGINS.trim_end_matches('/'));
+    let old = dir.join("Old");
+    let Ok(entries) = std::fs::read_dir(&dir) else { return Ok(Vec::new()) };
+    let mut moved = Vec::new();
+    for entry in entries {
+        let file = entry.map_err(io(&dir))?.path();
+        let Some(name) = file.file_name().map(|n| n.to_string_lossy().into_owned()) else { continue };
+        let known = ours.iter().any(|o| o.file_name().is_some_and(|o| o.to_string_lossy().eq_ignore_ascii_case(&name)));
+        // (macOS keeps notes of its own as "._<name>".)
+        if known || name.starts_with('.') || !name.to_ascii_lowercase().ends_with(".rel") || !file.is_file() {
+            continue;
+        }
+        std::fs::create_dir_all(&old).map_err(io(&old))?;
+        // (One of that name from an earlier time stays.)
+        let stem = &name[..name.len() - ".rel".len()];
+        let names = std::iter::once(name.clone()).chain((2..).map(|n| format!("{stem} ({n}).rel")));
+        let free = names.map(|n| old.join(n)).find(|at| !at.exists()).expect("names don't end");
+        std::fs::rename(&file, &free).map_err(io(&file))?;
+        moved.push(name);
+    }
+    if !moved.is_empty() {
+        write(&old.join("README.txt"), b"Moved to make room for BrawlOnline's In-Game plugin\r\n")?;
+        moved.sort();
+        LOG.warn(format!("other plugins moved to {}: {moved:?}", old.display()));
+    }
+    Ok(moved)
+}
+
 /// The player's files by lowercase path, in the card's own spelling of folders and names: a PC may tell cases apart.
 fn players(player: PlayerFiles, release: &[(String, ZipEntry)]) -> BTreeMap<String, (String, Source)> {
     let mut known: BTreeMap<String, &str> = BTreeMap::new();
@@ -292,6 +323,7 @@ pub async fn make(m: Make<'_>) -> InstallResult<Made> {
 
     match ours {
         Some((zip, files)) => {
+            move_other_plugins(m.to, &plugins)?;
             let items: Vec<ExtractItem> = files.into_iter().map(|(p, entry)| ExtractItem { entry, file: on(m.to, &p).to_string_lossy().into_owned() }).collect();
             let mut tell = |now: u64, of: u64| (m.progress)((done as f64 + ours_size as f64 * now as f64 / of.max(1) as f64) / total);
             extract_remote_entries(&zip, &items, ExtractRemoteEntries { fetch: Some(m.fetch), signal: m.signal, on_progress: Some(&mut tell) }).await?;
