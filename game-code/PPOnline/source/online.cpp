@@ -25,6 +25,7 @@ namespace wii { void liveTick(unsigned); }
 class CoreApi;
 #include "wii/chat_api.h"
 #include "wii/rooms_api.h"
+#include "wii/rb_api.h"
 #include "wii/game_log.h"
 #include "room_rules.h"
 #ifdef WII_CHAT_DEMO
@@ -248,6 +249,10 @@ namespace Online {
     {
         s_origPadUpdate(padSystem);
         PPOM::g_block.debug.frames++;
+#if defined(WII_PLAYER) && defined(WII_ROLLBACK)
+        // A frame played again: only what follows the match. The rest is for the menus or for once a frame.
+        if (wii::rb::api && *wii::rb::api->rerun) { OnlineMenu::tick(); return; }
+#endif
         useOwnTracklists();
         Build::soloPokemonModules();
 #ifndef WII_NATIVE
