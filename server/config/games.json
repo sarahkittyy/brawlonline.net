@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "games": [
     {
       "id": "pplus",
@@ -315,12 +315,12 @@
           "rules": {"style": "stock", "stocks": 3, "timeMinutes": 8, "pause": "hold", "hazards": true, "mkStageClause": true, "icsFdClause": true, "ledgeGrabLimit": 30}
         },
         "direct": {
-          "stages": [1, 2, 33, 13, 19, 12, 14, 3, 25],
+          "stages": [1, 2, 33, 13, 19, 46, 12, 14, 3, 25],
           "items": 0,
           "rules": {"style": "stock", "stocks": 3, "timeMinutes": 8, "pause": "normal", "hazards": true, "ledgeGrabLimit": 30}
         },
         "unranked": {
-          "stages": [1, 2, 33, 13, 19, 12, 14, 3, 25],
+          "stages": [1, 2, 33, 13, 19, 46, 12, 14, 3, 25],
           "items": 0,
           "rules": {"style": "stock", "stocks": 3, "timeMinutes": 8, "pause": "hold", "hazards": true, "ledgeGrabLimit": 30}
         },
