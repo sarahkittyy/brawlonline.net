@@ -59,8 +59,13 @@ A PC runs the game several times faster than the screen and saves its whole stat
   confirmed frame is compared with the other side's.
 - **The echo is ours.** The sound interrupt runs the game's reverb and delay five or six times a frame, new or played
   again, and AX's own code took about 1 ms of every frame. `rb_reverb.cpp` does the same arithmetic two samples at a
-  time, reading ahead, and leaves out the third channel while it is silent. Every sample and every word it leaves in
-  memory is the one the game's code gives, so that code can go on at any call.
+  time, reading ahead, and leaves out a channel while it is silent. Every sample and every word it leaves in memory is
+  the one the game's code gives, so that code can go on at any call. One exception: an echo that has died out goes round
+  with samples of -1 for good, and is left out too.
+- **Project+'s code handler is missing from every refresh.** It goes through some 1,900 codes in the retrace's
+  interrupt, before a frame can start. `rb_quiet.cpp` writes only what differs, compares long codes word by word and has
+  the next codes' places fetched while one is looked at. It knows nothing of the list: any card's codes do the same, in
+  the same order.
 
 ## Input delay
 
