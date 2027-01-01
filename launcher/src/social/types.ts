@@ -343,8 +343,8 @@ export interface SocialApi {
   deleteGlobal(id: number): Promise<SendResult>;
   /** Reports a global chat line (it goes to the server's chat reports, with the lines before it). */
   reportGlobal(id: number): Promise<SendResult>;
-  /** An admin's notification to every launcher; `sound`: with the invite sound. */
-  sendNotice(text: string, sound: boolean): Promise<SendResult>;
+  /** An admin's notification to every launcher, or only the player `to`'s (a uid); `sound`: with the invite sound. */
+  sendNotice(text: string, sound: boolean, to?: string): Promise<SendResult>;
   /** Reports `uid`'s DMs: the newest signed lines they sent among `lines` (up to the reported one), at most 20. */
   reportDm(uid: string, lines: ChatLine[]): Promise<SendResult>;
   /** The parts of the state that changed since the last call (every part at the first), to put over `getState`'s. */

@@ -121,10 +121,10 @@ export const ipc_socialReportGlobal = makeEndpoint.main(
   <{ result: SendResult }>_,
 );
 
-/** An admin's notification to every launcher; `sound`: with the invite sound. */
+/** An admin's notification to every launcher, or the player `to`'s (a uid); `sound`: with the invite sound. */
 export const ipc_socialSendNotice = makeEndpoint.main(
   "social_sendNotice",
-  <{ text: string; sound: boolean }>_,
+  <{ text: string; sound: boolean; to?: string }>_,
   <{ result: SendResult }>_,
 );
 

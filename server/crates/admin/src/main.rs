@@ -274,13 +274,17 @@ enum ChatCmd {
 enum NotifyCmd {
     /// Send TEXT to every launcher open now, and to the ones opened in the next 12 hours. A
     /// ruleset link in it (brawlonline.net/r/CODE) shows as the ruleset's name and opens it in the
-    /// launcher. Without --yes it only prints what would be sent.
+    /// launcher, a link to an image as the image. With --to only that player's launcher gets it (also
+    /// when opened in the next 7 days). Without --yes it only prints what would be sent.
     Send {
         text: String,
         /// Play the invite sound in the launchers that are open.
         #[arg(long)]
         sound: bool,
-        /// Required: confirms sending it to everyone.
+        /// Only this player (uid, email or connect code).
+        #[arg(long)]
+        to: Option<String>,
+        /// Required: confirms sending it.
         #[arg(long)]
         yes: bool,
     },
@@ -979,31 +983,41 @@ async fn main() -> anyhow::Result<()> {
                 println!("  ... {} more", v.moved.len() - 15);
             }
         }
-        Cmd::Notify(NotifyCmd::Send { text, sound, yes }) => {
+        Cmd::Notify(NotifyCmd::Send { text, sound, to, yes }) => {
             let text = accounts::notices::clean(&text).map_err(anyhow::Error::msg)?;
             let sound_note = if sound { " (with the invite sound)" } else { "" };
+            let to = match &to {
+                Some(ident) => Some(admin::find(&pool, ident).await?),
+                None => None,
+            };
+            let who = match &to {
+                Some(u) => format!("only {} ({})", u.display_name, u.connect_code.as_deref().unwrap_or("-")),
+                None => "every player".to_string(),
+            };
             println!("{text}\n");
-            anyhow::ensure!(yes, "not sent: this goes to every player{sound_note}; add --yes to send it");
-            let n = accounts::notices::send(&pool, &actor, &text, sound).await?;
-            println!("sent notification {} to every launcher{sound_note}", n.id);
+            anyhow::ensure!(yes, "not sent: this goes to {who}{sound_note}; add --yes to send it");
+            let n = accounts::notices::send(&pool, &actor, &text, sound, to.map(|u| u.uid)).await?;
+            println!("sent notification {} to {who}{sound_note}", n.id);
         }
         Cmd::Notify(NotifyCmd::List { limit }) => {
-            type Row = (i64, chrono::DateTime<Utc>, String, String, bool, bool, bool);
+            type Row = (i64, chrono::DateTime<Utc>, String, String, bool, bool, bool, Option<String>);
             let rows: Vec<Row> = sqlx::query_as(
-                "SELECT id, created_at, sent_by, text, sound, withdrawn_at IS NOT NULL, show_until > now()
-                   FROM notices ORDER BY id DESC LIMIT $1",
+                "SELECT n.id, n.created_at, n.sent_by, n.text, n.sound, n.withdrawn_at IS NOT NULL, n.show_until > now(),
+                        u.display_name || COALESCE(' (' || u.connect_code || ')', '')
+                   FROM notices n LEFT JOIN users u ON u.uid = n.to_uid ORDER BY n.id DESC LIMIT $1",
             )
             .bind(limit.clamp(1, 1000))
             .fetch_all(&pool)
             .await?;
-            for (id, at, by, text, sound, withdrawn, current) in &rows {
+            for (id, at, by, text, sound, withdrawn, current, to) in &rows {
                 let state = match (withdrawn, current) {
                     (true, _) => "  WITHDRAWN",
                     (false, true) => "  current",
                     (false, false) => "",
                 };
                 let sound = if *sound { "  [sound]" } else { "" };
-                println!("#{id}  {}  {by}{sound}{state}", at.format("%Y-%m-%d %H:%M UTC"));
+                let to = to.as_ref().map(|to| format!("  to {to}")).unwrap_or_default();
+                println!("#{id}  {}  {by}{to}{sound}{state}", at.format("%Y-%m-%d %H:%M UTC"));
                 for line in text.lines() {
                     println!("  {line}");
                 }

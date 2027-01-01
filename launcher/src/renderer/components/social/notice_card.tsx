@@ -7,7 +7,7 @@ import { LinkedText } from "./linked_text";
 import { SocialMessages as Messages } from "./social.messages";
 import styles from "./social.module.css";
 
-/** An admin's notification to every launcher, with its links; without `onClose`, the preview before it is sent. */
+/** An admin's notification, with its links and images; without `onClose`, the preview before it is sent. */
 export const NoticeCard = ({ text, onClose }: { text: string; onClose?: () => void }) => (
   <div
     className={clsx(styles.invite, styles.noticeCard)}
@@ -19,7 +19,7 @@ export const NoticeCard = ({ text, onClose }: { text: string; onClose?: () => vo
       {PRODUCT_NAME}
     </div>
     <div className={styles.noticeText}>
-      <LinkedText text={text} />
+      <LinkedText text={text} images={true} />
     </div>
     {onClose && (
       <button

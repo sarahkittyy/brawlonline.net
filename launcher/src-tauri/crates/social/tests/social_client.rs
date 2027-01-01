@@ -443,12 +443,14 @@ async fn notices_come_with_the_welcome_and_live_and_go_when_withdrawn() {
 async fn an_admin_sends_a_notice() {
     let fx = Fixture::new().await;
     welcome(&fx, vec![], None).await;
-    assert_eq!(fx.client.send_notice("Bracket at 6!", true).await, SendResult::Ok);
-    let last = fx.server.posts().pop().unwrap();
-    ppo_common::assert_json_eq!(
-        (last.path.as_str(), last.body),
-        ("/v1/admin/notices", Some(json!({ "text": "Bracket at 6!", "sound": true })))
-    );
+    for (to, body) in [
+        (None, json!({ "text": "Bracket at 6!", "sound": true })),
+        (Some(BOB), json!({ "text": "Bracket at 6!", "sound": true, "to": BOB })),
+    ] {
+        assert_eq!(fx.client.send_notice("Bracket at 6!", true, to).await, SendResult::Ok);
+        let last = fx.server.posts().pop().unwrap();
+        ppo_common::assert_json_eq!((last.path.as_str(), last.body), ("/v1/admin/notices", Some(body)));
+    }
     fx.finish().await;
 }
 

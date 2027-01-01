@@ -112,8 +112,8 @@ const socialApi: SocialApi = {
     const { result } = await ipc_socialReportGlobal.renderer!.trigger({ id });
     return result.result;
   },
-  async sendNotice(text, sound) {
-    const { result } = await ipc_socialSendNotice.renderer!.trigger({ text, sound });
+  async sendNotice(text, sound, to) {
+    const { result } = await ipc_socialSendNotice.renderer!.trigger({ text, sound, ...(to ? { to } : {}) });
     return result.result;
   },
   async reportDm(uid, lines) {

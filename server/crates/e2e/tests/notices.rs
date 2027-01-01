@@ -86,7 +86,7 @@ async fn a_notification_reaches_every_launcher_until_it_is_withdrawn() {
     assert_eq!(a.next("notice").await["notice"], first);
 
     // pp-admin's, which only writes the table.
-    let second = notices::send(&stack.pool, "admin-cli:test", "Second", false).await.unwrap();
+    let second = notices::send(&stack.pool, "admin-cli:test", "Second", false, None).await.unwrap();
     assert_eq!(a.next("notice").await["notice"], json!(second));
 
     // A launcher opened later has both; one past its time is only gone from the welcome.
@@ -108,5 +108,52 @@ async fn a_notification_reaches_every_launcher_until_it_is_withdrawn() {
             .await
             .unwrap();
     assert_eq!(audits, ["notice.send", "notice.send", "notice.withdraw"]);
+    stack.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_notification_to_one_player_reaches_only_their_launcher() {
+    let stack = Stack::start(StackOptions::default()).await.unwrap();
+    let (sa, alice) = stack.create_player("alice@example.test", "alice", "alic").await;
+    let (sb, bob) = stack.create_player("bob@example.test", "bob", "bo").await;
+    sqlx::query("UPDATE users SET role = 'admin' WHERE email = 'alice@example.test'")
+        .execute(&stack.pool)
+        .await
+        .unwrap();
+    let mut a = connect(&stack, &sa, &alice).await;
+    let mut b = connect(&stack, &sb, &bob).await;
+    a.next("welcome").await;
+    b.next("welcome").await;
+
+    let nobody = "00000000-0000-4000-8000-000000000000";
+    let (st, body) = stack.post("/v1/admin/notices", Some(&sa), json!({"text": "hi", "to": nobody})).await;
+    assert_eq!((st, body["error"]["code"].as_str()), (404, Some("not_found")), "{body}");
+
+    // To Bob, to the admin herself, then to everyone: each launcher's events are only its own, in order.
+    let send = |text: &'static str, to: Value| {
+        let (stack, sa) = (&stack, &sa);
+        async move {
+            let (st, body) = stack.post("/v1/admin/notices", Some(sa), json!({"text": text, "to": to})).await;
+            assert_eq!(st, 200, "{body}");
+            body["notice"].clone()
+        }
+    };
+    let for_bob = send("For Bob", json!(bob.uid)).await;
+    let for_alice = send("For Alice", json!(alice.uid)).await;
+    let for_all = send("For all", Value::Null).await;
+    for (l, own) in [(&mut a, &for_alice), (&mut b, &for_bob)] {
+        assert_eq!(l.next("notice").await["notice"], *own);
+        assert_eq!(l.next("notice").await["notice"], for_all);
+    }
+    let mut again = connect(&stack, &sa, &alice).await;
+    assert_eq!(again.next("welcome").await["notices"], json!([for_alice, for_all]));
+
+    // Withdrawn: only Bob's launcher is told.
+    let id = for_bob["id"].as_i64().unwrap();
+    notices::withdraw(&stack.pool, "admin-cli:test", id).await.unwrap();
+    assert_eq!(b.next("notice-gone").await["id"], json!(id));
+    let all = for_all["id"].as_i64().unwrap();
+    notices::withdraw(&stack.pool, "admin-cli:test", all).await.unwrap();
+    assert_eq!(again.next("notice-gone").await["id"], json!(all));
     stack.shutdown().await;
 }

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 
 import { WithRulesetLinks } from "@/components/ruleset_link/ruleset_link";
 
@@ -54,33 +54,58 @@ export function chatSegments(text: string): ChatSegment[] {
   return out;
 }
 
-/** A DM's or a notification's text: web addresses open in the browser, ruleset links are the rulesets' names. */
-export const LinkedText = ({ text }: { text: string }) => (
-  <WithRulesetLinks text={text} renderPlain={(t) => <WebLinks text={t} />} />
+/** A link to an image file: its path ends as one (whatever comes after a "?", as in Discord's links). */
+export function isImageLink(url: string): boolean {
+  try {
+    return /\.(?:png|jpe?g|gif|webp|avif)$/i.test(new URL(url).pathname);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A DM's or a notification's text: web addresses open in the browser, ruleset links are the rulesets' names. With
+ * `images` (an admin's notification only: loading one tells its server this computer's address), links to images are
+ * the images.
+ */
+export const LinkedText = ({ text, images = false }: { text: string; images?: boolean }) => (
+  <WithRulesetLinks text={text} renderPlain={(t) => <WebLinks text={t} images={images} />} />
 );
 
-const WebLinks = ({ text }: { text: string }) => (
+const WebLinks = ({ text, images }: { text: string; images: boolean }) => (
   <>
     {chatSegments(text).map((s, i) =>
       s.url ? (
-        <a
-          key={i}
-          className={styles.link}
-          href={s.url}
-          onClick={(e) => {
-            e.preventDefault();
-            // A drag that selected text across the link isn't a click on it.
-            if (!window.getSelection()?.isCollapsed) {
-              return;
-            }
-            window.launcher.shell.openExternal(s.url!).catch(() => undefined);
-          }}
-        >
-          {s.text}
-        </a>
+        <WebLink key={i} url={s.url} text={s.text} image={images && isImageLink(s.url)} />
       ) : (
         <React.Fragment key={i}>{s.text}</React.Fragment>
       ),
     )}
   </>
 );
+
+const WebLink = ({ url, text, image }: { url: string; text: string; image: boolean }) => {
+  // An image that doesn't load stays the link it was written as.
+  const [failed, setFailed] = useState(false);
+  const shown = image && !failed;
+  return (
+    <a
+      className={shown ? styles.imageLink : styles.link}
+      href={url}
+      onClick={(e) => {
+        e.preventDefault();
+        // A drag that selected text across the link isn't a click on it.
+        if (!window.getSelection()?.isCollapsed) {
+          return;
+        }
+        window.launcher.shell.openExternal(url).catch(() => undefined);
+      }}
+    >
+      {shown ? (
+        <img src={url} alt={text} referrerPolicy="no-referrer" draggable={false} onError={() => setFailed(true)} />
+      ) : (
+        text
+      )}
+    </a>
+  );
+};

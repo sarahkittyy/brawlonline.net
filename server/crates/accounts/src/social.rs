@@ -348,7 +348,7 @@ struct Hub {
     pending: HashMap<(String, String), Pending>,
     /// The global chat's last lines, oldest first (`welcome` sends them).
     chat: VecDeque<GlobalLine>,
-    /// The notifications to every launcher that a new stream still gets (`crate::notices`), oldest first.
+    /// The notifications a new stream still gets, each only if it is for that player (`crate::notices`), oldest first.
     notices: Vec<Notice>,
     chat_rate: RateLimiter<String>,
     reports: RateLimiter<String>,
@@ -513,9 +513,10 @@ impl SocialHub {
         let mut online: Vec<&Member> = hub.clients.values().map(|c| &c.member).collect();
         online.extend(fakes.iter().filter(|m| m.uid != member.uid && !hub.clients.contains_key(&m.uid)));
         online.sort_by(|a, b| a.display_name.to_lowercase().cmp(&b.display_name.to_lowercase()));
+        let notices: Vec<&Notice> = hub.notices.iter().filter(|n| n.is_for(&member.uid)).collect();
         let welcome = json!({
             "type": "welcome", "you": member.uid, "online": online, "room": room, "modsRoom": mods_room,
-            "queue": queue, "wii": wii, "chat": hub.chat, "notices": hub.notices,
+            "queue": queue, "wii": wii, "chat": hub.chat, "notices": notices,
             // The player as the others see them (their own global chat lines show so at once).
             "self": member,
             // Resumes are held for another launcher that answers its `check` (`connect_as`).
@@ -681,8 +682,8 @@ impl SocialHub {
         self.hub.lock().unwrap().notices = notices;
     }
 
-    /// The notifications as the database has them now (`crate::notices::watcher`): the new ones go to every launcher
-    /// as `notice`, one gone before its `until` was withdrawn (`notice-gone`), one past it only leaves the `welcome`.
+    /// The notifications as the database has them now (`crate::notices::watcher`): the new ones go to the launchers
+    /// they are for as `notice`, one gone before its `until` was withdrawn (`notice-gone`), one past it only leaves the `welcome`.
     pub fn update_notices(&self, now_current: Vec<Notice>, now: chrono::DateTime<chrono::Utc>) {
         let mut hub = self.hub.lock().unwrap();
         if hub.notices == now_current {
@@ -690,13 +691,23 @@ impl SocialHub {
         }
         let before = std::mem::replace(&mut hub.notices, now_current.clone());
         for n in now_current.iter().filter(|n| !before.iter().any(|b| b.id == n.id)) {
-            Self::broadcast(&mut hub, "", &json!({"type": "notice", "notice": n}).to_string());
+            Self::send_notice(&mut hub, n, json!({"type": "notice", "notice": n}).to_string());
         }
         for b in before.iter().filter(|b| !now_current.iter().any(|n| n.id == b.id)) {
             let over = chrono::DateTime::parse_from_rfc3339(&b.until).is_ok_and(|until| until <= now);
             if !over {
-                Self::broadcast(&mut hub, "", &json!({"type": "notice-gone", "id": b.id}).to_string());
+                Self::send_notice(&mut hub, b, json!({"type": "notice-gone", "id": b.id}).to_string());
             }
+        }
+    }
+
+    /// `event` about `notice` to the launchers the notice is for: its player's, or everyone's.
+    fn send_notice(hub: &mut Hub, notice: &Notice, event: String) {
+        match notice.to {
+            Some(to) => {
+                Self::send_to(hub, &to.to_string(), event);
+            }
+            None => Self::broadcast(hub, "", &event),
         }
     }
 

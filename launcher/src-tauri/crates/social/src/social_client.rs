@@ -1622,9 +1622,14 @@ impl SocialClient {
         SendResult::Ok
     }
 
-    /// An admin sends a notification to every launcher (`POST /v1/admin/notices`); this one gets it on its stream too.
-    pub async fn send_notice(&self, text: &str, sound: bool) -> SendResult {
-        match self.call("POST", "/v1/admin/notices", Some(json!({ "text": text, "sound": sound }))).await.refusal() {
+    /// An admin sends a notification to every launcher (`POST /v1/admin/notices`), this one too, or only to the player
+    /// `to`'s (a uid; the admin's own: a preview). It comes back on the stream.
+    pub async fn send_notice(&self, text: &str, sound: bool, to: Option<&str>) -> SendResult {
+        let mut body = json!({ "text": text, "sound": sound });
+        if let Some(to) = to {
+            body["to"] = json!(to);
+        }
+        match self.call("POST", "/v1/admin/notices", Some(body)).await.refusal() {
             Some(message) => SendResult::Refused(message),
             None => SendResult::Ok,
         }

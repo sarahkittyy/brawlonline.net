@@ -67,6 +67,20 @@
   outline: 2px solid var(--accent-primary);
 }
 
+/* Who gets the notification: the choice, and one player's search under it. */
+.to {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+
+.player {
+  display: flex;
+  margin-bottom: 6px;
+}
+
 .preview {
   width: 300px;
   margin: 6px auto;

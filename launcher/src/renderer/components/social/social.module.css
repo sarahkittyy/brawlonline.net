@@ -555,6 +555,22 @@
   user-select: text;
 }
 
+/* An image in a notification (linked_text.tsx): in its link's place in the text, as wide as the card at most. */
+.imageLink {
+  display: inline-block;
+  max-width: 100%;
+  margin: 4px 0;
+  vertical-align: top;
+  cursor: pointer;
+}
+
+.imageLink img {
+  display: block;
+  max-width: 100%;
+  max-height: 260px;
+  border-radius: 6px;
+}
+
 .inviteDetail {
   color: var(--text-dim);
   font-size: 12px;

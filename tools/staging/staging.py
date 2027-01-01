@@ -587,6 +587,25 @@ def site_up(cfg: dict) -> None:
         time.sleep(0.3)
 
 
+# The fake players (seed_fake.py, seed_ranked.py), who stay plain players: the launcher offers Mute and Ban on no
+# admin's account, so there must be someone to try them on.
+FAKE_ACCOUNTS = "(email LIKE 'fake-%@staging.test' OR email LIKE 'seed-%@staging.test')"
+
+
+def make_admins(cfg: dict) -> None:
+    """Every staging account is an admin: those there are, and (a trigger of this database alone) each one made later."""
+    psql(cfg, f"""
+CREATE OR REPLACE FUNCTION staging_admin() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    NEW.role := 'admin';
+    RETURN NEW;
+END $$;
+CREATE OR REPLACE TRIGGER staging_admin BEFORE INSERT ON users FOR EACH ROW
+    WHEN (NOT {FAKE_ACCOUNTS.replace('email', 'NEW.email')})
+    EXECUTE FUNCTION staging_admin();
+UPDATE users SET role = 'admin' WHERE role <> 'admin' AND NOT {FAKE_ACCOUNTS};""")
+
+
 def server_up(args: argparse.Namespace) -> None:
     cfg = load_config()
     for name in ("accounts", "mm", "admin"):
@@ -604,6 +623,10 @@ def server_up(args: argparse.Namespace) -> None:
             if time.monotonic() > deadline:
                 die(f"accounts did not answer; see {LOGS / 'accounts.log'}")
             time.sleep(0.3)
+    try:
+        make_admins(cfg)
+    except (RuntimeError, subprocess.TimeoutExpired) as e:  # this PC's loopback connects stall at times
+        say(f"warning: could not make the accounts admins ({e}); `server up` again does")
     if not (pids.get("mm") and pid_alive(pids["mm"])):
         menv = dict(env, MM_LISTEN=f"0.0.0.0:{cfg['mm_port']}",
                     MM_STATUS_LISTEN=f"127.0.0.1:{cfg['mm_status_port']}")

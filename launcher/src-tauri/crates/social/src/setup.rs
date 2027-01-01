@@ -290,7 +290,8 @@ pub fn setup_with_http(registry: &mut Registry, events: Events, deps: SocialSetu
         async move {
             let payload = destructure(&payload, "text")?;
             let sound = payload.get("sound") == Some(&Value::Bool(true));
-            Ok(json!({ "result": c.send_notice(text(payload, "text"), sound).await }))
+            let to = payload.get("to").and_then(Value::as_str);
+            Ok(json!({ "result": c.send_notice(text(payload, "text"), sound, to).await }))
         }
     });
     let c = client.clone();

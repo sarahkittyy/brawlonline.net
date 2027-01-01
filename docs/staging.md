@@ -91,6 +91,10 @@ which the launcher reads as well as its own keychain-encrypted ones). The rest o
 kept. If the server can't give a session, `run` says so and the client starts with the profile's
 own login.
 
+Every account in the staging database is an admin (the launcher's Admin entry, Mute, Ban, Rename), also one signed up by
+hand: `server up` sees to it (`make_admins`). The fake players (`fake-…`, `seed-…@staging.test`) stay plain players, because
+no admin can be muted or banned. A launcher that was open meanwhile shows the admin tools after a restart.
+
 `--account <name>` picks another of the names, `--account none` keeps whatever the profile is
 logged in as (an account you made by hand). `--fresh` logs in to nothing unless `--account` is
 given, so its first start still signs up or logs in by hand. Fake players (`server seed-fake`)
