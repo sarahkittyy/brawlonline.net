@@ -59,6 +59,7 @@
 #include "BrawlOnline/Online/ChatText.h"
 #include "BrawlOnline/Online/GameAlive.h"
 #include "BrawlOnline/Online/GameBridge.h"
+#include "BrawlOnline/Online/GameBuild.h"
 #include "BrawlOnline/Online/GameSetup.h"
 #include "Core/PowerPC/MMU.h"
 #include "Core/PowerPC/PowerPC.h"
@@ -5312,6 +5313,7 @@ void ResetRunStats()
 {
   const char* check = std::getenv("PPR_GPRB_INPUT_EQUIVALENCE");
   s.check_inputs = s.mode == Mode::Network && !s.net_opts.hash_regions &&
+                   InputEquivalence::TestedBuild(Online::GameBuild::Key()) &&
                    (!check || std::string_view(check) != "0") &&
                    !std::getenv("PPR_GPRB_DUMP_FRAMES") && !std::getenv("PPR_GPRB_PASS_LOG");
   s.frames_skipped = 0;

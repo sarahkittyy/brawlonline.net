@@ -1983,6 +1983,29 @@ Project+ itself has it too: of 199 Project+ desyncs played with those records ch
 
 **Finding such a bug.** The desync's checksum can be solved for what the wrong machine had: it is a CRC of the frame, the three random states and the fighters' fields, so with the right machine's values from playback, each guess (one field, or a number of draws) is checked exactly.
 
+## Corrections the game cannot see (GitHub PR #113 by kalomaze, 2027-01-01)
+
+An input that arrives late and is not the predicted one was always a rollback. Often the game reads both the same: a stick that moved inside its dead zone or past its full tilt, a resting C-stick, a trigger that is not Shield. Such frames are kept now (`InputEquivalence.cpp`, `ShortenRollback` in `GameplaySession.cpp`): the longest run of them at the start of a correction is not played again, and if that is all of it there is no rollback. Nothing goes over the network for it, so a game with it plays against one without. The replay gets the real inputs.
+
+**When two pads are the same.** Buttons, errors and the controller's kind are equal byte for byte, and:
+
+- main stick: the same after the game's cap to a circle of 100, where up to 27 is nothing and from 97 on is full;
+- C-stick: both inside 50 from the centre and 42 on each axis, and on the same side in height (it also feeds automatic smash DI);
+- L and R: on the same side of 45 if bound to Shield, any depth if not.
+
+**Its limits.**
+
+- **Project+, Cobalt and REX 0.5 only** (`TestedBuild`). Combo Mode, R+, Raturdays, Brawl Minus, P+Ex and vBrawl roll back for every difference, as before. R+ and Raturdays have REX's folder, so REX goes by its key's hashes: a new REX has to be added there. vBrawl and Minus read the main stick otherwise, and desynced within seconds when they were tried with these rules.
+- **Only with the input code that was checked**, found in the game's memory by CRC every frame, each of the three readers for itself. A Project+ or Cobalt release that changes one turns that part off without a word: `resimulations_skipped` in `gprb_status` then stays lower, or 0.
+- **GameCube controllers only** (anything that reaches the game as one). A Wii Remote, Nunchuk or Classic Controller counts as different whenever a byte differs.
+- Off for the rest of a match once a player has left it, and in sync tests and frame dumps.
+- A move script or code of a mod that reads the raw stick itself would not be covered. None was met in the games below.
+- `PPR_GPRB_INPUT_EQUIVALENCE=0` turns it off. A test that counts rollbacks to measure how late inputs are needs that, or moves the stick by more than the rules forgive.
+
+**Tested.** 70 recorded games (38 Project+, 12 REX, 12 Cobalt, 8 Combo Mode; about 620,000 frames) played back with every pad replaced by a random one that counts as the same: every frame's checksum equal. The same games with values just past the limits all came apart. Live, two to four players, with human inputs, up to the `awful` link: no mismatch, and the recordings play back on a build without it. With people's own inputs it saved 18 % and 26 % of the frames played again in two matches; kalomaze measured 45 % over 687 recorded games, and nothing to save in 428 of them. Tests: `InputEquivalenceTest.cpp`, `harness/tests/test_input_equivalence.py`. Not tested: a pause, and items (they were on, none was seen).
+
+The Wii has the same rules (`docs/wii.md`, "Rollback on the console").
+
 ## Open issues
 
 Resolved in Phase 6: the dual-core divergence (ground-collision list heads, gp-v11), the Peach article crash and the `GXWaitDrawDone` stalls (the GX FIFO ring tail), the 11-frame sync-test bursts (camera quake controller, gp-v12), stopping and re-attaching sounds. Resolved in Phase 8: every failure of the coverage sweep (gp-v13 to gp-v19, the file IO wait). Resolved in Phase 9: the nondeterministic render/effect hang (a load read the base snapshot while the eviction job was still merging into it). Resolved in Phase 12: the Smashville desync from frame 0 (issue 7).

@@ -120,3 +120,17 @@ TEST(InputEquivalence, ShieldUsesThePlayersOwnBinding)
   b[3] ^= 1;
   EXPECT_FALSE(Same(reader, a, b));
 }
+
+TEST(InputEquivalence, OnlyTestedBuilds)
+{
+  EXPECT_TRUE(TestedBuild("Project+:bc298983bc1e2e55afc2156e77069341"));
+  EXPECT_TRUE(TestedBuild("Cobalt:ebd84436bb4cfa166beb80d998d6f602"));
+  EXPECT_TRUE(TestedBuild("rex_:747b3fc31200c2aea36293fa91b2c657"));
+  // R+ and Raturdays (REX's folder), Combo Mode, vBrawl, Brawl Minus, P+Ex, and no build known.
+  for (const char* build :
+       {"rex_:23a1af0d61ecd591701d437d4bbf65af", "rex_:e63ae1cefbd553d066dc045ac945e209",
+        "ComboMode+/rsbe:8ba7f4796a8ea25e189bae6bf45a381c", "vBrawl:0", "Minusery:0", "P+Ex:0", ""})
+  {
+    EXPECT_FALSE(TestedBuild(build)) << build;
+  }
+}

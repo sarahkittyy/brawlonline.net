@@ -201,6 +201,9 @@ A new drawn feature in the plugin gets a line here, with the test that shows it 
       number reads the rest of its port's record at `0x935F0000`, which no build resets. **[bug]** REX's Zero and
       Shadow. The session zeroes the records at the start of a match, where the build has P+'s code for them.
 - [ ] The rollback memory list covers the heaps the mod added or enlarged.
+- [ ] Nothing to do for the skipped corrections: they are on for Project+, Cobalt and REX 0.5 only, a new mod or a new
+      REX plays without them. To add one: `TestedBuild` in `InputEquivalence.cpp`, after playing recorded games back
+      with pads that count as the same (`gameplay-rollback-status.md`, "Corrections the game cannot see").
 
 ## 7. The launcher and website
 

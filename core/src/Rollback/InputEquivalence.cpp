@@ -57,7 +57,7 @@ bool Caller(const Guest& g, u32 start, std::initializer_list<u32> branches, u32 
 bool KnownCStick(const Guest& g)
 {
   // The C-stick also feeds automatic smash DI. Check its helper, loaded by lis / ori.
-  if (g.U32(0x80b88350) != 0x3f333333 || g.U32(0x80b8835c) != 0x3f28f5c3 ||
+  if (g.U32(0x80b88350) != 0x3f333333u || g.U32(0x80b8835c) != 0x3f28f5c3u ||
       !Caller<592>(g, 0x800489a0, {0x800489f8, 0x80048b74, 0x80048bb0, 0x80048bc4, 0x80048bdc},
                    0xff45771d) ||
       !Hook(g, 0x800489f8, 32, 0x382455dc) || !Hook(g, 0x80048b74, 4, 0xe417e80f) ||
@@ -131,18 +131,27 @@ bool SamePad(const Reader& reader, size_t port, const u8* a, const u8* b)
 }
 }  // namespace
 
+// REX shares its folder with R+ and Raturdays, which were not tested, so it goes by its hashes (mm's
+// server/config/games.json, `codes`): a new REX has to be tested and added here.
+bool TestedBuild(std::string_view build)
+{
+  return build.starts_with("Project+:") || build.starts_with("Cobalt:") ||
+         build == "rex_:747b3fc31200c2aea36293fa91b2c657" ||
+         build == "rex_:2ca73eed0dbd9a83044d040a74bede71";
+}
+
 // RSBE01 with the Project+ 3.2.1 pad hooks. CRCs cover guest instruction bytes in
 // memory order. Check each path independently so a changed hook only rules out
 // differences that depend on it. Never infer the active code from a mod folder name.
 Reader Read(const Guest& g)
 {
   Reader reader;
-  if (g.U32(0x805a1790) != 0x43300000 || g.U32(0x805a1794) != 0x80000000 ||
-      g.U32(0x805a17f8) != 0 || g.U32(0x805a1800) != 0x3f800000 ||
-      g.U32(0x805a1804) != 0xbf800000 || g.U32(0x805a1808) != 0x3e8f5c29 ||
-      g.U32(0x805a3778) != 0x3f800000 || g.U32(0x805a2cec) != 0x42c80000)
+  if (g.U32(0x805a1790) != 0x43300000u || g.U32(0x805a1794) != 0x80000000u ||
+      g.U32(0x805a17f8) != 0u || g.U32(0x805a1800) != 0x3f800000u ||
+      g.U32(0x805a1804) != 0xbf800000u || g.U32(0x805a1808) != 0x3e8f5c29u ||
+      g.U32(0x805a3778) != 0x3f800000u || g.U32(0x805a2cec) != 0x42c80000u)
     return reader;
-  reader.main_stick = g.U32(0x805a17fc) == 0x3c292a30 &&
+  reader.main_stick = g.U32(0x805a17fc) == 0x3c292a30u &&
                       Hook(g, 0x8004819c, 38, 0x724b09f4) &&
                       Caller<180>(g, 0x8004819c, {0x8004819c}, 0x204e429a);
   const u8* layouts = g.Ptr(Addr::PAD_CONFIG, 4 * 12);
