@@ -714,9 +714,10 @@ mod tests {
     /// pages through their slot table; names from pf/stage/stageslot/<kind>.asl): P+ put its own
     /// stages in vanilla slots, so P+'s lists name other stages there (0x09 is Pirate Ship, 0x2E
     /// Pokémon Stadium 1, 0x14 Pokémon Stadium 2). Its lists are vanilla Brawl's competitive ones
-    /// (a Brawl player's list from a board card, 2026-12-22: no Castle Siege in Ranked). Unranked
-    /// and Direct add Castle Siege; PictoChat, whose drawings come and go, left them on 2026-12-31 (bug
-    /// report #1201), and Pokémon Stadium 1, which left with it, is back. Never Pokémon Stadium 2.
+    /// (a ruleset's stage list from a board card, 2027-01-01: no Castle Siege or Halberd in Ranked and
+    /// 2v2). Unranked and Direct add those two; PictoChat, whose drawings come and go, left them on
+    /// 2026-12-31 (bug report #1201), and Pokémon Stadium 1, which left with it, is back. Never Pokémon
+    /// Stadium 2.
     #[test]
     fn vbrawl_plays_vanilla_stages() {
         let g = Games::default();
@@ -724,16 +725,16 @@ mod tests {
         let vb = g.get("vbrawl-v4");
         assert_eq!(vb.stage_select.len(), 41);
         // Starters Battlefield, Final Destination, Smashville, Yoshi's Island, Lylat Cruise;
-        // counterpicks Pokémon Stadium 1, Frigate Orpheon, Halberd, Delfino Plaza.
+        // counterpicks Delfino Plaza, Frigate Orpheon, Pokémon Stadium 1.
         assert_eq!(vb.starters, [0x01, 0x02, 0x21, 0x0D, 0x13]);
         let ranked = g.rules(vb, Mode::Ranked, &shared);
         assert_eq!(ranked.starters, vb.starters);
-        assert_eq!(ranked.stages.len(), 9);
+        assert_eq!(ranked.stages.len(), 8);
         let counterpicks: Vec<u16> = ranked.stages.iter().copied().filter(|s| !vb.starters.contains(s)).collect();
-        assert_eq!(counterpicks, [0x2E, 0x0C, 0x0E, 0x03]);
+        assert_eq!(counterpicks, [0x03, 0x0C, 0x2E]);
         assert_eq!(vb.counterpicks, counterpicks);
-        // 2v2 plays Ranked's stages; Unranked and Direct add Castle Siege 0x19.
-        assert_eq!(g.rules(vb, Mode::Twos, &shared).stages, [0x01, 0x02, 0x21, 0x0D, 0x13, 0x2E, 0x0C, 0x0E, 0x03]);
+        // 2v2 plays Ranked's stages; Unranked and Direct add Halberd 0x0E and Castle Siege 0x19.
+        assert_eq!(g.rules(vb, Mode::Twos, &shared).stages, [0x01, 0x02, 0x21, 0x0D, 0x13, 0x03, 0x0C, 0x2E]);
         for mode in [Mode::Unranked, Mode::Direct] {
             let want = [0x01, 0x02, 0x21, 0x0D, 0x13, 0x2E, 0x0C, 0x0E, 0x03, 0x19];
             assert_eq!(g.rules(vb, mode, &shared).stages, want, "{mode:?}");
