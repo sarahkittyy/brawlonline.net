@@ -165,6 +165,7 @@ fn wire(folder: &Folder, user_data: String, is_development: bool) -> Wired {
                 *saved.lock().unwrap() = clips;
                 async { Ok(()) }.boxed()
             }),
+            removed_hotkey_clips: Arc::new(Vec::new),
             root_slp_path: Arc::new(move || root.clone()),
             spectate_dir: Arc::new(move || spectate.clone()),
             room_watch_dir: Arc::new(move || room_watch.clone()),

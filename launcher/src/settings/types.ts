@@ -184,6 +184,8 @@ export interface SettingsSchema {
   favoriteReplays: string[];
   /** Replays > Highlights > Manual Clips: the seek bar's clips (replays/highlights/manual_clips.ts), oldest first. */
   manualClips: ManualClip[];
+  /** The hotkey clips removed from the lists: replay path, start frame, end frame (src/renderer/.../highlights/hotkey_clips.ts). */
+  removedHotkeyClips: string[];
 
   // Dolphin settings: the executable of our Dolphin build (null = default, see dolphin/install/paths.ts)
   netplayDolphinPath: string | null;

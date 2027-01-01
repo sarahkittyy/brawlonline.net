@@ -21,6 +21,7 @@ const { replayService, settings } = vi.hoisted(() => ({
     clipHotkeys: [],
     favoriteHighlights: [] as string[],
     manualClips: [],
+    removedHotkeyClips: [] as string[],
   } as Record<string, unknown>,
 }));
 const services = vi.hoisted(() => ({ dolphinService: {} }));

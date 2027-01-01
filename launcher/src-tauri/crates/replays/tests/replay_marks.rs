@@ -2,7 +2,7 @@
 
 mod common;
 
-use ppo_replays::highlights::replay_marks::{replay_marks, request_marks, PlaybackMark, MAX_REPLAY_MARKS};
+use ppo_replays::highlights::replay_marks::{replay_marks, request_marks, without_removed_clips, PlaybackMark, MAX_REPLAY_MARKS};
 use ppo_replays::highlights::types::{ManualClip, ReplayClip, ReplayHighlight, ReplayHighlights};
 
 const A: &str = "C:/r/2026-11-20 1200 Ranked G1 - a (Fox) vs b (Wolf).brep";
@@ -65,6 +65,16 @@ fn has_every_highlight_hotkey_clip_and_manual_clip_of_the_replay_by_start_each_o
         serde_json::to_string(&marks[0]).unwrap(),
         format!("{{\"path\":\"{A}\",\"startFrame\":900,\"endFrame\":1100,\"position\":0}}")
     );
+}
+
+#[test]
+fn a_hotkey_clip_the_player_removed_has_no_star() {
+    let game = || found(&[(900, 1100)], &[(0, 700), (0, 1000), (2000, 3320)]);
+    let marks = |path: &str, removed: &[String]| replay_marks(path, Some(&without_removed_clips(path, game(), removed)), &[]);
+    let removed = [format!("{A}|0|700"), format!("{A}|900|1100"), format!("{B}|2000|3320")];
+    // (The two that start with the game are told apart by their ends; a highlight stays.)
+    assert_eq!(marks(A, &removed), [mark(A, 0.0, 1000.0), mark(A, 900.0, 1100.0), mark(A, 2000.0, 3320.0)]);
+    assert_eq!(marks(B, &removed), [mark(B, 0.0, 700.0), mark(B, 0.0, 1000.0), mark(B, 900.0, 1100.0)]);
 }
 
 #[test]

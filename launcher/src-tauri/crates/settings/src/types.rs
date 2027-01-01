@@ -357,6 +357,9 @@ pub struct SettingsSchema {
     /// Replays > Highlights > Manual Clips: the seek bar's clips, oldest first.
     /// Each a `ManualClip` of `@replays/highlights/types` as it is stored.
     pub manual_clips: Vec<Value>,
+    /// The hotkey clips removed from the lists, by replay path, start frame and end frame
+    /// (src/renderer/.../highlights/hotkey_clips.ts): each is found in its replay again.
+    pub removed_hotkey_clips: Vec<String>,
 
     pub auto_update_launcher: bool,
 
@@ -411,7 +414,7 @@ pub struct SettingsSchema {
 
 /// Every key of [`SettingsSchema`] as the page names it, in the defaults' order (default_settings.rs): the
 /// settings nested under "settings" in the stored object.
-pub const SETTINGS_KEYS: [&str; 58] = [
+pub const SETTINGS_KEYS: [&str; 59] = [
     "isoPath",
     "rootSlpPath",
     "enableNetplayReplays",
@@ -454,6 +457,7 @@ pub const SETTINGS_KEYS: [&str; 58] = [
     "favoriteHighlights",
     "favoriteReplays",
     "manualClips",
+    "removedHotkeyClips",
     "autoUpdateLauncher",
     "hardwareAcceleration",
     "netplayDolphinPath",
@@ -522,6 +526,7 @@ impl SettingsSchema {
             favorite_highlights: f(s, "favoriteHighlights", &d.favorite_highlights),
             favorite_replays: f(s, "favoriteReplays", &d.favorite_replays),
             manual_clips: f(s, "manualClips", &d.manual_clips),
+            removed_hotkey_clips: f(s, "removedHotkeyClips", &d.removed_hotkey_clips),
             auto_update_launcher: f(s, "autoUpdateLauncher", &d.auto_update_launcher),
             hardware_acceleration: f(s, "hardwareAcceleration", &d.hardware_acceleration),
             netplay_dolphin_path: f(s, "netplayDolphinPath", &d.netplay_dolphin_path),

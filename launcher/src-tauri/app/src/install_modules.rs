@@ -675,8 +675,8 @@ fn discord_setup(dolphin: &DolphinManager, netplay_online_dir: Arc<dyn Fn() -> I
 
 /// The replays module, and what it gives the Dolphin manager.
 fn install_replays(registry: &mut Registry, events: &Events, s: &Arc<HostServices>, settings: &SettingsManager, dolphin: &DolphinManager) -> ppo_replays::setup::Replays {
-    let (s1, s2, s3, s4, s5, s6) =
-        (settings.clone(), settings.clone(), settings.clone(), settings.clone(), settings.clone(), settings.clone());
+    let (s1, s2, s3, s4, s5, s6, s7) =
+        (settings.clone(), settings.clone(), settings.clone(), settings.clone(), settings.clone(), settings.clone(), settings.clone());
     let (d1, d2) = (dolphin.clone(), dolphin.clone());
     let replays = ppo_replays::setup::setup(
         registry,
@@ -704,6 +704,7 @@ fn install_replays(registry: &mut Registry, events: &Events, s: &Arc<HostService
                 let saved = s4.update_setting("manualClips", adapters::manual_clips_to_save(&s4, clips));
                 async move { saved.await.map_err(|err| err.to_string()) }.boxed()
             }),
+            removed_hotkey_clips: Arc::new(move || s7.get().settings.removed_hotkey_clips),
             root_slp_path: Arc::new(move || s5.get_root_slp_path()),
             spectate_dir: Arc::new(move || d1.spectate_dir()),
             room_watch_dir: Arc::new(move || {

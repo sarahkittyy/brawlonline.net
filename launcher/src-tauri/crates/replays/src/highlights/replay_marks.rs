@@ -61,6 +61,15 @@ pub fn replay_marks(path: &str, highlights: Option<&ReplayHighlights>, manual_cl
     out
 }
 
+/// Takes out of `found` the hotkey clips of `path` the player removed from the lists (`removedHotkeyClips`,
+/// src/renderer/.../highlights/hotkey_clips.ts: `<replay path>|<start frame>|<end frame>`).
+pub fn without_removed_clips(path: &str, mut found: ReplayHighlights, removed: &[String]) -> ReplayHighlights {
+    if !removed.is_empty() {
+        found.clips.retain(|c| !removed.contains(&format!("{path}|{}|{}", c.start_frame, c.end_frame)));
+    }
+    found
+}
+
 /// `a - b` as a sort's answer, for finite numbers (-0 and 0 are the same).
 fn compare(a: f64, b: f64) -> std::cmp::Ordering {
     a.partial_cmp(&b).unwrap_or(std::cmp::Ordering::Equal)

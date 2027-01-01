@@ -139,7 +139,7 @@ fn rebase_all(p: &str, moves: &[FolderMove]) -> String {
     moves.iter().fold(p.to_owned(), |current, move_| rebase_path(&current, move_).unwrap_or(current))
 }
 
-/// `Pick<SettingsSchema, "extraSlpPaths" | "clipsFolder" | "favoriteHighlights" | "favoriteReplays" | "manualClips">`.
+/// `Pick<SettingsSchema, "extraSlpPaths" | "clipsFolder" | "favoriteHighlights" | "favoriteReplays" | "manualClips" | "removedHotkeyClips">`.
 /// A manual clip is the setting's object as stored (`ManualClip`).
 #[derive(Debug, Clone, Copy)]
 pub struct RebaseSettingsInput<'a> {
@@ -148,6 +148,7 @@ pub struct RebaseSettingsInput<'a> {
     pub favorite_highlights: &'a [String],
     pub favorite_replays: &'a [String],
     pub manual_clips: &'a [Value],
+    pub removed_hotkey_clips: &'a [String],
 }
 
 impl<'a> From<&'a SettingsSchema> for RebaseSettingsInput<'a> {
@@ -158,13 +159,15 @@ impl<'a> From<&'a SettingsSchema> for RebaseSettingsInput<'a> {
             favorite_highlights: &settings.favorite_highlights,
             favorite_replays: &settings.favorite_replays,
             manual_clips: &settings.manual_clips,
+            removed_hotkey_clips: &settings.removed_hotkey_clips,
         }
     }
 }
 
 /// The settings that hold paths of moved folders, changed to the new paths: the other replay
 /// folders (Dolphin's own one is in the game files' User folder), the clips folder, the starred
-/// highlights (keyed by replay path, favorites.ts) and replays, and the manual clips. Empty when none does.
+/// highlights (keyed by replay path, favorites.ts) and replays, the manual clips and the removed hotkey
+/// clips (keyed by replay path, hotkey_clips.ts). Empty when none does.
 ///
 /// A manual clip whose `path` is not a text is left as it is here; [`try_rebase_settings`] throws
 /// JavaScript's TypeError for it.
@@ -176,6 +179,16 @@ pub fn rebase_settings(settings: RebaseSettingsInput<'_>, moves: &[FolderMove]) 
 /// `clip.path`, and one whose `path` is not a text throws `path.resolve`'s when there is a move.
 pub fn try_rebase_settings(settings: RebaseSettingsInput<'_>, moves: &[FolderMove]) -> InstallResult<Vec<SettingUpdate>> {
     rebase_settings_with(settings, moves, true)
+}
+
+/// `<replay path>|<two more parts>` with its path changed: the path may have `|` in it, the rest never does.
+fn rebase_row_key(key: &String, moves: &[FolderMove]) -> String {
+    let parts: Vec<&str> = key.split('|').collect();
+    if parts.len() < 3 {
+        return key.clone();
+    }
+    let (replay, rest) = parts.split_at(parts.len() - 2);
+    format!("{}|{}", rebase_all(&replay.join("|"), moves), rest.join("|"))
 }
 
 fn rebase_settings_with(settings: RebaseSettingsInput<'_>, moves: &[FolderMove], throws: bool) -> InstallResult<Vec<SettingUpdate>> {
@@ -201,21 +214,8 @@ fn rebase_settings_with(settings: RebaseSettingsInput<'_>, moves: &[FolderMove],
             updates.push(SettingUpdate::new("clipsFolder", clips_folder));
         }
     }
-    // `<replay path>|<kind>|<start frame>`: the path may have `|` in it, the rest never does.
-    let favorite_highlights: Vec<String> = settings
-        .favorite_highlights
-        .iter()
-        .map(|key| {
-            let parts: Vec<&str> = key.split('|').collect();
-            if parts.len() < 3 {
-                return key.clone();
-            }
-            let replay = parts[..parts.len() - 2].join("|");
-            let mut out = vec![rebase_all(&replay, moves)];
-            out.extend(parts[parts.len() - 2..].iter().map(|s| (*s).to_owned()));
-            out.join("|")
-        })
-        .collect();
+    // `<replay path>|<kind>|<start frame>`.
+    let favorite_highlights: Vec<String> = settings.favorite_highlights.iter().map(|key| rebase_row_key(key, moves)).collect();
     if favorite_highlights.iter().zip(settings.favorite_highlights).any(|(k, was)| k != was) {
         updates.push(SettingUpdate::new("favoriteHighlights", favorite_highlights));
     }
@@ -245,6 +245,11 @@ fn rebase_settings_with(settings: RebaseSettingsInput<'_>, moves: &[FolderMove],
         .collect();
     if any_clip_moved {
         updates.push(SettingUpdate::new("manualClips", manual_clips));
+    }
+    // `<replay path>|<start frame>|<end frame>`.
+    let removed_hotkey_clips: Vec<String> = settings.removed_hotkey_clips.iter().map(|key| rebase_row_key(key, moves)).collect();
+    if removed_hotkey_clips.iter().zip(settings.removed_hotkey_clips).any(|(k, was)| k != was) {
+        updates.push(SettingUpdate::new("removedHotkeyClips", removed_hotkey_clips));
     }
     Ok(updates)
 }

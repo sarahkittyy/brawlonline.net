@@ -37,6 +37,7 @@ import { useShowInReplays } from "@/pages/match_history/list_view";
 import { favoriteKey, useFavoriteHighlights } from "@/pages/replays/replay_file_stats/highlights/favorites";
 import type { HighlightEntry } from "@/pages/replays/replay_file_stats/highlights/highlight_list";
 import { comboOfManyName, HighlightRows } from "@/pages/replays/replay_file_stats/highlights/highlight_list";
+import { useHotkeyClips } from "@/pages/replays/replay_file_stats/highlights/hotkey_clips";
 import { manualClipEntry, useManualClips } from "@/pages/replays/replay_file_stats/highlights/manual_clips";
 import { replayGamesOf, replayShown, usePublishReplayGames } from "@/pages/replays/replay_game_chips";
 import { fighterName, FighterPicker } from "@/pages/skins/fighter";
@@ -115,6 +116,7 @@ export const AllHighlightsPage = React.memo(() => {
   // The game chips (shared with the Replays tab): the games the highlights' replays were played on.
   const pickedGames = useReplayFilter((s) => s.pickedGames);
   const { clips: manualClips } = useManualClips();
+  const { isRemoved } = useHotkeyClips();
   // Favorites keeps the rows unstarred while it is open (starred again in a click), not moving the others up.
   const [shown, setShown] = useState<ReadonlySet<string>>(new Set());
   const openView = (next: View) => {
@@ -205,13 +207,9 @@ export const AllHighlightsPage = React.memo(() => {
       highlights = [...highlights, ...strings(starredStrings).filter((e) => !listed.has(favoriteKey(e)))];
     }
     let clips: HighlightEntry[] = all.flatMap((g) =>
-      g.highlights.clips.map((row, i) => ({
-        key: `${g.path}#c${i}`,
-        path: g.path,
-        game: g.highlights,
-        row,
-        date: g.date,
-      })),
+      g.highlights.clips
+        .map((row, i) => ({ key: `${g.path}#c${i}`, path: g.path, game: g.highlights, row, date: g.date }))
+        .filter(({ path, row }) => !isRemoved(path, row)),
     );
     // Newest saved first.
     let manual: HighlightEntry[] = [...manualClips]
@@ -281,6 +279,7 @@ export const AllHighlightsPage = React.memo(() => {
     whos,
     searching,
     manualClips,
+    isRemoved,
     pickedGames,
     character,
     filtering,

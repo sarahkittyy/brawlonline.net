@@ -27,7 +27,7 @@ use crate::highlights::highlight_service::{DatabasePromise, HighlightService, Hi
 use crate::highlights::manual_clips::{ManualClips, ManualClipsDeps, SavedClip, Watching};
 use crate::highlights::string_search::HighlightStrings;
 use crate::highlights::strings::StringSearch;
-use crate::highlights::replay_marks::{request_marks, PlaybackMark};
+use crate::highlights::replay_marks::{request_marks, without_removed_clips, PlaybackMark};
 use crate::highlights::types::ManualClip;
 use crate::ipc::*;
 use ppo_common::node_path;
@@ -66,6 +66,8 @@ pub struct ReplaysSetup {
     pub manual_clips: Arc<dyn Fn() -> Vec<ManualClip> + Send + Sync>,
     /// `settingsManager.updateSetting("manualClips", clips)`; what it fails with is `String(err)`.
     pub save_manual_clips: Arc<dyn Fn(Vec<ManualClip>) -> BoxFuture<'static, Result<(), String>> + Send + Sync>,
+    /// `settingsManager.get().settings.removedHotkeyClips`.
+    pub removed_hotkey_clips: Arc<dyn Fn() -> Vec<String> + Send + Sync>,
     /// `settingsManager.getRootSlpPath()`.
     pub root_slp_path: Arc<dyn Fn() -> String + Send + Sync>,
     /// `dolphinManager.spectateDir()`.
@@ -86,6 +88,7 @@ pub struct Replays {
     highlight_service: HighlightService,
     manual_clips: Arc<ManualClips>,
     clips: Arc<dyn Fn() -> Vec<ManualClip> + Send + Sync>,
+    removed_hotkey_clips: Arc<dyn Fn() -> Vec<String> + Send + Sync>,
 }
 
 impl Replays {
@@ -108,14 +111,15 @@ impl Replays {
     }
 
     /// `dolphinManager.replayMarks`: a replay played gets its highlights, hotkey clips and manual
-    /// clips as stars on the seek bar.
+    /// clips (not the removed ones) as stars on the seek bar.
     pub async fn replay_marks(&self, paths: &[String]) -> Vec<PlaybackMark> {
         let service = self.highlight_service.clone();
+        let removed: Arc<[String]> = (self.removed_hotkey_clips)().into();
         request_marks(
             paths,
             move |path: String| {
-                let service = service.clone();
-                async move { service.get_highlights(&path).await }
+                let (service, removed) = (service.clone(), removed.clone());
+                async move { service.get_highlights(&path).await.map(|found| without_removed_clips(&path, found, &removed)) }
             },
             &(self.clips)(),
         )
@@ -274,6 +278,7 @@ pub fn setup_with_pool(
         highlight_service: highlight_service.clone(),
         manual_clips,
         clips: deps.manual_clips,
+        removed_hotkey_clips: deps.removed_hotkey_clips,
     };
     let replay_provider = move || {
         let created = created.clone();

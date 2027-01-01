@@ -86,8 +86,9 @@ fn changes_the_paths_inside_the_moved_folder() {
     let favorites = [format!("{inside}|combo|120"), format!("{elsewhere}|lrz|5")];
     let starred = [inside.clone(), elsewhere.clone()];
     let clips = [clip(&inside), clip(&elsewhere)];
+    let removed = [format!("{inside}|0|700"), format!("{elsewhere}|5|9")];
     let updates = rebase_settings(
-        RebaseSettingsInput { extra_slp_paths: &extra, clips_folder: Some(&clips_folder), favorite_highlights: &favorites, favorite_replays: &starred, manual_clips: &clips },
+        RebaseSettingsInput { extra_slp_paths: &extra, clips_folder: Some(&clips_folder), favorite_highlights: &favorites, favorite_replays: &starred, manual_clips: &clips, removed_hotkey_clips: &removed },
         &[FolderMove { from: from.clone(), to: to.clone() }],
     );
     let expected = vec![
@@ -96,6 +97,7 @@ fn changes_the_paths_inside_the_moved_folder() {
         update("favoriteHighlights", json!([format!("{}|combo|120", join(&[&to, "2026-10", "a|b.brep"])), format!("{elsewhere}|lrz|5")])),
         update("favoriteReplays", json!([join(&[&to, "2026-10", "a|b.brep"]), &elsewhere])),
         update("manualClips", json!([clip(&join(&[&to, "2026-10", "a|b.brep"])), clip(&elsewhere)])),
+        update("removedHotkeyClips", json!([format!("{}|0|700", join(&[&to, "2026-10", "a|b.brep"])), format!("{elsewhere}|5|9")])),
     ];
     ppo_common::assert_json_eq!(serde_json::to_value(&updates).unwrap(), serde_json::to_value(&expected).unwrap());
 }
@@ -106,7 +108,7 @@ fn changes_nothing_when_no_path_is_inside_it() {
     let to = resolve(&["/games/Brawl Online/Replays"]);
     let extra = [resolve(&["/slippi"])];
     let updates = rebase_settings(
-        RebaseSettingsInput { extra_slp_paths: &extra, clips_folder: None, favorite_highlights: &[], favorite_replays: &[], manual_clips: &[] },
+        RebaseSettingsInput { extra_slp_paths: &extra, clips_folder: None, favorite_highlights: &[], favorite_replays: &[], manual_clips: &[], removed_hotkey_clips: &[] },
         &[FolderMove { from, to }],
     );
     assert!(updates.is_empty());

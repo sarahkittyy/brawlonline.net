@@ -91,6 +91,7 @@ pub fn default_app_settings_at(root_slp_path: String) -> AppSettings {
             favorite_highlights: Vec::new(),
             favorite_replays: Vec::new(),
             manual_clips: Vec::new(),
+            removed_hotkey_clips: Vec::new(),
             auto_update_launcher: true,
             hardware_acceleration: true,
             netplay_dolphin_path: None,

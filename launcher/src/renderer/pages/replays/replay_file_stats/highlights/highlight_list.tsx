@@ -11,7 +11,7 @@
  * many games), the players, and under them when in the game it plays and the game's stage and date;
  * at its end, shown when pointed at, selected or playing, the star (favorites.ts; always once
  * starred) and Play; on the Highlights tab, before them, the one that shows its game in the Replays list. Manual clips (the seek bar's, manual_clips.ts) come last (on the Highlights tab's
- * Newest first, by date with the rest), each with a button that removes it.
+ * Newest first, by date with the rest). They and the hotkey clips (hotkey_clips.ts) each have a button that removes them.
  */
 import { gameOfBuild, gameStageInfo } from "@common/game_stages";
 import type { ReplayPlaybackStatus } from "@dolphin/types";
@@ -58,6 +58,7 @@ import styles from "./highlight_list.module.css";
 import type { PlaylistEntry } from "./highlight_nav";
 import { setPlaylistEntries, usePlaylistStore } from "./highlight_nav";
 import { useHighlightPlayer } from "./highlight_playlist";
+import { useHotkeyClips } from "./hotkey_clips";
 import { manualClipEntry, useManualClips } from "./manual_clips";
 import { RenderJobs, useRenderJobs } from "./render_jobs";
 import { clipVideoName, comboVideoName, highlightPlayers, multiGameComboName } from "./render_names";
@@ -94,24 +95,22 @@ export const HighlightList = ({ filePath, pplusRelease }: { filePath: string; pp
   });
   const data = query.data;
   const { clips: manualClips } = useManualClips();
+  const { isRemoved } = useHotkeyClips();
   // (A replay without highlight data, e.g. a spectated game kept for a clip, lists its manual clips only.)
   const entries: HighlightEntry[] = useMemo(
     () =>
       data
         ? [
-            ...(data.error ? [] : [...data.highlights, ...data.clips]).map((row, i) => ({
-              key: `${i}`,
-              path: filePath,
-              game: data,
-              row,
-            })),
+            ...(data.error ? [] : [...data.highlights, ...data.clips])
+              .map((row, i) => ({ key: `${i}`, path: filePath, game: data, row }))
+              .filter(({ row }) => row.kind !== "clip" || !isRemoved(filePath, row)),
             ...manualClips
               .filter((c) => c.path === filePath)
               .sort((a, b) => a.startFrame - b.startFrame)
               .map((c) => manualClipEntry(c, data)),
           ]
         : [],
-    [data, filePath, manualClips],
+    [data, filePath, manualClips, isRemoved],
   );
 
   if (query.isLoading) {
@@ -191,6 +190,7 @@ export const HighlightRows = ({
   const playEntry = useHighlightPlayer();
   const { favorites, toggle: toggleFavorite } = useFavoriteHighlights();
   const { remove: removeManualClip } = useManualClips();
+  const { remove: removeHotkeyClip } = useHotkeyClips();
 
   const [selected, setSelected] = useState<number | null>(null);
   const [status, setStatus] = useState<ReplayPlaybackStatus | null>(null);
@@ -449,7 +449,7 @@ export const HighlightRows = ({
                 <div
                   className={`${styles.rowBox} ${i === playing ? styles.playing : ""} ${
                     ticked.has(entry.key) ? styles.selected : ""
-                  } ${row.kind === "manual" ? styles.removable : ""} ${onShowInReplays ? styles.showable : ""}`}
+                  } ${row.kind !== "highlight" ? styles.removable : ""} ${onShowInReplays ? styles.showable : ""}`}
                 >
                   {/* The stage (rows of many games), the players, then when in the game it plays and the game's
                       stage and date (2026-11-15: a design pass, less cluttered). */}
@@ -520,12 +520,12 @@ export const HighlightRows = ({
                     >
                       {favorite ? <StarIcon fontSize="small" /> : <StarBorderIcon fontSize="small" />}
                     </IconButton>
-                    {row.kind === "manual" && (
+                    {row.kind !== "highlight" && (
                       <Tooltip title={Messages.removeClip()} arrow={true}>
                         <IconButton
                           size="small"
                           className={styles.remove}
-                          onClick={() => removeManualClip(entry)}
+                          onClick={() => (row.kind === "clip" ? removeHotkeyClip(entry) : removeManualClip(entry))}
                           aria-label={Messages.removeClip()}
                         >
                           <DeleteOutlineIcon fontSize="small" />
