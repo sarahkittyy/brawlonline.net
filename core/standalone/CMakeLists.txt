@@ -101,6 +101,7 @@ set(BO_COMMON_SOURCES
   Config/Layer.cpp
   ENet.cpp
   FileUtil.cpp
+  FloatUtils.cpp
   Hash.cpp
   HttpRequest.cpp
   IOFile.cpp
