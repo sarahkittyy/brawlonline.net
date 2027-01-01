@@ -465,12 +465,12 @@ def play() -> None:
     raise SystemExit("The app did not ask: is it on its home screen?")
 
 
-def send(given: str | None, dol: Path | None = None) -> None:
-    """The Homebrew Channel's own protocol (wiiload): it runs what it is sent."""
+def send(given: str | None, dol: Path | None = None, wait: float = 60) -> None:
+    """The Homebrew Channel's own protocol (wiiload): it runs what it is sent. It is asked for `wait` seconds."""
     data = (dol or DIR / "build" / "boot.dol").read_bytes()
     packed = zlib.compress(data, 9)
     name = b"sd:/apps/brawl-wii-check/boot.dol\0"
-    to, end = (console_address(given), WIILOAD), time.time() + 60
+    to, end = (console_address(given), WIILOAD), time.time() + wait
     while True:                                 # its network takes a while to come up
         try:
             s = socket.create_connection(to, 5)
@@ -498,13 +498,13 @@ def pack(folder: Path) -> bytes:
     return out
 
 
-def put(given: str | None, folder: Path) -> None:
+def put(given: str | None, folder: Path, wait: float = 60) -> None:
     """The card's files over the network: a player's build to the bench's console, or the bench's back (`card`)."""
     built = DIR / "build"
     built.mkdir(parents=True, exist_ok=True)
     (built / "card.pack").write_bytes(pack(folder))
     wsl("writer", wsl_path(ROOT), wsl_path(built), wsl_path(built / "card.pack"))
-    send(given, built / "writer.dol")
+    send(given, built / "writer.dol", wait)
     to, end, told = (console_address(given), WRITER), time.time() + 90, b""
     while not told:                             # it writes first, then starts its network
         try:

@@ -1,0 +1,24 @@
+# Wii push: a release for the Wii alone. The branch wii-release is what the launcher's last release was built from plus the
+# Wii's commits picked from main; the agent board's Push Wii makes and pushes it (docs/wii.md, "A release for the Wii
+# alone"). wii.yml builds the app and the plugin from it and publishes what changed. Nothing else runs for this branch.
+#
+# A workflow of its own because wii.yml's push has a path filter, which would skip a change to game-code/.
+name: wii push
+
+on:
+  push:
+    branches: [wii-release]
+
+permissions:
+  contents: read
+
+jobs:
+  wii:
+    concurrency:
+      group: wii-release
+      queue: max
+    uses: ./.github/workflows/wii.yml
+    with:
+      wii_only: "true"
+      publish: "true"
+    secrets: inherit

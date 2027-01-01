@@ -19,6 +19,10 @@ OUT gets, when something changed:
 public half (wii/app/release_key.h). The private one (PEM) is WII_SIGNING_KEY, or the file WII_SIGNING_KEY_FILE.
 
 --app-only leaves the plugin as published: for a change to the app alone, which is no release of the launcher.
+--wii-only builds both with no release of the launcher (the branch wii-release, .github/workflows/wii-push.yml): a changed
+plugin gets its next number and keeps the published `version`, so mm turns nobody away who doesn't have it yet.
+--test makes only the two zips, for a card to try before that (tools/wii/try_card.py): both files are built, with the
+published version and numbers, so the card takes the next release like any other.
 WII_APP_IMAGE builds the app in that Docker image (devkitPPC with libogc and libfat) rather than the one installed.
 """
 from __future__ import annotations
@@ -155,8 +159,9 @@ def fetch(source: str, name: str) -> bytes | None:
 # ---- the builds
 def player_env(**more: str) -> dict[str, str]:
     """The environment of a player's build: nothing that makes one for a test server or the test bench, whose PC may
-    control the console (tools/wii/bench.py), even when it is set where this runs."""
-    return {k: v for k, v in os.environ.items() if k not in ("WII_LOCAL", "BENCH") and not k.startswith("WII_BENCH")} | more
+    control the console (tools/wii/bench.py), even when it is set where this runs. CI's locale: make lists the sources,
+    and so links them, in the locale's order."""
+    return {k: v for k, v in os.environ.items() if k not in ("WII_LOCAL", "BENCH") and not k.startswith("WII_BENCH")} | {"LC_ALL": "C.UTF-8"} | more
 
 
 def build_game(version: str) -> bytes:
@@ -237,10 +242,34 @@ def write_zip(path: Path, files: dict[str, bytes]) -> None:
 
 
 # ---- the release
-def release(version: str, source: str, out: Path, app_of, game_of) -> Feed | None:
-    """`app_of(number)` and `game_of(version)` build; `game_of` None keeps the published plugin. None: a Wii has
-    nothing to download."""
+def write_zips(out: Path, feed: Feed, app_data: bytes, game_package: bytes) -> None:
+    for name, less_lag in ZIPS.items():
+        write_zip(out / name, card_files(feed.app, app_data, feed.game, game_package, less_lag))
+
+
+def test_card(source: str, out: Path, app_of, game_of) -> Feed:
+    """The zips alone, with the published numbers: no feed and no packages, so nothing here can be published."""
     text = fetch(source, "latest-wii.yml")
+    if not text:
+        raise SystemExit("Nothing is published for the Wii yet")
+    feed = Feed.parse(text.decode())
+    game, app = game_of(feed.version), app_of(feed.app)
+    check_game(game)
+    check_app(app)
+    out.mkdir(parents=True, exist_ok=True)
+    write_zips(out, feed, app, sign(GAME, feed.game, game))
+    print(f"test card: app {feed.app}, game {feed.game}, from {feed.version}, as published")
+    return feed
+
+
+def release(version: str | None, source: str, out: Path, app_of, game_of) -> Feed | None:
+    """`app_of(number)` and `game_of(version)` build; `game_of` None keeps the published plugin. `version` None: the
+    published one. None: a Wii has nothing to download."""
+    text = fetch(source, "latest-wii.yml")
+    if version is None:
+        if not text:
+            raise SystemExit("Nothing is published for the Wii yet: the next release of the launcher brings both")
+        version = Feed.parse(text.decode()).version
     # Nothing published yet: the first is 2. A card laid out by hand before that says 1, and has to take it.
     old = Feed.parse(text.decode()) if text else Feed("", 1, 1)
     new = Feed(old.version, old.app, old.game)
@@ -285,8 +314,7 @@ def release(version: str, source: str, out: Path, app_of, game_of) -> Feed | Non
     out.mkdir(parents=True, exist_ok=True)
     (out / NAMES[APP].format(new.app)).write_bytes(packages[APP])
     (out / NAMES[GAME].format(new.game)).write_bytes(packages[GAME])
-    for name, less_lag in ZIPS.items():
-        write_zip(out / name, card_files(new.app, packages[APP][72:], new.game, packages[GAME], less_lag))
+    write_zips(out, new, packages[APP][72:], packages[GAME])
     (out / "latest-wii.yml").write_text(new.text(), newline="\n")
     return new
 
@@ -305,12 +333,15 @@ def main() -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in "build", "pack":
         p = sub.add_parser(name)
-        p.add_argument("--version", default="", help="this release (not with --app-only)")
+        p.add_argument("--version", default="", help="this release (not with the three below)")
         p.add_argument("--out", required=True, type=Path)
         p.add_argument("--published", default=FEED, help="address or folder of what is published")
         if name == "build":
             p.add_argument("--bearssl", required=True)
-            p.add_argument("--app-only", action="store_true", help="leave the game plugin as published")
+            how = p.add_mutually_exclusive_group()
+            how.add_argument("--app-only", action="store_true", help="leave the game plugin as published")
+            how.add_argument("--wii-only", action="store_true", help="both, with no release of the launcher")
+            how.add_argument("--test", action="store_true", help="the zips alone, for a card to try")
         else:
             p.add_argument("--app", required=True, type=Path)
             p.add_argument("--game", required=True, type=Path)
@@ -318,14 +349,19 @@ def main() -> None:
     a = ap.parse_args()
     if a.cmd == "check":
         return check(a.out)
-    app_only = getattr(a, "app_only", False)
-    if not app_only and not re.fullmatch(r"\d+\.\d+\.\d+", a.version):
+    app_only, wii_only, test = (getattr(a, n, False) for n in ("app_only", "wii_only", "test"))
+    if not (app_only or wii_only or test) and not re.fullmatch(r"\d+\.\d+\.\d+", a.version):
         raise SystemExit("--version: 0.2.80")
     if a.cmd == "pack":
         release(a.version, a.published, a.out, lambda n: a.app.read_bytes(), lambda v: a.game.read_bytes())
         return None
     with tempfile.TemporaryDirectory() as tmp:
-        release(a.version, a.published, a.out, lambda n: build_app(n, a.bearssl, Path(tmp)), None if app_only else build_game)
+        def app_of(number: int) -> bytes:
+            return build_app(number, a.bearssl, Path(tmp))
+        if test:
+            test_card(a.published, a.out, app_of, build_game)
+        else:
+            release(None if wii_only else a.version, a.published, a.out, app_of, None if app_only else build_game)
     return None
 
 

@@ -512,9 +512,18 @@ update needed. Test: `tools/wii/test_app_update.py`.
 
 **Which releases a Wii needs.** Nobody has to decide. Every launcher release runs `tools/wii/release.py build`, which
 builds the plugin and the app with the published version and number in them and compares the bytes with the published
-files. The builds are reproducible, so equal bytes mean that nothing a console runs has changed, and nothing is
+files. The builds are reproducible (in one locale: make links the sources in its order, so `release.py` sets CI's), so equal bytes mean that nothing a console runs has changed, and nothing is
 published. Otherwise the changed file gets the next number. A change under `wii/` alone starts the workflow by itself
 and publishes only the app.
+
+**A release for the Wii alone.** A push of main with a change to `game-code/` releases the launcher too. To send the Wii
+something without that, push the branch `wii-release`: what the launcher's last release was built from (origin/main) plus
+the Wii's commits picked from main. The agent board makes and pushes it (Ship > Wii alone > **Push Wii**), anew each time
+and with what it shipped before. `.github/workflows/wii-push.yml` builds both files from it and publishes what changed, with
+the next number and the `version` already published (`release.py build --wii-only`), so nobody is turned away who doesn't
+have it yet. The launcher's next release builds the same bytes from main and publishes nothing for the Wii.
+It can't carry a new `NETCODE_VERSION`, nor a change to how a match plays: a Wii with it and a PC without it would desync.
+A server change the Wii's part needs goes out with main first.
 
 mm holds a Wii to `latest-wii.yml`'s `version` and to nothing else (`server/crates/mm/src/versions.rs`), so consoles
 aren't turned away after a launcher release that brought them nothing. `NETCODE_VERSION` is compiled into the plugin:
@@ -539,6 +548,17 @@ never locks a player out of the game, only out of matches.
 | `NETCODE_VERSION` | a new plugin, always |
 | `wii/app`, or a header of the plugin that it includes | a new app; nobody is refused for an older app |
 | `launcher/src-tauri/crates/wii_card` | nothing: the launcher puts the published zip on the card |
+
+**A card to try a commit first**: `tools/wii/try_card.py`, the board's buttons.
+
+| | |
+|---|---|
+| `try_card.py staging` | main's build for the staging server, in the test bench's feed too (below): a Wii that has a bench build installs it by itself |
+| `try_card.py production --ref COMMIT` | a player's build with the real servers and the player's account, made as the release makes it (`release.py build --test`) with the published version and numbers: the next release replaces it by itself. Needs the release key on this PC |
+| `--deliver` | onto the SD card with Project+ on it in this PC; without one, over the network onto the last Wii seen, if it shows the Homebrew Channel. Without `--deliver` only a zip in `run/staging/wii/cards` |
+
+Committed work only. An account belongs to a server: on a card that goes to staging the player's own waits in the app's
+folder (`player.bin`) and comes back with the next production build. Unpacking a zip by hand doesn't do that: sign in again.
 
 **Before the first release**, once, in this order:
 

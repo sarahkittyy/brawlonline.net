@@ -5,7 +5,8 @@
 # client.yml calls it in every release of the launcher, with that release's version. tools/wii/release.py builds both
 # files as the published ones were built and compares the bytes: the same, and nothing is published, so a Wii is asked
 # to update only by releases that change its files. A push that touches only wii/ starts it by itself, for the app
-# alone: that is no release of the launcher, and the plugin keeps its version.
+# alone: that is no release of the launcher, and the plugin keeps its version. wii-push.yml calls it for the branch
+# wii-release (wii_only): the app and the plugin, without a release of the launcher.
 #
 # One at a time, from reading the feed to publishing (group wii-release, here and at client.yml's wii job). A push that
 # touches both wii/ and the launcher starts both workflows. If both read the feed before one has published, both give
@@ -23,11 +24,15 @@ on:
     inputs:
       version:
         type: string
-        required: true
+        default: ""
       publish:
         description: '"true" publishes; anything else is a dry run'
         type: string
         required: true
+      wii_only:
+        description: '"true": no release of the launcher (wii-push.yml). version is then not used'
+        type: string
+        default: ""
   push:
     branches: [main]
     paths:
@@ -38,9 +43,9 @@ on:
 permissions:
   contents: read
 
-# Called by client.yml, its wii job holds the group: the same one here would wait for itself.
+# Called by client.yml or wii-push.yml, that one's wii job holds the group: the same one here would wait for itself.
 concurrency:
-  group: ${{ inputs.version && format('wii-called-{0}', github.run_id) || 'wii-release' }}
+  group: ${{ (inputs.version || inputs.wii_only) && format('wii-called-{0}', github.run_id) || 'wii-release' }}
   queue: max
 
 env:
@@ -90,14 +95,17 @@ jobs:
           RANK_BADGES_TOKEN: ${{ secrets.RANK_BADGES_TOKEN }}
           WII_SIGNING_KEY: ${{ secrets.WII_SIGNING_KEY }}
           VERSION: ${{ inputs.version }}
-          PUBLISH: ${{ (!inputs.version || inputs.publish == 'true') && 'true' || 'false' }}
+          WII_ONLY: ${{ inputs.wii_only }}
+          PUBLISH: ${{ (!(inputs.version || inputs.wii_only) || inputs.publish == 'true') && 'true' || 'false' }}
         run: |
           echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
           if [ -z "$WII_SIGNING_KEY" ]; then
             echo "::warning title=Wii::no WII_SIGNING_KEY: the Wii's files are not built"
             exit 0
           fi
-          if [ -n "$VERSION" ]; then what=(--version "$VERSION"); else what=(--app-only); fi
+          if [ "$WII_ONLY" = true ]; then what=(--wii-only)
+          elif [ -n "$VERSION" ]; then what=(--version "$VERSION")
+          else what=(--app-only); fi
           python3 tools/wii/release.py build "${what[@]}" --bearssl "$RUNNER_TEMP/bearssl-0.6" --out out
           if [ -d out ]; then
             python3 tools/wii/release.py check out
@@ -114,7 +122,7 @@ jobs:
 
   publish:
     needs: build
-    if: ${{ needs.build.outputs.changed == 'true' && needs.build.outputs.publish == 'true' && github.ref == 'refs/heads/main' }}
+    if: ${{ needs.build.outputs.changed == 'true' && needs.build.outputs.publish == 'true' && (github.ref == 'refs/heads/main' || (inputs.wii_only == 'true' && github.ref == 'refs/heads/wii-release')) }}
     runs-on: [self-hosted, linux, x64, sarahvps2, brawlonline]
     timeout-minutes: 10
     steps:

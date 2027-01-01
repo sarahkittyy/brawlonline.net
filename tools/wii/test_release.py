@@ -47,6 +47,30 @@ def test_only_what_changed_gets_a_new_number(tmp_path):
     assert R.release("", str(c), d, app("new app"), None) is None
 
 
+def test_the_wii_alone_keeps_the_version_so_nobody_is_turned_away(tmp_path):
+    a, b, c, d = (tmp_path / n for n in "abcd")
+    with pytest.raises(SystemExit):
+        R.release(None, str(tmp_path / "none"), a, app(), game())
+    R.release("0.2.80", str(tmp_path / "none"), a, app(), game())
+    assert R.release(None, str(a), b, app(), game()) is None and not b.exists()
+    assert feed(R.release(None, str(a), b, app("new app"), game("new game"))) == ("0.2.80", 3, 3)
+    # the launcher's next release, from the same sources: a console has them
+    assert R.release("0.2.81", str(b), c, app("new app"), game("new game")) is None
+    assert feed(R.release("0.2.81", str(b), d, app("new app"), game("newer game"))) == ("0.2.81", 3, 4)
+
+
+def test_a_test_card_takes_the_next_release_and_cannot_be_published(tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    R.release("0.2.80", str(tmp_path / "none"), a, app(), game())
+    assert feed(R.test_card(str(a), b, app("try"), game("try"))) == ("0.2.80", 2, 2)
+    assert {f.name for f in b.iterdir()} == set(R.ZIPS)
+    with zipfile.ZipFile(b / "BrawlOnline-Wii.zip") as z:
+        assert z.read(R.PLUGIN) == game("try")("0.2.80") and z.read(f"{R.FOLDER}/boot.dol") == app("try")(2)
+        assert z.read(f"{R.FOLDER}/installed.bin") == z.read(f"{R.FOLDER}/game.ver") == bytes((0, 0, 0, 2))
+        with zipfile.ZipFile(a / "BrawlOnline-Wii.zip") as released:
+            assert z.namelist() == released.namelist()
+
+
 def test_two_zips_that_differ_in_the_lag_switch_alone(tmp_path):
     R.release("0.2.80", str(tmp_path / "none"), tmp_path / "a", app(), game())
     files = []
