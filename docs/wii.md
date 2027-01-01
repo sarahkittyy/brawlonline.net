@@ -81,6 +81,16 @@ A PC runs the game several times faster than the screen and saves its whole stat
   time, reading ahead, and leaves out a channel while it is silent. Every sample and every word it leaves in memory is
   the one the game's code gives, so that code can go on at any call. One exception: an echo that has died out goes round
   with samples of -1 for good, and is left out too.
+- **The game's own logic waits less for memory.** Some 60 % of a replayed frame's time is waiting, not arithmetic, and it
+  is spread over the whole game (simulated). `rb_speed.cpp` changes six places in the game's code while a match can go
+  back; no arithmetic is touched, so every result stays the same to the bit. Skeletons are worked out in their own place
+  instead of in the locked cache (the game has both ways): with it the game wrote the matrices out, fetched them by DMA
+  and called OSYieldThread until they were there, some 700 times a frame. The next bone's matrices are asked for ahead of
+  time, blocks of zeros are made in the cache without fetching them first, and process__6gfTask finds its function
+  without the jump tables. On the cost-model stand-in 0.18 to 0.39 ms less for each frame, new or played again, of 4.4 to
+  6.2 ms played again (three matchups); not yet measured on a console. What differs in memory afterwards is the same as
+  between two runs of the old code, the sound system and threads' stacks, and up to 24 bytes behind a few arrays of
+  camera matrices, which the DMA filled up with leftovers. Test builds switch the places in turns (`turns.want`).
 - **Project+'s code handler is missing from every refresh.** It goes through some 1,900 codes in the retrace's
   interrupt, before a frame can start. `rb_quiet.cpp` writes only what differs, compares long codes word by word and has
   the next codes' places fetched while one is looked at. It knows nothing of the list: any card's codes do the same, in
