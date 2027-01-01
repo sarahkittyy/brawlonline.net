@@ -71,6 +71,10 @@ fi
 # warns and leaves them 0: a call goes to address 0, or loops), and on relative branches out of
 # the plugin (it runs from MEM2, out of their range). The ELFs name the symbol and its user.
 "$PY" ../tools/gamecode/reltool.py check PPOnline/PPOnline.rel   --elf loader=PPOnlineLoader/PPOnlineLoader.elf --elf main=PPOnline/PPOnlineMain.elf
+# The plugin's hooks against the room for them, which has a fixed size: a full list only shows as a game that stands still
+# before its first menu. Fails while there are still a few places left.
+NATIVE=""; [ "${WII_NATIVE:-0}" = 1 ] && NATIVE="--native"
+"$PY" ../tools/gamecode/hook_room.py --make "$MK WII_NATIVE=${WII_NATIVE:-0}" $NATIVE PPOnline PPOnlineLoader
 # What gfModule::create asks of the pool for it (REL header: fixSize + .bss + 0xCC), the units the
 # pool and the Network heap are measured in (llvm-size's text+data+bss is ~10 KB less, and our
 # Windows toolchain has no llvm-size).

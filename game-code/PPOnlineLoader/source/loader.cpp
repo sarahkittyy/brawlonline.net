@@ -104,7 +104,7 @@ namespace Loader {
     // bytes each. Outside this module (see the top of this file): s_thunks points into a block
     // from the default heap, with the copy of fixInlineStub (s_fixStub) after the thunks.
     // On 2026-12-31 the PC's plugin took 116 and the Wii's 129: one short, and the Wii stood still before its
-    // first menu (a hook without its thunk jumps to address 0).
+    // first menu (a hook without its thunk jumps to address 0). build.sh fails with fewer than 8 left (hook_room.py).
 #ifdef WII_NATIVE
     const int THUNKS = 192;
 #else
