@@ -738,6 +738,9 @@ namespace OnlineMatch {
                 if (TrainingRoom::slotHolds(i, se.players[i].charKind, file)) kept |= (u8)(1u << i);
             }
             setTagCostumes(tags, renamed, replay ? (me < 4 ? (u8)(1u << me) : 0) : kept);
+            // (after the tags: they clear the byte of a slot that is not kept, and leave it on no change)
+            for (int i = 0; i < 4 && !replay; i++)
+                if ((kept & (1u << i)) && TrainingRoom::losesEffects(i, kept)) *(volatile u8*)(TAG_COSTUME_RELOAD + i) = 1;
         }
         // P+'s team battle kind (Project+/Teams.asm, which its CSS writes here from task+0x5CB): 1
         // its plain team battle, 2 its rainbow one, where Fighter::start and ::restart give each

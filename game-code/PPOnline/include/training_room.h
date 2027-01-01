@@ -39,6 +39,9 @@ namespace TrainingRoom {
     // sora_melee's player slot `slot` has fighter `kind` in costume file `file` loaded (or loading), so
     // a match with that fighter there keeps it instead of loading it.
     bool slotHolds(int slot, u8 kind, u8 file);
+    // Whether the fighter staying in `slot` has to load again, or it has no effects of its own once
+    // the slots not in `kept` give theirs up (bug report #1217; the match's setup).
+    bool losesEffects(int slot, u8 kept);
 
     // sqNetAnyOkiraku state 3 (OnlineMatch::onSelStage): the CSS left for the room: the room's
     // setup (state 5) instead of the stage vote. 1: state set.

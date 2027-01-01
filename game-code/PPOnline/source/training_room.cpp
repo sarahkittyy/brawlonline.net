@@ -107,6 +107,34 @@ namespace TrainingRoom {
         return p && (p[SLOT_STATE] == 2 || p[SLOT_STATE] == 3) && p[SLOT_KIND] == kind && (p[SLOT_COLOUR] & 0x7F) == file;
     }
 
+    // A fighter with an effects file per costume (Fit<Name>Etc<NN>.pac: Sonic, Knuckles and R.O.B.
+    // in P+, Zero in Cobalt too) has its effect bank registered once, under the costume's number. The
+    // same costume in a second slot is a copy of the first's files whose bank is not registered
+    // again, and a slot that gives its fighter up takes the bank out by name, for the other slot as
+    // well. That happens from game 2 on: this player's fighter in slot 0 and the last match's P2 in
+    // slot 1 are loaded as the CSS is left, and for a P2 who stays on that character both are theirs;
+    // the setup then puts the opponent in slot 0, and P2 had none of those effects on that machine
+    // (bug report #1217, Zero's saber slashes). Whether the kept `slot` has to load again for it: one
+    // of the slots not in `kept` holds its fighter in its costume, and such a bank is registered
+    // (EffectsEX.asm: Sonic's are the first, 0x237 + the costume). Other fighters share one file,
+    // which the game counts the users of.
+    static const u32 EFFECT_MANAGER = 0x805A0148;   // ecMgr: +0x58 its banks (0x18 each: +0 the archive, +0x10 the id), +0x5C how many
+    static const u32 COSTUME_BANKS = 0x237;
+    bool losesEffects(int slot, u8 kept)
+    {
+        const u8* p = meleeSlot(slot);
+        if (!p) return false;
+        bool shared = false;
+        for (int i = 0; i < 4; i++)
+            if (i != slot && !(kept & (1u << i)) && slotHolds(i, p[SLOT_KIND], p[SLOT_COLOUR] & 0x7F)) shared = true;
+        const u32 mgr = *(u32*)EFFECT_MANAGER;
+        if (!shared || !isPtr(mgr)) return false;
+        const u32 banks = *(u32*)(mgr + 0x58), n = *(u32*)(mgr + 0x5C);
+        for (u32 i = 0; isPtr(banks) && i < n && i < 64; i++)
+            if (*(u32*)(banks + 0x18 * i) && *(u32*)(banks + 0x18 * i + 0x10) >= COSTUME_BANKS) return true;
+        return false;
+    }
+
     static void keepSlotFlags()
     {
         // (Four slots exist; the other pointers are null.)
