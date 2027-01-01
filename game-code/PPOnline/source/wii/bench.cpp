@@ -35,6 +35,7 @@ struct Mem {
     PortState port[4];
     U done[8];                               // the last questions that pressed something, by their number
     U sample[Samples][Look];
+    alignas(16) B spare[1024];               // forget()'s
 };
 alignas(32) char top[32]="/dev/net/ip/top",esPath[32]="/dev/es";
 Mem* m;
@@ -201,6 +202,17 @@ void* worker(void*) {
     }
 }
 }
+// For a crash with interrupts off: in an interrupt's handler, or in rollback's own trap, whose small stack is used again at
+// the next store. The thread that ran then, if one did, is left behind, and the scheduler takes the next one as if there
+// had been none. Without this the sleep below came where nobody may sleep, and the whole console stood still without a word.
+[[noreturn]] void forget() {
+    U small; asm volatile("mr %0,13":"=r"(small));
+    *(volatile int*)(small-0x3d30)=0;                                                // threads may change (OSEnableScheduler)
+    *(volatile U*)0x800000e4=*(volatile U*)0x800000d4=*(volatile U*)0x800000c0=0;    // no thread, no context
+    asm volatile("mr 1,%0\n\tli 0,0\n\tstw 0,0(1)\n\tli 3,0\n\tmtlr %1\n\tblr"            // SelectThread(no yield)
+        ::"r"((U(m->spare+sizeof m->spare)-16)&~15u),"r"(0x801e0a80u):"r0","r3","memory");
+    __builtin_unreachable();
+}
 // Instead of the game's crash screen, which ends in a console that has to be switched off by hand: the thread that
 // crashed stays where it is, the others go on, and the PC reads what happened and calls the console home. This thread
 // itself starts over.
@@ -222,6 +234,7 @@ void crashed(U which,void* context,U dsisr,U dar) {
         asm volatile("mr 1,%0\n\tli 0,0\n\tstw 0,0(1)\n\tmtlr %1\n\tori 3,%2,0xa002\n\tmtmsr 3\n\tisync\n\tblr"
             ::"r"((U(m->stack+Stack)-16)&~15u),"r"(U(&worker)),"b"(s):"r3","memory");
     gamelog::keepCrash(which,context,dsisr,dar);
+    if(!(c[0x19c/4]&0x8000)) forget();
     asm volatile("ori 0,%0,0xa002\n\tmtmsr 0\n\tisync"::"b"(s):"0","memory");
     for(;;) OSSleepTicks(1000*Ms);
 }
