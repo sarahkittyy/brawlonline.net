@@ -395,6 +395,14 @@ ONLINE page says is wrong. A match has no card access from it: a line is put in 
 newest 6), and a thread of its own writes the file from the menus and once as a fight starts, never during one. At most
 about 10 KB a file, one file, at least four seconds apart.
 
+- **How a match ran** is written as it ends, in every mode: frames, rollbacks, waits, desyncs and how it ended; what a new
+  frame, a frame played again, a save and a restore cost (microseconds), with the input delay, the ping, the frames played
+  again that fit in one refresh (`fits`) and the delay the match asked for (`asks`); late pictures, hitches, why there was no
+  rollback (0 with it) and the rollbacks by depth, 0 first. About 350 bytes a match.
+- **A desync** has more: the frame, both checksums, and the console's own state of that frame (random numbers; each fighter's
+  damage, position and action, in hex as they are in memory). The same match's replay played back on a PC gives the PC's state
+  of the frame: the value that differs is where to look. Only when the console saw it first: often the PC does and ends the
+  match, and the log has `failed 6` (the opponent gone) instead. The PC's replay then has both checksums.
 - **A crash** is written before Brawl's own crash screen: where, who called it, registers, and where the modules were
   (the screen comes up to 6 seconds later than it did). The app then says so on its first screen. Not written: a crash
   with interrupts off, and a game on USB (its driver drops writes).

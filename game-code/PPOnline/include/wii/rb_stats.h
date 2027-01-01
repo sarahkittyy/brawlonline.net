@@ -1,4 +1,5 @@
 #pragma once
+#include "wii/rb_check.h"
 namespace wii { namespace rb {
 // What rollback did in the running match. A test program finds it by its name; a log can show it.
 // 1 the opponent's input is more than the prediction depth away, 2 the same with a depth cut for the cost,
@@ -35,6 +36,7 @@ struct Match {
     // Four fighters (packed images, rb.h Stats): on, raw copies, ring pages, packed in the trap, records, the last and
     // the most bytes of one frame, ticks packing while waiting, the most raw copies at once, the last snapshot's ticks.
     unsigned packed,rawCap,ringPages,checkpoints,records,lastBytes,mostBytes,packTicks,peakRaw,beginTicks;
+    Fields desynced;         // our state at firstDesync
     // delay_tuner.h: the input delay, whether the others run a frame ahead for it, the frames that fit, and what the
     // match's inputs ask for (delay and shift). The last seven words: the bench reads them from the end.
     unsigned delay,shift,fits,wants,ups,downs,lates;

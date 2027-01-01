@@ -316,7 +316,13 @@ bool checks(MeshGame& g,MeshRb& d) {
             const MeshRb::Sum& mine=d.sums[(h.frame+1)%64];
             if(mine.frame!=h.frame+1) continue;
             ++c[0];
-            if(mine.sum!=h.sum) { same=false; if(!c[1]++) c[2]=h.frame; }
+            if(mine.sum==h.sum) continue;
+            same=false;
+            if(c[1]++) continue;
+            c[2]=h.frame;
+            rb::Match& m=*g.port->rb->match;
+            m.firstDesync=h.frame; m.mine=mine.sum; m.theirs=h.sum;
+            if(const rb::Fields* ours=A(g).states().at(mine.frame)) m.desynced=*ours;
         }
     }
     return same;
@@ -376,7 +382,7 @@ bool MeshRb::open(MeshGame& g,unsigned players) {
         Sum checksums[64];
         Link::Pad pads[Kept][4], real[Kept][4];
     };
-    static_assert(sizeof(History)<=rb::Api::MeshStoreBytes, "mesh history exceeds match storage");
+    static_assert(sizeof(History)+sizeof(rb::States)<=rb::Api::MeshStoreBytes, "mesh history exceeds match storage");
     History& h=*static_cast<History*>(a.store());
     plugin=h.plugin; guess=h.guesses; pads=h.pads; real=h.real;
     for(Prediction& p:h.guesses) p.reset();
@@ -424,7 +430,7 @@ bool MeshRb::top(MeshGame& g,unsigned game) {
 #endif
             close(g); return false;
         }
-        if(!(sim&(checked-1))) sums[sim%64]={sim,a.checksum(nullptr)};
+        if(!(sim&(checked-1))) sums[sim%64]={sim,a.checksum(a.states().at(sim))};
         rb::Match& m=*g.port->rb->match; const rb::Stats& st=*a.stats;
         m.frames=cur;
         m.packed=st.packed; m.rawCap=st.rawCap; m.ringPages=st.packed?st.images:0; m.checkpoints=st.checkpoints; m.records=st.records;

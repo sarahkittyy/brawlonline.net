@@ -197,10 +197,25 @@ void fight() {
 void over() {
     if(!matchPort.rb) return;
     const rb::Match& r=*matchPort.rb->match;
-    char b[200]; Text l={b,sizeof b,0};
+    char b[840]; Text l={b,sizeof b,0};
     begin(l);
     ADD(l,"fight over: frames %u rollbacks %u deepest %u waits %u longest %u ms, desyncs %u first %d, failed %u, quit by %u, desynced %u",
         r.frames,r.rollbacks,r.deepest,r.waits,r.longestMs,r.desyncs,r.firstDesync,r.fail,PPOM::g_block.session.quitBy,PPOM::g_block.local.desynced);
+    // What a PC's log has of a match too: what a frame costs this console, and whether the delay fits that and the ping.
+    if(r.frames) {
+        ADD(l,"\r\n  us of 16683: new frame %u again %u save %u restore %u; delay %u at ping %u, fits %u asks %u shift %u up %u down %u"
+              "\r\n  late pictures %u hitches %u slips %u no rollback %u, rollbacks by depth",
+            r.cpu*4/243,r.again*4/243,r.snapshot*4/243,r.restore*4/243,r.delay,room.rtt,r.fits,r.wants,r.shift,r.ups,r.downs,
+            r.lates,r.hitches,r.slips,r.reason);
+        for(U n:r.depth) ADD(l," %u",n);
+    }
+    // Both checksums and our state then: the match's replay played on a PC gives the PC's, and what differs is the cause.
+    if(r.desyncs) {
+        const rb::Fields& f=r.desynced;
+        ADD(l,"\r\n  desync: ours %08x theirs %08x, random %x %x %x",r.mine,r.theirs,f.rng[0],f.rng[1],f.rng[2]);
+        for(const auto& q:f.port) if(q[0]!=0xff)
+            ADD(l,"\r\n  fighter %u damage %08x stocks %u x %08x y %08x action %x",q[0],q[1],q[2],q[3],q[4],q[5]);
+    }
     end(l);
 }
 }

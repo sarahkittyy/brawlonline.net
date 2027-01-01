@@ -129,7 +129,7 @@ static void rollbackOpen() {
         return;
     }
     tested=true;
-    static_assert(sizeof(Drive::Tables)<=4096,"store");
+    static_assert(sizeof(Drive::Tables)+sizeof(rb::States)<=rb::Api::MeshStoreBytes,"store");
     auto* tables=(Drive::Tables*)rb::api->store();
     drive.used=tables->used; drive.sums=tables->sums; drive.plugin=tables->plugin;
     for(unsigned i=0;i<64;++i) drive.sums[i].frame=~0u;
@@ -244,7 +244,7 @@ static void rollbackChecks() {
         if(mine.frame!=h.frame+1) continue;
         ++m.checks;
         if(mine.sum!=h.sum) {
-            if(!m.desyncs++) { m.firstDesync=h.frame; m.mine=mine.sum; m.theirs=h.sum; }
+            if(!m.desyncs++) { m.firstDesync=h.frame; m.mine=mine.sum; m.theirs=h.sum; m.desynced=*rb::api->states().at(mine.frame); }
         }
     }
 }
@@ -314,7 +314,7 @@ static bool rollbackTop(unsigned game,unsigned port) {
         ++d.sim;
         if(game!=119+d.sim) { // boLoopTick: the frames played; the game's counter may only be behind
             rollbackFail(Fail::FrameCount,game); return true; }
-        if(!(d.sim&7)) d.sums[d.sim%64]={d.sim,rb::api->checksum(nullptr)}; // rollbackChecks
+        if(!(d.sim&7)) d.sums[d.sim%64]={d.sim,rb::api->checksum(rb::api->states().at(d.sim))}; // rollbackChecks
         m.frames=d.cur; m.traps=(*rb::api->stats).traps;
     }
     if(d.sim>=d.cur) return false;

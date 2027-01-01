@@ -215,12 +215,14 @@ def link() -> tuple[NetSim | None, dict[str, dict[str, Any]]]:
 
 
 def boot_wii(dolphin: Callable[..., DolphinInstance], name: str, user: OnlineUser, video: str, test: str,
-             low_lag: bool = True, signed_in: bool = True, env: dict[str, str] | None = None) -> WiiGame:
+             low_lag: bool = True, signed_in: bool = True, env: dict[str, str] | None = None,
+             wide: bool = True) -> WiiGame:
     cfg = InstanceConfig(cpu_thread=False, video_backend=video, standard_controllers=(0,),
                          # Debugging turns the JIT's call/return shortcut off: a protection fault inside a function
                          # leaves its stack uneven, and Dolphin then crashed in the console's self-test.
                          config_args=["Dolphin.Interface.UsePanicHandlers=False",
-                                      "Dolphin.Interface.DebugModeEnabled=True"],
+                                      "Dolphin.Interface.DebugModeEnabled=True",
+                                      *([] if wide else ["SYSCONF.IPL.AR=0"])],
                          dolphin_ini={"Online": {"UseDevServer": True, "MatchmakingPort": 1, "LoadFastForward": False}})
     inst = dolphin(name, config=cfg, boot="offline", client_timeout=60.0,
                    env={"PPR_PLAIN_WII": "1", **(env or {})})
