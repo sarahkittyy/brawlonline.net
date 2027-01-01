@@ -57,6 +57,7 @@ if not PLUGIN or not CARD:
 # Built in (dwc_udp.cpp, mmlink.cpp, ticket.cpp); a build with others of its own runs beside another test.
 MM_PORT, WII_PORT = map(int, os.environ.get("PPHARNESS_WII_PORTS", "43314 43323").split())
 FIELD_MS = 1001 / 60
+GO = 214 - 120                            # a 1v1 reads input from the game's frame 214, the match's first is its 120
 MATCH = b"BORBST01"                       # rb_stats.h Match
 MATCH_FIELDS = ("size force on limit frames confirmed rollbacks replayed deepest guessed waits waits17 waits34 waitMs "
                 "longestMs checks desyncs firstDesync mine theirs cpu again snapshot restore traps pages loads reason "
@@ -507,7 +508,11 @@ def test_wii_replay(backend: OnlineBackend, dolphin: Callable[..., DolphinInstan
         wii.shot("04-searching")
         n = pc.finds()
         pc.press_until("START", lambda: pc.finds() > n, "FIND_OPPONENT")
-        _wait(lambda: G(pc.c)["phase"] == "running" and wii.match()["frames"] > 30, 90, "the match")
+        # The stick is held from before GO: the fight's first frame must have it (below).
+        _wait(lambda: G(pc.c)["phase"] == "running" and 0 < wii.match()["frames"] < GO, 90, "the match")
+        wii.c.pad_set(0, main=(255, 128))
+        _wait(lambda: wii.match()["frames"] > GO + 40, 30, "GO")
+        wii.c.pad_clear(0)
         rep = play(pc, wii, float(os.environ.get("PPHARNESS_WII_SECONDS", "30")))
         assert rep["wii"]["desyncs"] == 0, rep
         print("rollbacks", rep["wii"]["rollbacks"], "heap", wii.match())
@@ -556,6 +561,11 @@ def test_wii_replay(backend: OnlineBackend, dolphin: Callable[..., DolphinInstan
     assert n > 600 and abs(len(ours.slots) - len(theirs.slots)) < 40, (len(ours.slots), len(theirs.slots))
     for f in range(n):
         assert ours.slots[f] == theirs.slots[f], f"frame {f}: {ours.slots[f].hex()} {theirs.slots[f].hex()}"
+    # What the console's player holds counts from GO on. Until 2027-01-01 it was sent from the game's frame 240 only.
+    at = 64 * ours.setup["local_slot"] + 0x30
+    held = next(f for f in range(n) if ours.slots[f][at])
+    print("the Wii's stick: from frame", held)
+    assert held < GO, f"the Wii's input begins {held - GO} frames after GO"
     every = ours.setup["sums_every"]
     have = [f for f in range(n) if (f + 1) % every == 0 and ours.checksums[f]]
     assert len(have) > n // every - 4 and all(ours.checksums[f] == theirs.checksums[f] for f in have)

@@ -12,7 +12,7 @@ struct MatchPort {
     bool (*capture)();                        // the host's start state into the lobby's startData
     bool (*apply)();                          // a joiner: the host's, from there into the game
     unsigned (*held)();                       // what this player holds as the match starts
-    void (*sample)(Link::Pad& pad,bool live); // this player's newest input; not live: nothing pressed yet
+    void (*sample)(Link::Pad& pad);          // this player's newest input
     void (*hold)(unsigned char* pad,unsigned port,unsigned frame);   // the buttons held since the loading, the port's type
     void (*countdown)(Link::Pad* four);       // the countdown's pads; the game paces itself from here on
     bool (*play)(Link::Pad* four);            // the next frame's pads. False: not the pad system it should be

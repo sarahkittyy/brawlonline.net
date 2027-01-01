@@ -106,6 +106,10 @@ matches had 58.2 and 58.5 over all, with 4 and 1 late after that.
 Six is the most. A match without rollback waits for every input, so its delay covers the whole way with a frame to spare
 (`include/wii/delay.h`).
 
+The player's input is sent from the match's first frame on, the game's frame 120, as on the PC. The game reads it from GO on,
+its frame 214. Until 2027-01-01 the console sent nothing pressed up to its frame 240, and the first 26 frames of every fight
+(0.43 s) took no input.
+
 **A console that can't keep up says so.** The PCs slow down for a player whose game falls behind, to bring the clocks
 together. They took a Wii for one at every match, and two of them and a Wii could then hold each other at half speed.
 The state message now has `behind`, which is true only while a new frame alone takes the console longer than a refresh.

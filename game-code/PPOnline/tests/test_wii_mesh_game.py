@@ -33,7 +33,7 @@ static bool capture() { StartData& s=lobby[turn].startData; s.flags=15; s.haveHo
 static unsigned serial[4];
 static bool apply() { const StartData& s=lobby[turn].startData; serial[turn]=s.serial; return s.flags==15; }
 static unsigned held() { return 0x100u<<turn|(turn==2?0x1000u:0); }
-static void sample(Link::Pad& p,bool live) { if(!live) { if(turn==2) p.data[63]=1; return; } for(unsigned i=0;i<48;++i) p.data[i]=(unsigned char)rnd(97); p.data[0x38]=0; p.data[63]=turn==2?1:0; p.data[40]=me().frames>=plan.when && turn==plan.quitter?0xAA:0; }
+static void sample(Link::Pad& p) { for(unsigned i=0;i<48;++i) p.data[i]=(unsigned char)rnd(97); p.data[0x38]=0; p.data[63]=turn==2?1:0; p.data[40]=me().frames>=plan.when && turn==plan.quitter?0xAA:0; }
 static void hold(unsigned char* pad,unsigned port,unsigned frame) { const StartData& s=lobby[turn].startData; const unsigned type=s.holds[port]>>12&3; if(type && pad[63]!=type) { pad[60]=pad[61]=pad[62]=0; pad[63]=(unsigned char)type; } if(frame<120 || frame<s.holdsUntil) pad[2]|=(unsigned char)(s.holds[port]>>8&15); }
 static unsigned char countdown_[4];
 static void countdown(Link::Pad* four) { countdown_[turn]=1; for(unsigned p=0;p<4;++p) { const bool in=plan.ports>>p&1; if(!in && four[p].data[0x38]!=255) { me().why="absent port"; me().ok=false; } if(in && !lobby[turn].startData.holds[p] && g[turn].s.here()>>p&1) { me().why="no held buttons"; me().ok=false; } } }

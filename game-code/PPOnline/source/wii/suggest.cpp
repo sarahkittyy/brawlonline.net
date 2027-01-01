@@ -128,7 +128,7 @@ void report(const Byte* in,U at) {
     const int k=1+(after-1)/int(FieldTicks);
     if(k>2) { ++boSuggest.tooLate; return; }
     const int frame=x.lastFrame+k;
-    if(sameInput(in,x.known) || frame<x.firstLive) return;   // the countdown's inputs are neutral
+    if(sameInput(in,x.known) || frame<x.firstLive) return;
     if(!meaningful(x.known,in)) { ++boSuggest.heldBack; return; }
     ++boSuggest.crossings;
     Byte d[74]={'S',1};

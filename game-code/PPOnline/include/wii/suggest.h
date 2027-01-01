@@ -28,7 +28,7 @@ struct Stats {
 bool enabled();
 void readSwitch();                  // once, at the main menu (plugins/bo-nosg.bin)
 // A 1v1 match with a GameCube controller on channel `chan` (0-3) begins: suggestions go to the peer of
-// `net` when `peerTakes`. Frames before `firstLive` are neutral (no suggestion for them).
+// `net` when `peerTakes`. No suggestion for a frame before `firstLive`, the match's first.
 void arm(Transport* net,int chan,bool peerTakes,unsigned firstLive);
 void disarm();
 // The game thread gave GekkoNet the local input of `frame` (stream frame), read at `at` (time base).

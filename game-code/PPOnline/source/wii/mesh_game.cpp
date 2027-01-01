@@ -197,7 +197,7 @@ int MeshGame::frame(unsigned f) {
     for(;;) {
         while(in.sent()<=f+lead && in.room(in.sent())) {
             Link::Pad p={};
-            port->sample(p,in.sent()>=120);
+            port->sample(p);
             if(!in.submit(in.sent(),p)) break;
         }
         const unsigned ms=port->ms();
@@ -453,7 +453,7 @@ int MeshRb::frame(MeshGame& g,unsigned f) {
     for(;;) {
         while(in.sent()<=f+lead && in.room(in.sent())) {
             Link::Pad p={};
-            g.port->sample(p,in.sent()>=120);
+            g.port->sample(p);
             if(!in.submit(in.sent(),p)) break;
         }
         const unsigned ms=g.port->ms(),t=tb();
@@ -515,8 +515,8 @@ int MeshRb::frame(MeshGame& g,unsigned f) {
             const bool late=into+need>=Field || t-newAt>=Field;
             // The snapshot for a guess while there is nothing else to do.
             if(!late && f>=120 && early!=f+1 && f-confirmed<limit && keep(g,*this,f,true)) { early=f+1; continue; }
-            // Startup inputs are neutral on the wire (see sample above). Avoid
-            // taking speculative copies while the scene is still initializing.
+            // No speculative copies while the scene is still initializing:
+            // these frames wait for everyone's input.
             // The input lead and normal prediction window stay unchanged.
             if(f<120 || f-confirmed>=limit || !late) {
                 if(ms-since>MeshGame::StuckMs) return -1;

@@ -1346,9 +1346,9 @@ void stagingMatch(unsigned game,const unsigned char* mm,const unsigned char* rul
             // A GameCube controller's looks go to the peer when it takes them (its "sg"); a Wii controller's
             // input goes early itself (EarlyPass), as on the PC.
 #ifdef WII_PLAYER
-            suggest::arm(udp,classic?-1:int(padIndex),room.inputs.peerAccepts,first+120);
+            suggest::arm(udp,classic?-1:int(padIndex),room.inputs.peerAccepts,first);
 #else
-            suggest::arm(udp,classic?-1:0,room.inputs.peerAccepts,first+120);
+            suggest::arm(udp,classic?-1:0,room.inputs.peerAccepts,first);
 #endif
         }
         Sample fresh;
@@ -1366,13 +1366,13 @@ void stagingMatch(unsigned game,const unsigned char* mm,const unsigned char* rul
     while(stream.submitted<=submission) {
         Link::Pad p={};
         unsigned f=stream.submitted-first;
-        // A and jump pulses with press and release edges. Keep the pads
-        // neutral during the countdown. Stick direction alternates.
         if(usingClassic()) p.data[63]=1;
-        if(live && f>=120) {
+        // The player's own from the first frame, as on the PC. Frame 0 is the game's 120 and it reads input from GO
+        // on, its 214: pads kept neutral for 120 frames more took the first 26 of every fight.
+        if(live) {
             p=taken?earlyPad:latest.pad;
             p.data[0x39]=p.data[0x3a]=p.data[0x3b]=0;
-        } else if(f>=120) {
+        } else if(f>=120) {     // a script: A and jump, pressed and let go, and the stick to either side
             unsigned cycle=(f-120+port*17)%60;
             unsigned button=cycle<4?1:cycle>=30 && cycle<33?4:0;
             p.data[2]=p.data[6]=button;
@@ -1403,7 +1403,7 @@ void stagingMatch(unsigned game,const unsigned char* mm,const unsigned char* rul
                      tick,stream.submitted,stream.acked,stream.next,stream.received,stream.stopped,stream.conflict);
             return;
         }
-        if(live && f>=120 && !classic) suggest::noteLocalInput(at,latest.at,p.data);
+        if(live && !classic) suggest::noteLocalInput(at,latest.at,p.data);
 #ifdef WII_GC_AGE_TEST
         if(!classic && live && !resuming && tick>=120) {
             unsigned sent;
@@ -1430,7 +1430,7 @@ void stagingMatch(unsigned game,const unsigned char* mm,const unsigned char* rul
     if(!resuming && profile!=tuner.now && !(classic && early.carry)) {
         SAY("[BO-Wii] delay frames=%u at %u\n",tuner.now,tick);
         lead+=tuner.now-profile; profile=tuner.now;
-    } else if(!resuming && classic && submission>=119) early.arm(submission+1,due-fieldTicks/2,profile);
+    } else if(!resuming && classic) early.arm(submission+1,due-fieldTicks/2,profile);
     unsigned start;
     asm volatile("mftb %0":"=r"(start));
     if(ackMs) start=due;
@@ -1772,9 +1772,8 @@ extern "C" void boLoopTick() {
 static unsigned clockAt;                      // the time base when clockMs was set
 static unsigned meshMs() { unsigned t; asm volatile("mftb %0":"=r"(t)); return clockMs+(t-clockAt)/60750; }
 static void meshSleep() { OSSleepTicks(60750); }
-static void meshSample(Link::Pad& pad,bool live) {
+static void meshSample(Link::Pad& pad) {
     static Sample latest;
-    if(!live) { latest=Sample{}; if(usingClassic()) pad.data[63]=1; return; }
     sampleLatest(latest);
     pad=latest.pad;
     pad.data[0x39]=pad.data[0x3a]=pad.data[0x3b]=0;
