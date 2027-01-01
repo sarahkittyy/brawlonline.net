@@ -69,7 +69,7 @@
 #include "sss_cursors.h"
 #include "sss_strike_hint.h"
 #ifndef WII_NATIVE
-#include "rank_badge_art.h"
+#include "room_bar.h"
 #endif
 #include "sss_portraits.h"
 #include "skins.h"
@@ -578,18 +578,11 @@ namespace SssPortraits {
     typedef void (*U32Fn)(u32);
     typedef void (*VoidFn)();
     typedef void (*ZModeFn)(u8 enable, u32 func, u8 update);
-    typedef void (*InitTexFn)(void* obj, const void* image, u16 w, u16 h, u32 fmt, u32 s, u32 t, u8 mip);
-    typedef void (*InitLodFn)(void* obj, u32 minF, u32 magF, float minLod, float maxLod, float bias, u8 clamp,
-                              u8 edge, u32 aniso);
-    typedef void (*LoadTexFn)(void* obj, u32 map);
     typedef void (*BeginFn)(u32 prim, u32 fmt, u16 n);
     static const LoadMtxFn LOAD_POS_MTX = (LoadMtxFn)0x801F51DC;     // GXLoadPosMtxImm
     static const U32Fn SET_CURRENT_MTX = (U32Fn)0x801F52E4;          // GXSetCurrentMtx
     static const U32Fn SET_CULL = (U32Fn)0x801F136C;                 // GXSetCullMode
     static const ZModeFn SET_Z_MODE = (ZModeFn)0x801F4774;           // GXSetZMode
-    static const InitTexFn INIT_TEX = (InitTexFn)0x801F28F0;         // GXInitTexObj
-    static const InitLodFn INIT_LOD = (InitLodFn)0x801F2B44;         // GXInitTexObjLOD
-    static const LoadTexFn LOAD_TEX = (LoadTexFn)0x801F2FB0;         // GXLoadTexObj
     static const BeginFn GX_BEGIN = (BeginFn)0x801F1088;             // GXBegin
     static const U32Fn G3D_INVALIDATE = (U32Fn)0x801A12AC;           // nw4r::g3d::G3DState::Invalidate
     typedef void (*IntFn)(int);
@@ -655,7 +648,6 @@ namespace SssPortraits {
     static const u8 BADGE_PRIORITY = 0x16;   // over every part of the cards (Cchareff4's 0x15 the last)
     static u8 s_hiddenNames = 0;
     static u8* s_badgeObj = NULL;          // our model, its draws the badges' (off the screen)
-    static bool s_badgesFlushed = false;
 
     u8 hiddenNames() { return s_hiddenNames; }
 
@@ -668,7 +660,7 @@ namespace SssPortraits {
     static void drawBadge(int side)
     {
         int b = g_sssPortraits.badge[side];
-        if (b < 1 || b > RankBadgeArt::COUNT) return;
+        if (!b) return;
         u8* base = s_obj[side][0] ? *(u8**)(s_obj[side][0] + 0x10) : NULL;
         if (!isPtr((u32)base)) return;
         // the unit square (y down: the picture's top row at y 0) to the badge's place on the card:
@@ -685,11 +677,7 @@ namespace SssPortraits {
         }
         LOAD_POS_MTX(m, BADGE_MTX);
         SET_CURRENT_MTX(BADGE_MTX);
-        u32 obj[8];
-        INIT_TEX(obj, RankBadgeArt::BADGES[b - 1], RankBadgeArt::SIZE, RankBadgeArt::SIZE, 5 /* GX_TF_RGB5A3 */,
-                 0, 0, 0);
-        INIT_LOD(obj, 1, 1, 0.0f, 0.0f, 0.0f, 0, 0, 0);
-        LOAD_TEX(obj, 0);
+        if (!RoomBar::loadRankBadge(b)) return;
         static const float px[4] = {0, 1, 1, 0}, py[4] = {0, 0, 1, 1};
         GX_BEGIN(0x80 /* GX_QUADS */, 0 /* GX_VTXFMT0 */, 4);
         for (int i = 0; i < 4; i++) {
@@ -704,10 +692,6 @@ namespace SssPortraits {
     static void drawBadges()
     {
         if (!g_sssPortraits.badge[0] && !g_sssPortraits.badge[1]) return;
-        if (!s_badgesFlushed) {   // (GX reads the pictures from memory)
-            DCFlushRange((void*)RankBadgeArt::BADGES, sizeof(RankBadgeArt::BADGES));
-            s_badgesFlushed = true;
-        }
         texQuadSetup();
         drawBadge(0);
         drawBadge(1);
@@ -798,7 +782,7 @@ namespace SssPortraits {
             g_sssPortraits.badge[0] = g_sssPortraits.badge[1] = 0;
             for (int k = 0; k < 2; k++) {
                 u8 b = st->pvBadge[k];
-                if (s_pv[k].present == 1 && b >= 1 && b <= RankBadgeArt::COUNT)
+                if (s_pv[k].present == 1 && b >= 1 && b <= RoomBar::RANK_BADGES)
                     g_sssPortraits.badge[s_pv[k].local ? 0 : 1] = b;
             }
             s_hiddenNames = st->hiddenNames & 0x0F;

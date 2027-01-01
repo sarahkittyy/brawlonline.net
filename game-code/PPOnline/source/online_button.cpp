@@ -172,11 +172,14 @@ namespace OnlineButton {
         using namespace OnlineButtonArt;
         // the emblem at the top, across the middle (cut where the label is smaller)
         int ex = (w - EMBLEM_W) / 2;
+        const u8* runs = EMBLEM;   // a byte each: the colour's place in the palette (5 bits), texels less one (3)
+        int left = (*runs & 7) + 1;
         for (int y = 0; y < EMBLEM_H && y + 1 < h; y++) {
-            for (int x = 0; x < EMBLEM_W; x++) {
+            for (int x = 0; x < EMBLEM_W; x++, left--) {
+                if (left == 0) left = (*++runs & 7) + 1;
                 int X = ex + x;
                 if (X < 0 || X >= w) continue;
-                u16 c = EMBLEM[y * EMBLEM_W + x];
+                u16 c = PALETTE[*runs >> 3];
                 if (fmt == IA4) texelIA4(data, w, X, y + 1) = toIA4(c);
                 else texel(data, w, X, y + 1) = c;
             }

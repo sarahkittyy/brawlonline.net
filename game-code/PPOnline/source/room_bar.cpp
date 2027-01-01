@@ -30,7 +30,6 @@
 #include "layout.h"
 #include "ppom.h"
 #ifndef WII_NATIVE
-#define RANK_BADGE_ART   // the pictures themselves are in this file
 #include "rank_badge_art.h"
 #endif
 #include "room_bar.h"
@@ -229,14 +228,18 @@ namespace RoomBar {
     }
 
     // ---- The textures -------------------------------------------------------------------------------
-    static const int DISC = 64, ICON_W = 80, ICON_H = 64, SOFT = 64;
+    // The round ones are their top left quarter: GX mirrors it across and down (loadTexture).
+    static const int DISC = 32, SOFT = 32;
     static u8 s_disc[DISC * DISC / 2] __attribute__((aligned(32)));
     static u8 s_soft[SOFT * SOFT] __attribute__((aligned(32)));   // (I8: a smooth fade)
 #ifdef WII_NATIVE
-    // 18 KB for the room screen alone: beside the room block in the Sound heap (rooms_load.cpp). Null without it: no icons, and no room either.
+    // Drawn 13 to 19 lines tall at 480p, so half the PC's size does. Beside the room block in the Sound heap
+    // (rooms_load.cpp). Null without it: no icons, and no room either.
+    static const int ICON_W = 40, ICON_H = 32;
     static u8 (*s_icons)[ICON_W * ICON_H / 2];
     static_assert(Labels::ICON_COUNT * ICON_W * ICON_H / 2 <= wii::roomsCode::Pictures, "rooms_load.cpp gives less");
 #else
+    static const int ICON_W = 80, ICON_H = 64;
     static u8 s_icons[Labels::ICON_COUNT][ICON_W * ICON_H / 2] __attribute__((aligned(32)));
 #endif
     static bool s_texMade = false;
@@ -251,8 +254,8 @@ namespace RoomBar {
     static void makeTextures()
     {
         if (s_texMade) return;
-        // A disc filling the texture, its rim smoothed (4x4 samples a texel).
-        const float r = DISC * 0.5f;
+        // A disc filling the (mirrored) texture, its rim smoothed (4x4 samples a texel).
+        const float r = DISC;
         for (int y = 0; y < DISC; y++) {
             for (int x = 0; x < DISC; x++) {
                 int n = 0;
@@ -266,7 +269,7 @@ namespace RoomBar {
             }
         }
         // A soft disc: full in its middle, fading to nothing at its rim (smoothstep of the distance).
-        const float sr = SOFT * 0.5f;
+        const float sr = SOFT;
         for (int y = 0; y < SOFT; y++) {
             for (int x = 0; x < SOFT; x++) {
                 float dx = x + 0.5f - sr, dy = y + 0.5f - sr;
@@ -295,19 +298,23 @@ namespace RoomBar {
     }
 
     static const void* s_loaded = NULL;
-    static void loadTexture(const void* image, int w, int h, u32 format = 0 /* GX_TF_I4 */)
+    static float s_across = 1.0f;   // the loaded texture's times across (and down) the whole picture
+    static void loadTexture(const void* image, int w, int h, u32 format = 0 /* GX_TF_I4 */, bool mirror = false)
     {
         if (image == s_loaded) return;
+        s_across = mirror ? 2.0f : 1.0f;
         u32 obj[8];
-        INIT_TEX(obj, image, (u16)w, (u16)h, format, 0, 0, 0);
+        const u32 wrap = mirror ? 2 /* GX_MIRROR */ : 0 /* GX_CLAMP */;
+        INIT_TEX(obj, image, (u16)w, (u16)h, format, wrap, wrap, 0);
         INIT_LOD(obj, 1, 1, 0.0f, 0.0f, 0.0f, 0, 0, 0);
         LOAD_TEX(obj, 0);
         s_loaded = image;
     }
+    static void loadDisc() { loadTexture(s_disc, DISC, DISC, 0 /* GX_TF_I4 */, true); }
 
     // ---- Shapes ---------------------------------------------------------------------------------------
     // A quad: corners top left, top right, bottom right, bottom left (world units, y up), one
-    // colour, the texture's (u0, v0) .. (u1, v1).
+    // colour, the picture's (u0, v0) .. (u1, v1).
     static void quad4(const float* xs, const float* ys, u32 rgba, float u0, float v0, float u1, float v1)
     {
         float uu[4] = {u0, u1, u1, u0}, vv[4] = {v0, v0, v1, v1};
@@ -317,15 +324,15 @@ namespace RoomBar {
             putF(ys[k]);
             putF(0.0f);
             putU(rgba);
-            putF(uu[k]);
-            putF(vv[k]);
+            putF(uu[k] * s_across);
+            putF(vv[k] * s_across);
         }
     }
     // Solid (the disc's middle): a box, with `slantL` its top left corner moved right and `slantR`
     // its bottom right corner moved left.
     static void box(float x0, float y0, float x1, float y1, u32 rgba, float slantL = 0.0f, float slantR = 0.0f)
     {
-        loadTexture(s_disc, DISC, DISC);
+        loadDisc();
         float xs[4] = {x0 + slantL, x1, x1 - slantR, x0}, ys[4] = {y1, y1, y0, y0};
         quad4(xs, ys, rgba, 0.5f, 0.5f, 0.5f, 0.5f);
     }
@@ -334,7 +341,7 @@ namespace RoomBar {
     // middle lines stretched).
     static void softPanel(float x0, float y0, float x1, float y1, float rx, float ry, u32 rgba)
     {
-        loadTexture(s_soft, SOFT, SOFT, 1 /* GX_TF_I8 */);
+        loadTexture(s_soft, SOFT, SOFT, 1 /* GX_TF_I8 */, true);
         const float xs[4] = {x0 - rx, x0, x1, x1 + rx}, ys[4] = {y1 + ry, y1, y0, y0 - ry};
         const float us[4] = {0.0f, 0.5f, 0.5f, 1.0f};
         for (int r = 0; r < 3; r++) {
@@ -360,7 +367,7 @@ namespace RoomBar {
     }
     static void disc(float cx, float cy, float rx, float ry, u32 rgba)
     {
-        loadTexture(s_disc, DISC, DISC);
+        loadDisc();
         float xs[4] = {cx - rx, cx + rx, cx + rx, cx - rx}, ys[4] = {cy + ry, cy + ry, cy - ry, cy - ry};
         quad4(xs, ys, rgba, 0.0f, 0.0f, 1.0f, 1.0f);
     }
@@ -904,7 +911,7 @@ namespace RoomBar {
             const float SH = 84 * PY, SKEW = 84 * 0.364f * PX, SW = 10 * PX;   // (skewed 20 degrees)
             float y0 = L.mid - SH * 0.5f, y1 = L.mid + SH * 0.5f;
             float xs[4] = {L.sepX + SKEW, L.sepX + SKEW + SW, L.sepX + SW, L.sepX}, ys[4] = {y1, y1, y0, y0};
-            loadTexture(s_disc, DISC, DISC);
+            loadDisc();
             quad4(xs, ys, look.accent, 0.5f, 0.5f, 0.5f, 0.5f);
         }
         // the status
@@ -1011,6 +1018,31 @@ namespace RoomBar {
         bool failed;
     } s_badge;
 
+    bool loadRankBadge(int badge)
+    {
+        using namespace RankBadgeArt;
+        static_assert((int)COUNT == (int)RANK_BADGES, "room_bar.h");
+        typedef void (*InitTexCIFn)(void* obj, const void* image, u16 w, u16 h, u32 fmt, u32 s, u32 t, u8 mip, u32 tlut);
+        typedef void (*InitTlutFn)(void* obj, const void* lut, u32 fmt, u16 entries);
+        static const InitTexCIFn INIT_TEX_CI = (InitTexCIFn)0x801F2AFC;   // GXInitTexObjCI
+        static const InitTlutFn INIT_TLUT = (InitTlutFn)0x801F3004;       // GXInitTlutObj
+        static const LoadTexFn LOAD_TLUT = (LoadTexFn)0x801F302C;         // GXLoadTlut
+        static bool flushed = false;
+        if (badge < 1 || badge > COUNT) return false;
+        if (!flushed) {   // (GX reads them from memory)
+            DCFlushRange((void*)BADGES, sizeof(BADGES));
+            DCFlushRange((void*)PALETTES, sizeof(PALETTES));
+            flushed = true;
+        }
+        u32 tlut[3], obj[8];
+        INIT_TLUT(tlut, PALETTES[(badge - 1) / 3], 2 /* GX_TL_RGB5A3 */, 256);
+        LOAD_TLUT(tlut, 0 /* GX_TLUT0 */);
+        INIT_TEX_CI(obj, BADGES[badge - 1], SIZE, SIZE, 9 /* GX_TF_C8 */, 0, 0, 0, 0 /* GX_TLUT0 */);
+        INIT_LOD(obj, 1, 1, 0.0f, 0.0f, 0.0f, 0, 0, 0);
+        LOAD_TEX(obj, 0);
+        return true;
+    }
+
     // A band of a plate whose left end runs from (x0, y0) to (x0 + slant, y1) and its right from
     // (x1 - slant, y0) to (x1, y1): its part from ya to yb.
     static void plateBand(float x0, float y0, float x1, float y1, float slant, float ya, float yb, u32 rgba)
@@ -1019,7 +1051,7 @@ namespace RoomBar {
         if (h <= 0.0f || yb <= ya) return;
         const float la = x0 + slant * (ya - y0) / h, lb = x0 + slant * (yb - y0) / h;
         const float xs[4] = {lb, lb + (x1 - x0 - slant), la + (x1 - x0 - slant), la}, ys[4] = {yb, yb, ya, ya};
-        loadTexture(s_disc, DISC, DISC);
+        loadDisc();
         quad4(xs, ys, rgba, 0.5f, 0.5f, 0.5f, 0.5f);
     }
 
@@ -1073,8 +1105,9 @@ namespace RoomBar {
         for (int pass = 0; pass < 2; pass++)
             text(s_badge.number, Labels::FONT_REGULAR, px0 + B * 0.5f + gap + pass * k[8], mid, k[2], 1.0f, ink.words,
                  true);
-        loadTexture(RankBadgeArt::BADGES[s_badge.badge - 1], RankBadgeArt::SIZE, RankBadgeArt::SIZE,
-                    5 /* GX_TF_RGB5A3 */);
+        loadRankBadge(s_badge.badge);
+        s_loaded = NULL;
+        s_across = 1.0f;
         const float bx[4] = {left, left + B, left + B, left}, by[4] = {mid + B * 0.5f, mid + B * 0.5f, mid - B * 0.5f,
                                                                      mid - B * 0.5f};
         quad4(bx, by, WHITE, 0.0f, 0.0f, 1.0f, 1.0f);

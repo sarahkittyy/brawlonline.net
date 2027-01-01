@@ -50,6 +50,10 @@ namespace RoomBar {
     // space from spanLeft to spanRight (hand units) on the status bar's middle line. Drawn by a model
     // of its own until a frame asks for none (bug report #884).
     void rankPlate(int badge, const char* number, float spanLeft, float spanRight);
+    enum { RANK_BADGES = 19 };
+    // Loads rank badge 1 .. 19's picture as GX's texture 0 (the stage select's cards draw it too); false: no such badge.
+    // Not on the Wii.
+    bool loadRankBadge(int badge);
     // Every frame of any character select (random_filter.cpp): how many characters each player's
     // random filter has (0 none), and the players' colours (0-3), as discs on '?'.
     void filterCounts(u8* task, const int* counts, const int* colours);
