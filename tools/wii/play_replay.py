@@ -6,10 +6,12 @@ controllers:
 The Wii and a player on this PC (bench_match.py: a hidden Dolphin behind a line as long as asked) meet in Direct, pick the
 replay's fighters and stage, and each side's inputs are the replay's, frame by frame. So the connection, the ping on the
 screen and the rollback are real, only the hands are not. Made for the plugin the bench has published last (its .elf
-files name `submit`). The replay has to be of two players without automatic L-cancel; the Wii gets port 1 or 2 as its
-account's hash decides (--account, another opponent, can turn it around), and that port's fighter. It goes as the replay did
-for the first game of a set whose port 1 is the Wii: the host's seed is then given too. Each run is logged in its folder
-under run/staging/wii/matches (run.txt).
+files name `submit`). The replay has to be of two players; a room's automatic L-cancel is taken over, its other rules are
+not. The Wii gets port 1 or 2 as its account's hash decides (--account, another opponent, can turn it around), and that
+port's fighter. It goes as the replay did for the first game of a set whose port 1 is the Wii: the host's seed is then
+given too. For a later game of a set give --seed: another seed whose game 0 starts g_mtRand as this one's game did
+(matchSeeds in game-code's wii/setup.cpp; trying all 2^32 takes seconds in C, and most games have one). Each run is logged
+in its folder under run/staging/wii/matches (run.txt).
 """
 from __future__ import annotations
 
@@ -324,6 +326,9 @@ def play(a: argparse.Namespace, rep: R.Replay, stage: int, fighters: list[str], 
             known.set()
         B.css_pick_character(g.c, 0, B.CSS_ID[fighters[port]])
         g.steps("wait 20")
+        u = g.c.read_u32
+        area = u(u(u(u(0x805A0060) + 4) + 0x400) + 0x44)
+        g.c.write_mem(area + 0x1BC, struct.pack(">I", rep.setup["match_setup"]["players"][port][1]))     # its costume
         tag = 0xFFFFFFFF
         if controls[port] != PLAIN:
             if g is wii:
@@ -331,8 +336,7 @@ def play(a: argparse.Namespace, rep: R.Replay, stage: int, fighters: list[str], 
             else:                                # its save is thrown away afterwards
                 tag = 0
                 g.c.write_mem(TAGS + 0x14, controls[port])
-            u = g.c.read_u32
-            g.c.write_mem(u(u(u(u(0x805A0060) + 4) + 0x400) + 0x44) + 0x1C8, struct.pack(">I", tag))
+            g.c.write_mem(area + 0x1C8, struct.pack(">I", tag))
             g.steps("wait 10")
 
     def clean() -> None:
@@ -359,7 +363,7 @@ def play(a: argparse.Namespace, rep: R.Replay, stage: int, fighters: list[str], 
         names = bench_profile.Names(console, bench.DIR)
         pick = next(e[0] for e in names.entries if e[3] == "anyonePick")
         if mine == 0:                            # the host is port 1
-            seed = Seed(console, names, rep.setup["seed"])
+            seed = Seed(console, names, a.seed or rep.setup["seed"])
         else:
             bench.say("The PC is the host and makes the random numbers: the game may go another way than the replay's")
         wii.type_code(me["connectCode"])
@@ -380,6 +384,10 @@ def play(a: argparse.Namespace, rep: R.Replay, stage: int, fighters: list[str], 
         for port, x in enumerate(S.session(pc.c)["players"][:2]):
             if not x["pv"]["layout"].startswith(controls[port].hex()):
                 raise SystemExit(f"Port {port + 1} has the controls {x['pv']['layout']}, the replay {controls[port].hex()}")
+        if rep.info["rules"].get("autoLCancel"): # Direct's rules have it off, and the match has made its copy of them
+            for c in (pc.c, console):
+                at = B.Mem(c.read_mem).chain(B.GAME_GLOBAL_PTR, B.GG_MODE_MELEE) + 0xE5
+                c.write_mem(at, bytes([c.read_mem(at, 1)[0] | 1]))
         # While it loads: the players act from about the session's 90th frame.
         tape = Tape(console, names, tapes[mine], hook)
         tape.play()
@@ -493,6 +501,7 @@ def main() -> None:
     p.add_argument("--ping", default="45")
     p.add_argument("--account", default="Cyan", help="the staging account the PC's player uses")
     p.add_argument("--wii", default=None)
+    p.add_argument("--seed", type=int, default=0, help="instead of the replay's own, for a later game of a set")
     p.add_argument("--seconds", type=float, default=0, help="stop after so many")
     p.add_argument("--shots", type=int, default=0, help="a picture of the Wii every so many seconds")
     p.add_argument("--record", action="store_true", help="keep what every frame really ran with (pads.json)")
