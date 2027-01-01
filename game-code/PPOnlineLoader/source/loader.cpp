@@ -103,7 +103,13 @@ namespace Loader {
     // Enough for the plugin's hooks (62 on 2026-10-10, 90 on 2026-11-14) and the rooms work; 16
     // bytes each. Outside this module (see the top of this file): s_thunks points into a block
     // from the default heap, with the copy of fixInlineStub (s_fixStub) after the thunks.
+    // On 2026-12-31 the PC's plugin took 116 and the Wii's 129: one short, and the Wii stood still before its
+    // first menu (a hook without its thunk jumps to address 0).
+#ifdef WII_NATIVE
+    const int THUNKS = 192;
+#else
     const int THUNKS = 128;
+#endif
     const u32 FIX_STUB_MAX = 0x80;   // bytes kept for the copy of fixInlineStub (it is 0x5C)
     // The part of MEM1 the game's BATs also map at its physical address (see the top of this file).
     const u32 LOW_ALIAS_END = 0x81000000;
