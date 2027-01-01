@@ -68,7 +68,7 @@ Practice in Training then writes the replay and boots Training Mode, and the rep
 
 ## Shipping a build
 
-`tools/games/training_release.py` (also the board's Builds > Training Mode, Publish per side):
+`tools/games/training_release.py` (also the board's Builds > Training Mode: Push, and Publish per side):
 
 - `build [REF]`: compiles REF (default: the local `brawlonline`) in a throwaway worktree of the checkout, runs
   `make check-host`, and zips `Project+/pf/plugins/TrainingMode.rel` and LICENSE into `run/training/` (about 25 s
@@ -77,6 +77,8 @@ Practice in Training then writes the replay and boots Training Mode, and the rep
   built once (`run/training/builds.json`) and named the next `-boN` of the upstream release it is on (v1.0.1-bo6).
 - `staging [REF]`: the build pinned in staging's games store (the catalog entry also names the `commit`; launchers
   read only version, file, size and sha256).
+- `push [REF]`: the branch's commits to origin/brawlonline, which `prod` asks for. Never forced; refused when origin
+  has commits the branch lacks.
 - `prod [REF] --yes`: only a commit on origin/brawlonline (its source is public) that staging pins (it was tested):
   the zip into the site's `training/` (sudo install), the live catalog backed up to /var/backups/pp-games/, its
   `training` set, both read back over HTTPS. Without `--yes` it says what it would do.

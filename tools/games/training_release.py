@@ -7,6 +7,7 @@ checked by size and SHA-256, so a new build needs no launcher or server release.
     python tools/games/training_release.py status [--json]   the branch, staging's pin, production's pin
     python tools/games/training_release.py build [REF]       builds REF (default: the local brawlonline branch)
     python tools/games/training_release.py staging [REF]     builds it and pins it in staging's games store
+    python tools/games/training_release.py push [REF]       pushes it to origin/brawlonline (public)
     python tools/games/training_release.py prod [REF] --yes  pins the build staging has in production
 
 A build compiles REF in a throwaway worktree (about 15 s), runs its host tests (`make check-host`), and zips
@@ -230,6 +231,27 @@ def staging(ref: str | None, tests: bool) -> None:
         say(f"note: {b['commit'][:8]} is not on origin/{BRANCH} yet; push it before `prod`")
 
 
+# --- the push -----------------------------------------------------------------------------------------------------
+
+
+def push(ref: str | None) -> None:
+    """REF on origin/brawlonline, never forced: work on origin that REF lacks has to be merged first."""
+    sha, subject = resolve(ref)
+    if pushed(sha):
+        say(f"origin/{BRANCH} already has {sha[:8]} ({subject})")
+        return
+    if git("rev-list", f"{sha}..origin/{BRANCH}"):
+        raise fail(f"origin/{BRANCH} has commits {sha[:8]} lacks: merge them first")
+    commits = git("log", "--reverse", "--format=%h %s", f"origin/{BRANCH}..{sha}").splitlines()
+    for line in commits:
+        say(f"  {line}")
+    git("push", "--quiet", "origin", f"{sha}:refs/heads/{BRANCH}")
+    git("fetch", "--quiet", "origin")
+    if not pushed(sha):
+        raise fail(f"pushed, but origin/{BRANCH} does not have {sha[:8]}")
+    say(f"pushed {len(commits)} commit{'' if len(commits) == 1 else 's'}: origin/{BRANCH} is at {sha[:8]}")
+
+
 # --- production ---------------------------------------------------------------------------------------------------
 
 
@@ -309,7 +331,8 @@ def status(as_json: bool) -> None:
     try:
         sha, subject = resolve(None)
         origin = git("rev-parse", "--verify", "--quiet", f"origin/{BRANCH}", check=False)
-        out["branch"] = {"commit": sha, "subject": subject, "origin": origin or None, "pushed": pushed(sha)}
+        out["branch"] = {"commit": sha, "subject": subject, "origin": origin or None, "pushed": pushed(sha),
+                         "ahead": int(git("rev-list", "--count", f"origin/{BRANCH}..{sha}", check=False) or 0)}
     except SystemExit as e:
         out["branch"] = {"error": str(e)}
     try:
@@ -351,12 +374,13 @@ def main() -> None:
     sub = p.add_subparsers(dest="command", required=True)
     s = sub.add_parser("status", help="the branch, staging's pin and production's")
     s.add_argument("--json", action="store_true")
-    for name, text in (("build", "build REF"), ("staging", "build REF and pin it in staging"), ("prod", "pin REF's build in production")):
+    for name, text in (("build", "build REF"), ("staging", "build REF and pin it in staging"), 
+                       ("push", f"push REF to origin/{BRANCH}"), ("prod", "pin REF's build in production")):
         c = sub.add_parser(name, help=text)
         c.add_argument("ref", nargs="?", help=f"a branch, tag or commit of the fork (default: {BRANCH})")
-        if name != "prod":
+        if name in ("build", "staging"):
             c.add_argument("--no-tests", action="store_true", help="skip `make check-host`")
-        else:
+        elif name == "prod":
             c.add_argument("--yes", action="store_true", help="publish (without it, only say what it would do)")
             c.add_argument("--untested", action="store_true", help="allow a build staging does not pin")
     a = p.parse_args()
@@ -366,6 +390,8 @@ def main() -> None:
         build(a.ref, not a.no_tests)
     elif a.command == "staging":
         staging(a.ref, not a.no_tests)
+    elif a.command == "push":
+        push(a.ref)
     else:
         prod(a.ref, a.yes, a.untested)
 
