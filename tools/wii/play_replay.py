@@ -472,6 +472,8 @@ def on_close(clean: Any) -> Any:
 
 def places(rep: R.Replay, pc: Any) -> tuple[float | None, str]:
     """How far the two fighters are from where the replay has them."""
+    if not rep.fighter_spec.get("blocks"):       # not every replay has them
+        return None, "the replay has no positions"
     try:
         f0 = int(S_frame(pc))
         st = B.read_players(pc.c.read_mem)
