@@ -290,6 +290,12 @@ static void readAccount(const char* drive) {
     }
     user.clear();
 }
+// The game finds its plugins with a search that passes over files without the archive flag, and then starts as plain
+// Project+. Windows leaves the flag off what it unpacks from a zip that doesn't ask for it, as ours was until 2027.
+static void findable(const char* path) {
+    const int flags=FAT_getAttr(path);
+    if(flags>=0 && !(flags&ATTR_ARCHIVE)) FAT_setAttr(path,unsigned(flags)|ATTR_ARCHIVE);
+}
 static void findMedia() {
     ui::draw("Checking SD, USB and disc...");
     chosen=sources::current();
@@ -324,7 +330,13 @@ static void findMedia() {
     });
     usingActive=usb==usbAsSd;
     ui::verified=!problem && start::plan.loader[0];
-    readAccount(ui::verified?start::mountFor(usb,usbAsSd,cardMoved):nullptr);
+    const char *packDrive=ui::verified?start::mountFor(usb,usbAsSd,cardMoved):nullptr;
+    if(packDrive) {
+        char plugin[64];
+        snprintf(plugin,sizeof plugin,"%s%s",packDrive,live+2);
+        findable(plugin);
+    }
+    readAccount(packDrive);
     if(problem) start::plan.issue=problem;
     else if(game!=sources::Disc && scan.copies>1) start::plan.issue="Multiple copies on selected Brawl drive.";
     else if(game==sources::SD && ok && !media::layout(scan.selected,scan.selectedWbfs))

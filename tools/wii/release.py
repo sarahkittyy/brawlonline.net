@@ -236,7 +236,8 @@ def write_zip(path: Path, files: dict[str, bytes]) -> None:
         for name in sorted(files):
             info = zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = 0o644 << 16
+            # The game passes over a plugin without the archive flag. Explorer sets it only as a zip made on DOS says.
+            info.create_system, info.external_attr = 0, 0x20
             z.writestr(info, files[name])
     path.write_bytes(buf.getvalue())
 

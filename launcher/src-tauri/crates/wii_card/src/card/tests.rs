@@ -140,6 +140,21 @@ async fn the_four_kinds_follow_each_other_on_one_card() {
     assert_eq!(set.read(CODES), gct(1));
 }
 
+#[cfg(windows)]
+#[tokio::test]
+async fn a_plugin_windows_unpacked_without_the_archive_flag_gets_it() {
+    use std::os::windows::fs::MetadataExt;
+    let set = set_up("flag").await;
+    let online = Kind { online: true, less_lag: true };
+    set.make(online, PlayerFiles::default(), None, None).await.unwrap();
+    let plugin = on(&set.dir.join("to"), PLUGIN);
+    let flag = || std::fs::metadata(&plugin).unwrap().file_attributes() & 0x20;
+    assert!(std::process::Command::new("attrib").arg("-A").arg(&plugin).status().unwrap().success());
+    assert_eq!(flag(), 0);
+    set.make(online, PlayerFiles::default(), None, None).await.unwrap();
+    assert_eq!((flag(), set.read(PLUGIN)), (0x20, b"plugin".to_vec()));
+}
+
 #[tokio::test]
 async fn the_players_files_go_over_the_releases_and_off_again() {
     let set = set_up("player").await;

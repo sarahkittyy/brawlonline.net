@@ -137,6 +137,12 @@ again changes only the files that differ, so switching between the four takes a 
 settings of Project+'s launcher that are on the card stay (`KEPT` in `card.rs`), and so does everything that isn't
 Project+'s; its other files are put back to the release's.
 
+**A plugin needs its archive flag.** Project+ finds `pf/plugins/*.rel` with a search that passes over files without FAT's
+archive flag, and then starts as plain Project+ without a word (PLAY ONLINE, "Discontinued"). Windows' own unpacking and
+7-Zip leave the flag off unless the zip was made on DOS and has it, so `release.py` writes the zips that way. For cards
+that were made before, the launcher writes such a file anew and the app sets the flag when it has verified the plugin.
+By hand: `attrib +A "E:\Project+\pf\plugins\PPOnline.rel"`.
+
 ## The app's start
 
 Home shows as soon as the card has been looked at; nothing there waits for the server. In Dolphin with an SD slot as slow

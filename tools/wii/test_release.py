@@ -82,6 +82,13 @@ def test_two_zips_that_differ_in_the_lag_switch_alone(tmp_path):
     assert (less[f"{R.FOLDER}/lag.bin"], stock[f"{R.FOLDER}/lag.bin"]) == (b"ON 1", b"OFF1")
 
 
+def test_windows_unpacks_the_files_with_the_archive_flag(tmp_path):
+    R.release("0.2.80", str(tmp_path / "none"), tmp_path / "a", app(), game())
+    for name in R.ZIPS:
+        with zipfile.ZipFile(tmp_path / "a" / name) as z:
+            assert {(i.create_system, i.external_attr) for i in z.infolist()} == {(0, 0x20)}
+
+
 def test_a_changed_or_foreign_package_is_refused(tmp_path):
     package = R.sign(R.GAME, 3, b"x" * 300)
     assert R.verify(package, R.GAME, 3) == b"x" * 300

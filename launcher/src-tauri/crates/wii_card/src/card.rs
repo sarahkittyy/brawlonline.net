@@ -52,6 +52,7 @@ pub struct Kind {
 
 const PLUGIN: &str = "Project+/pf/plugins/PPOnline.rel";
 const PROFILE: &str = "Project+/pf/plugins/bo-player.bin";
+const PLUGINS: &str = "Project+/pf/plugins/";
 const CODES: &str = "Project+/RSBE01.GCT";
 
 /// Folders of the release whose files are a start for the player's own: the Subspace saves (blank ones in the release)
@@ -128,6 +129,22 @@ fn write(file: &Path, data: &[u8]) -> InstallResult<()> {
     std::fs::write(&part, data).and_then(|()| std::fs::rename(&part, file)).map_err(io(file))
 }
 
+/// The game finds its plugins with a search that passes over files without the archive flag. A file that is right but
+/// was unpacked from a zip by Windows can lack it: written anew, it has it. (Other systems set it on all they write, and
+/// don't show it.)
+fn findable(file: &Path) -> InstallResult<()> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const ARCHIVE: u32 = 0x20;
+        if ppo_common::fs_stat::metadata(file).is_ok_and(|m| m.is_file() && m.file_attributes() & ARCHIVE == 0) {
+            write(file, &std::fs::read(file).map_err(io(file))?)?;
+        }
+    }
+    let _ = file;
+    Ok(())
+}
+
 /// The player's files by lowercase path, in the card's own spelling of folders and names: a PC may tell cases apart.
 fn players(player: PlayerFiles, release: &[(String, ZipEntry)]) -> BTreeMap<String, (String, Source)> {
     let mut known: BTreeMap<String, &str> = BTreeMap::new();
@@ -182,6 +199,7 @@ pub async fn make(m: Make<'_>) -> InstallResult<Made> {
         return Err(InstallError::new("Project+'s download for the Wii has changed. A launcher update is needed."));
     }
     let release = entries_of(&zip, true)?;
+    let plugins: Vec<PathBuf> = release.iter().map(|(p, _)| p.as_str()).filter(|p| p.starts_with(PLUGINS)).chain([PLUGIN]).map(|p| on(m.to, p)).collect();
     let ours = match m.kind.online {
         true => {
             let zip = open_remote_zip(&ours(m.website, m.kind.less_lag), OpenRemoteZip { fetch: Some(m.fetch), signal: m.signal }).await?;
@@ -297,6 +315,7 @@ pub async fn make(m: Make<'_>) -> InstallResult<Made> {
             }
         }
     }
+    plugins.iter().try_for_each(|file| findable(file))?;
     (m.progress)(1.0);
     Ok(made)
 }
