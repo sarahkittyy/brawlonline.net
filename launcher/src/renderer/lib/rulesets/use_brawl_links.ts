@@ -26,7 +26,8 @@ import { rememberedRulesetChanged, rulesetTitle } from "./use_remembered_ruleset
  * it from then on) and creates a room with it, as Create room does; `&private=1`: a private room. `ruleset/use?code=`
  * (the website's Enable This Ruleset) only remembers it, and shows it on the Rulesets page. `room/join?code=` joins
  * the room as Join their room does, and `watch?stream=` watches that live game (the Discord activity's buttons). `play`
- * is Play with the game booted (PlayLinks), and `mod?id=` that mod's page on the Skins page; neither needs an account. Links that came in before the page was up are taken when it mounts.
+ * is Play with the game booted (PlayLinks), and `mod?id=` that mod's page on the Skins page, and `wii`
+ * the Wii page; none of them needs an account. Links that came in before the page was up are taken when it mounts.
  */
 export const useBrawlLinks = () => {
   const { backendService } = useServices();
@@ -48,6 +49,10 @@ export const useBrawlLinks = () => {
       if (link.kind === "mod") {
         useSkinsView.setState({ openMod: link.id });
         navigate("/main/skins");
+        return;
+      }
+      if (link.kind === "wii") {
+        navigate("/main/wii");
         return;
       }
       if (!uid) {

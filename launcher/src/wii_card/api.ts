@@ -2,6 +2,7 @@
 import {
   ipc_wiiCardAbout,
   ipc_wiiCardCancel,
+  ipc_wiiCardDrives,
   ipc_wiiCardFormat,
   ipc_wiiCardMake,
   ipc_wiiCardProgressEvent,
@@ -12,6 +13,10 @@ const wiiCardApi: WiiCardApi = {
   async about(account) {
     const { result } = await ipc_wiiCardAbout.renderer!.trigger({ account });
     return result;
+  },
+  async drives() {
+    const { result } = await ipc_wiiCardDrives.renderer!.trigger({});
+    return result.drives;
   },
   async format(folder) {
     const { result } = await ipc_wiiCardFormat.renderer!.trigger({ folder });

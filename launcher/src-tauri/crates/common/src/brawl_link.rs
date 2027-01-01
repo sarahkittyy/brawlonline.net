@@ -9,7 +9,8 @@
 //! game on the Spectate tab). `brawlonline://play` starts the game as the Play button does, with P+ booted (Theatre's
 //! Brawl Online button on a TV PC). `brawlonline://mod?id=<id>` opens that GameBanana mod's page on the Skins page
 //! (the copied link `/?mod=<id>` goes through the website to it). `brawlonline://ruleset/use?code=<code>` (the website's
-//! ENABLE THIS RULESET) makes the code the remembered ruleset and opens it on the Rulesets page. Nothing else is acted on; anything else in the scheme is logged and dropped.
+//! ENABLE THIS RULESET) makes the code the remembered ruleset and opens it on the Rulesets page. `brawlonline://wii` (the website's
+//! /wii) opens the Wii page. Nothing else is acted on; anything else in the scheme is logged and dropped.
 
 use crate::product::URL_SCHEME;
 use crate::rulesets::parse_ruleset_code;
@@ -45,6 +46,8 @@ pub enum BrawlLink {
         /// Normalized.
         code: String,
     },
+    /// The Wii page, where an SD card for a real Wii is made.
+    Wii,
 }
 
 /// Whether a command-line argument (or an open-url) is one of our links.
@@ -78,6 +81,7 @@ pub fn parse_brawl_link(link: &str) -> Option<BrawlLink> {
             is_code.then_some(BrawlLink::JoinRoom { code })
         }
         "play" => Some(BrawlLink::Play),
+        "wii" => Some(BrawlLink::Wii),
         "watch" => {
             let stream = search_param(&url, "stream").unwrap_or_default().to_lowercase();
             let is_stream = stream.len() == 12 && stream.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
@@ -180,6 +184,14 @@ mod tests {
         for bad in ["brawlonline://ruleset/use", "brawlonline://ruleset/use?code=AEIOUY", "brawlonline://ruleset?code=KFQBTR"] {
             assert_eq!(parse_brawl_link(bad), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn reads_the_wii_page() {
+        assert_eq!(parse_brawl_link("brawlonline://wii"), Some(BrawlLink::Wii));
+        assert_eq!(parse_brawl_link("brawlonline://wii/"), Some(BrawlLink::Wii));
+        assert_eq!(parse_brawl_link("brawlonline://wii/card"), None);
+        assert_eq!(serde_json::to_value(BrawlLink::Wii).unwrap(), json!({ "kind": "wii" }));
     }
 
     #[test]

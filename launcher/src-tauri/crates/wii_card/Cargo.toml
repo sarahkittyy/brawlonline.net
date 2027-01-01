@@ -22,3 +22,10 @@ serde.workspace = true
 serde_json.workspace = true
 sha2 = "0.11"
 tokio.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+# drives.rs: the cards in this PC.
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_Debug"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

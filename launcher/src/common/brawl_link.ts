@@ -10,7 +10,8 @@
  * game on the Spectate tab). `brawlonline://play` starts the game as the Play button does, with P+ booted (Theatre's
  * Brawl Online button on a TV PC). `brawlonline://mod?id=<id>` opens that GameBanana mod's page on the Skins page
  * (the copied link `/?mod=<id>` goes through the website to it). `brawlonline://ruleset/use?code=<code>` (the website's
- * ENABLE THIS RULESET) makes the code the remembered ruleset and opens it on the Rulesets page. Nothing else is acted on; anything else in the scheme is logged and dropped.
+ * ENABLE THIS RULESET) makes the code the remembered ruleset and opens it on the Rulesets page. `brawlonline://wii` (the
+ * website's /wii) opens the Wii page. Nothing else is acted on; anything else in the scheme is logged and dropped.
  */
 
 import { BASE_DOMAIN, URL_SCHEME } from "@common/product";
@@ -49,6 +50,10 @@ export type BrawlLink =
       kind: "use-ruleset";
       /** Normalized. */
       code: string;
+    }
+  | {
+      /** The Wii page, where an SD card for a real Wii is made. */
+      kind: "wii";
     };
 
 /** The web link to a mod's page, for others to open in their launcher (website/script.js launcherLink). */
@@ -83,6 +88,9 @@ export function parseBrawlLink(link: string): BrawlLink | null {
   }
   if (target === "play") {
     return { kind: "play" };
+  }
+  if (target === "wii") {
+    return { kind: "wii" };
   }
   if (target === "watch") {
     const stream = (url.searchParams.get("stream") ?? "").toLowerCase();

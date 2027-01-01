@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type { WiiCardAbout, WiiCardAccount, WiiCardMade } from "@wii_card/types";
+import type { WiiCardAbout, WiiCardAccount, WiiCardDrive, WiiCardMade } from "@wii_card/types";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -15,6 +15,7 @@ import { useWii } from "./wii_store";
 let tell: (progress: number) => void = () => undefined;
 const about = vi.fn<(account: WiiCardAccount) => Promise<WiiCardAbout>>();
 const make = vi.fn<(options: unknown) => Promise<WiiCardMade>>();
+const drives = vi.fn<() => Promise<WiiCardDrive[]>>();
 const format = vi.fn<(folder: string) => Promise<string | null>>();
 const cancel = vi.fn(async () => undefined);
 const showOpenDialog = vi.fn();
@@ -31,6 +32,10 @@ const show = () =>
   );
 
 const makeButton = () => screen.getByRole("button", { name: "Make SD card" });
+const pickCard = async () => {
+  fireEvent.click(makeButton());
+  fireEvent.click(await screen.findByRole("menuitem", { name: /SDHC \(F:\)/ }));
+};
 const open = async () => {
   show();
   await waitFor(() => expect(useWii.getState().code).toBe("WEND#1"));
@@ -55,7 +60,9 @@ beforeEach(() => {
     leftOut: [],
     signedIn: true,
     lite: false,
+    onCard: true,
   });
+  drives.mockResolvedValue([{ folder: "F:/", name: "SDHC (F:)", bytes: 31_900_000_000, wrongFormat: null }]);
   format.mockResolvedValue(null);
   showOpenDialog.mockResolvedValue({ canceled: false, filePaths: ["F:/"] });
   const onProgress = (handle: (progress: number) => void) => {
@@ -64,7 +71,7 @@ beforeEach(() => {
   };
   (window as any).launcher = {
     bootstrap: { isMac: false, isWindows: true },
-    wiiCard: { about, format, make, cancel, onProgress },
+    wiiCard: { about, drives, format, make, cancel, onProgress },
     common: { showOpenDialog },
     shell: { openPath },
     profiles: fixtureApi({
@@ -83,7 +90,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("the Wii page", () => {
-  it("makes the card with what is switched on, in the folder picked", async () => {
+  it("makes the card with what is switched on, on the SD card picked", async () => {
     for (const wanted of [
       [true, true, true],
       [true, false, true],
@@ -94,7 +101,7 @@ describe("the Wii page", () => {
       const switches = await open();
       expect(switches.map((s) => s.checked)).toEqual([true, true, true]);
       wanted.forEach((on, i) => !on && fireEvent.click(switches[i]));
-      fireEvent.click(makeButton());
+      await pickCard();
       await screen.findByText("The SD card is ready, with 2 skins.");
       const [online, lessLag, custom] = wanted;
       expect(make).toHaveBeenLastCalledWith({
@@ -104,7 +111,13 @@ describe("the Wii page", () => {
         folder: "F:/",
         account,
       });
-      screen.getByText(`Open ${online ? "Brawl Online" : "Project+"} in the Homebrew Channel.`);
+      screen.getByText(
+        `Put the SD card and your Brawl disc in the Wii, then open ${
+          online ? "Brawl Online" : "Project+"
+        } in the Homebrew Channel.`,
+      );
+      expect(screen.queryByText(/to the root of the SD card/)).toBeNull();
+      expect(showOpenDialog).not.toHaveBeenCalled();
       // What it says is of the card made, not of one with other switches.
       fireEvent.click(switches[1]);
       expect(screen.queryByText(/The SD card is ready/)).toBeNull();
@@ -112,31 +125,49 @@ describe("the Wii page", () => {
     }
   });
 
-  it("asks for the SD card by name, from the list of drives", async () => {
-    for (const [system, defaultPath] of [
-      [{ isWindows: true }, "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}"],
-      [{ isMac: true }, "/Volumes"],
-      [{ isLinux: true }, undefined],
-    ]) {
-      useWii.setState(fresh, true);
-      (window as any).launcher.bootstrap = system;
-      await open();
-      fireEvent.click(makeButton());
-      await screen.findByText("The SD card is ready, with 2 skins.");
-      expect(showOpenDialog).toHaveBeenLastCalledWith({
-        title: "Choose your SD card",
-        buttonLabel: "Make SD card",
-        defaultPath,
-        properties: ["openDirectory"],
-      });
-      cleanup();
-    }
+  it("lists the cards in this PC as they come and go", async () => {
+    drives.mockResolvedValueOnce([]);
+    await open();
+    screen.getByText("Requires a Brawl disc in the Wii, or on a USB drive.");
+    fireEvent.click(makeButton());
+    expect((await screen.findByText("No SD card found")).getAttribute("aria-disabled")).toBe("true");
+    drives.mockResolvedValue([
+      { folder: "E:/", name: "BIG (E:)", bytes: 128e9, wrongFormat: "exFAT" },
+      { folder: "F:/", name: "SDHC (F:)", bytes: 1_970_000_000, wrongFormat: null },
+    ]);
+    await screen.findByRole("menuitem", { name: /BIG \(E:\).*exFAT · 128 GB/ }, { timeout: 3000 });
+    screen.getByRole("menuitem", { name: /SDHC \(F:\).*2 GB/ });
+    expect(screen.queryByText("No SD card found")).toBeNull();
+  });
+
+  it("makes it in a folder too, and says that it has to go on a card", async () => {
+    make.mockResolvedValue({
+      folder: "C:/Wii/Project+ Wii SD",
+      skins: 2,
+      leftOut: [],
+      signedIn: true,
+      lite: false,
+      onCard: false,
+    });
+    showOpenDialog.mockResolvedValue({ canceled: false, filePaths: ["C:/Wii"] });
+    await open();
+    fireEvent.click(makeButton());
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Choose a folder..." }));
+    await screen.findByText("Copy the apps and Project+ folders to the root of the SD card.");
+    expect(make).toHaveBeenCalledWith(expect.objectContaining({ folder: "C:/Wii" }));
+    expect(showOpenDialog).toHaveBeenCalledWith({
+      title: "Choose your SD card",
+      buttonLabel: "Make SD card",
+      defaultPath: "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}",
+      properties: ["openDirectory"],
+    });
   });
 
   it("does nothing when no folder is picked", async () => {
     showOpenDialog.mockResolvedValue({ canceled: true, filePaths: [] });
     await open();
     fireEvent.click(makeButton());
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Choose a folder..." }));
     await act(async () => undefined);
     expect(make).not.toHaveBeenCalled();
   });
@@ -148,7 +179,7 @@ describe("the Wii page", () => {
     await act(async () => undefined);
     expect([online.checked, online.disabled]).toEqual([true, false]);
     screen.getByText("Online play");
-    fireEvent.click(makeButton());
+    await pickCard();
     await waitFor(() =>
       expect(make).toHaveBeenCalledWith({
         online: true,
@@ -194,7 +225,7 @@ describe("the Wii page", () => {
     });
     await screen.findByText("Online play");
     expect(about).toHaveBeenLastCalledWith({ uid: "u2", user: null });
-    fireEvent.click(makeButton());
+    await pickCard();
     await screen.findByRole("progressbar");
     expect(make).not.toHaveBeenCalled();
     act(() =>
@@ -227,7 +258,7 @@ describe("the Wii page", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Profiles: Mine" }));
     fireEvent.click(screen.getByRole("menuitem", { name: /Retro/ }));
     await screen.findByRole("button", { name: "Skins: 3" });
-    fireEvent.click(await screen.findByRole("button", { name: "Make SD card" }));
+    await pickCard();
     await screen.findByText("The SD card is ready, with 2 skins.");
     expect(make).toHaveBeenLastCalledWith({
       online: true,
@@ -243,7 +274,7 @@ describe("the Wii page", () => {
     let fail: (e: Error) => void = () => undefined;
     make.mockReturnValue(new Promise((_resolve, reject) => (fail = reject)));
     await open();
-    fireEvent.click(makeButton());
+    await pickCard();
     await screen.findByRole("progressbar");
     cleanup();
     act(() => tell(0.42));
@@ -259,7 +290,7 @@ describe("the Wii page", () => {
     let fail: (e: Error) => void = () => undefined;
     make.mockReturnValue(new Promise((_resolve, reject) => (fail = reject)));
     await open();
-    fireEvent.click(makeButton());
+    await pickCard();
     fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
     expect(cancel).toHaveBeenCalled();
     fail(new Error("This operation was aborted"));
@@ -270,14 +301,14 @@ describe("the Wii page", () => {
   it("says so before it makes a card that a Wii can't read", async () => {
     format.mockResolvedValue("exFAT");
     const [online] = await open();
-    fireEvent.click(makeButton());
+    await pickCard();
     await screen.findByText("This SD card is exFAT. A Wii needs FAT32.");
     expect(format).toHaveBeenCalledWith("F:/");
     expect(make).not.toHaveBeenCalled();
     fireEvent.click(online);
     expect(screen.queryByText(/A Wii needs FAT32/)).toBeNull();
     fireEvent.click(online);
-    fireEvent.click(makeButton());
+    await pickCard();
     fireEvent.click(await screen.findByRole("button", { name: "Make anyway" }));
     await screen.findByText("The SD card is ready, with 2 skins.");
     expect(make).toHaveBeenCalledWith({
@@ -290,7 +321,7 @@ describe("the Wii page", () => {
     expect(screen.queryByText(/A Wii needs FAT32/)).toBeNull();
     // One whose format can't be told is made as before.
     format.mockRejectedValue(new Error("no answer"));
-    fireEvent.click(makeButton());
+    await pickCard();
     await waitFor(() => expect(make).toHaveBeenCalledTimes(2));
   });
 
@@ -301,9 +332,10 @@ describe("the Wii page", () => {
       leftOut: ["Gold Fox"],
       signedIn: false,
       lite: true,
+      onCard: true,
     });
     await open();
-    fireEvent.click(makeButton());
+    await pickCard();
     await screen.findByText("The SD card is ready, with 1 skin.");
     screen.getByText(/Wii Lite/);
     screen.getByText("Not on the card: Gold Fox");

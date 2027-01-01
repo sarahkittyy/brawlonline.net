@@ -39,6 +39,12 @@ describe("brawlonline:// links", () => {
     expect(created("brawlonline://room/create?ruleset=KFQBTR&private=")?.isPrivate).toBe(false);
   });
 
+  it("reads the Wii page (the website's /wii)", () => {
+    expect(parseBrawlLink("brawlonline://wii")).toEqual({ kind: "wii" });
+    expect(parseBrawlLink("brawlonline://wii/")).toEqual({ kind: "wii" });
+    expect(parseBrawlLink("brawlonline://wii/card")).toBeNull();
+  });
+
   it("drops everything else", () => {
     for (const bad of [
       "brawlonline://room/create?ruleset=KFQB",

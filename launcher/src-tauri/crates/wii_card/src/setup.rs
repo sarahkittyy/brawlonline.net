@@ -1,6 +1,7 @@
 //! The endpoints of the Wii page (launcher/src/wii_card/ipc.ts).
 
 use crate::card::{self, Kind, Make};
+use crate::drives;
 use futures::future::BoxFuture;
 use ppo_core::Scope;
 use ppo_dolphin_install::fetch::{AbortController, NodeFetch, WithLocalFiles};
@@ -15,6 +16,8 @@ const LOG: Scope = Scope::new("wii-card");
 
 /// `{ account }` → `{ code: string | null }`: the account a card would be signed in as.
 pub const WII_CARD_ABOUT: &str = "wiiCard_about";
+/// `{}` → `{ drives: { folder, name, bytes, wrongFormat: string | null }[] }`: the cards in this PC now.
+pub const WII_CARD_DRIVES: &str = "wiiCard_drives";
 /// `{ folder }` → `{ format: string | null }`: how the card picked is formatted, when a Wii can't read that.
 pub const WII_CARD_FORMAT: &str = "wiiCard_format";
 /// `{ online, lessLag, custom, profile, folder, account }` → `{ folder, skins, leftOut: string[], signedIn, lite }`
@@ -99,6 +102,11 @@ pub fn setup(registry: &mut Registry, events: Events, deps: WiiCardSetup) {
         }
     });
 
+    registry.handle(WII_CARD_DRIVES, |_: Empty| async move {
+        let drives = tokio::task::spawn_blocking(drives::cards).await.map_err(|e| IpcError::new(e.to_string()))?;
+        Ok(json!({ "drives": drives }))
+    });
+
     registry.handle(WII_CARD_FORMAT, |FormatPayload { folder }| async move {
         let format = tokio::task::spawn_blocking(move || card::wrong_format(&folder)).await.map_err(|e| IpcError::new(e.to_string()))?;
         if let Some(format) = &format {
@@ -129,7 +137,18 @@ pub fn setup(registry: &mut Registry, events: Events, deps: WiiCardSetup) {
                 }
             };
             let work = async {
-                let to = card::root_in(folder.as_ref());
+                // (A Mac's or Linux' card is a folder of the system's: it is no less the card itself.)
+                let picked = PathBuf::from(folder);
+                let (to, on_card) = tokio::task::spawn_blocking(move || match drives::cards().iter().any(|d| d.folder == picked) {
+                    true => (picked, true),
+                    false => {
+                        let to = card::root_in(&picked);
+                        let on_card = to.parent().is_none();
+                        (to, on_card)
+                    }
+                })
+                .await
+                .map_err(|e| e.to_string())?;
                 let Player { files, skins, left_out } = if custom { (d.player)(online, profile).await? } else { Player::default() };
                 let made = card::make(Make {
                     release: &card::official(),
@@ -152,7 +171,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: WiiCardSetup) {
                     "Wii SD card (online {online}, less lag {less_lag}, customization {custom}, Wii Lite {}): {} files written, {} downloaded; {skins} skins; left out: {left_out:?}",
                     made.lite, made.written, made.downloaded
                 ));
-                Ok(json!({ "folder": to, "skins": skins, "leftOut": left_out, "signedIn": made.signed_in, "lite": made.lite }))
+                Ok(json!({ "folder": to, "skins": skins, "leftOut": left_out, "signedIn": made.signed_in, "lite": made.lite, "onCard": on_card }))
             };
             let result: Result<Value, String> = work.await;
             *m.lock().unwrap() = None;

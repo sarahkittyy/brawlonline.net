@@ -4342,6 +4342,7 @@ version = "0.1.0"
 dependencies = [
  "crc32fast",
  "futures",
+ "libc",
  "ppo-brawl-assets",
  "ppo-common",
  "ppo-core",
@@ -4352,6 +4353,7 @@ dependencies = [
  "serde_json",
  "sha2 0.11.3",
  "tokio",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

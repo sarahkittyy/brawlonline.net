@@ -71,8 +71,8 @@ const drives = () => {
   return isMac ? "/Volumes" : undefined;
 };
 
-/** Asks where the SD card is, and makes it there, unless a Wii couldn't read it: then the page says so first. */
-export const makeCard = async () => {
+/** Asks for a folder to make the card in: a card the list doesn't have, or a place on this PC to copy it from. */
+export const pickFolder = async () => {
   const picked = await window.launcher.common.showOpenDialog({
     title: Messages.chooseCard(),
     buttonLabel: Messages.make(),
@@ -82,7 +82,11 @@ export const makeCard = async () => {
   if (picked.canceled) {
     return;
   }
-  const folder = picked.filePaths[0];
+  await makeCard(picked.filePaths[0]);
+};
+
+/** Makes the card at `folder`, unless a Wii couldn't read it: then the page says so first. */
+export const makeCard = async (folder: string) => {
   const format = await window.launcher.wiiCard.format(folder).catch(() => null);
   if (format) {
     set({ wrongFormat: { format, folder }, made: null, error: null });

@@ -12,7 +12,10 @@ export const WiiPageMessages = {
   faster: () => "1-2f less lag",
   ownLag: () => "Project+'s own input lag",
   yourAccount: () => "Your account",
-  openInChannel: (app: string) => `Open ${app} in the Homebrew Channel.`,
+  // Sarah's words (board card 2946).
+  requires: () => "Requires a Brawl disc in the Wii, or on a USB drive.",
+  next: (app: string) => `Put the SD card and your Brawl disc in the Wii, then open ${app} in the Homebrew Channel.`,
+  toRoot: (apps: string, pplus: string) => `Copy the ${apps} and ${pplus} folders to the root of the SD card.`,
   // Reused: logIn (header), cancel and openFolder (skins), the tabs' names (skins).
   logIn: () => "Log in",
   cancel: () => "Cancel",
@@ -23,6 +26,8 @@ export const WiiPageMessages = {
   // New.
   make: () => "Make SD card",
   chooseCard: () => "Choose your SD card",
+  noCard: () => "No SD card found",
+  otherFolder: () => "Choose a folder...",
   made: (skins: number) =>
     skins > 0 ? `The SD card is ready, with ${skins} ${skins === 1 ? "skin" : "skins"}.` : "The SD card is ready.",
   wrongFormat: (format: string) => `This SD card is ${format}. A Wii needs FAT32.`,

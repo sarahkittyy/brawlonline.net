@@ -1,7 +1,6 @@
 import CheckroomIcon from "@mui/icons-material/Checkroom";
 import LandscapeIcon from "@mui/icons-material/Landscape";
 import MusicNoteIcon from "@mui/icons-material/MusicNote";
-import SdCardOutlinedIcon from "@mui/icons-material/SdCardOutlined";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import LinearProgress from "@mui/material/LinearProgress";
@@ -17,11 +16,12 @@ import { useLoginModal } from "@/lib/hooks/use_login_modal";
 import { currentProfile, loadProfiles, useProfiles } from "../skins/profiles/profiles_store";
 import type { SkinsTab } from "../skins/skins_store";
 import { useSkinsView } from "../skins/skins_store";
+import { CardButton } from "./card_button";
 import { ProfileSelect } from "./profile_select";
 import { SdCard } from "./sd_card";
 import { WiiPageMessages as Messages } from "./wii_page.messages";
 import styles from "./wii_page.module.css";
-import { cancelCard, choose, makeCard, makeCardIn, refreshCode, useWii } from "./wii_store";
+import { cancelCard, choose, makeCardIn, refreshCode, useWii } from "./wii_store";
 
 type RowProps = {
   label: string;
@@ -117,6 +117,7 @@ export const WiiPage = () => {
       <div className={styles.intro}>
         <p>{Messages.intro()}</p>
         <p>{Messages.introMore()}</p>
+        <p className={styles.requires}>{Messages.requires()}</p>
       </div>
       <div className={styles.panel}>
         <SdCard />
@@ -162,15 +163,7 @@ export const WiiPage = () => {
                 </Button>
               </>
             ) : (
-              <Button
-                variant="contained"
-                size="large"
-                startIcon={<SdCardOutlinedIcon />}
-                onClick={() => void makeCard()}
-                data-testid="wii-make"
-              >
-                {Messages.make()}
-              </Button>
+              <CardButton />
             )}
           </div>
         </div>
@@ -204,7 +197,8 @@ export const WiiPage = () => {
           }
         >
           <div>{Messages.made(made.skins)}</div>
-          <div>{Messages.openInChannel(made.online ? Messages.brawlOnline() : "Project+")}</div>
+          {!made.onCard && <div>{Messages.toRoot("apps", "Project+")}</div>}
+          <div>{Messages.next(made.online ? Messages.brawlOnline() : "Project+")}</div>
           {made.lite && <div>{Messages.lite()}</div>}
           {made.leftOut.length > 0 && <div>{Messages.leftOut(made.leftOut)}</div>}
           <div className={styles.folder}>{made.folder}</div>
