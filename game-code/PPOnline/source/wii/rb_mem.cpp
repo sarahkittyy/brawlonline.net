@@ -20,12 +20,13 @@ enum : U { Arena=0x540000u }; // of each heap's 0x553400; this module's own bloc
 // Left free in the second: Zelda and Sheik load a whole costume when they change in a match, and the
 // file is unpacked from a block of its size (unpack.cpp). The biggest in Project+ is 1,096,170 bytes.
 enum : U { Costume=0x10d000u };
-enum { Pages=0x8000, MaxRanges=448, MaxOpen=0x3000 };
+enum { Pages=0x8000, MaxRanges=448, MaxOpen=0x3000, MaxSpans=2*MaxRanges };
 enum : unsigned char { InSet=1, Partial=2, Locked=4, View=8, HasRaw=0x40 };
 struct Range { U lo,hi; };
 // Entry code below uses the first fields by offset.
 struct Entry { U r0,r1,r5[8],lr,ctr,xer,srr0,srr1,dar; };
 struct Interval { U frame,first; };
+struct Part { unsigned short page; unsigned char first,lines; }; // of a page that is only partly in the set: from its first 32 bytes to its last
 struct State {
     Entry entry;
     U stack[256];
@@ -36,6 +37,7 @@ struct State {
     unsigned short* image;  // per 4 KB image: whose page
     U* frames;              // per 4 KB image: where (alias)
     Range* range; U ranges;
+    Part* span; U spans;     // by page
     U* htab; U scratch,book,tables;
     U capacity,head,tail,opened,count;
     Interval at[16]; U newest,oldest; // newest-oldest = snapshots held
@@ -99,7 +101,7 @@ void putBack(U to,U from,U bytes) {
     for(U i=0;i<bytes;i+=4) *(U*)(to+i)=*(const U*)(from+i);
     for(U a=to&~31u;a<to+bytes;a+=32) asm volatile("dcbst 0,%0"::"r"(a):"memory");
 }
-inline void storeLines(U a) { asm volatile("li 0,128\n\tmtctr 0\n\t1: dcbst 0,%0\n\taddi %0,%0,32\n\tbdnz 1b":"+b"(a)::"0","ctr","memory"); }
+inline void storeLines(U a,U lines=128) { asm volatile("mtctr %1\n\t1: dcbst 0,%0\n\taddi %0,%0,32\n\tbdnz 1b":"+b"(a):"r"(lines):"ctr","memory"); }
 inline void dropLines(U a) { asm volatile("li 0,128\n\tmtctr 0\n\t1: dcbi 0,%0\n\taddi %0,%0,32\n\tbdnz 1b":"+b"(a)::"0","ctr","memory"); }
 // ---- The same by DMA, through the locked cache --------------------------------------------------------------------
 // The processor's own copier reads the second memory three times as fast as its loads do, and leaves the game's data in
@@ -111,13 +113,13 @@ enum : U { Lc=0xe0003000u, Cached=1 };
 bool byDma;                    // chosen on this machine (measure)
 inline U hid2() { U v; asm volatile("mfspr %0,920":"=r"(v)::"memory"); return v; }
 inline U dmaLeft() { return (hid2()>>24)&15; }
-inline void dma(U memory,U load) {
-    asm volatile("mtspr 922,%0\n\tmtspr 923,%1"::"r"(memory&0x1fffffe0u),"r"(Lc|(load?0x10u:0u)|2u):"memory");
+inline void dma(U memory,U load,U lines=0) { // 0: 128, a page
+    asm volatile("mtspr 922,%0\n\tmtspr 923,%1"::"r"((memory&0x1fffffe0u)|lines>>2),"r"(Lc|(load?0x10u:0u)|(lines&3)<<2|2u):"memory");
 }
-// One page into the queue. Interrupts off, so that nothing comes between the four registers.
-inline void dmaPage(U to,U from) {
+// One page into the queue, or a stretch of it. Interrupts off, so that nothing comes between the four registers.
+inline void dmaPage(U to,U from,U lines=0) {
     while(dmaLeft()>12) {}
-    dma(from,1); dma(to,0);
+    dma(from,1,lines); dma(to,0,lines);
 }
 // Everything through. The engine may still have two lines on their way to the bus when it says so.
 inline void dmaWait() {
@@ -130,7 +132,7 @@ inline U frameAt(U slot) { return s.frames[slot]&~U(Cached); }
 #if defined(WII_BENCH) || defined(WII_RB_TEST)
 // For the bench and the tests: each 1 is the old way again, to compare them in turns in one match (noneOpen: every
 // snapshot then has just the pages its frame wrote).
-volatile struct { char name[8]; U anyOrder,keepViews,noneOpen; } old={{'B','O','R','B','O','L','D','1'}};
+volatile struct { char name[8]; U anyOrder,keepViews,wholePages,noneOpen; } old={{'B','O','R','B','O','L','D','1'}};
 #endif
 // The page (alias) kept in this slot's image.
 void savePage(U slot,U from) {
@@ -142,20 +144,34 @@ void savePage(U slot,U from) {
     dmaPage(frameAt(slot),from);
     irqBack(level);
 }
-// The first n of s.open into the images of s.lock. First everything the caches have to do, then the copies: between two
+const Part whole={0,0,128};
+const Part& spanOf(U p) {
+    if(!(s.flag[p]&Partial)) return whole;
+    U lo=0,hi=s.spans;
+    while(lo<hi) { const U mid=(lo+hi)/2; if(s.span[mid].page<p) lo=mid+1; else hi=mid; }
+#if defined(WII_BENCH) || defined(WII_RB_TEST)
+    if(old.wholePages) return whole;
+#endif
+    return lo<s.spans && s.span[lo].page==p?s.span[lo]:whole;
+}
+// The first n of s.open into the images of s.lock, of a page that is only partly in the set just the stretch that has all of
+// it: 37 of 239 pages, and a third of their bytes. First everything the caches have to do, then the copies: between two
 // copies the same work waits for the bus and takes four times as long.
 void savePages(U n) {
     if(!byDma) { for(U i=0;i<n;++i) savePage(s.lock[i],addressOf(s.open[i])-Alias); return; }
     for(U i=0;i<n;++i) {
         const U slot=s.lock[i];
-        storeLines(addressOf(s.open[i])-Alias);
+        const Part& z=spanOf(s.open[i]);
+        storeLines(addressOf(s.open[i])-Alias+32*z.first,z.lines);
         if(s.frames[slot]&Cached) { dropLines(frameAt(slot)); s.frames[slot]&=~U(Cached); }
     }
     asm volatile("sync":::"memory");
     for(U i=0;i<n;++i) {
+        const Part& z=spanOf(s.open[i]);
+        const U skip=32*z.first;
         while(dmaLeft()>12) {}
         const U level=irqOff();
-        dmaPage(frameAt(s.lock[i]),addressOf(s.open[i])-Alias);
+        dmaPage(frameAt(s.lock[i])+skip,addressOf(s.open[i])-Alias+skip,z.lines&127);
         irqBack(level);
     }
 }
@@ -737,12 +753,19 @@ bool collect() {
 }
 void mark() {
     for(U i=0;i<Pages;++i) s.flag[i]=s.age[i]=0;
-    stats.setBytes=0;
+    stats.setBytes=s.spans=0;
     for(U i=0;i<s.ranges;++i) {
         Range r=s.range[i];
         stats.setBytes+=r.hi-r.lo;
-        for(U a=r.lo&~(Page-1);a<r.hi;a+=Page)
-            s.flag[pageOf(a)]|=r.lo<=a && r.hi>=a+Page?InSet:InSet|Partial;
+        for(U a=r.lo&~(Page-1);a<r.hi;a+=Page) {
+            const U p=pageOf(a);
+            if(r.lo<=a && r.hi>=a+Page) { s.flag[p]|=InSet; continue; }
+            s.flag[p]|=InSet|Partial;
+            const U first=r.lo>a?(r.lo-a)>>5:0,end=r.hi<a+Page?(r.hi-a+31)>>5:128;
+            Part* z=s.span+s.spans-1;
+            if(!s.spans || z->page!=p) { *++z={(unsigned short)p,(unsigned char)first,0}; ++s.spans; }
+            z->lines=(unsigned char)(end-z->first);
+        }
     }
     stats.ranges=s.ranges;
 }
@@ -806,6 +829,7 @@ void map() {
     s.open=(unsigned short*)(U(s.open)-Alias); s.lock=(unsigned short*)(U(s.lock)-Alias);
     s.image=(unsigned short*)(U(s.image)-Alias);
     s.frames=(U*)(U(s.frames)-Alias); s.range=(Range*)(U(s.range)-Alias);
+    s.span=(Part*)(U(s.span)-Alias);
     irqBack(level);
 }
 void unmap() {
@@ -882,7 +906,7 @@ bool memory() {
     const U network=U(s.arena[0]), end=network+s.arenaBytes[0];
     U meta=0;
     U a=(network+Page-1)&~(Page-1);
-    const U fixedBytes=2*Pages+4*MaxOpen+6*MaxImages+sizeof(Range)*MaxRanges;
+    const U fixedBytes=2*Pages+4*MaxOpen+6*MaxImages+sizeof(Range)*MaxRanges+sizeof(Part)*MaxSpans;
     const U bytes=((fixedBytes+31)&~31u)+0x12c00+((bookBytes()+31)&~31u)+Api::MeshStoreBytes;
     U table2=(a+bytes+HtabBytes-1)&~(U(HtabBytes)-1);
     if(table2+HtabBytes>end && plan==four) {
@@ -902,6 +926,7 @@ bool memory() {
     s.image=(unsigned short*)a; a+=2*MaxImages;
     s.frames=(U*)a; a+=4*MaxImages;
     s.range=(Range*)a; a+=sizeof(Range)*MaxRanges;
+    s.span=(Part*)a; a+=sizeof(Part)*MaxSpans;
     s.scratch=(a+31)&~31u; a=s.scratch+0x12c00; // 320x240, 8 bits (rb_replay.cpp)
     s.book=a; a+=(bookBytes()+31)&~31u;
     // Mesh rollback only lives during a match. Reserve its input history

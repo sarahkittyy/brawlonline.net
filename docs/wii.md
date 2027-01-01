@@ -67,6 +67,12 @@ A PC runs the game several times faster than the screen and saves its whole stat
   the memory is another's. The PC saves them still, which changes nothing: the checksum is over other things. 12 to 16
   pages fewer a save with two fighters. On the cost-model stand-in 0.2 ms less a save, and as much less going back (not
   yet measured on a console). Test builds fill these pages with junk after every rollback: nothing came out differently.
+- **Of a page that is only partly the game's state, only that part is saved.** About 37 of some 240 pages a frame are
+  partly something else's, and the state is a third of them (`spanOf`). 0.3 ms less a save on the stand-in (not yet
+  measured on a console).
+- **The pages that are copied are nearly all written.** A third of them end a frame as they began, which looks like waste,
+  but the game does write to them, with the same values. Only some 7 of 215 copies a frame are of a page that had gone
+  quiet, and no other rule for when to look again saved 0.02 ms (two matches written down, 3,400 frames).
 - **It checks itself.** A self-test looks at every kind of store once a session. If one doesn't trap as it should, or
   memory is short, the match is played without rollback, waiting for both inputs. The checksum of every eighth
   confirmed frame is compared with the other side's.
