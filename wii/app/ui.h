@@ -1,5 +1,5 @@
 #pragma once
-// tools/wii/ui_art.py: the logo (96x96 RGBA), then the letters 32-126 at 15 px and at 21 px.
+// tools/wii/ui_art.py: the logo (96x96 RGBA), then the letters 32-126 at 15 px and at 21 px, then the bug icon.
 asm(".pushsection .rodata\n.balign 32\nboUi:\n.incbin \"../art/ui.bin\"\n.popsection");
 extern "C" const unsigned char boUi[];
 #include "navigation.h"
@@ -129,6 +129,14 @@ static void rounded(int x,int y,int w,int h,int color) {
         if(w>pad*2) box(x+pad,y+j,w-2*pad,1,color);
     }
 }
+// The launcher's bug icon, 24x24.
+static void bugIcon(int x,int y,int fg) {
+    const unsigned char* alpha=boUi+96*96*4+190*751;
+    for(int j=0;j<24;++j) for(int i=0;i<24;++i,++alpha) {
+        auto& p=gray[y+j][x+i];
+        p=p+((p&192)+fg/4-p)**alpha/255;
+    }
+}
 static void centre(int y,const char *s,int fg=240,bool big=false) {
     if(big && widthOf(s,true)>550) big=false;
     int x=(640-widthOf(s,big))/2;
@@ -251,21 +259,26 @@ static void show(const char* action,bool done=false) {
         centre(175,ready?(linked[0]?linked:nav.enabled[SignIn]?"Sign in to play online":"Multiplayer needs a linked PC account"):action,236);
         // Not signed in: Sign in first (signin.h), above Sources and Options.
         const bool signRow=nav.enabled[SignIn];
-        int y=signRow?229:241;
-        if(signRow) { row(y,"Sign in","On this Wii, a phone or a PC",nav.focus==SignIn,true); y+=48; }
-        if(nav.enabled[Sources]) { row(y,"Sources",savedMethod,nav.focus==Sources,true); y+=signRow?48:52; }
-        row(y,"Options","Game info, updates and more",nav.focus==More,true);
-        const int note=signRow?382:370;
+        const int step=signRow?44:48;
+        int y=signRow?223:229;
+        if(signRow) { row(y,"Sign in","On this Wii, a phone or a PC",nav.focus==SignIn,true); y+=step; }
+        if(nav.enabled[Sources]) { row(y,"Sources",savedMethod,nav.focus==Sources,true); y+=step; }
+        row(y,"Options","Game info, updates and more",nav.focus==More,true); y+=step;
+        if(nav.enabled[Bug]) {
+            row(y,"Report a problem","Tell us about a bug",nav.focus==Bug,true);
+            bugIcon(201,y+8,nav.focus==Bug?252:214);
+        }
+        const int note=signRow?400:382;
         if(ready && !linked[0] && !report[0] && signRow) {
             centre(note,"Use this Wii, your phone or a PC.",228);
         } else if(ready && !linked[0] && !report[0]) {
-            centre(353,"Sign in to Brawl Online on PC first.",248);
-            centre(381,"In the launcher: Skins, then Wii SD card.",228);
+            centre(371,"Sign in to Brawl Online on PC first.",248);
+            centre(398,"In the launcher: Skins, then Wii SD card.",228);
         } else if(report[0]) centre(note,report,240);
-        else if(homebrewWarning) centre(370,"Check free space for the Homebrew label.",232);
-        else if(!ready && game[0]) centre(370,game,205);
-        else if(ready && startInfo[0]) centre(370,startInfo,205);
-        else if(pc[0]) centre(370,pc,205);
+        else if(homebrewWarning) centre(note,"Check free space for the Homebrew label.",232);
+        else if(!ready && game[0]) centre(note,game,205);
+        else if(ready && startInfo[0]) centre(note,startInfo,205);
+        else if(pc[0]) centre(note,pc,205);
         footer="Up / Down   Move       A   Select       HOME / START   Exit";
     } else if(nav.visible) {
         const char *const titles[]={"Game info","Updates","SD test","USB Play",lessLag?"Less input lag: On":"Less input lag: Off",saveReplays?"Save replays: On":"Save replays: Off",

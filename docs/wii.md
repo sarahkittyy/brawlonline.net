@@ -327,8 +327,8 @@ console's side; both are in the plugin (the heap of the two blocks has 4 KB to s
 
 ## Bug reports
 
-**From the app**: Options, Report a problem (`wii/app/report.h`): what kind of problem, a few words if the player wants,
-and it is sent to the same place as the launcher's reports, with the console's logs and the last replay. Signed in, it
+**From the app**: Report a problem, below Options on the home screen and in Options (`wii/app/report.h`): what kind of
+problem, a few words if the player wants, and it is sent to the same place as the launcher's reports, with the console's logs and the last replay. Signed in, it
 comes with the player's account: a console has no session, so it sends the account's play key (`uid` and `playKey` of
 `POST /v1/bug-reports`; a server that doesn't know them keeps the report without an account). The key is in no file of the
 zip. By hand: the same files on the card.

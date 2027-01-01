@@ -490,7 +490,7 @@ static bool checkScreen(bool sd,bool first) {
         ui::nav.enabled[ui::SignIn]=canReport && signin::drive && !signin::linked && !ui::restart && !attemptedWrite;
         ui::nav.enabled[ui::Account]=canReport && signin::drive && !ui::restart && !attemptedWrite;
         ui::nav.enabled[ui::Retry]=ui::refresh;
-        ui::nav.enabled[ui::LessLag]=ui::nav.enabled[ui::Report]=canReport;
+        ui::nav.enabled[ui::LessLag]=ui::nav.enabled[ui::Report]=ui::nav.enabled[ui::Bug]=canReport;
         ui::nav.enabled[ui::SaveReplays]=ui::nav.enabled[ui::ShowPing]=canReport && access("sd:/Project+/pf/plugins",F_OK)==0;
         ui::nav.visible=!attemptedWrite && !ui::restart && canReport;
         // Not signed in: the home screen opens on Sign in (owner 2026-12-20), once per screen.
@@ -742,7 +742,7 @@ static bool checkScreen(bool sd,bool first) {
                     VIDEO_WaitVSync();
                     continue;
                 }
-                if(ui::nav.focus==ui::Report) {
+                if(ui::nav.focus==ui::Report || ui::nav.focus==ui::Bug) {
                     ui::nav.visible=false;
                     const bool interrupted=updates::cancel();
                     report::run();
@@ -900,7 +900,7 @@ void Startup::run() {
         trace::mark("settings");
     }
     inspect(sd,true);
-    if(report::crashed && !ui::report[0]) snprintf(ui::report,sizeof ui::report,"The game crashed last time. Options > Report a problem.");
+    if(report::crashed && !ui::report[0]) snprintf(ui::report,sizeof ui::report,"The game crashed last time. Please use Report a problem.");
     over=true;
 }
 int main(int argc,char **argv) {

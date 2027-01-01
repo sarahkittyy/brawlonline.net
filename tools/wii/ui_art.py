@@ -1,8 +1,9 @@
-"""The letters and the logo of the Wii app's own screens: wii/art/ui.bin, linked in as it is.
+"""The letters, the logo and the bug icon of the Wii app's own screens: wii/art/ui.bin, linked in as it is.
 
-    python tools/wii/ui_art.py        (Pillow) write it again after a change of the font or the logo
+    python tools/wii/ui_art.py        (Pillow) write it again after a change of the font or a picture
 
 The logo: 96 x 96 RGBA. Then every character 32-126 at 15 px, then at 21 px: its width, then 25 x 30 grey values.
+Last the launcher's bug icon (Material's BugReportOutlined), 24 x 24 grey values.
 """
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[2]
 FONT = ROOT / "dolphin/Data/Sys/Resources/NotoSans-Regular.ttf"      # SIL Open Font License
 LOGO = ROOT / "launcher/src/renderer/app/shell/images/logo.png"
+BUG = ROOT / "wii/art/bug.png"
 W, H = 25, 30
 
 
@@ -28,6 +30,7 @@ def main() -> None:
             ImageDraw.Draw(cell).text((1, base), chr(code), 255, font, anchor="ls")
             out.append(min(W, round(font.getlength(chr(code)))))
             out += cell.tobytes()
+    out += Image.open(BUG).convert("L").tobytes()
     (ROOT / "wii/art/ui.bin").write_bytes(out)
     print(len(out), "bytes")
 

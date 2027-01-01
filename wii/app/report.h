@@ -1,7 +1,7 @@
 #pragma once
-// Options > Report a problem: what the player says and the console's logs, to the same place as the launcher's bug reports
-// (accounts' bug_reports.rs): POST /v1/bug-reports with the text, then PUT .../logs with a zip. Sent with the account's
-// play key when this Wii is signed in; the key itself is in no file of the zip.
+// Report a problem, on the home screen and in Options: what the player says and the console's logs, to the same
+// place as the launcher's bug reports (accounts' bug_reports.rs): POST /v1/bug-reports with the text, then PUT .../logs
+// with a zip. Sent with the account's play key when this Wii is signed in; the key itself is in no file of the zip.
 #include "report_zip.h"
 namespace report {
 static const char* const kinds[]={"The game crashed or froze","Lag or a dropped connection","Can't connect or find a match",

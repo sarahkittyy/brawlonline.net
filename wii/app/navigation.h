@@ -1,6 +1,7 @@
 #pragma once
 namespace ui {
-enum PageId { Play, SignIn, Sources, More, Summary, Retry, SdTest, UsbTest, LessLag, SaveReplays, ShowPing, Report, Account, Exit, PageCount };
+// Before Summary: the home screen's rows. Bug is Options' Report, on the home screen too.
+enum PageId { Play, SignIn, Sources, More, Bug, Summary, Retry, SdTest, UsbTest, LessLag, SaveReplays, ShowPing, Report, Account, Exit, PageCount };
 struct Navigation {
     int focus=Play;
     bool enabled[PageCount]={};
