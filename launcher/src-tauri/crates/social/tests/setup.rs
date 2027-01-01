@@ -67,6 +67,7 @@ async fn every_channel_has_its_handler() {
         "social_sendGlobal",
         "social_loadOlderGlobal",
         "social_deleteGlobal",
+        "social_sendNotice",
         "social_reportGlobal",
         "social_reportDm",
     ];
