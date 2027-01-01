@@ -7,8 +7,9 @@
 
 use crate::{lag_codes, profile};
 use ppo_brawl_assets::fat32::FatImage;
-use ppo_core::Scope;
-use ppo_dolphin_install::disk_space::ensure_free_space;
+use ppo_common::disk_space::format_bytes;
+use ppo_core::{Platform, Scope};
+use ppo_dolphin_install::disk_space::{disk_place, disk_space_error, free_disk_bytes, DISK_SPACE_MARGIN};
 use ppo_dolphin_install::fetch::{throw_if_aborted, AbortSignal, Fetch};
 use ppo_dolphin_install::remote_zip::{extract_remote_entries, open_remote_zip, ExtractItem, ExtractRemoteEntries, OpenRemoteZip, RemoteZip, ZipEntry};
 use ppo_dolphin_install::{InstallError, InstallResult};
@@ -248,7 +249,7 @@ pub async fn make(m: Make<'_>) -> InstallResult<Made> {
         files.chain(own.iter().map(|(p, size, _)| (p, *size))).map(|(p, n)| n.saturating_sub(here(p))).sum()
     };
     ppo_common::fs_stat::create_dir_all(m.to).map_err(io(m.to))?;
-    ensure_free_space(&m.to.to_string_lossy(), needed as f64, "The Wii SD card", None).await?;
+    ensure_room(m.to, needed as f64, free_disk_bytes(&m.to.to_string_lossy()).await)?;
 
     // (All that goes on the card: the release's files, the player's own and Brawl Online's.)
     let ours_size: u64 = ours.iter().flat_map(|(_, files)| files).map(|(_, e)| e.size).sum();
@@ -350,6 +351,21 @@ pub async fn make(m: Make<'_>) -> InstallResult<Made> {
     plugins.iter().try_for_each(|file| findable(file))?;
     (m.progress)(1.0);
     Ok(made)
+}
+
+/// Project+ alone is 2.04 GB: a card sold as 2 GB never has the room. (Not [`ppo_common::disk_space::disk_space_message`]:
+/// its "move your Brawl Online folder" makes no room on a card.)
+fn ensure_room(to: &Path, needed: f64, free: Option<f64>) -> InstallResult<()> {
+    let need = needed + DISK_SPACE_MARGIN;
+    match free {
+        Some(free) if needed > 0.0 && free < need => Err(disk_space_error(format!(
+            "Not enough disk space on {} for the Wii SD card: {} needed, {} free.",
+            disk_place(&to.to_string_lossy(), Platform::current()),
+            format_bytes(need),
+            format_bytes(free)
+        ))),
+        _ => Ok(()),
+    }
 }
 
 enum Got {

@@ -295,3 +295,14 @@ fn a_card_goes_in_a_folder_of_its_own_or_on_the_drive() {
     assert_eq!(root_in(Path::new("/")), Path::new("/"));
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_2_gb_card_is_told_how_much_is_needed() {
+    let to = std::env::temp_dir();
+    let told = ensure_room(&to, 2.04e9, Some(1.97e9)).unwrap_err().message;
+    assert!(told.starts_with("Not enough disk space on ") && told.ends_with(" for the Wii SD card: 2.2 GB needed, 2.0 GB free."), "{told}");
+    // A card that has it all already, one of 4 GB, and one that can't be asked.
+    assert_eq!(ensure_room(&to, 0.0, Some(1e6)), Ok(()));
+    assert_eq!(ensure_room(&to, 2.04e9, Some(3.9e9)), Ok(()));
+    assert_eq!(ensure_room(&to, 2.04e9, None), Ok(()));
+}
