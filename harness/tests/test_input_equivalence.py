@@ -11,52 +11,78 @@ import pytest
 from ppharness import crossplay
 from ppharness.client import PadInput
 from ppharness.instance import DolphinInstance
-from ppharness.netsim import LinkProfile
-from test_online_game import (_confirmed_checksums, _connected_direct, _p2p_through_netsim,
-                              backend, online_set)  # noqa: F401
+from ppharness.recomp import recomp_build, wsl_build
+from test_online_game import _connected_direct, backend, online_set  # noqa: F401
 
 pytestmark = [pytest.mark.dolphin, pytest.mark.server, pytest.mark.gpu]
 
 
+def _exercise(a, b) -> None:
+    def advance(frames):
+        target = online_set.gstatus(b.c)["current_frame"] + frames
+        online_set.wait(lambda: online_set.gstatus(b.c)["current_frame"] >= target,
+                        90, f"frame {target} on the receiving peer")
+
+    def changes(xs):
+        a.c.pad_script(a.pad, [PadInput(main=(x, 128), hold=2) for x in xs] * 120)
+        advance(30)  # leave the last input of the preceding phase behind
+        before = online_set.gstatus(b.c)
+        advance(450)
+        after = online_set.gstatus(b.c)
+        skipped, ran = (after[k] - before[k] for k in ("resimulations_skipped", "frames_resimulated"))
+        assert skipped + ran > 0, ("no late corrections during stick changes", xs, before, after)
+        return skipped, ran
+
+    start = online_set.gstatus(b.c)["current_frame"]
+    skipped, ran = changes((110, 146, 112, 144))
+    if os.environ.get("PPHARNESS_MOD_FOLDER") == "vBrawl":
+        assert skipped == 0 and ran > 0, (skipped, ran)
+    else:
+        assert skipped > 0, (skipped, ran)
+    # A direction change must still resimulate even after a successful skip.
+    skipped, ran = changes((40, 216, 40, 216))
+    assert ran > 0, (skipped, ran)
+    states = [online_set.gstatus(g.c) for g in (a, b)]
+    assert all(s["phase"] == "running" and s["desyncs_detected"] == 0 for s in states), states
+    assert states[0]["resimulations_skipped"] == 0, states[0]
+    if os.environ.get("PPHARNESS_MOD_FOLDER") == "vBrawl":
+        assert states[1]["resimulations_skipped"] == 0, states[1]
+    last = min(s["current_frame"] for s in states) - online_set.CONFIRM_MARGIN
+    assert last >= start + 900, (start, last)
+    checks = [dict((r[0], r[1]) for r in g.c.call("gprb_checksums", since=0)["rows"]) for g in (a, b)]
+    for frame in range(start, last + 1):
+        assert checks[0][frame] == checks[1][frame], frame
+
+
 def _play(backend, dolphin: Callable[..., DolphinInstance], gpu_backend: str, name: str) -> None:
-    sims, inis = _p2p_through_netsim(LinkProfile(latency_ms=32, jitter_ms=2))
+    # Auto delay can absorb the entire link latency. Hitch the sender every 61 displayed
+    # frames instead, walking through the stick cycle on both Dolphin and EmissaryRecomp.
+    key = "PPR_GPRB_INPUT_EQUIVALENCE"
+    ini = {"Online": {"InputDelay": 1}}
+    a, b, _, _ = _connected_direct(backend, dolphin, gpu_backend, name, ("exact", "trim"),
+                                   inst_names=(f"{name}-a", f"{name}-b"), stocks=99,
+                                   dolphin_ini=(ini, ini),
+                                   env=({key: "0", "PPR_GPRB_TEST_HITCH": "61:120"}, {key: "1"}))
     try:
-        key = "PPR_GPRB_INPUT_EQUIVALENCE"
-        a, b, _, _ = _connected_direct(backend, dolphin, gpu_backend, name, ("exact", "trim"),
-                                       inst_names=(f"{name}-a", f"{name}-b"), stocks=99,
-                                       dolphin_ini=inis, env=({key: "0"}, {key: "1"}))
         online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running" for g in (a, b)),
                         240, "both players in the match")
-        # Keep switching between neutral values, with occasional left and right inputs
-        # followed by a return to neutral. Those corrections must still run.
-        script = [PadInput(main=(x, 128), hold=2) for x in (110, 146, 112, 144, 40, 128, 216, 128)]
-        a.c.pad_script(a.pad, script * 100)
-        start = online_set.gstatus(b.c)["current_frame"]
-        online_set.wait(lambda: online_set.gstatus(b.c)["current_frame"] >= start + 900,
-                        120, "900 more frames")
-        control, checked = (online_set.gstatus(g.c) for g in (a, b))
-        compared = _confirmed_checksums(a, b)
-        assert control["resimulations_skipped"] == 0
-        if os.environ.get("PPHARNESS_MOD_FOLDER") == "vBrawl":
-            # vBrawl has its own pad reader. Even small corrections must run.
-            assert checked["resimulations_skipped"] == 0, checked
-        else:
-            assert checked["resimulations_skipped"] > 0, checked
-        assert checked["frames_resimulated"] > 0, checked
-        assert compared["compared"] > 800 and compared["mismatches"] == 0, compared
+        _exercise(a, b)
+    finally:
         for g in (a, b):
             g.c.mm_cancel()
-    finally:
-        for sim in sims:
-            sim.stop()
 
 
-def test_equivalent_inputs(backend, dolphin, gpu_backend) -> None:
+def test_equivalent_inputs(backend, dolphin, gpu_backend, monkeypatch) -> None:
+    # A configured recomp otherwise replaces both players, even in the Dolphin control.
+    monkeypatch.setenv("PPHARNESS_RECOMP_NAMES", "(?!)")
     _play(backend, dolphin, gpu_backend, "equivalent")
 
 
-@crossplay.VARIANTS
-def test_equivalent_inputs_crossplay(variant, backend, dolphin, gpu_backend, monkeypatch) -> None:
-    crossplay.run(variant, "b$", "[ab]$", monkeypatch, backend, dolphin,
-                  lambda factory: _play(backend, factory, gpu_backend, f"equivalent-{variant}"),
+@pytest.mark.parametrize("recomp", ["a", "b", "both"])
+def test_equivalent_inputs_crossplay(recomp, backend, dolphin, gpu_backend, monkeypatch) -> None:
+    if not (recomp_build() or wsl_build()):
+        pytest.skip("set PPHARNESS_RECOMP or PPHARNESS_RECOMP_WSL")
+    variant = "vs_recomp" if recomp == "both" else "vs_dolphin"
+    crossplay.run(variant, f"-{recomp}$", "-[ab]$", monkeypatch, backend, dolphin,
+                  lambda factory: _play(backend, factory, gpu_backend, f"equivalent-{recomp}"),
                   game_reports=False)

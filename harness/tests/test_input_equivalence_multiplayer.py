@@ -62,8 +62,9 @@ def test_multiplayer_corrections(tmp_path, monkeypatch, ports, teams, drop):
         monkeypatch.setattr(session.G, "history_a", versus)
         monkeypatch.setattr(session.G, "history_b", versus)
         chars = "fox,falco,ike,kirby" if folder == "rex_" else "mario,mario,mario,mario"
-    if folder == "ComboMode+/rsbe":
-        # This build can ignore the stock timer. After the corrections, have one side walk off.
+    if folder in ("ComboMode+/rsbe", "vBrawl"):
+        # Combo Mode can ignore the timer. vBrawl can go to sudden death, which restarts
+        # the game frame counter. Finish on stocks so the trace covers a single match.
         fight = session.F.fight
 
         def finish(seats, frames, **kwargs):
@@ -82,13 +83,19 @@ def test_multiplayer_corrections(tmp_path, monkeypatch, ports, teams, drop):
     assert not result.get("error"), result.get("error")
     live = len(ports.split(",")) - bool(drop)
     assert len(result["status"]) == live
+    end = result["status"][0]["game_set_frame"]
+    assert end > 1000
     for i, state in enumerate(result["status"]):
         assert state["end_reason"] == "game set" and state["desyncs_detected"] == 0
+        assert state["game_set_frame"] == end
         assert state["frames_resimulated"] > 0
         assert (state["resimulations_skipped"] > 0) == (i == 1 and folder != "vBrawl")
     assert len(result["checksums"]) == len(result["trace"]) == live - 1
     for checks, trace in zip(result["checksums"], result["trace"]):
-        assert checks["compared"] > 1000 and checks["mismatches"] == 0, checks
+        assert checks["from"] == 0 and checks["to"] >= end and checks["mismatches"] == 0, checks
+        assert checks["compared"] == checks["to"] + 1, checks
+        # gprb_session starts rollback at game frame 120. Reject stale or partial traces.
+        assert trace["game_set_frame"] == end + 120 and trace["to"] >= end + 120, trace
         assert trace["identical_through_game_set"], trace
     if drop:
         assert len(result["gone_seen"]) == live
