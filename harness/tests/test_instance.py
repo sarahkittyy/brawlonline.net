@@ -66,6 +66,29 @@ def test_copy_template_links_load_and_empties_logs(template, tmp_path):
     assert (template / "Load" / "Textures" / "pack.txt").read_text() == "texture pack"
 
 
+def test_instance_creates_missing_log_dir(template, make_instance):
+    (template / "Logs" / "dolphin.log").unlink()
+    (template / "Logs").rmdir()
+    inst = make_instance()
+    inst.create()
+    assert inst.log_path.parent.is_dir()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX execute permission")
+def test_recomp_copy_across_filesystems(tmp_path, monkeypatch):
+    from ppharness import recomp
+
+    def cross_device(src, dst):
+        raise OSError("cross-device link")
+
+    src, dst = tmp_path / "WiiCompiled", tmp_path / "copy"
+    src.write_bytes(b"test")
+    src.chmod(0o755)
+    monkeypatch.setattr(os, "link", cross_device)
+    recomp._link(src, dst)
+    assert dst.read_bytes() == src.read_bytes() and dst.stat().st_mode & 0o100
+
+
 def test_fast_copy_file_large(tmp_path):
     src = tmp_path / "big.bin"
     data = os.urandom(1 << 20) * 8

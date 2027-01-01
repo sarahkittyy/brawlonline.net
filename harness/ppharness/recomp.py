@@ -88,7 +88,8 @@ def _link(src: Path, dst: Path) -> None:
     try:
         os.link(src, dst)
     except OSError:
-        shutil.copyfile(src, dst)
+        # A build on another filesystem cannot be hard-linked. Keep WiiCompiled executable.
+        shutil.copy(src, dst)
 
 
 def set_toml(text: str, settings: dict[str, dict[str, str]]) -> str:
