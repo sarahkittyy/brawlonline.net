@@ -431,6 +431,11 @@ Else a player signs in once, in the app or in the game, and the play key is kept
 `Project+/pf/plugins/bo-player.bin` on the card. Whoever has the card can play as that account until its play key
 changes, as with a PC's `user.json`.
 
+**A wrong date on the console** is no obstacle (since 2027-01-01). The server's certificate is valid for three months, and
+until then a Wii with another date got no updates, no sign-in in the app and no bug report out, while the game itself
+played online (it has no HTTPS). When a connection fails on the certificate's dates, the app asks the server for the time
+over plain HTTP and tries once more (`wii/app/clock.h`). The console's own date is not changed.
+
 The app does it over HTTPS (BearSSL, certificates pinned to public roots in `roots.c`), in one of two ways:
 
 - **On this Wii**: the email and password of a Brawl Online account. The password is not kept.
@@ -660,7 +665,7 @@ by hash (`RSBE01.GCT`, `gc.txt`, the loader and four menu files); costumes, musi
 - `harness/tests/test_wii_online.py`: needs a Dolphin started with `PPR_PLAIN_WII=1` for the console's side: our own
   hooks into Brawl off, and page protection on (`HLE.cpp`, `MMU.cpp`, `Jit_LoadStore.cpp`). `PPHARNESS_WII_WAITING=1` plays a console
   without rollback, `PPHARNESS_WII_BURN_MS` a slower one, `PPHARNESS_WII_LINK=bad_wifi` over a bad connection (netsim).
-- `python -m pytest tools/wii`: releases, and the app's updates on a card in every state (g++, on Windows WSL's).
+- `python -m pytest tools/wii`: releases, the server's time, and the app's updates on a card in every state (g++, on Windows WSL's).
 - `python tools/wii/lag_codes.py`: the codes in the app, the tool and the website are the same.
 
 Dolphin's CPU and GPU aren't timed like a Wii's: how deep a rollback a console really affords, and the lag on a CRT, can

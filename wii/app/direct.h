@@ -3,7 +3,7 @@
 // latest-wii.yml names the newest app and game plugin; a package is their product, number, signature and bytes.
 // Nothing about the console or the player is sent.
 #include <bearssl.h>
-#include <time.h>
+#include "clock.h"
 extern "C" {
 extern const br_x509_trust_anchor wii_roots[];
 extern const unsigned wii_root_count;
@@ -25,9 +25,35 @@ static int receive(void* ctx,unsigned char* p,size_t n) {
 static int send(void* ctx,const unsigned char* p,size_t n) {
     return online::give(*(int*)ctx,p,n,24000);
 }
+static void setTime() {
+    uint32_t days,seconds;
+    rightTime::parts(rightTime::now(),days,seconds);
+    br_x509_minimal_set_time(&cert,days,seconds);
+}
+// After a connection that failed with `code`: true when that was the certificate's dates and the server has now told the
+// time (clock.h), so that it is worth another try.
+static bool timeWasWrong(int code) {
+    if(code!=100+BR_ERR_X509_EXPIRED) return false;
+    const uint32_t to=online::address();
+    const int fd=to?online::open(to,80):-1;
+    if(fd<0) return false;
+    char text[1537];
+    unsigned n=snprintf(text,sizeof text,"HEAD / HTTP/1.1\r\nHost: %s\r\nUser-Agent: brawl-online-wii/%u\r\nConnection: close\r\n\r\n",host,Build);
+    bool good=true;
+    for(unsigned at=0;good && at<n;) {
+        const int k=online::give(fd,text+at,n-at,5000);
+        if(k>0) at+=k; else good=false;
+    }
+    for(n=0,text[0]=0;good && n<sizeof text-1 && !strstr(text,"\r\n\r\n");) {
+        const int k=online::patient(5000,[&]{ return net_read(fd,text+n,sizeof text-1-n); });
+        if(k<=0) break;
+        n+=k; text[n]=0;
+    }
+    net_close(fd);
+    return good && rightTime::set(rightTime::fromHeaders(text));
+}
 static int stage=0;
-// GET folder/name: at most `max` bytes to `out`. `item`: the progress bar's label.
-static bool get(const char* name,Byte* out,unsigned max,unsigned& size,const char* item) {
+static bool fetch(const char* name,Byte* out,unsigned max,unsigned& size,const char* item) {
     stage=1;
     const uint32_t to=online::address();
     if(!to) { if(online::up) stage=2; return false; }
@@ -36,9 +62,7 @@ static bool get(const char* name,Byte* out,unsigned max,unsigned& size,const cha
     if(fd<0) return false;
     struct End { int fd; ~End(){net_close(fd);} } end{fd};
     br_ssl_client_init_full(&client,&cert,wii_roots,wii_root_count);
-    time_t now=time(nullptr);
-    if(now<=0) return false;
-    br_x509_minimal_set_time(&cert,719528+now/86400,now%86400);
+    setTime();
     br_ssl_engine_set_buffer(&client.eng,buffer,sizeof buffer,1);
     Byte seed[32];
     if(!entropy::seed(seed)) return false;
@@ -79,6 +103,10 @@ static bool get(const char* name,Byte* out,unsigned max,unsigned& size,const cha
     }
     stage=0;
     return true;
+}
+// GET folder/name: at most `max` bytes to `out`. `item`: the progress bar's label.
+static bool get(const char* name,Byte* out,unsigned max,unsigned& size,const char* item) {
+    return fetch(name,out,max,size,item) || (timeWasWrong(stage) && fetch(name,out,max,size,item));
 }
 // "key: 12" at the start of a line of the feed.
 static unsigned number(const char* text,const char* key) {

@@ -132,7 +132,7 @@ static bool complete(const char* b,unsigned n) {
 // The answer's status, or 0 when nothing usable came (failStage says where). The answer stays in `answer`
 // until the caller wipes it. `token` and `body` are never kept or shown. `file`: a bug report's zip as the body (report.h).
 struct Upload { const Byte* data; unsigned size; const char* token; };
-static int call(const char* method,const char* where,const char* token,const char* body,const Upload* file=nullptr) {
+static int ask(const char* method,const char* where,const char* token,const char* body,const Upload* file) {
     wipe(answer,sizeof answer); answerLength=0;
     failStage=1;
     const uint32_t to=online::address();
@@ -160,10 +160,8 @@ static int call(const char* method,const char* where,const char* token,const cha
     else n+=snprintf(head+n,sizeof head-n,"%s\r\n",strcmp(method,"POST")?"":"Content-Length: 0\r\n");
     if(n<=0 || unsigned(n)>=sizeof head) { wipe(head,sizeof head); return 0; }
     br_ssl_client_init_full(&direct::client,&direct::cert,wii_roots,wii_root_count);
-    time_t now=time(nullptr);
     failStage=4;
-    if(now<=0) { wipe(head,sizeof head); return 0; }
-    br_x509_minimal_set_time(&direct::cert,719528+now/86400,now%86400);
+    direct::setTime();
     br_ssl_engine_set_buffer(&direct::client.eng,direct::buffer,sizeof direct::buffer,1);
     Byte seed[32];
     if(!entropy::seed(seed)) { wipe(head,sizeof head); return 0; }
@@ -193,6 +191,11 @@ static int call(const char* method,const char* where,const char* token,const cha
     wipe(answer+a.length,sizeof answer-a.length);
     answerLength=a.length;
     return a.status;
+}
+// Again when only the date was wrong: the handshake failed then, and nothing of the request had been sent.
+static int call(const char* method,const char* where,const char* token,const char* body,const Upload* file=nullptr) {
+    const int status=ask(method,where,token,body,file);
+    return status || !direct::timeWasWrong(failStage)?status:ask(method,where,token,body,file);
 }
 static void networkText(char* out,unsigned n) {
     snprintf(out,n,failStage==1?"Check the Wii's internet settings.":failStage==2?"Cannot find Brawl Online. Check DNS or network.":
