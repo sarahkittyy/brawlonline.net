@@ -157,7 +157,16 @@ fn content_type(file: &Path, body: &[u8]) -> &'static str {
 fn serve_file(file: Option<PathBuf>, document: bool) -> Served {
     let Some(file) = file else { return not_found() };
     // A folder fails to read, as it fails to fetch.
-    let (Ok(body), Ok(meta)) = (std::fs::read(&file), ppo_common::fs_stat::metadata(&file)) else { return not_found() };
+    let (body, meta) = match (std::fs::read(&file), ppo_common::fs_stat::metadata(&file)) {
+        (Ok(body), Ok(meta)) => (body, meta),
+        (Err(err), _) | (_, Err(err)) => {
+            // One of the page's own files, which are all installed with it. (An asset not extracted yet is no fault.)
+            if document {
+                ppo_core::Scope::new("app_scheme").error(format!("The page's file {} could not be read: {err}", file.display()));
+            }
+            return not_found();
+        }
+    };
     let mut headers = vec![("Content-Type", content_type(&file, &body).to_string())];
     if document && file.extension().is_some_and(|e| e.eq_ignore_ascii_case("html")) {
         // The page's JavaScript stack can then be read when it freezes (ppo_main::hang_watch).

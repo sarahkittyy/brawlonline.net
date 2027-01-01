@@ -32,6 +32,11 @@ class I18nClient implements I18nService {
       return;
     }
 
+    // A file that does not load makes no error: its texts are then the English ones in the code.
+    i18next.on("failedLoading", (language, _namespace, reason) => {
+      log.error(`The texts for "${language}" did not load: ${reason}`);
+    });
+
     const supportedLanguages = this.englishOnly ? ["en"] : SUPPORTED_LANGUAGES.map((lang) => lang.value);
 
     try {

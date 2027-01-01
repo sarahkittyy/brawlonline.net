@@ -12,7 +12,6 @@ import webpack from "webpack";
 import pkg from "../../release/app/package.json";
 import webpackPaths from "./webpack.paths";
 
-const isDevelop = process.env.NODE_ENV === "development";
 const buildDate = new Date().toISOString();
 const commitHash = execSync("git rev-parse --short HEAD").toString().trim();
 
@@ -37,7 +36,9 @@ const configuration: webpack.Configuration = {
         use: {
           loader: "i18next-auto-keys",
           options: {
-            setDefaultValue: isDevelop,
+            // The English text is in the page's own code too, so the launcher has its words when
+            // i18n/en.json cannot be read (without it every text was its key, "8581279f34").
+            setDefaultValue: true,
             debug: process.env.DEBUG_I18N === "1",
           },
         },
