@@ -310,8 +310,9 @@ pub struct EngineConfig {
     pub unconnectable_hold: Duration,
 }
 
-/// accounts' `ACCOUNTS_LISTEN` by default.
-pub const ACCOUNTS_URL: &str = "http://127.0.0.1:8080";
+/// Where accounts listens in production (`server/deploy/sarahvps2/accounts.env.example`), beside mm's
+/// own status port. Everything else (staging, the harness, the e2e tests) says `MM_ACCOUNTS_URL`.
+pub const ACCOUNTS_URL: &str = "http://127.0.0.1:43180";
 
 impl Default for EngineConfig {
     fn default() -> Self {
