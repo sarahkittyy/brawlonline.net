@@ -50,6 +50,8 @@ struct Pace {
 enum RoomState { Waiting, Present, BothLocked, Left, Silent };
 enum Control { Ignore, StateMessage, LeaveMessage, HandMessage, DesyncMessage };
 Control parseRoom(const char*,unsigned,const Match&,Pick&,Offer* = nullptr,unsigned index=0);
+// The message parseRoom last ignored, up to where it stopped reading: its last characters. For the log.
+extern char roomRefused[64];
 struct Lobby {
     Transport* net;
     Match match;
@@ -86,6 +88,11 @@ struct Lobby {
     bool behind;                              // said in every state message: this console can't keep full speed (DelayTuner::slow).
                                               // A PC that isn't told slows down with whoever seems slow, and then both wait for each other.
     bool connectInputs(unsigned magic,unsigned now);
+    // What came since the players reached each other, for the log of a match lost before it began (menu.cpp).
+    struct Taken {
+        unsigned since,packets,lastAt,largest,pieces;
+        unsigned states,refused,differs;          // taken, not understood, against what was agreed
+    } taken;
     struct Probe { unsigned when; bool pending; unsigned char bytes[9]; } probes[8];
     unsigned cursor;
     // Accept either 1200-byte or 548-byte control datagrams, including tail first.

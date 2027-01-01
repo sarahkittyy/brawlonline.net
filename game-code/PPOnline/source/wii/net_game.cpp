@@ -186,6 +186,7 @@ void NetGame::takeLock(const PPOM::Local& local) {
         p.css=l.cssChar; p.kind=l.charKind; p.costume=l.costume; p.stage=l.stagePick;
         p.asl=unsigned(l.asl)|(l.asl&128?0u:unsigned(local.lockAslHigh)<<8);
         memcpy(p.controls,&local.own,sizeof p.controls);
+        p.controls[1]=0;        // the tag's rumble stays here, as on a PC
         p.controls[59]=local.lockPad>=4?PPOM::PV_WII:0;
     } else if(kind==NetTwos && game==room.index+1 && l.charKind!=0xff) {
         // 2v2: the coin placed on the CSS goes to the others as a lock-in that is not ready (their panels show it).

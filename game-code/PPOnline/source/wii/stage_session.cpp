@@ -14,6 +14,7 @@ bool selectFromGame(Lobby& lobby,const PPOM::Local& local,unsigned& seen) {
         p.asl=unsigned(lock.asl)|(unsigned(local.lockAslHigh)<<8);
         const auto* src=(const unsigned char*)&local.own;
         for(unsigned j=0;j<sizeof p.controls;++j) p.controls[j]=src[j];
+        p.controls[1]=0;        // the tag's rumble stays here, as on a PC
         p.controls[59]=local.lockPad>=4?PPOM::PV_WII:0;
     }
     if(!lobby.select(p)) return false;

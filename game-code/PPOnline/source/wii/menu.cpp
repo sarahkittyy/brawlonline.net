@@ -1,6 +1,7 @@
 #include "wii/menu.h"
 #include "wii/stage_session.h"
 #ifdef WII_PLAYER
+#include "wii/game_log.h"
 #include "wii/rooms_api.h"
 #endif
 #ifdef WII_LOCAL
@@ -127,6 +128,18 @@ static void publishLocal(PPOM::Local& local,unsigned ms,bool active,bool disconn
     pointers(local,ms,active);
     ++local.seq;
 }
+#ifdef WII_PLAYER
+// A 1v1 that ends before its fight leaves nothing else in the log. In hex: how it ended (RoomState: 3 they left, 4 silence), the
+// milliseconds since the two reached each other, since their last good state and since their last packet; packets, the largest
+// one's bytes, pieces; states taken, not understood, against what was agreed on (their setup is not our pick); pongs.
+static void noteLost(RoomState why,unsigned ms) {
+    const Lobby::Taken& t=room.taken;
+    const unsigned came[]={why,ms-t.since,ms-room.heard,ms-t.lastAt,t.packets,t.largest,t.pieces,
+        t.states,t.refused,t.differs,room.pongs};
+    gamelog::note("lost before the fight",came,sizeof came/4);
+    if(t.refused) gamelog::note("refused after",roomRefused);
+}
+#endif
 void Menu::tick(PPOM::Mailbox& mb,unsigned ms,PPOM::Local* local) {
     now=ms;
     if(opening) {
@@ -149,7 +162,12 @@ void Menu::tick(PPOM::Mailbox& mb,unsigned ms,PPOM::Local* local) {
                 if(inRoom && roomsCode::api && roomsCode::api->meshBegin(*net,ms)<0) inRoom=false;
 #endif
                 if(!inRoom) needsClose=true;
-            } else if(ticket>=Cancelled && ticket<=IoError) needsClose=true;
+            } else if(ticket>=Cancelled && ticket<=IoError) {
+                needsClose=true;
+#ifdef WII_PLAYER
+                gamelog::note("no link:",ticketError());
+#endif
+            }
         }
         if(inRoom) {
 #ifdef WII_PLAYER
@@ -157,7 +175,12 @@ void Menu::tick(PPOM::Mailbox& mb,unsigned ms,PPOM::Local* local) {
 #else
             RoomState s=room.step(ms);
 #endif
-            if(s==Silent || s==Left) needsClose=true;
+            if(s==Silent || s==Left) {
+#ifdef WII_PLAYER
+                if(!room.inputsActive && !roomsCode::meshOn()) noteLost(s,ms);
+#endif
+                needsClose=true;
+            }
         }
     }
     if(local) {

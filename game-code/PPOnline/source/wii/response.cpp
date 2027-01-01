@@ -548,11 +548,8 @@ bool readSteps(Cursor& c,GsMessage& out) {
     return c.take('}');
 }
 }
-Control parseRoom(const char* data,unsigned size,const Match& m,Pick& result,Offer* offer,unsigned expected) {
-    if(expected>=255) return Ignore;
+static Control readRoom(Cursor& c,const Match& m,Pick& result,Offer* offer,unsigned expected) {
     Offer extra={};
-    if(!data || !size || size>16384) return Ignore;
-    Cursor c={data,data+size};
     Text type={},game={};
     bool pastLock=false,pastSetup=false,pastInit=false;
     unsigned flags=0,slot=0,v=0,index=0;
@@ -705,5 +702,18 @@ Control parseRoom(const char* data,unsigned size,const Match& m,Pick& result,Off
     if(offer) *offer=extra;
     result=pick;
     return StateMessage;
+}
+char roomRefused[64];
+Control parseRoom(const char* data,unsigned size,const Match& m,Pick& result,Offer* offer,unsigned expected) {
+    if(expected>=255 || !data || !size || size>16384) return Ignore;
+    Cursor c={data,data+size};
+    const Control read=readRoom(c,m,result,offer,expected);
+    if(read==Ignore) {
+        const char* from=unsigned(c.p-data)>=sizeof roomRefused ? c.p-(sizeof roomRefused-1) : data;
+        unsigned n=0;
+        for(;from<c.p;++from) roomRefused[n++]=*from>=32 && *from<127 ? *from : '?';
+        roomRefused[n]=0;
+    }
+    return read;
 }
 }

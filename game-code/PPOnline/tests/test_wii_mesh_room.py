@@ -22,7 +22,7 @@ static void fakeStart(StartData& s,unsigned seed) {
 }
 // The network worker's part of the pings (udp.h, timed), and a console whose game's thread stands still now and then, as while it loads.
 static unsigned rtt_,loss_,stall_; EXPORT void stalls(unsigned ms) { stall_=ms; }
-// A host from before PV_SHOWN_RED: its setup has everyone's controls without it.
+// A host from before PV_SHOWN_RED: its setup has everyone's controls without it. And without a tag's rumble, as every PC's.
 static bool oldHost_; EXPORT void oldHost(int on) { oldHost_=on!=0; }
 static void fling(unsigned p,unsigned to,const Packet& q,unsigned now) { if(rnd(100)>=loss_) for(Fly& f:fly) if(!f.used) { f.used=true; f.at=now+rtt_/2+rnd(rtt_/5+1); f.to=to; f.p=q; f.p.source={100+p,(unsigned short)(5000+p)}; break; } }
 struct Worker { unsigned p,now; unsigned clock() { return now*60750u; }
@@ -67,7 +67,7 @@ EXPORT int session(unsigned seed,unsigned ports,unsigned host,unsigned games,int
                     Pick q={}; q.ready=true; q.game=m.index+1; q.css=3; q.kind=p+1; q.costume=p; q.stage=65535; for(unsigned i=0;i<60;++i) q.controls[i]=Byte(p*7+i+m.index);
                     locked[p]=m.select(q,teams?Byte(p&1):Byte(p%3)); if(!locked[p]) { why="lock refused"; return -1; }
                 }
-                if(m.deciding() && m.allLocked()) { m.configure(1+(seed+m.index)%9,0,teams!=0,teams==2,seed*77); if(oldHost_) for(auto& o:m.setup.port) o.f.controls[0]&=253; }
+                if(m.deciding() && m.allLocked()) { m.configure(1+(seed+m.index)%9,0,teams!=0,teams==2,seed*77); if(oldHost_) for(auto& o:m.setup.port) { o.f.controls[0]&=253; o.f.controls[1]=0; } }
             }
             if(m.configured && game[p]<games && !m.started) {
                 if(m.mismatch) { why="mismatch"; return 1; }
@@ -152,7 +152,7 @@ for stall in (300,600):
 L.stalls(0)
 L.oldHost(1); a=n
 for ports,host in ((7,0),(7,2),(15,3),(0b0101,2)): seed+=1; go(seed,ports,host,3,rtt=60,loss=1)
-L.oldHost(0); print("PASS",n-a,"sessions with a host that clears PV_SHOWN_RED: its setup is taken")
+L.oldHost(0); print("PASS",n-a,"sessions with a host that clears PV_SHOWN_RED and the tags' rumble: its setup is taken")
 print("PASS the round trip is the line's with games that stand still for 0.6 s of every second until they are loaded")
 a=n
 for ports in (7,15,0b1101):

@@ -271,6 +271,9 @@ bool Lobby::start(Transport& udp,unsigned now) {
     local.stage=65535;
     remote=local;
     state=Waiting;
+    taken=Taken{};
+    taken.since=taken.lastAt=now;
+    roomRefused[0]=0;
     inputsActive=behind=false; seen=false; cursor=0;
     for(auto& probe:probes) probe.pending=false;
     parts.mask=pongs=rtt=0;
@@ -362,6 +365,8 @@ RoomState Lobby::step(unsigned now) {
         if(!q) break;
         const unsigned char* b=q->bytes;
         unsigned n=q->size;
+        ++taken.packets; taken.lastAt=now;
+        if(n>taken.largest) taken.largest=n;
         if(inputsActive && n && b[0]=='G') {
             // During gameplay the other client can stop broadcasting lobby
             // state. Only actual input progress should renew the timeout.
@@ -389,10 +394,12 @@ RoomState Lobby::step(unsigned now) {
         } else if(n>1 && (b[0]=='C' || b[0]=='F')) {
             bool frag=b[0]=='F';
             unsigned size=frag?parts.add(b,n):n-1;
+            taken.pieces+=frag;
             if(size) {
                 Offer incoming={};
                 Pick candidate={};
                 Control msg=parseRoom(frag?parts.text:(const char*)b+1,size,match,candidate,&incoming,index);
+                if(msg==Ignore) ++taken.refused;
                 if(msg==HandMessage && !inputsActive && !agreed.configured) {
                     remote.hand=candidate.hand;
                     handAt=now;
@@ -427,9 +434,10 @@ RoomState Lobby::step(unsigned now) {
                             haveStart=readStart(frag?parts.text:(const char*)b+1,size,startData);
                         }
 #endif
+                        ++taken.states;
                         seen=true; handAt=stateAt=heard=now;
                     }
-                    else remote=previous;
+                    else { ++taken.differs; remote=previous; }
                 }
                 if(msg==LeaveMessage) { peerQuality=incoming.quality; state=Left; }
                 if(msg==DesyncMessage) peerDesync=true;
