@@ -96,13 +96,19 @@ fn the_opening_waits_until_the_app_releases_it() {
     assert_eq!(lines(&captured), Vec::<String>::new());
     assert!(!dir.join("replays.sqlite.bak").exists(), "the backup was made while the main loop was held");
     MAIN_LOOP.release();
+    // Until the line, not until the backup is there: the new file is made between the two, which on
+    // a busy disk takes longer than any short wait.
+    let mut after_backup = Vec::new();
     let mut waited = 0;
-    while !dir.join("replays.sqlite.bak").exists() && waited < 600 {
+    while after_backup.is_empty() && waited < 600 {
         std::thread::sleep(Duration::from_millis(100));
+        after_backup.extend(lines(&captured));
         waited += 1;
     }
     std::thread::sleep(Duration::from_millis(300));
-    assert_eq!(lines(&captured), vec!["info: Applying SQLite PRAGMA settings for performance optimization".to_string()]);
+    after_backup.extend(lines(&captured));
+    assert_eq!(after_backup, vec!["info: Applying SQLite PRAGMA settings for performance optimization".to_string()]);
+    assert!(dir.join("replays.sqlite.bak").exists(), "the backup was not made");
     assert!(!opening.is_finished());
     DRIVER.release();
     let database = runtime.block_on(opening).unwrap().unwrap();
