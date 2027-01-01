@@ -317,8 +317,10 @@ static bool rollbackTop(unsigned game,unsigned port) {
         if(!(d.sim&7)) d.sums[d.sim%64]={d.sim,rb::api->checksum(nullptr)}; // rollbackChecks
         m.frames=d.cur; m.traps=(*rb::api->stats).traps;
     }
-    if(d.sim<d.cur) { rollbackAgain(d.sim,port); return true; }
-    return false;
+    if(d.sim>=d.cur) return false;
+    room.step(clockNow());    // no tick of the plugin's reads the packets in between (online.cpp hkPadUpdate)
+    rollbackAgain(d.sim,port);
+    return true;
 }
 // GekkoNet's time sync: the machine that is ahead of the other gives time back. The PC runs up to 2 % slower
 // or 1 % faster; a console can only let one refresh pass. Without it we stayed up to seven frames ahead after
@@ -359,7 +361,7 @@ static bool rollbackFrame(unsigned f,unsigned port,unsigned start) {
     bool counted=false;
     for(;;) {
         const unsigned t=ticks(),elapsed=(t-start)/60750;
-        if(room.step(clockMs+elapsed)!=BothLocked || elapsed>4000) return rollbackFail(Fail::Opponent,f);
+        if(room.step(clockNow())!=BothLocked || elapsed>4000) return rollbackFail(Fail::Opponent,f);
         // Every input that arrived for a frame already played.
         unsigned wrong=~0u;
         while(stream.next<f && stream.next<stream.received) {

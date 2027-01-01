@@ -371,7 +371,10 @@ void stagingResult(unsigned frame,unsigned stage,int a,int b,unsigned da,unsigne
              frame,stage,a,b,da,db);
 }
 extern "C" unsigned boDriveGame;
-static unsigned clockMs;
+static unsigned clockMs,clockAt;              // the last tick's milliseconds, and the time base then
+// The milliseconds now. They never go back, also where a pass had no tick of its own (frames played again): what was heard
+// later than `now` counts as silent for 49 days (Lobby::step).
+static unsigned clockNow() { unsigned t; asm volatile("mftb %0":"=r"(t)); return clockMs+(t-clockAt)/60750; }
 // Private fixture barrier. Exchange the desktop sync fields over a reserved
 // test frame before consuming gameplay pads. No host pointers cross the wire.
 static bool validRange(unsigned addr,unsigned n) {
@@ -1118,7 +1121,7 @@ static bool desktopStart() {
         if(b.observe(room.peerStatus,room.match.host,clockMs+elapsed,room.rtt,link1v1.ready())) {
             // The first pad poll is still in this callback. Its clock must
             // include the time already spent at the start barrier.
-            clockMs+=elapsed;
+            clockMs+=elapsed; clockAt=now;
             SAY("[BO-Wii] desktop started ms=%u syncs=%u\n",elapsed,link1v1.syncs);
             return true;
         }
@@ -1769,8 +1772,6 @@ extern "C" void boLoopTick() {
 }
 #ifdef WII_PLAYER
 // ---- what a session of 3 or 4 players borrows (mesh_game.h)
-static unsigned clockAt;                      // the time base when clockMs was set
-static unsigned meshMs() { unsigned t; asm volatile("mftb %0":"=r"(t)); return clockMs+(t-clockAt)/60750; }
 static void meshSleep() { OSSleepTicks(60750); }
 static void meshSample(Link::Pad& pad) {
     static Sample latest;
@@ -1827,7 +1828,7 @@ static const RbPort meshRbPort={&rb::api,meshLoad,meshUnload,OnlineMatch::rolled
 };
 static bool meshSetSeen() { return matchEnd.set>=0; }
 static unsigned matchPlayed() { return drive.on?drive.sim+(drive.passing?1:0):playedTicks; }
-extern const MatchPort matchPort={meshMs,meshSleep,captureStart,writeStart,sampleHold,meshSample,holdPad,meshCountdown,meshPlay,meshSum,meshLead,
+extern const MatchPort matchPort={clockNow,meshSleep,captureStart,writeStart,sampleHold,meshSample,holdPad,meshCountdown,meshPlay,meshSum,meshLead,
     meshSetSeen,&desktopFinished,boMeshCounts,PPOM::g_block.session.gone,&PPOM::g_block.local.quitLeft,&PPOM::g_block.local.desynced,
     &PPOM::g_block.session.quitPorts,&PPOM::g_block.session.quitStays,&meshRbPort,matchPlayed};
 extern HintSink lobbyHints;
@@ -1950,6 +1951,7 @@ void gameTick(unsigned ms) {
 #else
 void stagingTick(unsigned ms) {
     clockMs=ms;
+    asm volatile("mftb %0":"=r"(clockAt));
     if(pendingEnd && menu.inRoom && room.state==BothLocked && link1v1.ready()) {
         Link::Pad neutral={};
         if(link1v1.submit(link1v1.submitted,neutral)) --pendingEnd;

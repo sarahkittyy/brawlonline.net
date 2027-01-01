@@ -431,7 +431,8 @@ bool MeshRb::top(MeshGame& g,unsigned game) {
         m.lastBytes=st.lastBytes; m.mostBytes=st.mostBytes; m.packTicks=st.packTicks; m.peakRaw=st.peakImages; m.beginTicks=st.beginTicks;
         m.traps=st.traps; m.pages=st.most;
     }
-    if(sim<cur) { if(!::wii::again(g,*this,sim)) { close(g); return false; } return true; }
+    if(sim<cur) { g.step(g.port->ms());       // rb_match.inc rollbackTop
+        if(!::wii::again(g,*this,sim)) { close(g); return false; } return true; }
     return false;
 }
 // The delay from here on, and how many of the last player's inputs are missing as frame f is played (delay_tuner.h).
