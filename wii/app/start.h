@@ -84,6 +84,8 @@ static const Byte usbLoaderSha[]={0x3f,0x14,0xeb,0x50,0x7e,0x0b,0x23,0x65,0x47,0
     0x61,0xac,0x35,0x8b,0xec,0x48,0x6c,0x5b,0x4c,0x20,0x3d,0x37,0x16,0xfa,0x3c,0xc4};
 // Project+ on a USB drive needs that loader, which no download of ours has: the files have to go on an SD card.
 static constexpr const char *needsCard="Copy apps and Project+ from the USB drive to an SD card.";
+// A card with this app alone: without Project+, or with it in a folder of its own ("Project+ Wii SD").
+static constexpr const char *noPack="Copy apps and Project+ to the SD card.";
 // This app mounts the physical SD as "sd:" (or "card:" when USB holds the app), and the
 // physical USB as "usb:" (or "sd:" on a USB-only setup).
 static const char *mountFor(bool usb,bool usbAsSd,bool cardMoved) {
@@ -257,7 +259,7 @@ static void resolve(bool usbAsSd,bool cardMoved,bool imageOk,bool disc,Method me
     }
     if(failedRead) {plan.issue=failedRead;return;}
     if(packUsb>=0) {
-        if(!strcmp(plan.issue,"Not checked")) plan.issue=packUsb?"USB Project+ loader.dol missing":"SD Project+ loader.dol missing";
+        if(!strcmp(plan.issue,"Not checked")) plan.issue=packUsb?"USB Project+ loader.dol missing":noPack;
         return;
     }
     if(!plan.loader[0] && !strcmp(plan.issue,"Not checked")) plan.issue="Project+ loader.dol not found on SD or USB";

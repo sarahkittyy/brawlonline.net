@@ -498,6 +498,7 @@ static bool checkScreen(bool sd,bool first) {
         if(ui::nav.visible && !ui::nav.selectable(ui::nav.focus)) ui::nav.move(1);
         ui::draw(ui::restart?"Exit and open Brawl Online for Wii again.":
             playFinished?"Reopen Brawl Online for Wii before Play.":
+            start::plan.issue==start::noPack && play.action==playcheck::None?start::noPack:
             play.issue && ui::allowDetails?"Check Project+ before Play. Open Game info.":
             ui::verified && sdHint && !offerSd?sdHint:
             launcherMissing && usingActive && !start::plan.loader[0]?"Check Project+ in Game info.":
@@ -813,7 +814,7 @@ static bool checkScreen(bool sd,bool first) {
             ui::details=true;
             ui::draw(play.action==playcheck::RestoreLoader?"A: Review loader restore":
                 play.action==playcheck::RestoreOriginal?"A: Review original launcher restore":
-                play.issue?"Check Project+ on the active drive.":ui::autoInfo,true);
+                play.issue && start::plan.issue!=start::noPack?"Check Project+ on the active drive.":ui::autoInfo,true);
             VIDEO_WaitVSync();
             continue;
         }
