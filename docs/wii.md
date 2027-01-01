@@ -259,6 +259,12 @@ another ioctl 6 answered -33 after 27 seconds (IOS stopped waiting) and the next
 long after the network did. Time limits for the server count from when the network is there. `PPR_PLAIN_WII_TIMEOUTS=n`
 makes the stand-in's first n starts end like that (`test_wii_wifi_slow_to_join`).
 
+**A LAN adapter in the wrong USB port.** On some consoles the app is Online through a USB LAN adapter and the game says
+error -33. There the link is up (`link 3` in `bo-net.txt`), and IOS refuses ioctl 6 within the first second. The adapter
+in the other USB port worked for both who said they tried it (bug report #1249, @samate), and Wi-Fi did too. Project+'s
+own launcher gives the same error, so it is not what the app changes in the loader. Why the port matters is not known.
+With a wired link the line says `Try the LAN adapter in the other USB port (error -33).`
+
 A search always leaves from the same port (43323; the permanent connection 43324). A server that heard a request goes on
 answering it for up to 30 seconds, also when whoever asked has given up, and ENet takes an answer to another request for
 a refusal. A search soon after one that was given up ended with "Can't reach the server." at once, and left the next one

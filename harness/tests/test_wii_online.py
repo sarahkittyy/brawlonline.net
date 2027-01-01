@@ -673,12 +673,12 @@ def test_wii_wifi_slow_to_join(backend: OnlineBackend, dolphin: Callable[..., Do
                                gpu_backend: str) -> None:
     """IOS gives up on the Wi-Fi three times (-33, 27 seconds each), as a real console did. The first time nothing is
     said, the second the reason is; the server is reached the moment the network is there, not a pause and a failed try
-    later."""
+    later. The stand-in's link is a LAN adapter's, and there the reason says to try the other USB port."""
     wii = boot_wii(dolphin, "wii", backend.create_user("Toad", "TOAD"), gpu_backend, "wii-slow-wifi",
                    env={"PPR_PLAIN_WII_TIMEOUTS": "3"})
     wii.to_main_menu()
     wii.to_online_page()
-    told = b"Check Wii internet (error -33). Retrying."
+    told = b"Try the LAN adapter in the other USB port (error -33)."
     wii.steps("wait 1200")                              # 20 of the first 27 seconds, and past the old limit of 10
     assert not wii.find(told)
     wii.steps("wait 1000")                              # into the second start
