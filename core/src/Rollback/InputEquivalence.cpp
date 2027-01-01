@@ -4,8 +4,7 @@
 #include "BrawlOnline/Rollback/InputEquivalence.h"
 
 #include <algorithm>
-#include <bit>
-#include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <initializer_list>
 
@@ -73,24 +72,24 @@ bool KnownCStick(const Guest& g)
          Matches(g, (hi << 16) | (lo & 0xffff), 144, 0x971e188b);
 }
 
-// The circular clamp uses the PowerPC reciprocal square root estimate and truncates both
-// components to integers before applying the dead zone. Compare the resulting values exactly.
-std::pair<float, float> Stick(const u8* pad)
+// The game truncates after the circular clamp. For signed byte inputs, multiplying by
+// the PowerPC estimate gives the same integers as its two single-precision divides
+// (InputEquivalence.AllMainStickPositions). The estimate has 27 significant bits, so
+// both products are exact in double regardless of the host's rounding mode.
+std::pair<int, int> Stick(const u8* pad)
 {
-  float x = static_cast<s8>(pad[0x30]);
-  float y = static_cast<s8>(pad[0x31]);
-  const float squared = x * x + y * y;
+  int x = static_cast<s8>(pad[0x30]);
+  int y = static_cast<s8>(pad[0x31]);
+  const int squared = x * x + y * y;
   if (squared > 10000)
   {
-    const float radius = static_cast<float>(1.0 / Common::ApproximateReciprocalSquareRoot(squared));
-    const float scale = static_cast<float>(100.0 / radius);
-    x = std::trunc(x * scale);
-    y = std::trunc(y * scale);
+    const double scale = 100 * Common::ApproximateReciprocalSquareRoot(squared);
+    x = static_cast<int>(x * scale);
+    y = static_cast<int>(y * scale);
   }
-  const auto axis = [](float raw) {
-    const float value = raw * std::bit_cast<float>(0x3c292a30u);
-    return std::abs(value) <= 0.28f ? 0.0f : std::clamp(value, -1.0f, 1.0f);
-  };
+  // With the checked multiplier (0x3c292a30), 27 is the last neutral value and 97
+  // is the first saturated one. All intermediate integers have distinct results.
+  const auto axis = [](int raw) { return std::abs(raw) <= 27 ? 0 : std::clamp(raw, -97, 97); };
   return {axis(x), axis(y)};
 }
 

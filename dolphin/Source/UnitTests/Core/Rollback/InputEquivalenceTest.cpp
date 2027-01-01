@@ -1,9 +1,14 @@
 // Copyright 2026 Dolphin Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include <algorithm>
+#include <bit>
+#include <cmath>
+
 #include <gtest/gtest.h>
 
 #include "BrawlOnline/Rollback/InputEquivalence.h"
+#include "Common/FloatUtils.h"
 
 using namespace Gprb;
 using namespace Gprb::InputEquivalence;
@@ -54,6 +59,49 @@ TEST(InputEquivalence, Sticks)
   EXPECT_TRUE(Same(reader, a, b));
   b[0x33] = 0xff;
   EXPECT_FALSE(Same(reader, a, b));
+}
+
+TEST(InputEquivalence, AllMainStickPositions)
+{
+  // Follow the guest's divisions and float thresholds. Each input must match its
+  // representative inside the circle, and differ from the next distinct position.
+  const auto axis = [](float raw) {
+    const float value = raw * std::bit_cast<float>(0x3c292a30u);
+    if (std::abs(value) <= 0.28f)
+      return 0;
+    if (std::abs(value) >= 1.0f)
+      return value < 0 ? -97 : 97;
+    return static_cast<int>(raw);
+  };
+  const Reader reader{true, false, false};
+  PadSlots a{}, b{};
+  for (int x = -128; x <= 127; ++x)
+  {
+    for (int y = -128; y <= 127; ++y)
+    {
+      const int squared = x * x + y * y;
+      float scale = 1;
+      if (squared > 10000)
+      {
+        const float radius = static_cast<float>(1.0 / Common::ApproximateReciprocalSquareRoot(squared));
+        scale = static_cast<float>(100.0 / radius);
+      }
+      const int cx = axis(std::trunc(x * scale));
+      const int cy = axis(std::trunc(y * scale));
+      a[0x30] = static_cast<u8>(x);
+      a[0x31] = static_cast<u8>(y);
+      b[0x30] = static_cast<u8>(cx);
+      b[0x31] = static_cast<u8>(cy);
+      ASSERT_TRUE(Same(reader, a, b)) << x << ", " << y;
+      if (cx != 0)
+        b[0x30] = static_cast<u8>(cx + (cx < 0 ? 1 : -1));
+      else if (cy != 0)
+        b[0x31] = static_cast<u8>(cy + (cy < 0 ? 1 : -1));
+      else
+        b[0x30] = 28;
+      ASSERT_FALSE(Same(reader, a, b)) << x << ", " << y;
+    }
+  }
 }
 
 TEST(InputEquivalence, ShieldUsesThePlayersOwnBinding)
