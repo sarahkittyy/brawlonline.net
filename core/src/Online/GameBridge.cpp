@@ -57,6 +57,7 @@
 #include "BrawlOnline/Rollback/GameplaySession.h"
 #include "Core/Rollback/ClipRecorder.h"
 #include "Core/Rollback/MachineSession.h"
+#include "Core/Rollback/ReplayPlayback.h"
 #include "BrawlOnline/Rollback/PeerData.h"
 #include "BrawlOnline/Engine.h"
 #include "VideoCommon/OnScreenDisplay.h"
@@ -3593,6 +3594,43 @@ void LogBuildProfile(const Core::CPUThreadGuard& guard, const Located& located)
                                    "online modes locked, missing: " + missing);
 }
 
+// scStrap: Brawl's strap screen, and the opening screen of a mod that puts its own there (Brawl
+// Minus's). The scene (sora_scene .text+0xF6D0) is a state machine on its +0x28; in state 5 it
+// waits for its screen (+0xC, sora_menu_title .text+0x204), whose own state at +0x1D4 stays 6 for
+// 1200 frames, counted at +0x1D8, or until a button is pressed from frame 60 on: 7 fades it out.
+constexpr u32 STRAP_STATE = 0x28;
+constexpr u32 STRAP_WAITS = 5;
+constexpr u32 STRAP_SCREEN = 0xC;
+constexpr u32 SCREEN_STATE = 0x1D4;
+constexpr u32 SCREEN_FRAMES = 0x1D8;
+constexpr u32 SCREEN_SHOWN = 6;
+constexpr u32 SCREEN_FADES_OUT = 7;
+constexpr u32 SCREEN_TAKES_BUTTONS = 60;
+
+// The launcher's playback (a replay, a highlight, a watched game) takes no buttons: the opening
+// screen goes as if one was pressed, as soon as the game would take it. Not sooner: sending the
+// scene to its clean-up (0x13) as it came up hung the game, Brawl Minus and Project+ alike.
+void SkipOpeningScreen(const Core::CPUThreadGuard& guard)
+{
+  if (!Gprb::Replay::Playback::Following())
+    return;
+  const Gprb::Guest g(guard.GetSystem().GetMemory());
+  if (Gprb::CurrentSceneName(g) != "scStrap")
+    return;
+  const auto manager = g.Ptr32(Gprb::Addr::SCENE_MANAGER_PTR);
+  const auto scene = manager ? g.Ptr32(*manager + 4) : std::nullopt;
+  if (!scene || g.U32(*scene + STRAP_STATE) != STRAP_WAITS)
+    return;
+  const auto screen = g.Ptr32(*scene + STRAP_SCREEN);
+  if (!screen || g.U32(*screen + SCREEN_STATE) != SCREEN_SHOWN ||
+      g.U32(*screen + SCREEN_FRAMES).value_or(0) < SCREEN_TAKES_BUTTONS)
+  {
+    return;
+  }
+  W32(guard, SCREEN_FADES_OUT, *screen + SCREEN_STATE);
+  INFO_LOG_FMT(NETPLAY, "GameBridge: playback: past the opening screen");
+}
+
 void TakeBuild(const Core::CPUThreadGuard& guard, const Located& located)
 {
   if (located.build == 0)
@@ -3662,6 +3700,8 @@ void OnFrameEnd(const Core::CPUThreadGuard& guard)
 {
   // The input display (a session's countdown comes here too: its ports then).
   InputView::SampleGuest(Gprb::Session::InputDisplayPorts());
+  // (Before the plugin is looked for: the screen is up by then.)
+  SkipOpeningScreen(guard);
   // What this frame's LOCAL write told the game (PutAspect); none (no plugin, a pre-v12 one, a
   // netplay session): not for the window.
   s_told_window = false;
