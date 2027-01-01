@@ -13,6 +13,8 @@
 // player's, all of them at this machine, never a CPU's (2026-12-01: these codes work offline
 // too, not only online). Never in
 // a replay or a watched game.
+#include "variant.h"
+#if PPON_LAUNCHER_LOOKS
 #include <ft/fighter.h>
 #include <sy_core.h>
 
@@ -115,3 +117,4 @@ namespace RedFlash {
                               reinterpret_cast<void**>(&originalLandingInit), 27 /* SORA_MELEE */);
     }
 }
+#endif

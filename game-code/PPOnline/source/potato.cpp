@@ -12,6 +12,8 @@
 // and nw4r's per-model "don't draw" flags. Both live in rolled-back memory, so tick() sets them
 // again every frame of a match (a rollback to before the first frame would bring them back) and
 // writes only when one is missing.
+#include "variant.h"
+#if PPON_LAUNCHER_LOOKS
 #include <string.h>
 
 #include "potato.h"
@@ -341,3 +343,4 @@ namespace Potato {
         for (int i = 0; i < s_partlyCount; i++) hideObjects(s_partly[i], true);
     }
 }
+#endif

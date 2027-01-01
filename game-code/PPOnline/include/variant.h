@@ -43,6 +43,15 @@
 #ifndef PPON_OTHER_FONTS
 #define PPON_OTHER_FONTS 1
 #endif
+// "(X) STRIKE" on a stage select without P+'s legend (sss_strike_hint.cpp).
+#ifndef PPON_STRIKE_HINT
+#define PPON_STRIKE_HINT 1
+#endif
+// What only the PC's launcher can turn on (Settings > Game): potato mode (potato.cpp), no screen shake and the red
+// flash on a missed L-cancel (screen_shake.cpp, red_flash.cpp).
+#ifndef PPON_LAUNCHER_LOOKS
+#define PPON_LAUNCHER_LOOKS 1
+#endif
 
 // BrawlEx: its roster file ("RSTC": what RANDOM draws from), QuickLava's Hidden Alt Costume Sets
 // (alt costumes by request bytes), and a Code Menu of up to 256 value lines (P+'s has 85).

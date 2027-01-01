@@ -157,8 +157,10 @@ def main() -> None:
             "namespace RankBadgeArt {\n"
             f"    enum {{ SIZE = {size}, COUNT = {len(blocks)} }};\n"
             "    // GX RGB5A3 textures (4x4 tiles), badge 1 (Bronze 3) .. 19 (Legendary), SIZE x SIZE each\n"
-            f"    static const unsigned short BADGES[COUNT][{size * size}] __attribute__((aligned(32))) = {{\n"
-            + "\n".join("        {\n" + b + "\n        }," for b in blocks) + "\n    };\n}\n")
+            f"    extern const unsigned short BADGES[COUNT][{size * size}] __attribute__((aligned(32)));\n"
+            "#ifdef RANK_BADGE_ART   // the one file that has them (room_bar.cpp): a copy each was 87 KB twice\n"
+            f"    const unsigned short BADGES[COUNT][{size * size}] = {{\n"
+            + "\n".join("        {\n" + b + "\n        }," for b in blocks) + "\n    };\n#endif\n}\n")
     if not OUT.exists() or OUT.read_text() != text:
         OUT.write_text(text, newline="\n")
         print(f"{OUT.name}: {len(blocks)} badges, {size}x{size}")

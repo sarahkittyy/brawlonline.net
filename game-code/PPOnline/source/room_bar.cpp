@@ -30,6 +30,7 @@
 #include "layout.h"
 #include "ppom.h"
 #ifndef WII_NATIVE
+#define RANK_BADGE_ART   // the pictures themselves are in this file
 #include "rank_badge_art.h"
 #endif
 #include "room_bar.h"

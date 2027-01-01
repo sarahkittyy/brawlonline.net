@@ -64,6 +64,8 @@ ifeq ($(WII_LOCAL),1)
 CXXFLAGS += -DWII_LOCAL=1
 endif
 ifeq ($(WII_NATIVE),1)
+# Memory first on a console: every file for size, also one that no line below names.
+CXXFLAGS += -Oz
 include $(TOPDIR)/PPOnlineWii.mk
 wifi_null.o dol_calls.o online.o online_menu.o online_match.o match_hud.o room_css.o rel.o room_bar.o sss_portraits.o netmenu.o: CXXFLAGS += -DWII_NATIVE=1
 # Memory first on a console: the room bar was built without optimization (24 KB).
@@ -77,7 +79,9 @@ $(error Player gameplay cannot include staging fixtures or scripted controls)
 endif
 CXXFLAGS += -DWII_PLAYER=1
 # A console plays Project+ alone: without the parts for REX, Raturdays, Brawl Minus and the like (include/variant.h).
-CXXFLAGS += -DPPON_OLD_STAGE_SELECT=0 -DPPON_MOVED_ROSTER=0 -DPPON_MODELS_BY_NAME=0 -DPPON_WORD_BUTTONS=0 -DPPON_RESTORE_ONLINE=0 -DPPON_REBUILD_RULES=0 -DPPON_OTHER_FONTS=0
+CXXFLAGS += -DPPON_OLD_STAGE_SELECT=0 -DPPON_MOVED_ROSTER=0 -DPPON_MODELS_BY_NAME=0 -DPPON_WORD_BUTTONS=0 -DPPON_RESTORE_ONLINE=0 -DPPON_REBUILD_RULES=0 -DPPON_OTHER_FONTS=0 -DPPON_STRIKE_HINT=0
+# What the PC's launcher alone can turn on.
+CXXFLAGS += -DPPON_LAUNCHER_LOOKS=0
 ifeq ($(WII_CHAT_DEMO),1)
 CXXFLAGS += -DWII_CHAT_DEMO=1
 endif

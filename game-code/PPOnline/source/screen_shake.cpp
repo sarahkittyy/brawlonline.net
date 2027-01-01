@@ -8,6 +8,8 @@
 // gfCamera::toG3D: that runs calc on a copy of the gfCamera and never writes the gfCamera. Around
 // those two calls the offset is zeroed and put back. toG3D's other callers (camera controllers)
 // read their g3d camera back into a gfCamera, so they are told apart by the return address.
+#include "variant.h"
+#if PPON_LAUNCHER_LOOKS
 #include "screen_shake.h"
 #include "ppom.h"
 
@@ -39,3 +41,4 @@ namespace ScreenShake {
         api->syReplaceFunc(0x80018EC4, reinterpret_cast<void*>(hkToG3D), (void**)&s_origToG3D);
     }
 }
+#endif

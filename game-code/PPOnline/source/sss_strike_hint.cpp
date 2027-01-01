@@ -19,6 +19,8 @@
 // a draw callback (nw4r IScnObjCallback, timing C) on MenSelmapBack, whose world matrix is
 // identity, so its view matrix (ScnObj +0x6C) is the camera's and the quads are in the stage
 // select's own units (its icons' places: x about -7..31, the top row's centre y 14.5 on vBrawl).
+#include "variant.h"
+#if PPON_STRIKE_HINT
 #include <OS/OSCache.h>
 #include <string.h>
 
@@ -325,3 +327,4 @@ namespace SssStrikeHint {
         }
     }
 }
+#endif
