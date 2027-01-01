@@ -82,6 +82,8 @@ static const char* argument(const Plan& p,unsigned n) {
 // Seimy's integrated USB-only loader (loader_usb.dol from usb-only/scripts/patch_loader.py).
 static const Byte usbLoaderSha[]={0x3f,0x14,0xeb,0x50,0x7e,0x0b,0x23,0x65,0x47,0xa4,0xd2,0x61,0xce,0x63,0x3c,0x7d,
     0x61,0xac,0x35,0x8b,0xec,0x48,0x6c,0x5b,0x4c,0x20,0x3d,0x37,0x16,0xfa,0x3c,0xc4};
+// Project+ on a USB drive needs that loader, which no download of ours has: the files have to go on an SD card.
+static constexpr const char *needsCard="Copy apps and Project+ from the USB drive to an SD card.";
 // This app mounts the physical SD as "sd:" (or "card:" when USB holds the app), and the
 // physical USB as "usb:" (or "sd:" on a USB-only setup).
 static const char *mountFor(bool usb,bool usbAsSd,bool cardMoved) {
@@ -199,7 +201,7 @@ static void resolve(bool usbAsSd,bool cardMoved,bool imageOk,bool disc,Method me
             if(!isFile(loader)) continue;
         }
         if(usb && !own && usbAsSd && !same(loader,usbLoaderSha)) {
-            plan.issue="Use the USB Project+ loader.dol, not stock SD.";
+            plan.issue=needsCard;
             return;
         }
         char codes[112],local[128],gct[160];

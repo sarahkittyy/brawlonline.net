@@ -394,6 +394,13 @@ an address in the loader's code, where the game has its own data by then: the ex
 
 Project+ started from its own launcher has neither.
 
+## Project+ on a USB drive
+
+Brawl may be on USB, Project+ may not: its own loader reads it from the SD card only. The app knows Seimy's USB build of
+that loader and the USB reader's codes, but no download of ours has that loader, and the port's notes have no start from
+USB alone that worked on a real Wii. Everything unpacked onto a USB drive (bug report #1224) gets "Copy apps and Project+
+from the USB drive to an SD card." on the home screen.
+
 ## Brawl's Wi-Fi code without a login
 
 Nobody logs in to Nintendo's servers, so two objects of Brawl's Wi-Fi code are never made: the player data

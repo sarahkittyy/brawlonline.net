@@ -235,7 +235,7 @@ static const char *checkSelection(bool usb) {
     const char *mount=start::mountFor(usb,usbAsSd,cardMoved);
     if(!mount || !start::plan.loader[0]) return start::plan.issue;
     if(!same(start::plan.loader,usb?start::usbLoaderSha:sdlaunch::loaderHash))
-        return usb?"USB needs the USB Project+ loader.":"SD needs the SD Project+ loader.";
+        return usb?start::needsCard:"SD needs the SD Project+ loader.";
     if(usingActive) {
         if(activeVerified) return nullptr;
         if(menuIssue) {
@@ -337,8 +337,11 @@ static void findMedia() {
         findable(plugin);
     }
     readAccount(packDrive);
-    if(problem) start::plan.issue=problem;
-    else if(game!=sources::Disc && scan.copies>1) start::plan.issue="Multiple copies on selected Brawl drive.";
+    if(problem) {
+        start::plan.issue=problem;
+        if(problem==start::needsCard && !ui::game[0])
+            snprintf(ui::game,sizeof ui::game,"Project+ can't start from USB. Brawl can stay there.");
+    } else if(game!=sources::Disc && scan.copies>1) start::plan.issue="Multiple copies on selected Brawl drive.";
     else if(game==sources::SD && ok && !media::layout(scan.selected,scan.selectedWbfs))
         start::plan.issue="Use SD wbfs/RSBE01/RSBE01.iso or .wbfs";
     play=usingActive && !usbAsSd && !bundled()?playcheck::inspect():playcheck::Result{};
