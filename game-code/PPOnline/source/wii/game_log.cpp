@@ -29,9 +29,10 @@ enum : U {
     Still=30,                                 // looks without a new frame: 15 s. Loading a stage takes less
     Pause=8,                                  // looks between two files: 4 s
     Most=400,                                 // files a session
-    // StockResource: 128,704 bytes of it are free, the same in every scene; not in the rollback's state (rb_mem.cpp, heaps).
-    // Not the Sound heap: chat's block fits there with about 1 KB to spare (block.h).
-    Heap=61,Spare=0x10000
+    // StockResource: 129 KB of it are free in Dolphin and 85 on a console, the same in every scene; not in the rollback's
+    // state (rb_mem.cpp, heaps). Else the Network heap, where the match's replay gets less then. Not the Sound heap: chat's
+    // block fits there with about 1 KB to spare (block.h).
+    StockHeap=61,NetworkHeap=6,Spare=0x6000
 };
 struct Mem {
     OSThread thread;
@@ -121,8 +122,9 @@ void* worker(void*) {
         if(pause) --pause;
         if(beats!=seen || broken) {
             if(told) {
-                const U s=still/2;
-                note("went on, seconds",&s,1);
+                char s[12];
+                print(s,sizeof s,"%u s",still/2);
+                note("went on after",s);
             }
             seen=beats; still=0; told=false;
         } else if(++still==Still) {
@@ -144,8 +146,9 @@ void* worker(void*) {
     }
 }
 void open() {
-    if(m || block::freeIn(Heap)<sizeof(Mem)+32+Spare) return;
-    void* const p=gfHeapManager::alloc((Heaps::HeapType)Heap,sizeof(Mem)+32);
+    if(m) return;
+    const U heap=block::freeIn(StockHeap)<sizeof(Mem)+32+Spare?NetworkHeap:StockHeap;
+    void* const p=gfHeapManager::alloc((Heaps::HeapType)heap,sizeof(Mem)+32);
     if(!p) return;
     Mem* const at=(Mem*)((U(p)+31)&~31u);
     memset(at,0,sizeof *at);
@@ -176,8 +179,10 @@ void fight() {
         ADD(l,"fight on stage %u, characters",*(const u16*)(mm+0x1a));
         for(U p=0;p<4;++p) if(mm[0x98+0x5c*p]!=0x3e) ADD(l," %u/%u",mm[0x98+0x5c*p],mm[0x9d+0x5c*p]);
     }
-    if(PPOM::g_block.local.screen==PPOM::SCREEN_MATCH && s.state!=PPOM::SS_NONE) {
-        ADD(l,", mode %u game %u id %s port %u ping %u,",s.mode,s.game,room.match.id,room.match.localPort,room.rtt);
+    if(s.state!=PPOM::SS_NONE) {              // online. Not local.screen: it is not SCREEN_MATCH yet
+        const GameTicket* const ticket=gameTicket();          // of a room, Ranked or 2v2 only
+        ADD(l,", mode %u.%u game %u id %s port %u ping %u,",s.mode,ticket?ticket->mode:0,s.game,ticket?ticket->id:room.match.id,
+            room.match.localPort,room.rtt);
         for(U p=0;p<4;++p) if(s.players[p].present) {
             ADD(l," ");
             for(U i=0;i<PPOM::CODE_LEN && s.players[p].code[i];++i) {      // the game's full width letters as plain ones
@@ -194,7 +199,7 @@ void over() {
     const rb::Match& r=*matchPort.rb->match;
     char b[200]; Text l={b,sizeof b,0};
     begin(l);
-    ADD(l,"fight over: frames %u rollbacks %u deepest %u waits %u longest %u ms, desyncs %u first %u, failed %u, quit by %u, desynced %u",
+    ADD(l,"fight over: frames %u rollbacks %u deepest %u waits %u longest %u ms, desyncs %u first %d, failed %u, quit by %u, desynced %u",
         r.frames,r.rollbacks,r.deepest,r.waits,r.longestMs,r.desyncs,r.firstDesync,r.fail,PPOM::g_block.session.quitBy,PPOM::g_block.local.desynced);
     end(l);
 }
@@ -231,7 +236,7 @@ void tick(U ms) {
         char b[120]; Text l={b,sizeof b,0};
         begin(l);
         ADD(l,"scene %s, free KB %u %u %u %u",scene,block::freeIn(block::SoundHeap.heap)>>10,block::freeIn(6)>>10,
-            block::freeIn(60)>>10,block::freeIn(Heap)>>10);
+            block::freeIn(60)>>10,block::freeIn(StockHeap)>>10);
         end(l);
         if(was) over();
         if(is) { fight(); atOnce=true; }      // the file says which fight it was, should the console stop altogether

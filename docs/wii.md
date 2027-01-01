@@ -341,6 +341,8 @@ about 10 KB a file, one file, at least four seconds apart.
 - **A crash** is written before Brawl's own crash screen: where, who called it, registers, and where the modules were
   (the screen comes up to 6 seconds later than it did). The app then says so on its first screen. Not written: a crash
   with interrupts off, and a game on USB (its driver drops writes).
+- **What it costs**, measured on a Wii: 0.3 microseconds a frame, and 31 KB of the StockResource heap, which has 85 KB free on a
+  console (129 in Dolphin) and which a match doesn't touch.
 - **A game that stands still** for 15 seconds is written with where its thread stands, and when it went on, if it does.
 - An address in `PPOnlineMain.elf` is the log's minus where that module's code starts; `tick` in the log is
   `wii::gamelog::tick`, which gives the difference.
