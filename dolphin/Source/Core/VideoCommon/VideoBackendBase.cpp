@@ -29,6 +29,9 @@
 
 // TODO: ugly
 #ifdef _WIN32
+#include <dxgi.h>
+#include <wrl/client.h>
+
 #include "VideoBackends/D3D/VideoBackend.h"
 #include "VideoBackends/D3D12/VideoBackend.h"
 #endif
@@ -214,11 +217,51 @@ static bool IsSteamDeck()
 }
 #endif
 
+#ifdef _WIN32
+// Whether Direct3D's first GPU, the one a game is drawn on unless the player picks another, is a
+// Radeon RX 9000 (RDNA 4). Asks DXGI itself rather than D3DCommon: this runs while the program's
+// globals are still being made (MAIN_GFX_BACKEND's default), before D3DCommon's may exist.
+static bool IsFirstGPURadeonRX9000()
+{
+  static const bool is_rx9000 = [] {
+    const HMODULE dxgi = LoadLibraryExW(L"dxgi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!dxgi)
+      return false;
+    const auto create_factory = reinterpret_cast<decltype(&CreateDXGIFactory1)>(
+        reinterpret_cast<void*>(GetProcAddress(dxgi, "CreateDXGIFactory1")));
+    Microsoft::WRL::ComPtr<IDXGIFactory1> factory;
+    Microsoft::WRL::ComPtr<IDXGIAdapter> adapter;
+    DXGI_ADAPTER_DESC desc{};
+    if (!create_factory || FAILED(create_factory(IID_PPV_ARGS(&factory))) ||
+        FAILED(factory->EnumAdapters(0, &adapter)) || FAILED(adapter->GetDesc(&desc)))
+    {
+      return false;
+    }
+    // 0x7550 and up: Navi 48 (RX 9070 and 9070 XT). 0x7590 and up: Navi 44 (RX 9060 XT).
+    return desc.VendorId == 0x1002 && desc.DeviceId >= 0x7550 && desc.DeviceId <= 0x759F;
+  }();
+  return is_rx9000;
+}
+#endif
+
 static VideoBackendBase* GetDefaultVideoBackend()
 {
   const auto& backends = VideoBackendBase::GetAvailableBackends();
   if (backends.empty())
     return nullptr;
+#ifdef _WIN32
+  // A Radeon RX 9000 starts on Vulkan unless the player picked a backend. On Direct3D, AMD's driver
+  // leaves out Project+'s stage icons on the stage select (only their shadows are drawn): bug
+  // reports #450, #636, #719 (set to Direct3D 12), #1107 and #1220, all on these cards, drivers
+  // 32.0.32015 and 32.0.32029 among them. Players who went to Vulkan got the icons back.
+  if (IsFirstGPURadeonRX9000())
+  {
+    const auto vulkan =
+        std::ranges::find(backends, std::string("Vulkan"), &VideoBackendBase::GetConfigName);
+    if (vulkan != backends.end())
+      return vulkan->get();
+  }
+#endif
 #if defined(__linux__) && !defined(ANDROID)
   // The Steam Deck starts on Vulkan unless the player picked a backend. On OpenGL (radeonsi), a
   // shader of Dolphin's read a bad address on the Deck's GPU, the kernel reset the GPU and Dolphin
@@ -322,7 +365,8 @@ void VideoBackendBase::PopulateBackendInfo(const WindowSystemInfo& wsi)
 bool VideoBackendBase::ActivateDefaultBackendAfterFailure(const WindowSystemInfo& wsi)
 {
   VideoBackendBase* fallback = GetDefaultVideoBackend();
-  // The default itself failed (Vulkan on a Steam Deck): the platform's first backend (OpenGL).
+  // The default itself failed (Vulkan on a Steam Deck or a Radeon RX 9000): the platform's first
+  // backend (OpenGL, or Direct3D 11 on Windows).
   if (fallback == g_video_backend && !GetAvailableBackends().empty())
     fallback = GetAvailableBackends().front().get();
   if (!fallback || fallback == g_video_backend)
