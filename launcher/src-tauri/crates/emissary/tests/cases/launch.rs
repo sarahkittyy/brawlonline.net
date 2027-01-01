@@ -506,6 +506,51 @@ mod the_playback_programs_user_data {
         assert!(!pb.join("texture_replacements").exists());
         assert!(play.join("texture_replacements").join("Load").exists());
     }
+
+    #[tokio::test]
+    async fn keeps_the_volume_set_in_a_replay_until_plays_is_changed() {
+        let tmp = Scratch::new("pb-sound");
+        let play = tmp.path().join("UserData");
+        let pb = tmp.path().join("playback").join("UserData");
+        std::fs::create_dir_all(&play).unwrap();
+        let (play_s, pb_s) = (play.to_string_lossy().into_owned(), pb.to_string_lossy().into_owned());
+        let set = |dir: &std::path::Path, text: &str| std::fs::write(dir.join("Config.toml"), text).unwrap();
+        let replay = || std::fs::read_to_string(pb.join("Config.toml")).unwrap();
+
+        // The first replay has Play's volume.
+        set(&play, "[video]\nscale = 2\n\n[audio]\nvolume = 1\n");
+        seed_playback_user_data(&play_s, &pb_s).await.unwrap();
+        assert_eq!(replay(), "[video]\nscale = 2\n\n[audio]\nvolume = 1\n");
+
+        // Turned down and muted in its window: so are the next ones; its other settings are Play's again.
+        set(&pb, "[video]\nscale = 9\n\n[audio]\nvolume = 0.2\nmuted = true\n");
+        for _ in 0..2 {
+            seed_playback_user_data(&play_s, &pb_s).await.unwrap();
+            assert_eq!(replay(), "[video]\nscale = 2\n\n[audio]\nvolume = 0.2\nmuted = true\n");
+        }
+        assert_eq!(std::fs::read_to_string(play.join("Config.toml")).unwrap(), "[video]\nscale = 2\n\n[audio]\nvolume = 1\n");
+
+        // Play's volume changed since: that one; the mute, which Play didn't touch, stays.
+        set(&play, "[video]\nscale = 2\n\n[audio]\nvolume = 0.5\n");
+        seed_playback_user_data(&play_s, &pb_s).await.unwrap();
+        assert_eq!(replay(), "[video]\nscale = 2\n\n[audio]\nvolume = 0.5\nmuted = true\n");
+    }
+
+    #[tokio::test]
+    async fn is_told_plays_volume_in_windows_mixer() {
+        let tmp = Scratch::new("pb-mixer");
+        let play = tmp.path().join("UserData");
+        let pb = tmp.path().join("playback").join("UserData");
+        std::fs::create_dir_all(&play).unwrap();
+        let (play_s, pb_s) = (play.to_string_lossy().into_owned(), pb.to_string_lossy().into_owned());
+        std::fs::write(play.join("mixer-volume.txt"), "0.09\n").unwrap();
+        seed_playback_user_data(&play_s, &pb_s).await.unwrap();
+        assert_eq!(std::fs::read_to_string(pb.join("mixer-volume-play.txt")).unwrap(), "0.09\n");
+
+        std::fs::remove_file(play.join("mixer-volume.txt")).unwrap();
+        seed_playback_user_data(&play_s, &pb_s).await.unwrap();
+        assert!(!pb.join("mixer-volume-play.txt").exists());
+    }
 }
 
 mod config_ini_overrides {

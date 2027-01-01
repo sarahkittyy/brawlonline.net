@@ -452,16 +452,62 @@ pub async fn unlink_shared(user_data: &str) -> EmissaryResult<()> {
     Ok(())
 }
 
+/// Play's Config.toml as the playback program last took it, beside its own (keep_replay_sound).
+const PLAY_SETTINGS_TAKEN_FILE: &str = "Config.play.toml";
+/// What the recomp notes of its volume in Windows' mixer, in Play's UserData, and Play's as the playback program is told it.
+const MIXER_VOLUME_FILE: &str = "mixer-volume.txt";
+const PLAY_MIXER_VOLUME_FILE: &str = "mixer-volume-play.txt";
+
+/// Play's settings for the next replay, with the volume and mute set in a replay's window (`own`, the playback
+/// program's Config.toml) unless Play's were changed since it took them (`taken`): the last change counts. Before,
+/// a replay turned down was back at Play's volume at the next one (board card).
+fn keep_replay_sound(play: &str, own: &str, taken: &str) -> String {
+    let mut text = play.to_owned();
+    for key in ["volume", "muted"] {
+        let of = |toml: &str| get_toml_value(toml, "audio", key);
+        if let Some(value) = of(own).filter(|_| of(play) == of(taken)) {
+            if of(play).as_ref() != Some(&value) {
+                text = set_toml_value(&text, "audio", key, &value);
+            }
+        }
+    }
+    text
+}
+
 /// The playback program's UserData (EmissaryRecomp.prepare_for_playback) before a start, from Play's:
 /// the player's settings (Config.toml, copied each time: a change made in a replay's window is not
-/// kept), the shader caches when Play's are newer (no pipelines compiled again), and Play's HD
-/// texture packs (a link). prepare_emissary_launch then does the rest, as for Play.
+/// kept, but for its sound: keep_replay_sound), the volume Play has in Windows' mixer
+/// (PLAY_MIXER_VOLUME_FILE), the shader caches when Play's are newer (no pipelines compiled again), and
+/// Play's HD texture packs (a link). prepare_emissary_launch then does the rest, as for Play.
 pub async fn seed_playback_user_data(play_user_data: &str, user_data: &str) -> EmissaryResult<()> {
     ppo_common::fs_stat::create_dir_all_async(user_data).await.map_err(|e| EmissaryError::io(&e, "mkdir", user_data))?;
     if let Ok(config) = tokio::fs::read(node_path::join(&[play_user_data, "Config.toml"])).await {
         // (Read as UTF-8 text and written back: an invalid byte becomes U+FFFD.)
+        let play = String::from_utf8_lossy(&config).into_owned();
         let to = node_path::join(&[user_data, "Config.toml"]);
-        tokio::fs::write(&to, String::from_utf8_lossy(&config).as_bytes()).await.map_err(|e| EmissaryError::io(&e, "open", &to))?;
+        let taken = node_path::join(&[user_data, PLAY_SETTINGS_TAKEN_FILE]);
+        let before = match (tokio::fs::read(&to).await, tokio::fs::read(&taken).await) {
+            (Ok(own), Ok(taken)) => Some((String::from_utf8_lossy(&own).into_owned(), String::from_utf8_lossy(&taken).into_owned())),
+            _ => None,
+        };
+        let text = match &before {
+            Some((own, taken)) => keep_replay_sound(&play, own, taken),
+            None => play.clone(),
+        };
+        tokio::fs::write(&to, &text).await.map_err(|e| EmissaryError::io(&e, "open", &to))?;
+        // Without it the next start takes Play's volume, as the first one does.
+        let _ = tokio::fs::write(&taken, &play).await;
+    }
+    // Windows keeps a mixer volume for each program file, so the playback program has its own, 100% until it is moved.
+    // The recomp sets it from Play's (the recomp's mixer_volume.h); a release before that leaves both files alone.
+    let mixer = node_path::join(&[user_data, PLAY_MIXER_VOLUME_FILE]);
+    match tokio::fs::read(node_path::join(&[play_user_data, MIXER_VOLUME_FILE])).await {
+        Ok(volume) => {
+            let _ = tokio::fs::write(&mixer, volume).await;
+        }
+        Err(_) => {
+            let _ = tokio::fs::remove_file(&mixer).await;
+        }
     }
     let cache = node_path::join(&[play_user_data, "Cache"]);
     let mut names = Vec::new();
