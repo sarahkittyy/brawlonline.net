@@ -26,6 +26,7 @@ const SD_COPY_SYNC_BYTES: u64 = 64 * 1024 * 1024;
 /// about 40 MB free, and the copy keeps what the game writes, so they filled it: on a full card
 /// the write fails and P+ tries again for good, and the game never leaves the results screen (bug
 /// report #48). The plugin turns autosave off online; offline games still write them.
+/// (Today's P+ writes them to the Brawl save's collect.vff instead, which [`crate::game_replays`] looks after: bug report #1216.)
 pub const PPLUS_REPLAY_DIR: &str = "/Project+/rp";
 /// Below this much free space on the copy, P+'s oldest replays are deleted...
 pub const SD_LOW_FREE_BYTES: f64 = 16.0 * 1024.0 * 1024.0;
@@ -33,7 +34,7 @@ pub const SD_LOW_FREE_BYTES: f64 = 16.0 * 1024.0 * 1024.0;
 pub const SD_PRUNED_FREE_BYTES: f64 = 32.0 * 1024.0 * 1024.0;
 
 /// `/^rp_\d{6}_\d{4}_\d{2}\.bin$/i`.
-fn is_pplus_replay_name(name: &str) -> bool {
+pub(crate) fn is_pplus_replay_name(name: &str) -> bool {
     let b = name.as_bytes();
     let digits = |range: std::ops::Range<usize>| b[range].iter().all(u8::is_ascii_digit);
     b.len() == 21

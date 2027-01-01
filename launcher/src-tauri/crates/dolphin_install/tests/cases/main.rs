@@ -11,6 +11,7 @@ mod brawl_save;
 mod bundled_dolphin;
 mod collection;
 mod disk_space;
+mod game_replays;
 mod main_folder;
 mod move_game_files;
 mod paths;

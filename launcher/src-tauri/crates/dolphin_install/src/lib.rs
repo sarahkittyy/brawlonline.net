@@ -15,6 +15,7 @@ pub mod execute_command;
 pub mod extract_dmg;
 pub mod fetch;
 pub mod fetch_latest_version;
+pub mod game_replays;
 pub mod main_folder;
 pub mod move_game_files;
 mod fsx;
