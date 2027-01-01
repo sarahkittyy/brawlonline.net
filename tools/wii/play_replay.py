@@ -242,12 +242,16 @@ class Far:
         """Three frames of the C-stick a hair to the side, which no game notices: which frames did they become?"""
         mark, hit = bytes([0, 0, 0, 0, 3, 253, 0, 0]), set[int]()
         end = time.monotonic() + 60
+        # Not a question to the console before they have arrived: while it agrees on the start with the PC, reads as large as
+        # these held its network up so long that now and then it gave the match up there.
+        while time.monotonic() < end and not self.error and self.seen < self.mark_at + 12:
+            time.sleep(0.01)
         while time.monotonic() < end and not self.error and self.seen < GO + 85:
             hit |= {f for f, p in self.arrived().items() if p == mark}
             if hit and self.seen > max(hit) + GO + 20:
                 self.shift = max(hit) - (self.mark_at + 2)
                 return
-            time.sleep(0.02)
+            time.sleep(0.05)
         if self.error:
             raise SystemExit(f"The PC's player: {self.error}")
         bench.say(f"The PC's first inputs did not arrive ({sorted(hit)}); check() will say if they are off")
@@ -383,6 +387,8 @@ def play(a: argparse.Namespace, rep: R.Replay, stage: int, fighters: list[str], 
         if a.record:
             pc.c.call("game_pads", record=True)
         far.find()
+        if far.seen <= GO:
+            raise SystemExit("The match did not start")
         now = tape.submitted()
         bench.say(f"The match runs, at frame {now}; an input of the PC's is for {far.shift:+d} of its game's frame")
         log: list[Any] = []
