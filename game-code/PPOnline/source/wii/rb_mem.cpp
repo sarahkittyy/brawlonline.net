@@ -48,6 +48,7 @@ struct State {
     // byte offsets into it, at[].first too.
     bool packed;
     U ringPages,ringBytes,pHead,pTail;
+    U quick;                // the free slots from head to here have their image in the first memory (gather)
 } s;
 
 inline U pageOf(U a) { return ((a>>12)&0x3fff)|((a>>14)&0x4000); }
@@ -331,6 +332,38 @@ void putPage(U p,U from) {
         putBack(a-Alias,from+(a-to),b-a);
     }
 }
+// Free slots whose image is in the first memory go to the front, where the next ones are taken. The DMA reads that memory
+// three times as fast as the second, and reading the images is most of what going back costs. It has room for about one
+// snapshot of two fighters; going back frees that one and the frames played again fill it, so it is mostly the one read
+// next time too (9 of 10 pages, before 1 or 2).
+// Slots [from,to) have just become free. Interrupts off.
+inline bool inFirst(U slot) { return s.frames[slot]<Alias+0x01800000u; }
+#if defined(WII_BENCH) || defined(WII_RB_TEST)
+volatile U anyOrder;       // tests: 1, the slots in turn whatever memory they are in, to compare
+#endif
+void gather(U from,U to) {
+    if(s.packed) return;
+    if(int(s.quick-s.head)<0) s.quick=s.head;
+#if defined(WII_BENCH) || defined(WII_RB_TEST)
+    if(anyOrder) return;
+#endif
+    if(int(from-s.quick)<0) from=s.quick;
+    if(from==to || int(to-from)<0) return;
+    U i=from%s.capacity,q=s.quick%s.capacity;
+    for(U n=to-from;n--;) {
+        if(inFirst(i)) {
+            const U a=s.frames[i]; s.frames[i]=s.frames[q]; s.frames[q]=a;
+            ++s.quick; if(++q==s.capacity) q=0;
+        }
+        if(++i==s.capacity) i=0;
+    }
+}
+// The snapshots before `tail` are not needed any more.
+void freeTo(U tail) {
+    const U was=s.tail;
+    s.tail=tail;
+    gather(was+s.capacity,tail+s.capacity);
+}
 // Room for one more image. Interrupts off. The oldest snapshot goes when the pool is full; the one
 // being recorded cannot, and then counts as lost.
 bool claim(U p,U& slot) {
@@ -338,7 +371,7 @@ bool claim(U p,U& slot) {
     if(s.head-s.tail>=s.capacity) {
         if(s.newest-s.oldest<2) { s.lost=true; return false; }
         ++s.oldest; ++stats.dropped;
-        s.tail=s.at[s.oldest&15].first;
+        freeTo(s.at[s.oldest&15].first);
         if(s.head-s.tail>=s.capacity) { s.lost=true; return false; }
     }
     slot=s.head%s.capacity;
@@ -927,6 +960,9 @@ bool start() {
     quietStores(true); fastReverb(true);
     irqBack(level);
     measure();
+    level=irqOff();
+    s.quick=s.head; gather(s.head,s.tail+s.capacity);
+    irqBack(level);
     return true;
 }
 // Is the trap exact on this machine? Once a session, before the first match that uses it: seven kinds of
@@ -1166,7 +1202,7 @@ bool begin(unsigned frame) {
     }
     if(s.newest-s.oldest>=Span) {
         ++s.oldest; ++stats.dropped;
-        s.tail=s.at[s.oldest&15].first;
+        freeTo(s.at[s.oldest&15].first);
     }
     ++s.count;
     // A page written in every frame stays open and is copied below. One in sixteen times it is locked
@@ -1214,8 +1250,8 @@ void confirm(unsigned frame) {
     if(s.packed) { confirmPacked(frame); return; }
     U level=irqOff();
     while(s.oldest!=s.newest && int(s.at[s.oldest&15].frame-frame)<=0) ++s.oldest;
-    if(s.oldest==s.newest) { s.recording=s.lost=false; s.tail=s.head; }
-    else s.tail=s.at[s.oldest&15].first;
+    if(s.oldest==s.newest) { s.recording=s.lost=false; freeTo(s.head); }
+    else freeTo(s.at[s.oldest&15].first);
     irqBack(level);
 }
 bool restore(unsigned frame) {
@@ -1224,7 +1260,7 @@ bool restore(unsigned frame) {
     U k=s.oldest;
     while(k!=s.newest && s.at[k&15].frame!=frame) ++k;
     if(k==s.newest) return false;
-    U t=now(),first=s.at[k&15].first,pages=0;
+    U t=now(),first=s.at[k&15].first,pages=0,near=0;
     U level=irqOff();
     s.recording=false; // this file's own stores go by the alias and never trap
     irqBack(level);
@@ -1234,7 +1270,7 @@ bool restore(unsigned frame) {
         U slot=i%s.capacity,p=s.image[slot];
         if(s.flag[p]&0x20) continue;
         level=irqOff(); s.flag[p]|=0x20; irqBack(level);
-        ++pages;
+        ++pages; near+=inFirst(slot);
         const U to=addressOf(p),from=frameAt(slot);
         if(!(s.flag[p]&Partial)) {
             some[n]=to-Alias; kept[n]=slot;
@@ -1257,9 +1293,13 @@ bool restore(unsigned frame) {
         level=irqOff(); s.flag[p]&=~0x20; irqBack(level);
     }
     level=irqOff();
-    s.head=first; s.newest=k;
-    if(s.oldest==s.newest) s.tail=s.head;
+    const U used=s.head,quick=s.quick;
+    s.head=s.quick=first; s.newest=k;
+    gather(first,used);
+    gather(used,quick);
+    if(s.oldest==s.newest) freeTo(s.head);
     irqBack(level);
+    stats.quick=near;
     stats.restorePages=pages;
     stats.restoreTicks=now()-t;
     return true;

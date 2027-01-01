@@ -51,6 +51,9 @@ A PC runs the game several times faster than the screen and saves its whole stat
   `measure` checks and times both at the session's first match and takes the faster one that is right. The caches' work
   for all pages comes first and the copies after it: between two copies the same work waits for the bus and takes four
   times as long.
+  The copies lie in what is free of both memories, and MEM1, which has room for some 300 pages (about one frame), is
+  read three times as fast. `gather` hands those out first: 9 of 10 pages a rollback puts back come from there, and it
+  takes a quarter less time on the cost-model stand-in (3.8 ms to 2.8; not yet measured on a console).
 - **It checks itself.** A self-test looks at every kind of store once a session. If one doesn't trap as it should, or
   memory is short, the match is played without rollback, waiting for both inputs. The checksum of every eighth
   confirmed frame is compared with the other side's.
