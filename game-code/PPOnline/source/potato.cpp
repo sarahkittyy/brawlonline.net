@@ -44,8 +44,8 @@ namespace Potato {
     static const u32 MARK_STAGE = 0x504F5473;     // "POTs": the stage's, whatever its name
     static const u32 MARK_SCENERY = 0x504F5468;   // "POTh": all of it is scenery
     static const u32 MARK_BOTH = 0x504F546F;      // "POTo": those of its objects that say so
-    // An object's flags (ResShpData +0x34): the launcher's, and nw4r's own "invisible".
-    static const u32 SHP_FLAGS = 0x34, SHP_SCENERY = 0x80000000, SHP_INVISIBLE = 2;
+    // An object's faces (ResShpData +0x40) and its flags (+0x34): the launcher's, and nw4r's own "invisible".
+    static const u32 SHP_FACES = 0x40, SHP_FLAGS = 0x34, SHP_SCENERY = 0x80000000, SHP_INVISIBLE = 2;
     // nw4r::g3d::ScnObj flags (+0xCC): FLAG_DISABLE_DRAW_OPA 0x20 | FLAG_DISABLE_DRAW_XLU 0x40.
     static const u32 SCNOBJ_FLAGS = 0xCC, NO_DRAW = 0x60;
     // g_gfSceneRoot (.sbss 0x8059FF80): +0x464 bit 0x40 = draw the shadow pass (fn_8000F4F0,
@@ -99,9 +99,7 @@ namespace Potato {
         {"grCrayonSeason", "StgCrayon00N"},
         // Fountain of Dreams: the aurora and rings behind the stage, the water's reflection. Not
         // its Sky: without it the stage's mint clear colour shows as a flat void (2026-11-01).
-        // Not MainRing either: it is the stage's body (the grass rim, the walls under it, the
-        // fountain, towers and trees), and without it the side platforms show where they sink
-        // into the stage (Sarah's board, 2026-11-21).
+        // Of MainRing, the stage's body, only some objects go (SPLIT below).
         {"grIzumiMainBg", "BG"},
         {"grIzumiMainBg", "StgDXFountain_Reflection_V3"},
         // Smashville: the town and its lit windows, the sky, the passers-by.
@@ -121,11 +119,32 @@ namespace Potato {
         // Dream Land: the land and sea behind the stage, the floating stars.
         {"grPokeTrainer", "StgDxGreensEnkei"},
         {"grDxGreensEnkei", "StarsPls"},
-        // Pokémon Stadium 2: the big screen, the searchlights.
+        // Pokémon Stadium 2: the big screen, the small ones beside it, the searchlights. The stadium
+        // is in one model with the floor (SPLIT below).
         {"grStadiumAuroraVision", "StgStadium00AuroraVision"},
+        {"grStadiumMainBg", "StgStadium00_Moniter"},
         {"grStadiumSearchLight", "StgStadium00SeachLight"},
     };
     static const int HIDE_COUNT = sizeof(HIDE) / sizeof(HIDE[0]);
+    // Models with both the ground and scenery: which of their objects are scenery (bug report #1222).
+    // Another version of the stage can have its objects in another order, so they are hidden only
+    // where the model has this many and the hidden ones have this many faces together.
+    struct Split {
+        const char* ground;
+        const char* model;
+        u32 objects, faces;
+        u32 hide[2];   // a bit per object, in the model's order
+    };
+    static const Split SPLIT[] = {
+        // Pokémon Stadium 2: the stands, the roof and its lights, the city and the sky. What stays
+        // is the floor and what is under it.
+        {"grStadiumMainBg", "StgStadium00", 63, 17023, {0xFFFFFFFE, 0x00001FFF}},
+        // Fountain of Dreams: the tree, the flowers and stones, the towers, the big star and the
+        // crystals. What stays is the fountain, the grass rim and the walls under it, without which
+        // the side platforms show where they sink into the stage.
+        {"grIzumiMainBg", "MainRing", 36, 3883, {0x88F8C8CA, 0x00000006}},
+    };
+    static const int SPLIT_COUNT = sizeof(SPLIT) / sizeof(SPLIT[0]);
     // Yoshi's Island's hills are one model with the ground in Brawl's stage and in P+'s older one
     // (bug report #1058). They are only scenery where the ground has a model of its own.
     static const char* const HILLS = "StgCrayon00N";
@@ -135,9 +154,13 @@ namespace Potato {
     static const int HIDDEN_MAX = 32;
     static u32 s_hidden[HIDDEN_MAX];
     static int s_hiddenCount = 0;
-    // The model files (MDL0s) with some objects to hide.
+    // The model files (MDL0s) with some objects to hide: those the launcher marked, or `split`'s.
     static const int PARTLY_MAX = 16;
-    static u32 s_partly[PARTLY_MAX];
+    struct Partly {
+        u32 res;
+        const Split* split;
+    };
+    static Partly s_partly[PARTLY_MAX];
     static int s_partlyCount = 0;
     // While matching: the hills, and whether the ground they need was seen.
     static u32 s_hills = 0;
@@ -158,22 +181,58 @@ namespace Potato {
     // Where an MDL0 has the offset of its name, after those of its lists.
     static u32 nameAt(u32 res) { return res + 0x10 + 4 * (*(u32*)(res + 8) >= 10 ? 14 : 11); }
 
-    // Hides the objects of the MDL0 that the launcher marked. The flags are in the stage's file in
-    // memory, so once done it stays: `again` looks only at the first one, for a rollback to before.
-    static void hideObjects(u32 res, bool again)
+    // The MDL0's list of objects; 0 when it has none.
+    static u32 objectsOf(u32 res)
     {
         u32 off = *(u32*)(res + 0x10 + 4 * (*(u32*)(res + 8) >= 10 ? 10 : 8));
-        u32 group = res + off;
-        if (off == 0 || !isPtr(group)) return;
+        return off != 0 && isPtr(res + off) ? res + off : 0;
+    }
+
+    // Object `i` of a list (ResShpData).
+    static u32 objectAt(u32 group, u32 i) { return group + *(u32*)(group + 8 + 16 * (i + 1) + 12); }
+
+    static bool inSplit(const Split* split, u32 i) { return (split->hide[i >> 5] >> (i & 31)) & 1; }
+
+    // Whether the MDL0 is the one `split` was made from.
+    static bool fits(const Split* split, u32 res)
+    {
+        u32 group = objectsOf(res);
+        if (!group || *(u32*)(group + 4) != split->objects) return false;
+        u32 faces = 0;
+        for (u32 i = 0; i < split->objects; i++) {
+            u32 shp = objectAt(group, i);
+            if (!isPtr(shp)) return false;
+            if (inSplit(split, i)) faces += *(u32*)(shp + SHP_FACES);
+        }
+        return faces == split->faces;
+    }
+
+    // Hides the objects of the MDL0 that are in `split`, or without one those that the launcher
+    // marked. The flags are in the stage's file in memory, so once done it stays: `again` looks only
+    // at the first one, for a rollback to before.
+    static void hideObjects(const Partly& p, bool again)
+    {
+        u32 group = objectsOf(p.res);
+        if (!group) return;
         u32 count = *(u32*)(group + 4);
-        for (u32 i = 1; i <= count && i < 4096; i++) {
-            u32 shp = group + *(u32*)(group + 8 + 16 * i + 12);
+        if (p.split && count != p.split->objects) return;
+        for (u32 i = 0; i < count && i < 4095; i++) {
+            u32 shp = objectAt(group, i);
             if (!isPtr(shp)) return;
             u32* flags = (u32*)(shp + SHP_FLAGS);
-            if (!(*flags & SHP_SCENERY)) continue;
+            if (p.split ? !inSplit(p.split, i) : !(*flags & SHP_SCENERY)) continue;
             if (again && (*flags & SHP_INVISIBLE)) return;
             *flags |= SHP_INVISIBLE;
         }
+    }
+
+    static void addPartly(u32 res, const Split* split)
+    {
+        if (s_partlyCount >= PARTLY_MAX) return;
+        Partly& p = s_partly[s_partlyCount++];
+        p.res = res;
+        p.split = split;
+        hideObjects(p, false);
     }
 
     static const char* modelName(u32 mdl)
@@ -201,13 +260,16 @@ namespace Potato {
                 continue;
             }
             if (mark == MARK_BOTH) {
-                hideObjects(res, false);
-                if (s_partlyCount < PARTLY_MAX) s_partly[s_partlyCount++] = res;
+                addPartly(res, NULL);
                 continue;
             }
             const char* name = modelName(mdl);
             if (!name) continue;
             if (strcmp(name, HILLS_GROUND) == 0) s_hillsGround = true;
+            for (int k = 0; k < SPLIT_COUNT; k++) {
+                const Split& sp = SPLIT[k];
+                if (strcmp(groundName, sp.ground) == 0 && strcmp(name, sp.model) == 0 && fits(&sp, res)) addPartly(res, &sp);
+            }
             for (int h = 0; h < HIDE_COUNT && s_hiddenCount < HIDDEN_MAX; h++) {
                 if (strcmp(groundName, HIDE[h].ground) == 0 && strcmp(name, HIDE[h].model) == 0) {
                     if (strcmp(name, HILLS) == 0) s_hills = mdl;

@@ -463,14 +463,15 @@ def read_layout(c: HarnessClient, b: Block) -> dict | None:
 def potato_state(c: HarnessClient, b: Block) -> dict:
     """Potato mode as this machine runs it (docs/game-code.md, Potato mode), read in a match:
     LOCAL.potato, the scene root's shadow bit (g_gfSceneRoot+0x464 & 0x40) and the stage pieces'
-    models that don't draw (nw4r ScnObj flags +0xCC & 0x60), as "ground[i]". The grounds are
+    models that don't draw (nw4r ScnObj flags +0xCC & 0x60), as "ground[i]", and of the others the
+    objects that don't (ResShpData flags +0x34 & 2), as {"ground[i]": [object, ...]}. The grounds are
     gfTaskScheduler's render lists' Category_Ground tasks (potato.cpp walks the same)."""
     def is_ptr(p: int) -> bool:  # potato.cpp's isPtr: MEM1 or MEM2
         return 0x80000000 <= p < 0x81800000 or 0x90000000 <= p < 0x94000000
 
     root = c.read_u32(0x8059FF80)
     sched = c.read_u32(0x805A0068)
-    hidden = []
+    hidden, objects = [], {}
     for lst in range(14):
         t, n = c.read_u32(sched + 0xF8 + 4 * lst), 0
         while is_ptr(t) and n < 512:
@@ -485,10 +486,21 @@ def potato_state(c: HarnessClient, b: Block) -> dict:
                         break
                     if c.read_u32(mdl + 0xCC) & 0x60 == 0x60:
                         hidden.append(f"{name}[{i}]")
+                        continue
+                    res = c.read_u32(mdl + 0xE8)
+                    if not is_ptr(res) or c.read_u32(res) != 0x4D444C30:
+                        continue
+                    off = c.read_u32(res + 0x10 + 4 * (10 if c.read_u32(res + 8) >= 10 else 8))
+                    grp = res + off
+                    shapes = [grp + c.read_u32(grp + 8 + 16 * k + 12)
+                              for k in range(1, c.read_u32(grp + 4) + 1)] if off else []
+                    gone = [k for k, shp in enumerate(shapes) if c.read_u32(shp + 0x34) & 2]
+                    if gone:
+                        objects[f"{name}[{i}]"] = gone
             t, n = struct.unpack_from(">I", task, 0x18)[0], n + 1
     return {"potato": c.read_mem(b.local + L_POTATO, 1)[0] if b.local_size > L_POTATO else None,
             "shadow_bit": c.read_mem(root + 0x464, 1)[0] & 0x40 if is_ptr(root) else None,
-            "no_draw_models": hidden}
+            "no_draw_models": hidden, "no_draw_objects": objects}
 CHOICE_ANYONE_PICKS = 4
 
 

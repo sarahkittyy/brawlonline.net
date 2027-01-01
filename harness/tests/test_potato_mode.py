@@ -44,6 +44,13 @@ PLUGIN = ppharness_paths.plugin_path()
 BATTLEFIELD_HIDDEN = ["grBattleFieldSky[0]", "grBattleFieldSun[0]", "grBattleFieldMoon[0]", "grBattleFieldStar[0]",
                       "grBattleFieldCloud[0]", "grBattleFieldMainBg[0]", "grBattleFieldFlare[0]"]
 SHADOW_ON = 0x40
+# potato.cpp's SPLIT: the objects that are scenery in a model that is also the ground. Pokémon Stadium 2's
+# stadium and city; Fountain of Dreams' tree, flowers, stones, towers, star and crystals.
+STADIUM_OBJECTS = list(range(1, 45))
+FOUNTAIN_OBJECTS = [1, 3, 6, 7, 11, 14, 15, 19, 20, 21, 22, 23, 27, 31, 33, 34]
+STADIUM_HIDDEN = {"potato": 1, "shadow_bit": 0,
+                  "no_draw_models": ["grStadiumAuroraVision[0]", "grStadiumSearchLight[0]", "grStadiumMainBg[1]"],
+                  "no_draw_objects": {"grStadiumMainBg[0]": STADIUM_OBJECTS}}
 MELEE = "/Project+/pf/stage/melee"
 
 
@@ -86,20 +93,27 @@ def _local_match_potato_state(potato: bool, stage: str, files: tuple[str, str] |
 
 def test_potato_mode_draws_less_and_nothing_else() -> None:
     on = _local_match_potato_state(True, "battlefield")
-    assert on == {"potato": 1, "shadow_bit": 0, "no_draw_models": BATTLEFIELD_HIDDEN}, on
+    assert on == {"potato": 1, "shadow_bit": 0, "no_draw_models": BATTLEFIELD_HIDDEN, "no_draw_objects": {}}, on
     off = _local_match_potato_state(False, "battlefield")
-    assert off == {"potato": 0, "shadow_bit": SHADOW_ON, "no_draw_models": []}, off
+    assert off == {"potato": 0, "shadow_bit": SHADOW_ON, "no_draw_models": [], "no_draw_objects": {}}, off
 
 
-def test_potato_mode_fountain_keeps_its_sky() -> None:
+def test_potato_mode_fountain_keeps_its_sky_and_body() -> None:
     # Fountain of Dreams keeps its Sky model: without it the stage's clear colour (mint) shows as a
-    # flat void, and its MainRing, the stage's body (the walls under the grass rim, the fountain,
-    # towers and trees; without it the side platforms show where they sink into the stage). Hidden
-    # are only the water's reflection and BG (the aurora and rings behind), as grIzumiMainBg[1] on
-    # the first ground and [3] on the second; Sky [2] and MainRing [4] still draw.
+    # flat void. Hidden are the water's reflection and BG (the aurora and rings behind), as
+    # grIzumiMainBg[1] on the first ground and [3] on the second. MainRing [4] is the stage's body with
+    # the scenery around it: only the scenery goes (bug report #1222), and the grass rim, the walls
+    # under it and the fountain stay (without the walls the side platforms show where they sink in).
     on = _local_match_potato_state(True, "fountain_of_dreams")
     assert on == {"potato": 1, "shadow_bit": 0,
-                  "no_draw_models": ["grIzumiMainBg[1]", "grIzumiMainBg[3]"]}, on
+                  "no_draw_models": ["grIzumiMainBg[1]", "grIzumiMainBg[3]"],
+                  "no_draw_objects": {"grIzumiMainBg[4]": FOUNTAIN_OBJECTS}}, on
+
+
+def test_potato_mode_stadium_keeps_only_its_floor() -> None:
+    # Pokémon Stadium 2's floor and the whole stadium around it are one model, [0] (bug report #1222).
+    on = _local_match_potato_state(True, "pokemon_stadium_2")
+    assert on == STADIUM_HIDDEN, on
 
 
 def test_potato_mode_yoshis_island_keeps_its_ground() -> None:
@@ -108,9 +122,9 @@ def test_potato_mode_yoshis_island_keeps_its_ground() -> None:
     # stand on (bug report #1058).
     sky = ["grCrayonStatic[0]", "grCrayonKumom[0]"]
     on = _local_match_potato_state(True, "yoshis_story")
-    assert on == {"potato": 1, "shadow_bit": 0, "no_draw_models": [*sky, "grCrayonSeason[0]"]}, on
+    assert on == {"potato": 1, "shadow_bit": 0, "no_draw_models": [*sky, "grCrayonSeason[0]"], "no_draw_objects": {}}, on
     older = _local_match_potato_state(True, "yoshis_story", ("STGYOSHISISLAND_Z_PROJECTM.pac", "STGYOSHISISLAND.pac"))
-    assert older == {"potato": 1, "shadow_bit": 0, "no_draw_models": sky}, older
+    assert older == {"potato": 1, "shadow_bit": 0, "no_draw_models": sky, "no_draw_objects": {}}, older
 
 
 def test_potato_player_against_a_normal_player_stays_in_sync(tmp_path: Path) -> None:
@@ -129,9 +143,8 @@ def test_potato_player_against_a_normal_player_stays_in_sync(tmp_path: Path) -> 
     ck = rep["checksums"][0]
     assert ck["compared"] > 5000 and ck["mismatches"] == 0, ck
     assert all(s["rollbacks"] > 100 for s in rep["status"]), [s["rollbacks"] for s in rep["status"]]
-    # Each machine drew its own way: P1 without shadows, the big screen and the searchlights.
+    # Each machine drew its own way: P1 without shadows and the stadium.
     assert rep["potato_state"] == [
-        {"potato": 1, "shadow_bit": 0,
-         "no_draw_models": ["grStadiumAuroraVision[0]", "grStadiumSearchLight[0]"]},
-        {"potato": 0, "shadow_bit": SHADOW_ON, "no_draw_models": []},
+        STADIUM_HIDDEN,
+        {"potato": 0, "shadow_bit": SHADOW_ON, "no_draw_models": [], "no_draw_objects": {}},
     ], rep["potato_state"]
