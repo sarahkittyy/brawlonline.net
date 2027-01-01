@@ -571,6 +571,11 @@ impl ProjectPunch {
         self.emit_later();
     }
 
+    /// Whether Training Mode's game is open.
+    pub fn running(&self) -> bool {
+        self.st().running
+    }
+
     async fn read_manifest(&self) -> Option<Value> {
         let text = tokio::fs::read(self.manifest_file()).await.ok()?;
         let m: Value = serde_json::from_slice(&text).ok()?;

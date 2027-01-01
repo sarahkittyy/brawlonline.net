@@ -111,14 +111,21 @@ Takeover Controls).
   launcher does what Practice in Training does, with `start: { frame, port }`. Until the game is up the viewer says
   "Training Mode  Starting...". With nothing to play yet (not downloaded, an update, an error) the launcher comes to
   the front with its popup or message; the viewer allows that with AllowSetForegroundWindow, as the click was its own.
+- **One game open, not two**: 3 seconds after Training Mode was started, as its window comes up, the launcher closes the
+  viewer (`setup.rs` `VIEWER_KEPT`). Two would share the PC, and a controller that is no GameCube adapter's reaches
+  both. It stays when nothing was started, or when the game closed again within those seconds. The viewer's process
+  isn't used for Training Mode itself: that is another SD card and another boot.
 - **On the card**: `/Project+/replays/autoplay-at.txt` beside `autoplay.txt`, "<frame> <port>" (the frame counted from
   the replay's first, as the bar's "Frame N"; the port 1-4), empty for Practice in Training. A pack that doesn't know
   the file plays the replay from its start.
 - **In the pack** (fork `replay_takeover.cpp` `stepStartAt`): the burst its seeks use, up to 20 frames short of the
   takeover's pre-roll, then normal play to the frame, then its pause. Never in a replay's last second.
-- **The skim runs unthrottled in Dolphin**: meanwhile the pack keeps 0x544D534B ("TMSK") at 0x80003EC0, and
-  LoadFastForward.cpp runs as fast as the PC can until it is gone (180 emulated seconds at most). EmissaryRecomp
-  doesn't read it.
+- **The skim runs unthrottled**: meanwhile the pack keeps 0x544D534B ("TMSK") at 0x80003EC0, and the emulator runs as
+  fast as the PC can until it is gone (180 emulated seconds at most): LoadFastForward.cpp in Dolphin,
+  `brawl_online_core_side.cpp` in EmissaryRecomp.
+- **Ports**: a takeover saves its moment (D-Left) in the memory of the ports nobody plays on. Until then that was
+  always port 4's, so a replay with a player on port 4, and one with three players, said "Save failed: out of memory"
+  and had no moment to come back to (fork `bank_plan_core.h` `bankSparePort`).
 
 ## The replay list
 

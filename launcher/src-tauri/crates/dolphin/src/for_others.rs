@@ -423,6 +423,10 @@ impl PunchDolphin for DolphinManager {
         }
         .boxed()
     }
+
+    fn close_replay_viewer(&self) {
+        DolphinManager::close_playback_dolphin(self, "playback");
+    }
 }
 
 // ---- ppo-settings: setup::DolphinManagerForSettings, setup::DolphinInstallationForSettings ----

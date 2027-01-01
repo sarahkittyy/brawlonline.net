@@ -13,6 +13,7 @@ use ppo_common::js_value::JsValue;
 use ppo_ipc::js::TAG;
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 const LOG: Scope = Scope::new("dolphin/project_punch");
 
@@ -33,7 +34,13 @@ pub trait PunchDolphin: Send + Sync {
     /// `await dolphinManager.launchProjectPunch(card, onClosed)`: its answer
     /// (`{ emissaryFallback? }`) as it is.
     fn launch_project_punch(&self, card: String, on_closed: Box<dyn FnOnce() + Send>) -> BoxFuture<'static, Result<Value, IpcError>>;
+    /// Closes the replay viewer (not Multiview's or a room's).
+    fn close_replay_viewer(&self);
 }
+
+/// How long the replay viewer stays once the game it asked for was started (Play from here): until
+/// the game's window is up, so there is always one to look at. The page's `TRAINING_SHOWN_MS`.
+const VIEWER_KEPT: Duration = Duration::from_millis(3000);
 
 /// What the endpoints are set up with, and what they read of the process.
 pub struct PunchSetup {
@@ -210,7 +217,20 @@ pub fn setup(registry: &mut Registry, events: Events, deps: PunchSetup) -> Punch
             pp.set_running(true);
             let closed = pp.clone();
             match h.0.setup.dolphin.launch_project_punch(card, Box::new(move || closed.set_running(false))).await {
-                Ok(answer) => hashed(&payload_of(&raw), answer),
+                Ok(answer) => {
+                    // Play from here goes on in the game: one game open, not two. (Still open when the game
+                    // closed again at once.)
+                    if start.is_some() {
+                        let (h, pp) = (h.clone(), pp.clone());
+                        tokio::spawn(async move {
+                            tokio::time::sleep(VIEWER_KEPT).await;
+                            if pp.running() {
+                                h.0.setup.dolphin.close_replay_viewer();
+                            }
+                        });
+                    }
+                    hashed(&payload_of(&raw), answer)
+                }
                 Err(err) => {
                     pp.set_running(false);
                     Err(err)
