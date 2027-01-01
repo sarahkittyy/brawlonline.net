@@ -69,7 +69,7 @@ export const fixtureApi = (library: StageLibrary, listing = Array.from({ length:
     [...library.skins.map((s) => s.sha256), ...also].forEach((of) => {
       const files = (from: string): [string, string] => [`${of}-${from}-icon.png`, `${of}-${from}-wide.png`];
       icons[of] ??= {
-        from: of === NIGHT.sha256 ? "included" : also.includes(of) ? "game" : "auto",
+        from: "game",
         all: { ...(of === NIGHT.sha256 && { included: files("included") }), auto: files("auto") },
       };
     });

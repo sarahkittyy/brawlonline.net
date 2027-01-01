@@ -305,8 +305,9 @@ show, Project+'s own first), **Downloaded**, and **Install**. The game is picked
 
 Each stage of the player's, and each of the game's own layouts, has a choice of picture: the game's own, the one its mod
 came with, one drawn of the stage, or one the player uploads. One choice is for both of the stage select's pictures, the
-square icon and the wide banner. A stage of the player's starts with the mod's, else the drawn one; a layout of the
-game's starts as it is. The choices are in `library.json`, the pictures in `stages/art/`.
+square icon and the wide banner. All start with the game's own, a stage of the player's too: players know the stages by
+them when they pick and ban (bug report #1247). Another shows only once the player picks it. The choices are in
+`library.json`, the pictures in `stages/art/`.
 
 - **From the mod**: small PNGs in it with the size of an icon (128x112, 64x56) or a banner (312x112, 176x176), the
   nearest in folders and name to the stage. In a mod of several stages only one that is clearly that stage's. Mods

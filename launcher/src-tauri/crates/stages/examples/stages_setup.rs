@@ -1,5 +1,6 @@
 //! What Project+ starts with when the player has stages of their own, for a harness test (harness/tests/test_stages.py):
-//! the files imported into a library in `<user_data>` and turned on, then the launcher's own card list.
+//! the files imported into a library in `<user_data>` and turned on, each with the picture drawn of it picked for the
+//! stage select, then the launcher's own card list.
 //!
 //!     cargo run -p ppo-stages --example stages_setup -- <user_data> <online_dir> <play|offline> <card> <file>...
 //!
@@ -9,6 +10,7 @@
 //! textures with pictures of the stages.
 
 use ppo_skins::card_list::{BuildCard, ListUse, PlayerFiles};
+use ppo_stages::art::ArtFrom;
 use ppo_stages::library::For;
 use ppo_stages::setup::{PageStages, Stages, StagesSetup};
 use std::path::PathBuf;
@@ -29,6 +31,10 @@ fn main() -> Result<(), String> {
     let mut added = Vec::new();
     for f in files {
         added.extend(ppo_skins::bring_in::Stages::import(&PageStages(stages.clone()), &build.id, f.as_ref())?);
+    }
+    let mut lib = stages.read();
+    for s in lib.all().to_vec() {
+        lib.choose_art(&s.sha256, ArtFrom::Auto)?;
     }
     let (use_, for_) = if use_ == "play" { (ListUse::Play { running: false }, For::Online) } else { (ListUse::Offline, For::Offline) };
     let hosted = stages.card_files(&build, for_)?;

@@ -200,17 +200,17 @@ describe("the stages to install", () => {
 describe("the stage select's icons", () => {
   const iconOf = (el: HTMLElement) => within(el).getByTestId("stage-icon");
 
-  it("are the shown stage's, and the player picks another of its pictures", async () => {
+  it("are the game's own until the player picks another of the shown stage's pictures", async () => {
     await open("stages");
     const card = (await screen.findByTestId("stage-1")).parentElement!;
-    await waitFor(() => expect(iconOf(card).dataset.from).toBe("included"));
+    await waitFor(() => expect(iconOf(card).dataset.from).toBe("game"));
     // (Final Destination's card has no picture in this game.)
     expect(screen.getAllByTestId("stage-icon")).toHaveLength(1);
     fireEvent.click(iconOf(card));
     const tiles = () => screen.getAllByRole("radio").map((r) => [r.getAttribute("aria-label"), (r as any).ariaChecked]);
     expect(tiles().map((t) => t[0])).toEqual(["Project+", NIGHT.name, "Auto generate"]);
-    fireEvent.click(screen.getByTestId("stage-icon-game"));
-    await waitFor(() => expect(iconOf(card).dataset.from).toBe("game"));
+    fireEvent.click(screen.getByTestId("stage-icon-included"));
+    await waitFor(() => expect(iconOf(card).dataset.from).toBe("included"));
     expect(useStages.getState().changed).toBe(true);
     // It is not the stage's page that opens.
     expect(useStages.getState().stage).toBeNull();
@@ -219,7 +219,7 @@ describe("the stage select's icons", () => {
   it("can be the player's own picture", async () => {
     await open("downloaded");
     const card = (await screen.findAllByTestId("own-stage")).find((c) => c.textContent!.includes(MELEE.name))!;
-    await waitFor(() => expect(iconOf(card).dataset.from).toBe("auto"));
+    await waitFor(() => expect(iconOf(card).dataset.from).toBe("game"));
     const file = new File(["x"], "mine.png");
     fireEvent.change(within(card).getByTestId("stage-icon-input"), { target: { files: [file] } });
     await waitFor(() => expect(iconOf(card).dataset.from).toBe("own"));

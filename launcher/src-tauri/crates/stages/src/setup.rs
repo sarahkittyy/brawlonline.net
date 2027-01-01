@@ -158,8 +158,8 @@ impl Stages {
         if lib.on().is_empty() && lib.chosen_layouts().next().is_none() {
             return Ok(Vec::new());
         }
-        // (Those from before the launcher drew them. The page draws the others.)
-        lib.on().values().collect::<BTreeSet<_>>().into_iter().for_each(|sha| self.draw(&lib, sha));
+        // (Those chosen that aren't drawn yet. The page draws the others.)
+        lib.on().values().filter(|sha| lib.shows_drawn(sha)).collect::<BTreeSet<_>>().into_iter().for_each(|sha| self.draw(&lib, sha));
         lib.stage_select(&layouts::open(&build.card)?, &layouts::root_of(&build.card, &build.folder)?, for_)
     }
 

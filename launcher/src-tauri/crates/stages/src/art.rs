@@ -199,15 +199,19 @@ impl Library {
         }
     }
 
-    /// The pictures of `of`, and which of them shows: the one chosen, else for a stage of the player's its mod's or the
-    /// one drawn of it.
+    /// The pictures of `of`, and which of them shows: the one chosen, else the game's own, by which the player knows the
+    /// stage.
     pub fn art(&self, of: &str) -> Art {
         const ALL: [(&str, ArtFrom); 3] = [("included", ArtFrom::Included), ("auto", ArtFrom::Auto), ("own", ArtFrom::Own)];
         let there: Vec<_> = ALL.iter().filter_map(|&(name, from)| Some((name, from, self.art_there(of, from)?))).collect();
         let has = |from: ArtFrom| from == ArtFrom::Game || there.iter().any(|t| t.1 == from);
-        let by_itself = || if self.get(of).is_some() { there.iter().map(|t| t.1).find(|f| *f != ArtFrom::Own) } else { None };
-        let from = self.chosen(&self.art_key(of)).map(|c| c.from).filter(|f| has(*f)).or_else(by_itself).unwrap_or(ArtFrom::Game);
+        let from = self.chosen(&self.art_key(of)).map(|c| c.from).filter(|f| has(*f)).unwrap_or(ArtFrom::Game);
         Art { from, all: there.into_iter().map(|(name, _, files)| (name, files)).collect() }
+    }
+
+    /// Whether what is chosen for `of` takes the picture drawn of it: itself, or for what its mod has only one of.
+    pub(crate) fn shows_drawn(&self, of: &str) -> bool {
+        self.chosen(&self.art_key(of)).is_some_and(|c| matches!(c.from, ArtFrom::Auto | ArtFrom::Included))
     }
 
     fn write_art(&self, of: &str, from: ArtFrom, pictures: &[Option<Image>; 2]) -> Result<(), String> {
@@ -590,9 +594,14 @@ mod tests {
         assert!(lib.stage_select(&vol, ROOT, For::Offline).unwrap().is_empty() && lib.art_stamp().is_empty());
         let added = lib.add(&stock, vec![file("Mod/STGFIELD.pac"), picture("Mod/icon.png", (64, 56)), picture("Mod/wide.png", BANNER)], &from(), &|_, _| {}).unwrap().added;
         let sha = added[0].sha256.clone();
-        assert_eq!((added.len(), lib.art(&sha).from), (1, ArtFrom::Included));
         lib.turn(&sha, "Field", true).unwrap();
         let shown = |lib: &Library| lib.stage_select(&vol, ROOT, For::Online).unwrap().into_iter().collect::<BTreeMap<_, _>>();
+        // The game's own stay until the player picks another, though the mod has some.
+        let art = lib.art(&sha);
+        assert_eq!((added.len(), art.from, art.all.contains_key("included")), (1, ArtFrom::Game, true));
+        assert!(shown(&lib).is_empty() && lib.art_stamp().is_empty() && !lib.shows_drawn(&sha));
+        lib.choose_art(&sha, ArtFrom::Included).unwrap();
+        assert!(lib.shows_drawn(&sha));
 
         // Field is stage 1, whose icon is 1; its files are under R too.
         let now = shown(&lib);
@@ -636,7 +645,7 @@ mod tests {
         // A skin takes its pictures along to another library, and away when it goes.
         let mut other = Library::open(&dir.join("other"), PPLUS);
         other.take(&lib, None).unwrap();
-        assert_eq!(other.art(&sha).from, ArtFrom::Included);
+        assert!(other.art(&sha).all.contains_key("included"));
         lib.remove(&sha).unwrap();
         let left: Vec<_> = std::fs::read_dir(dir.join("lib/art")).unwrap().flatten().filter(|f| f.file_name().to_string_lossy().starts_with(&sha)).collect();
         assert!(left.is_empty());
@@ -655,6 +664,8 @@ mod tests {
         // Its pictures as they were drawn.
         let files = lib.art_files(&sha, ArtFrom::Auto).unwrap();
         files.iter().zip([ICON, WIDE]).for_each(|(f, size)| write(&lib.art_path(f), &png(size, RED)).unwrap());
+        assert_eq!(lib.art(&sha).from, ArtFrom::Game);
+        lib.choose_art(&sha, ArtFrom::Auto).unwrap();
         assert_eq!(lib.art(&sha).from, ArtFrom::Auto);
         let _ = std::fs::remove_dir_all(&dir);
     }
