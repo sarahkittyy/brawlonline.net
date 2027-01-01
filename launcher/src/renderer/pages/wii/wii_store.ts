@@ -1,5 +1,7 @@
-import type { WiiCardMade } from "@wii_card/types";
+import type { WiiCardAccount, WiiCardMade } from "@wii_card/types";
 import { create } from "zustand";
+
+import { settledAccount, useAccount } from "@/lib/hooks/use_account";
 
 import { errorText } from "../skins/refusal";
 import { WiiPageMessages as Messages } from "./wii_page.messages";
@@ -41,9 +43,21 @@ const set = useWii.setState;
 
 export const choose = (choice: Partial<Choice>) => set({ ...choice, made: null, error: null, wrongFormat: null });
 
+/** The account a card is signed in as. (After a switch the play key is the other account's until the new one's comes.) */
+const accountNow = ({ user, userData } = useAccount.getState()): WiiCardAccount => {
+  const uid = user?.uid ?? null;
+  const playKey = userData?.playKey;
+  return { uid, user: playKey && playKey.uid === uid ? playKey : null };
+};
+
+let asked = 0;
+
 export const refreshCode = async () => {
-  const { code } = await window.launcher.wiiCard.about().catch(() => ({ code: null }));
-  set({ code });
+  const ask = ++asked;
+  const { code } = await window.launcher.wiiCard.about(accountNow()).catch(() => ({ code: null }));
+  if (ask === asked) {
+    set({ code });
+  }
 };
 
 let cancelled = false;
@@ -87,7 +101,19 @@ export const makeCardIn = async (folder: string) => {
   set({ progress: 0, made: null, error: null, wrongFormat: null });
   const stop = window.launcher.wiiCard.onProgress((now) => set({ progress: now }));
   try {
-    const made = await window.launcher.wiiCard.make({ online, lessLag, custom, profile: profile ?? undefined, folder });
+    // (A switch of accounts a moment ago: its play key is still on its way.)
+    const account = accountNow(online ? await settledAccount() : undefined);
+    if (cancelled) {
+      return;
+    }
+    const made = await window.launcher.wiiCard.make({
+      online,
+      lessLag,
+      custom,
+      profile: profile ?? undefined,
+      folder,
+      account,
+    });
     set({ made: { ...made, online } });
   } catch (e) {
     set({ error: cancelled ? null : errorText(e as Error) });

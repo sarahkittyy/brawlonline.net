@@ -1,3 +1,8 @@
+import type { PlayKey } from "@dolphin/types";
+
+/** The account logged in now. `user`: its play key, null while the account server has not answered. */
+export type WiiCardAccount = { uid: string | null; user: PlayKey | null };
+
 /** What a card for a real Wii would have (docs/wii.md). */
 export type WiiCardAbout = {
   /** The connect code a card with Brawl Online is signed in as. */
@@ -15,7 +20,7 @@ export type WiiCardMade = {
 };
 
 export type WiiCardApi = {
-  about(): Promise<WiiCardAbout>;
+  about(account: WiiCardAccount): Promise<WiiCardAbout>;
   /** How the card at `folder` is formatted, when a Wii can't read that; null: it can, or nobody knows. */
   format(folder: string): Promise<string | null>;
   /** (`custom`: with the player's skins, stages and music, as they are in `profile`, else as they are now.) Makes the card in `folder`: on it, if that is an SD card, else in a folder of its own there. */
@@ -25,6 +30,7 @@ export type WiiCardApi = {
     custom: boolean;
     profile?: string;
     folder: string;
+    account: WiiCardAccount;
   }): Promise<WiiCardMade>;
   cancel(): Promise<void>;
   /** How much of the card is done, 0 to 1. */

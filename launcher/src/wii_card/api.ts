@@ -9,8 +9,8 @@ import {
 import type { WiiCardApi } from "./types";
 
 const wiiCardApi: WiiCardApi = {
-  async about() {
-    const { result } = await ipc_wiiCardAbout.renderer!.trigger({});
+  async about(account) {
+    const { result } = await ipc_wiiCardAbout.renderer!.trigger({ account });
     return result;
   },
   async format(folder) {

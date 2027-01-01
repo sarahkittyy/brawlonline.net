@@ -1,11 +1,11 @@
 import type { EmptyPayload, SuccessPayload } from "utils/ipc";
 import { _, makeEndpoint } from "utils/ipc";
 
-import type { WiiCardAbout, WiiCardMade } from "./types";
+import type { WiiCardAbout, WiiCardAccount, WiiCardMade } from "./types";
 
 // ppo-wii-card setup.rs
 
-export const ipc_wiiCardAbout = makeEndpoint.main("wiiCard_about", <EmptyPayload>_, <WiiCardAbout>_);
+export const ipc_wiiCardAbout = makeEndpoint.main("wiiCard_about", <{ account: WiiCardAccount }>_, <WiiCardAbout>_);
 
 export const ipc_wiiCardFormat = makeEndpoint.main(
   "wiiCard_format",
@@ -15,7 +15,16 @@ export const ipc_wiiCardFormat = makeEndpoint.main(
 
 export const ipc_wiiCardMake = makeEndpoint.main(
   "wiiCard_make",
-  <{ online: boolean; lessLag: boolean; custom: boolean; profile?: string; folder: string }>_,
+  <
+    {
+      online: boolean;
+      lessLag: boolean;
+      custom: boolean;
+      profile?: string;
+      folder: string;
+      account: WiiCardAccount;
+    }
+  >_,
   <WiiCardMade>_,
 );
 

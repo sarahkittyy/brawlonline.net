@@ -13,11 +13,11 @@ use std::sync::{Arc, Mutex};
 
 const LOG: Scope = Scope::new("wii-card");
 
-/// `{}` → `{ code: string | null }`: the account a card would be signed in as.
+/// `{ account }` → `{ code: string | null }`: the account a card would be signed in as.
 pub const WII_CARD_ABOUT: &str = "wiiCard_about";
 /// `{ folder }` → `{ format: string | null }`: how the card picked is formatted, when a Wii can't read that.
 pub const WII_CARD_FORMAT: &str = "wiiCard_format";
-/// `{ online, lessLag, custom, profile, folder }` → `{ folder, skins, leftOut: string[], signedIn }`
+/// `{ online, lessLag, custom, profile, folder, account }` → `{ folder, skins, leftOut: string[], signedIn }`
 pub const WII_CARD_MAKE: &str = "wiiCard_make";
 /// `{}` → `{ success: true }`: the one being made stops.
 pub const WII_CARD_CANCEL: &str = "wiiCard_cancel";
@@ -38,9 +38,32 @@ pub struct WiiCardSetup {
     pub card: Arc<dyn Fn() -> PathBuf + Send + Sync>,
     /// For a card with Brawl Online, or one without; what the profile of this id has (none: what is on now).
     pub player: Arc<dyn Fn(bool, Option<String>) -> BoxFuture<'static, Result<Player, String>> + Send + Sync>,
-    /// user.json, when a player is logged in.
+    /// user.json, if there is one: the account that pressed Play last, not always the one logged in now.
     pub user: Arc<dyn Fn() -> BoxFuture<'static, Option<Value>> + Send + Sync>,
     pub website: String,
+}
+
+/// The account logged in on the page.
+#[derive(Default, Deserialize)]
+struct Account {
+    uid: Option<String>,
+    /// What its user.json has; none: the account server has not answered.
+    user: Option<Value>,
+}
+
+impl Account {
+    /// What a card is signed in with. user.json is only written at Play: after a switch of accounts it still is the
+    /// other one's, and it stays after a logout.
+    fn or_stored(self, stored: Option<Value>) -> Option<Value> {
+        let uid = self.uid?;
+        [self.user, stored].into_iter().flatten().find(|user| user.get("uid").and_then(Value::as_str) == Some(&uid))
+    }
+}
+
+#[derive(Deserialize)]
+struct AboutPayload {
+    #[serde(default)]
+    account: Account,
 }
 
 #[derive(Deserialize)]
@@ -54,6 +77,8 @@ struct MakePayload {
     #[serde(default)]
     profile: Option<String>,
     folder: String,
+    #[serde(default)]
+    account: Account,
 }
 
 #[derive(Deserialize)]
@@ -66,10 +91,10 @@ pub fn setup(registry: &mut Registry, events: Events, deps: WiiCardSetup) {
     let making: Arc<Mutex<Option<AbortController>>> = Arc::default();
 
     let d = deps.clone();
-    registry.handle(WII_CARD_ABOUT, move |_: Empty| {
+    registry.handle(WII_CARD_ABOUT, move |AboutPayload { account }| {
         let d = d.clone();
         async move {
-            let code = (d.user)().await.and_then(|u| u.get("connectCode")?.as_str().map(str::to_owned));
+            let code = account.or_stored((d.user)().await).and_then(|u| u.get("connectCode")?.as_str().map(str::to_owned));
             Ok(json!({ "code": code }))
         }
     });
@@ -83,7 +108,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: WiiCardSetup) {
     });
 
     let m = making.clone();
-    registry.handle(WII_CARD_MAKE, move |MakePayload { online, less_lag, custom, profile, folder }| {
+    registry.handle(WII_CARD_MAKE, move |MakePayload { online, less_lag, custom, profile, folder, account }| {
         let (d, m, events) = (deps.clone(), m.clone(), events.clone());
         async move {
             let abort = AbortController::new();
@@ -114,7 +139,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: WiiCardSetup) {
                     card: &(d.card)(),
                     player: files,
                     kind: Kind { online, less_lag },
-                    user: if online { (d.user)().await } else { None },
+                    user: if online { account.or_stored((d.user)().await) } else { None },
                     to: &to,
                     signal: Some(&signal),
                     progress: &progress,
@@ -142,4 +167,24 @@ pub fn setup(registry: &mut Registry, events: Events, deps: WiiCardSetup) {
         }
         async { Ok(Success::OK) }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_card_is_signed_in_as_the_account_logged_in_now() {
+        let user = |uid: &str, key: &str| Some(json!({ "uid": uid, "playKey": key }));
+        let of = |uid: Option<&str>, sent, stored| Account { uid: uid.map(str::to_owned), user: sent }.or_stored(stored);
+        // Switched from u1, which played last.
+        assert_eq!(of(Some("u2"), user("u2", "b"), user("u1", "a")), user("u2", "b"));
+        assert_eq!(of(Some("u2"), None, user("u1", "a")), None);
+        // The server does not answer: what is stored, if it is this account's.
+        assert_eq!(of(Some("u1"), None, user("u1", "a")), user("u1", "a"));
+        // A new play key, before the next Play.
+        assert_eq!(of(Some("u1"), user("u1", "new"), user("u1", "a")), user("u1", "new"));
+        // Logged out.
+        assert_eq!(of(None, None, user("u1", "a")), None);
+    }
 }

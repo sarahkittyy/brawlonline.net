@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type { WiiCardAbout, WiiCardMade } from "@wii_card/types";
+import type { WiiCardAbout, WiiCardAccount, WiiCardMade } from "@wii_card/types";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -13,7 +13,7 @@ import { WiiPage } from "./wii_page";
 import { useWii } from "./wii_store";
 
 let tell: (progress: number) => void = () => undefined;
-const about = vi.fn<() => Promise<WiiCardAbout>>();
+const about = vi.fn<(account: WiiCardAccount) => Promise<WiiCardAbout>>();
 const make = vi.fn<(options: unknown) => Promise<WiiCardMade>>();
 const format = vi.fn<(folder: string) => Promise<string | null>>();
 const cancel = vi.fn(async () => undefined);
@@ -40,14 +40,21 @@ const open = async () => {
 };
 
 const fresh = useWii.getState();
+const account: WiiCardAccount = { uid: "u1", user: null };
 
 beforeEach(() => {
   vi.clearAllMocks();
   useWii.setState(fresh, true);
   useProfiles.setState({ state: null });
+  useAccount.setState({ loading: false, userData: undefined });
   useAccount.getState().setUser({ uid: "u1", displayName: "Wend" } as any);
   about.mockResolvedValue({ code: "WEND#1" });
-  make.mockResolvedValue({ folder: "F:/", skins: 2, leftOut: [], signedIn: true });
+  make.mockResolvedValue({
+    folder: "F:/",
+    skins: 2,
+    leftOut: [],
+    signedIn: true,
+  });
   format.mockResolvedValue(null);
   showOpenDialog.mockResolvedValue({ canceled: false, filePaths: ["F:/"] });
   const onProgress = (handle: (progress: number) => void) => {
@@ -62,7 +69,11 @@ beforeEach(() => {
     profiles: fixtureApi({
       current: "a",
       profiles: [
-        fixtureProfile("a", "Mine", { skins: ["1", "2"], stages: ["x", "y"], songs: ["1", "2"] }),
+        fixtureProfile("a", "Mine", {
+          skins: ["1", "2"],
+          stages: ["x", "y"],
+          songs: ["1", "2"],
+        }),
         fixtureProfile("b", "Retro", { skins: ["1", "2", "3"] }),
       ],
     }),
@@ -85,7 +96,13 @@ describe("the Wii page", () => {
       fireEvent.click(makeButton());
       await screen.findByText("The SD card is ready, with 2 skins.");
       const [online, lessLag, custom] = wanted;
-      expect(make).toHaveBeenLastCalledWith({ online, lessLag, custom, folder: "F:/" });
+      expect(make).toHaveBeenLastCalledWith({
+        online,
+        lessLag,
+        custom,
+        folder: "F:/",
+        account,
+      });
       screen.getByText(`Open ${online ? "Brawl Online" : "Project+"} in the Homebrew Channel.`);
       // What it says is of the card made, not of one with other switches.
       fireEvent.click(switches[1]);
@@ -132,7 +149,13 @@ describe("the Wii page", () => {
     screen.getByText("Online play");
     fireEvent.click(makeButton());
     await waitFor(() =>
-      expect(make).toHaveBeenCalledWith({ online: true, lessLag: true, custom: true, folder: "F:/" }),
+      expect(make).toHaveBeenCalledWith({
+        online: true,
+        lessLag: true,
+        custom: true,
+        folder: "F:/",
+        account,
+      }),
     );
   });
 
@@ -148,6 +171,45 @@ describe("the Wii page", () => {
     // Offline there is nothing to sign in to.
     fireEvent.click(screen.getByLabelText("Brawl Online"));
     expect(screen.queryByText("Your account")).toBeNull();
+  });
+
+  it("is signed in as the account switched to, not as the one that played last", async () => {
+    const key = (uid: string, connectCode: string) => ({
+      uid,
+      playKey: `key of ${uid}`,
+      connectCode,
+      displayName: uid,
+    });
+    about.mockImplementation(async ({ uid, user }) => ({
+      code: user?.connectCode ?? (uid === "u1" ? "WEND#1" : null),
+    }));
+    useAccount.setState({ userData: { playKey: key("u1", "WEND#1") } as any });
+    await open();
+    screen.getByText("Online play · WEND#1");
+    // The new account's play key is not here yet: the other one's is not taken for it.
+    act(() => {
+      useAccount.getState().setUser({ uid: "u2", displayName: "Yono" } as any);
+      useAccount.setState({ loading: true });
+    });
+    await screen.findByText("Online play");
+    expect(about).toHaveBeenLastCalledWith({ uid: "u2", user: null });
+    fireEvent.click(makeButton());
+    await screen.findByRole("progressbar");
+    expect(make).not.toHaveBeenCalled();
+    act(() =>
+      useAccount.setState({
+        loading: false,
+        userData: { playKey: key("u2", "YONO#2") } as any,
+      }),
+    );
+    await screen.findByText("Online play · YONO#2");
+    await waitFor(() =>
+      expect(make).toHaveBeenCalledWith(
+        expect.objectContaining({
+          account: { uid: "u2", user: key("u2", "YONO#2") },
+        }),
+      ),
+    );
   });
 
   it("counts the skins, stages and songs that are on, and opens their tab", async () => {
@@ -171,6 +233,7 @@ describe("the Wii page", () => {
       lessLag: true,
       custom: true,
       folder: "F:/",
+      account,
       profile: "b",
     });
   });
@@ -216,7 +279,13 @@ describe("the Wii page", () => {
     fireEvent.click(makeButton());
     fireEvent.click(await screen.findByRole("button", { name: "Make anyway" }));
     await screen.findByText("The SD card is ready, with 2 skins.");
-    expect(make).toHaveBeenCalledWith({ online: true, lessLag: true, custom: true, folder: "F:/" });
+    expect(make).toHaveBeenCalledWith({
+      online: true,
+      lessLag: true,
+      custom: true,
+      folder: "F:/",
+      account,
+    });
     expect(screen.queryByText(/A Wii needs FAT32/)).toBeNull();
     // One whose format can't be told is made as before.
     format.mockRejectedValue(new Error("no answer"));
@@ -225,7 +294,12 @@ describe("the Wii page", () => {
   });
 
   it("names the skins that are not on it", async () => {
-    make.mockResolvedValue({ folder: "F:/", skins: 1, leftOut: ["Gold Fox"], signedIn: false });
+    make.mockResolvedValue({
+      folder: "F:/",
+      skins: 1,
+      leftOut: ["Gold Fox"],
+      signedIn: false,
+    });
     await open();
     fireEvent.click(makeButton());
     await screen.findByText("The SD card is ready, with 1 skin.");
