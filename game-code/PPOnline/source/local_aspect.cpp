@@ -162,7 +162,9 @@ namespace LocalAspect {
     // The players' panels (an IfPlayer's MuObject at +0x30 has the panel's place): from the middle,
     // the game has them at -28.5, -9.5, 9.5 and 27.5 in 16:9 and at -21.5, -7.5, 6.5 and 20.5 in 4:3
     // with 4 players, at 18 and 16 to the sides with 3, and at 10 in both with 2.
-    static const u32 PLAYER_PANEL = 0x30;
+    // The one at +0x30 is flung away as the player is KO'd, and stays where it fell once they are out: how far a
+    // panel is moved goes by the one at +0x34, which stays in its place (a whole panel jumped to another's).
+    static const u32 PLAYER_PANEL = 0x30, PLAYER_STAYS = 0x34;
     static const float PANELS_4 = 21.5f / 28.5f, PANELS_3 = 16.0f / 18.0f;
     static int s_panels;   // the most seen in this match: a player who is out may have none
 
@@ -371,9 +373,9 @@ namespace LocalAspect {
         }
     }
 
-    static const u8* panelModel(u32 player)
+    static const u8* panelModel(u32 player, u32 piece = PLAYER_PANEL)
     {
-        const u32 object = isPtr(player) ? *(u32*)(player + PLAYER_PANEL) : 0;
+        const u32 object = isPtr(player) ? *(u32*)(player + piece) : 0;
         const u32 scn = isPtr(object) ? *(u32*)(object + MU_OBJECT_MODEL) : 0;
         return isPtr(scn) && *(u32*)scn == SCN_MDL_VTABLE ? (const u8*)scn : 0;
     }
@@ -445,6 +447,10 @@ namespace LocalAspect {
     }
 
     float wider() { return s_ratio > 1.0f ? s_ratio : 1.0f; }
+
+    bool standard() { return s_scene != 0.0f; }
+
+    float across(float x) { return s_scene != 0.0f ? 320.0f + (x - 320.0f) * s_ratio : x; }
 
     float panelSpacing()
     {
@@ -519,7 +525,7 @@ namespace LocalAspect {
             const int side = s_edge != 0.0f || spacing != 1.0f ? edgeOf(scn, &player) : 0;
             if (side == 0) return;
             s_drawMoved = (float)side * s_edge;
-            const u8* panel = side < 0 && spacing != 1.0f ? panelModel(player) : 0;
+            const u8* panel = side < 0 && spacing != 1.0f ? panelModel(player, PLAYER_STAYS) : 0;
             if (panel) {
                 u8* gx;
                 asm volatile("lwz %0, -0x5b70(2)" : "=r"(gx));

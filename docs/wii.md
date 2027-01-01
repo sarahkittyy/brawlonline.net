@@ -496,8 +496,17 @@ stay 7% of the picture's width from its sides at 4:3 and 5% at 16:9 (`safe()` in
 the edge), and the chat 44 of 640 units (`chat_ui.cpp`). For comparison, Brawl's own LEAVE and player cards start 6% in at 4:3.
 The players' names in a match are 12 lines higher than on the PC, right under the damage digits (`match_hud.cpp`): there
 the bottom 5% hid them. With four players a long name at either end is narrowed to stay 44 units from the side too.
-At 4:3 their places across are the Wii's own as well (`HUD_4_3`): a PC's match is always 16:9, and the game draws the damage
-panels further apart at 4:3.
+
+## 4:3
+
+A Wii set to 4:3 (or Brawl's Options > Screen > Standard) has Brawl's own 4:3 menus. An online match is played with the 16:9
+camera and screen setting on every machine, or a screen KO desyncs, and is then drawn for 4:3: "Standard's match looks like
+Brawl's 4:3" in [game-code.md](game-code.md). On a PC, Dolphin says that the player is on Standard. On the Wii the match's setup
+does (`drawForTv` in `online_match.cpp`), and after the match it takes that back with the camera and the setting. Until 2027-01-01
+nobody did, and fighters and stage were the 16:9 picture squeezed into the 4:3 one.
+
+Our own text in a match is placed in the 16:9 picture's space, whose sides are then past the screen's: `LocalAspect::across`
+turns a place on the screen into one in it. The chat is drawn in the whole screen's space instead, as on the menus.
 
 ## The connection badge
 

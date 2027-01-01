@@ -274,7 +274,28 @@ namespace OnlineMatch {
         // camera (match_hud's text is squeezed by it).
         u8* record = gg(0x24);
         if (record) record[RECORD_SCREEN] &= (u8)~SCREEN_WIDE;
+#ifdef WII_NATIVE
+        PPOM::g_block.local.aspect = 0.0f;
+        PPOM::g_block.local.standard = 0;
+#endif
     }
+
+#ifdef WII_NATIVE
+    // What Dolphin does for a PC's match, on a console. The setting is pinned to Wide with the camera
+    // (PinScreenSetting), and a player on Standard, a 4:3 TV, gets the match drawn for it
+    // (local_aspect.cpp; GameBridge's PutAspect): nobody said so here, and the 16:9 picture was
+    // squeezed into the 4:3 one. The TV shows as much of the picture's width in both shapes as the video
+    // mode's scale says (manager +0x73C), so the picture's own shape is 4/3 of that.
+    static const u32 MANAGER_SCALE = 0x73C;
+    static void drawForTv(const u8* camera)
+    {
+        u8* record = gg(0x24);
+        if (record) record[RECORD_SCREEN] |= 0xC0;   // as the boot writes 16:9
+        if (!s_standardCamera) return;
+        PPOM::g_block.local.aspect = 4.0f / 3.0f * *(const float*)(camera + MANAGER_SCALE);
+        PPOM::g_block.local.standard = 1;
+    }
+#endif
 
     typedef void (*PlaySEFn)(void*, int, int, int, int, int);
     static void playSE(int id)
@@ -777,6 +798,9 @@ namespace OnlineMatch {
         void* camera = ((GetCameraManagerFn)CAMERA_MANAGER)();
         if (*(const float*)((const u8*)camera + MANAGER_ASPECT) < 1.5f) s_standardCamera = true;
         ((SetCameraAspectFn)CAMERA_ASPECT)(camera, 0);
+#ifdef WII_NATIVE
+        drawForTv((const u8*)camera);
+#endif
         // P+'s special modes (docs/design/special-rules.md): Brawl's Special setup. In a stamina
         // match each player's HP is their pick on their panel (Session.extra, carried by their
         // lock-in; none: the CSS's default, the template's 150), and in All-Star each player's
