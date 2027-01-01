@@ -432,7 +432,7 @@ mod project_punch {
         let states = c.states();
         assert!(states.iter().any(|x| x.job.as_ref().is_some_and(|j| j.phase == JobPhase::Card)));
         assert!(states.last().unwrap().job.is_none());
-        assert_eq!(pp.card_for_play(None).await.unwrap(), card);
+        assert_eq!(pp.card_for_play(None, None).await.unwrap(), card);
     }
 
     /// Remove's `rm(root, { recursive: true, force: true })` is libuv's (ppo-common's `node_fs::rm`): a
@@ -496,14 +496,14 @@ mod project_punch {
             &[("/Project+/BOOST.GCT", patch_boot_to_training(&codeset(3)).unwrap()), ("/Project+/NETBOOST.GCT", patch_boot_to_training(&codeset(4)).unwrap())],
         );
         assert!(!has_menu_pad_codes(read_on_card(&card, "/Project+/BOOST.GCT").as_deref()));
-        assert_eq!(pp.card_for_play(None).await.unwrap(), card);
+        assert_eq!(pp.card_for_play(None, None).await.unwrap(), card);
         let boost = read_on_card(&card, "/Project+/BOOST.GCT").unwrap();
         assert!(has_menu_pad_codes(Some(&boost)));
         assert_eq!(word(&boost, 0x404), 0x38951b54);
         assert!(has_menu_pad_codes(read_on_card(&card, "/Project+/NETBOOST.GCT").as_deref()));
         assert_eq!(read_on_card(&card, "/Project+/pf/plugins/TrainingMode.rel"), Some(pattern(5000, 11)));
         // Up to date: the next Play leaves it as it is.
-        pp.card_for_play(None).await.unwrap();
+        pp.card_for_play(None, None).await.unwrap();
         assert_eq!(read_on_card(&card, "/Project+/BOOST.GCT"), Some(boost));
     }
 
@@ -517,7 +517,7 @@ mod project_punch {
         let body = &training[..training.len() - 8];
         write_on_card(&card, &[("/Project+/BOOST.GCT", [body, &older_menu_pad_codes()[2], &GCT_END].concat())]);
 
-        pp.card_for_play(None).await.unwrap();
+        pp.card_for_play(None, None).await.unwrap();
         let versus = codeset(3);
         assert_eq!(read_on_card(&card, "/Project+/BOOST.GCT"), Some([&versus[..versus.len() - 8], menu_pad_codes_bytes(), &GCT_END].concat()));
     }
@@ -532,7 +532,7 @@ mod project_punch {
         let body = &training[..training.len() - 8];
         write_on_card(&card, &[("/Project+/BOOST.GCT", [body, &older_menu_pad_codes()[1], &GCT_END].concat())]);
 
-        pp.card_for_play(None).await.unwrap();
+        pp.card_for_play(None, None).await.unwrap();
         let versus = codeset(3);
         assert_eq!(read_on_card(&card, "/Project+/BOOST.GCT"), Some([&versus[..versus.len() - 8], menu_pad_codes_bytes(), &GCT_END].concat()));
     }
@@ -547,7 +547,7 @@ mod project_punch {
         let body = &versus[..versus.len() - 8];
         write_on_card(&card, &[("/Project+/BOOST.GCT", [body, &older_menu_pad_codes()[0], &GCT_END].concat())]);
 
-        pp.card_for_play(None).await.unwrap();
+        pp.card_for_play(None, None).await.unwrap();
         assert_eq!(read_on_card(&card, "/Project+/BOOST.GCT"), Some([body, menu_pad_codes_bytes(), &GCT_END].concat()));
     }
 
@@ -561,7 +561,7 @@ mod project_punch {
         let s = pp.state(false).await;
         assert!(s.needs_card);
         assert!(!s.up_to_date);
-        let err = pp.card_for_play(None).await.unwrap_err();
+        let err = pp.card_for_play(None, None).await.unwrap_err();
         assert!(err.message.contains("another Project+ version"), "{err}");
         assert_eq!(s.download_bytes, c.release.lock().unwrap().zip.len() as f64);
         pp.install().await.unwrap();
@@ -627,7 +627,7 @@ mod project_punch {
         let offline = ProjectPunch::new(opts);
         let s = offline.state(true).await;
         assert!(s.up_to_date);
-        assert_eq!(offline.card_for_play(None).await.unwrap(), pp.card_image());
+        assert_eq!(offline.card_for_play(None, None).await.unwrap(), pp.card_image());
         // No catalog pin: the launcher's own build, which this card is not.
         let mut opts = c.options(Arc::new(Offline));
         opts.on_change = None;
@@ -657,7 +657,7 @@ mod project_punch {
         c.set_release("v1.0.1-bo3", v1(), Some("a".repeat(64)));
         assert!(pp.update_for_play().await.unwrap());
         assert_eq!(pp.state(false).await.installed.unwrap().version, "v1.0.1-bo2");
-        assert_eq!(pp.card_for_play(None).await.unwrap(), pp.card_image());
+        assert_eq!(pp.card_for_play(None, None).await.unwrap(), pp.card_image());
     }
 
     #[tokio::test]
@@ -669,9 +669,9 @@ mod project_punch {
         let mut m: serde_json::Value = serde_json::from_slice(&std::fs::read(&manifest).unwrap()).unwrap();
         m.as_object_mut().unwrap().remove("pack");
         std::fs::write(&manifest, serde_json::to_vec(&m).unwrap()).unwrap();
-        assert!(pp.card_for_play(None).await.is_err());
+        assert!(pp.card_for_play(None, None).await.is_err());
         assert!(pp.update_for_play().await.unwrap());
-        assert_eq!(pp.card_for_play(None).await.unwrap(), pp.card_image());
+        assert_eq!(pp.card_for_play(None, None).await.unwrap(), pp.card_image());
     }
 
     #[tokio::test]
@@ -699,7 +699,7 @@ mod project_punch {
         ppo_common::assert_json_eq!(s.installed.as_ref().unwrap().pack, json!(null));
         assert!(!s.up_to_date);
         assert!(!s.needs_card);
-        let err = pp.card_for_play(None).await.unwrap_err();
+        let err = pp.card_for_play(None, None).await.unwrap_err();
         assert!(err.message.contains("replaces Project Punch"), "{err}");
         let s = pp.install().await.unwrap();
         assert!(s.up_to_date);
@@ -709,7 +709,7 @@ mod project_punch {
         let boost = read_on_card(&card, "/Project+/BOOST.GCT").unwrap();
         assert_eq!(word(&boost, 0x404), 0x38951b54);
         assert_eq!(boost.len(), codeset(3).len() + menu_pad_codes_bytes().len());
-        assert_eq!(pp.card_for_play(None).await.unwrap(), card);
+        assert_eq!(pp.card_for_play(None, None).await.unwrap(), card);
     }
 
     /// A .brep with an INFO chunk naming its build (`gameBuild`, `pplus`), then `extra` bytes.
@@ -776,6 +776,16 @@ mod project_punch {
         assert!(recent_replays(&[format!("{}{S}nowhere", c.dir)], "v3.2.1", 40, 1 << 30).is_empty());
     }
 
+    #[test]
+    fn reads_where_to_play_from() {
+        let read = |v: Value| PracticeStart::from_value(&v);
+        assert_eq!(read(json!({ "frame": 5000, "port": 2 })), Some(PracticeStart { frame: 5000, port: 2 }));
+        assert_eq!(read(json!({ "frame": 0.0, "port": 4.0 })), Some(PracticeStart { frame: 0, port: 4 }));
+        for odd in [json!(null), json!({}), json!({ "frame": 1 }), json!({ "frame": -1, "port": 1 }), json!({ "frame": 1.5, "port": 1 }), json!({ "frame": 1, "port": 0 }), json!({ "frame": 1, "port": 5 }), json!({ "frame": "1", "port": 1 })] {
+            assert_eq!(read(odd.clone()), None, "{odd}");
+        }
+    }
+
     fn node_path_basename(p: &str) -> String {
         p.rsplit(['\\', '/']).next().unwrap().to_owned()
     }
@@ -790,7 +800,7 @@ mod project_punch {
         save_replay(&c, "2026-12", "mod game.brep", brep("vBrawl:x", "v3.2.1", 3000, true));
         let b = save_replay(&c, "2026-12", "b.brep", brep("Project+:x", "v3.2.1", 2000, true));
         write_on_card(&card, &[("/Project+/replays/mine.brep", pattern(10, 2))]);
-        pp.card_for_play(None).await.unwrap();
+        pp.card_for_play(None, None).await.unwrap();
         let first = "/Project+/replays/2026-12-17_0212_Room_G1_-_a__Lucas__vs_b__Roy_.brep";
         assert_eq!(read_on_card(&card, first), Some(std::fs::read(&a).unwrap()));
         assert_eq!(read_on_card(&card, "/Project+/replays/b.brep"), Some(std::fs::read(&b).unwrap()));
@@ -800,14 +810,25 @@ mod project_punch {
         // Practice: the replay from anywhere, its request; the newest stay.
         let elsewhere = format!("{}{S}game 7.brep", c.dir);
         std::fs::write(&elsewhere, brep("Project+:x", "v3.2.1", 500, false)).unwrap();
-        pp.card_for_play(Some(elsewhere.clone())).await.unwrap();
+        pp.card_for_play(Some(elsewhere.clone()), None).await.unwrap();
         assert_eq!(read_on_card(&card, "/Project+/replays/game_7.brep"), Some(std::fs::read(&elsewhere).unwrap()));
         assert_eq!(read_on_card(&card, AUTOPLAY_PATH), Some(b"/Project+/replays/game_7.brep\n".to_vec()));
         assert!(read_on_card(&card, "/Project+/replays/b.brep").is_some());
+        assert!(read_on_card(&card, AUTOPLAY_AT_PATH).unwrap_or_default().is_empty());
+        // Play from here: also where it stops, and as whom; the next Practice plays from the start again.
+        let start = PracticeStart { frame: 5123, port: 2 };
+        pp.card_for_play(Some(elsewhere.clone()), Some(start)).await.unwrap();
+        assert_eq!(read_on_card(&card, AUTOPLAY_PATH), Some(b"/Project+/replays/game_7.brep\n".to_vec()));
+        assert_eq!(read_on_card(&card, AUTOPLAY_AT_PATH), Some(b"5123 2\n".to_vec()));
+        pp.card_for_play(Some(elsewhere.clone()), None).await.unwrap();
+        assert_eq!(read_on_card(&card, AUTOPLAY_AT_PATH), Some(Vec::new()));
+        // (Without a replay there is nothing to stop in.)
+        pp.card_for_play(None, Some(start)).await.unwrap();
+        assert_eq!(read_on_card(&card, AUTOPLAY_AT_PATH), Some(Vec::new()));
         // The lab button: no request left behind; a replay gone from the folder goes from the card; the
         // practiced one (not among the newest) goes too; the player's own file stays.
         std::fs::remove_file(&b).unwrap();
-        pp.card_for_play(None).await.unwrap();
+        pp.card_for_play(None, None).await.unwrap();
         assert_eq!(read_on_card(&card, AUTOPLAY_PATH), Some(Vec::new()));
         assert_eq!(read_on_card(&card, "/Project+/replays/b.brep"), None);
         assert_eq!(read_on_card(&card, "/Project+/replays/game_7.brep"), None);
@@ -815,10 +836,10 @@ mod project_punch {
         assert_eq!(read_on_card(&card, "/Project+/replays/mine.brep"), Some(pattern(10, 2)));
         let bad = format!("{}{S}x.bin", c.dir);
         std::fs::write(&bad, b"x").unwrap();
-        assert!(pp.card_for_play(Some(bad)).await.unwrap_err().message.contains("not a .brep"));
+        assert!(pp.card_for_play(Some(bad), None).await.unwrap_err().message.contains("not a .brep"));
         let empty = format!("{}{S}empty.brep", c.dir);
         std::fs::write(&empty, b"").unwrap();
-        assert!(pp.card_for_play(Some(empty)).await.unwrap_err().message.contains("empty"));
+        assert!(pp.card_for_play(Some(empty), None).await.unwrap_err().message.contains("empty"));
     }
 
     #[tokio::test]
@@ -837,7 +858,7 @@ mod project_punch {
         let r1 = save_replay(&c, "2026-12", "r1.brep", brep("Project+:x", "v3.2.1", 300 * 1024, false));
         let r2 = save_replay(&c, "2026-12", "r2.brep", brep("Project+:x", "v3.2.1", 300 * 1024, false));
         let r3 = save_replay(&c, "2026-12", "r3.brep", brep("Project+:x", "v3.2.1", 300 * 1024, false));
-        pp.card_for_play(None).await.unwrap();
+        pp.card_for_play(None, None).await.unwrap();
         assert!(read_on_card(&card, "/Project+/replays/r1.brep").is_none());
         assert_eq!(read_on_card(&card, "/Project+/replays/r2.brep"), Some(std::fs::read(&r2).unwrap()));
         assert_eq!(read_on_card(&card, "/Project+/replays/r3.brep"), Some(std::fs::read(&r3).unwrap()));
@@ -845,15 +866,15 @@ mod project_punch {
         // A newer game: it goes on, the oldest of the two gives way; the reserve stays (it no longer shrank
         // with the free space, filling the card a bit more on each play).
         let r4 = save_replay(&c, "2026-12", "r4.brep", brep("Project+:x", "v3.2.1", 300 * 1024, false));
-        pp.card_for_play(None).await.unwrap();
+        pp.card_for_play(None, None).await.unwrap();
         assert!(read_on_card(&card, "/Project+/replays/r2.brep").is_none());
         assert!(read_on_card(&card, "/Project+/replays/r3.brep").is_some());
         assert_eq!(read_on_card(&card, "/Project+/replays/r4.brep"), Some(std::fs::read(&r4).unwrap()));
         assert!(free(&card) >= CARD_RESERVE);
-        pp.card_for_play(None).await.unwrap();
+        pp.card_for_play(None, None).await.unwrap();
         assert!(free(&card) >= CARD_RESERVE);
         // Practicing the oldest: it goes on first, the newest stays with it.
-        pp.card_for_play(Some(r1.clone())).await.unwrap();
+        pp.card_for_play(Some(r1.clone()), None).await.unwrap();
         assert_eq!(read_on_card(&card, "/Project+/replays/r1.brep"), Some(std::fs::read(&r1).unwrap()));
         assert!(read_on_card(&card, "/Project+/replays/r4.brep").is_some());
         assert!(read_on_card(&card, "/Project+/replays/r3.brep").is_none());

@@ -58,6 +58,9 @@ export type ProjectPunchState = {
   error: string | null;
 };
 
+/** Where a practiced replay stops for you to play on: its frame (from its first) and who you are (port 1-4). */
+export type PracticeStart = { frame: number; port: number };
+
 export interface ProjectPunchService {
   getState(refresh?: boolean): Promise<ProjectPunchState>;
   /** Download or update; resolves when done (errors reject; Cancel rejects too). */
@@ -65,8 +68,9 @@ export interface ProjectPunchService {
   cancel(): Promise<void>;
   remove(): Promise<void>;
   /** Starts it where Play plays; `emissaryFallback`: EmissaryRecomp is chosen but Dolphin plays it (why).
-   * `replay`: a .brep on this computer, played at once with takeover (Practice in Training). A card behind
+   * `replay`: a .brep on this computer, played at once with takeover (Practice in Training); `start`: from there
+   * (the replay viewer's Play from here), else from its first frame. A card behind
    * the pinned build is updated first; `cancelled`: that update was cancelled and nothing started. */
-  play(replay?: string): Promise<{ emissaryFallback?: EmissaryFallback; cancelled?: boolean }>;
+  play(replay?: string, start?: PracticeStart): Promise<{ emissaryFallback?: EmissaryFallback; cancelled?: boolean }>;
   onState(handle: (state: ProjectPunchState) => void): () => void;
 }

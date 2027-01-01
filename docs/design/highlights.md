@@ -567,7 +567,8 @@ every playback Dolphin, from `renderer/lib/dolphin/use_playback_overlay.ts`): `a
 `--accent-primary`, looked at every second, so a Theme Color change shows at once; the plain grey
 #d0d0d0 without it) and `toasts`, the renders asked for from the game. Dolphin reads it every poll
 (200 ms) and draws the toasts at the top right ("Clip (0:20)", "Rendering 42%", a bar in the
-launcher's colour), also with the seek bar hidden; a finished one stays 6 s.
+launcher's colour), also with the seek bar hidden; a finished one stays 6 s. `training` is the replay
+Play from here is offered for ([training-mode.md](training-mode.md)).
 
 **Stars in every replay** (`replays/src/highlights/replay_marks.rs`, `DolphinManager`'s `replay_marks`): a
 replay played as a replay (`normal` / `queue`: the Replays list, Play selected, Match history) gets,

@@ -18,7 +18,8 @@
 //!
 //! "Practice in Training" (a replay's button): card_for_play writes the replay into
 //! `/Project+/replays/` and its path into `/Project+/replays/autoplay.txt`, which TMM's boot menu
-//! reads to play it at once (auto-play, in the build we pin).
+//! reads to play it at once (auto-play, in the build we pin). The replay viewer's "Play from here" also
+//! writes `/Project+/replays/autoplay-at.txt`: the frame to stop at, and the player to play on as.
 
 use crate::error::{io, PpError, PpResult};
 use crate::types::*;
@@ -52,6 +53,27 @@ const DEFAULT_SHA256: &str = "f63692268ce043c4fe51ebb289e04520285eaa797adffc554e
 /// Where TMM lists replays, and the auto-play request.
 pub const REPLAYS_DIR: &str = "/Project+/replays";
 pub const AUTOPLAY_PATH: &str = "/Project+/replays/autoplay.txt";
+/// Where that replay stops for the player to play on: "<frame from its first> <port 1-4>\n"; empty:
+/// it plays from its start. An older pack doesn't read it, and plays from the start.
+pub const AUTOPLAY_AT_PATH: &str = "/Project+/replays/autoplay-at.txt";
+/// Where a practiced replay stops, and as whom the player plays on (the page's `start`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PracticeStart {
+    /// From the replay's first.
+    pub frame: u32,
+    /// 1-4.
+    pub port: u8,
+}
+
+impl PracticeStart {
+    /// `{ frame, port }`; None for anything else.
+    pub fn from_value(value: &Value) -> Option<Self> {
+        let whole = |key: &str| value.get(key)?.as_f64().filter(|n| n.fract() == 0.0 && *n >= 0.0 && *n <= f64::from(u32::MAX));
+        let (frame, port) = (whole("frame")?, whole("port")?);
+        (1.0..=4.0).contains(&port).then_some(Self { frame: frame as u32, port: port as u8 })
+    }
+}
+
 /// Its presence turns our TMM build's Replays into the list of the replays the launcher puts on the card
 /// (our fork, `src/menu/autoplay.h`): opened at once, newest first, players' names and dates, no Vault.
 pub const LIST_MARKER_PATH: &str = "/Project+/replays/brawlonline.txt";
@@ -648,8 +670,9 @@ impl ProjectPunch {
     /// The card to boot, or an error when there is none, it must be made again first, or it is still
     /// Project Punch's. Its codesets are brought up to date first (patch_codesets). With `practice` (a
     /// .brep on this computer), the replay goes into TMM's replays folder and auto-play's request
-    /// names it; without, the request is emptied (one a game never took would play otherwise).
-    pub async fn card_for_play(&self, practice: Option<String>) -> PpResult<String> {
+    /// names it; without, the request is emptied (one a game never took would play otherwise). `start`:
+    /// where in it to play on, as whom ([`AUTOPLAY_AT_PATH`]).
+    pub async fn card_for_play(&self, practice: Option<String>, start: Option<PracticeStart>) -> PpResult<String> {
         let s = self.state(false).await;
         let Some(installed) = &s.installed else {
             return Err(PpError::punch(format!("{NAME} is not downloaded.")));
@@ -694,6 +717,7 @@ impl ProjectPunch {
         let synced_file = node_path::join(&[&self.0.opts.root, SYNCED_NAME]);
         let synced: Vec<String> = tokio::fs::read(&synced_file).await.ok().and_then(|t| serde_json::from_slice(&t).ok()).unwrap_or_default();
         let request = practiced.as_ref().map(|(p, _)| format!("{p}\n")).unwrap_or_default();
+        let start = start.filter(|_| practiced.is_some()).map(|s| format!("{} {}\n", s.frame, s.port)).unwrap_or_default();
         let must = practiced.as_ref().map(|(p, _)| p.clone());
         let (names, logs, on_card) = change_card(self.card_image(), move |vol| {
             let (mut written, _, mut logs) = patch_codesets(vol)?;
@@ -740,7 +764,7 @@ impl ProjectPunch {
                 }
                 on_card.push(sd.clone());
             }
-            for (path, text) in [(LIST_MARKER_PATH, "1\n".to_owned()), (AUTOPLAY_PATH, request)] {
+            for (path, text) in [(LIST_MARKER_PATH, "1\n".to_owned()), (AUTOPLAY_PATH, request), (AUTOPLAY_AT_PATH, start)] {
                 // Written only when it changes (for the request, no file and an empty one are both none).
                 let had = if vol.lookup(path)?.is_some() { vol.read_file(path)? } else { Vec::new() };
                 if had != text.as_bytes() {

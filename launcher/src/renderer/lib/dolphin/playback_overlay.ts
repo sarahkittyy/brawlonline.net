@@ -2,10 +2,17 @@
  * Pure helpers of use_playback_overlay.ts (the playback Dolphin's seek bar, the launcher's side), kept apart so they
  * can be tested without the app.
  */
+import { gameOfRecording } from "@common/game_stages";
 import type { ReplayPlaybackStatus } from "@dolphin/types";
 import type { ManualClip, ReplayClip, ReplayHighlight, ReplayHighlights } from "@replays/highlights/types";
 
 export type RenderAsk = NonNullable<ReplayPlaybackStatus["renderRequests"]>[number];
+
+/** The replay playing when Training Mode can play it (Project+'s only, as Practice in Training), else null. */
+export function trainingReplayOf(status: Pick<ReplayPlaybackStatus, "armedReplay">): string | null {
+  const armed = status.armedReplay;
+  return armed && /\.brep$/i.test(armed.path) && gameOfRecording(armed.gameBuild).name == null ? armed.path : null;
+}
 
 /** "#rrggbb" of a CSS colour (as the page computes it), or null. */
 export function cssColorToHex(css: string): string | null {

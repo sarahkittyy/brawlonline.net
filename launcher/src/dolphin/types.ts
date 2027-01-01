@@ -77,6 +77,8 @@ export type PlaybackOverlayFile = {
   /** "#rrggbb": clip mode's colour, opposite the accent (theme_color.ts clipColorOf). */
   clip?: string;
   toasts: PlaybackOverlayToast[];
+  /** The replay Training Mode can play: while it is the one playing, the bar has Play from here. */
+  training?: string;
 };
 export type PlaybackOverlayToast = {
   /** The render job; the replay (as Dolphin asked for it) and its frames: a star's row shows its state. */
@@ -153,6 +155,13 @@ export type ReplayPlaybackStatus = {
   }[];
   /** A finished render's folder button, the last one clicked (`seq` from 1 for the Dolphin's run). */
   showRender?: { seq: number; id: string };
+  /** The replay playing, and the build it was played on (INFO's `gameBuild`, "" for none). */
+  armedReplay?: { path: string; gameBuild: string };
+  /**
+   * Play from here, the last one clicked (`seq` from 1 for the Dolphin's run): Training Mode at `frame` (from the
+   * replay's first), playing as `port` (1-4).
+   */
+  trainingRequest?: { seq: number; path: string; frame: number; port: number };
   /** Auto play's countdown at a spectated stream's end: the seconds left. */
   nextIn?: number;
   /**

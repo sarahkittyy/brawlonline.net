@@ -1,4 +1,5 @@
 import { isWordedInstallError } from "@common/install_error";
+import type { PracticeStart } from "@dolphin/project_punch/types";
 import type { DolphinService, RenderJobInfo, RenderRequest, ReplayListPlay, ReplayQueueItem } from "@dolphin/types";
 import { DolphinLaunchType } from "@dolphin/types";
 import type { HighlightListView, HighlightPlayItem } from "@replays/highlights/types";
@@ -148,9 +149,9 @@ export const useDolphinActions = (dolphinService: DolphinService) => {
   );
 
   /** Starts P+ on the training pack's own SD card (dolphin/project_punch); resolves to whether it started.
-   * `replay`: a .brep it plays at once, with takeover (Practice in Training). */
+   * `replay`: a .brep it plays at once, with takeover (Practice in Training), from `start` when given. */
   const launchProjectPunch = useCallback(
-    async (replay?: string): Promise<boolean> => {
+    async (replay?: string, start?: PracticeStart): Promise<boolean> => {
       if (getInstallStatus(DolphinLaunchType.NETPLAY) !== DolphinStatus.READY) {
         showError(Messages.dolphinIsUpdating());
         return false;
@@ -159,7 +160,7 @@ export const useDolphinActions = (dolphinService: DolphinService) => {
         return false;
       }
       try {
-        const result = await window.launcher.projectPunch.play(replay);
+        const result = await window.launcher.projectPunch.play(replay, start);
         if (result.cancelled) {
           // Its update before playing was cancelled (its popup's Cancel).
           return false;

@@ -13,6 +13,10 @@
 #include <thread>
 #include <vector>
 
+#ifdef _WIN32
+#include <Windows.h>
+#endif
+
 #include <fmt/format.h>
 
 #include "Common/Config/Config.h"
@@ -126,6 +130,7 @@ size_t s_index = 0;
 bool s_armed = false;     // s_request's replay s_index is armed
 u32 s_armed_serial = 0;   // the session's serial of it
 std::string s_armed_path;  // its file
+std::string s_armed_build;  // INFO's build.gameBuild ("" when it says none: Project+)
 std::string s_state = "idle";
 std::string s_error;
 bool s_needs_play_anyway = false;
@@ -240,6 +245,11 @@ constexpr size_t MAX_TOASTS = 24;
 // A finished render's folder button: the last one asked (from 1 for the Dolphin's run).
 u64 s_show_seq = 0;
 std::string s_show_id;
+// Play from here: the last one asked (from 1 for the Dolphin's run).
+u64 s_training_seq = 0;
+std::string s_training_path;
+s64 s_training_frame = 0;
+int s_training_port = 0;
 // Multiview: <comm>.window.json as last read and its placement (under s_window_mutex); the
 // overlay's last zoom / close button (under s_mutex, from 1 for the run).
 std::string s_window_text;
@@ -575,6 +585,7 @@ void ArmCurrent()
       return;
     }
   }
+  std::string game_build;
   if (!UsablePath(path))
   {
     error = "the replay file is missing";
@@ -588,7 +599,7 @@ void ArmCurrent()
     const auto& io = info.get<picojson::object>();
     const auto build = io.find("build");
     std::string game;
-    std::string game_build;
+    game_build.clear();
     if (build != io.end() && build->second.is<picojson::object>())
     {
       const auto& bo = build->second.get<picojson::object>();
@@ -651,6 +662,7 @@ void ArmCurrent()
   }
   s_armed = true;
   s_armed_path = path;
+  s_armed_build = game_build;
   s_error.clear();
   s_state = "waiting";
   const auto st = Session::PlaybackStatus();
@@ -671,6 +683,13 @@ picojson::object StatusLocked()
   o["index"] = picojson::value(static_cast<double>(s_index));
   o["count"] = picojson::value(static_cast<double>(s_request.paths.size()));
   o["replay"] = picojson::value(s_index < s_request.paths.size() ? s_request.paths[s_index] : "");
+  if (s_armed && !s_request.render)
+  {
+    picojson::object armed;
+    armed["path"] = picojson::value(s_armed_path);
+    armed["gameBuild"] = picojson::value(s_armed_build);
+    o["armedReplay"] = picojson::value(std::move(armed));
+  }
   o["error"] = picojson::value(s_error);
   o["needsPlayAnyway"] = picojson::value(s_needs_play_anyway);
   o["mirror"] = picojson::value(s_request.mirror);
@@ -699,6 +718,15 @@ picojson::object StatusLocked()
     show["seq"] = picojson::value(static_cast<double>(s_show_seq));
     show["id"] = picojson::value(s_show_id);
     o["showRender"] = picojson::value(std::move(show));
+  }
+  if (s_training_seq > 0)
+  {
+    picojson::object training;
+    training["seq"] = picojson::value(static_cast<double>(s_training_seq));
+    training["path"] = picojson::value(s_training_path);
+    training["frame"] = picojson::value(static_cast<double>(s_training_frame));
+    training["port"] = picojson::value(static_cast<double>(s_training_port));
+    o["trainingRequest"] = picojson::value(std::move(training));
   }
   if (s_pick_seq > 0)
   {
@@ -1279,6 +1307,11 @@ Playback::OverlayView ParseOverlay(const std::string& text)
     };
     color("accent", &v.has_accent, v.accent);
     color("clip", &v.has_clip, v.clip);
+    if (const auto t = o.find("training"); t != o.end() && t->second.is<std::string>() &&
+                                           t->second.get<std::string>().size() <= 4096)
+    {
+      v.training_path = t->second.get<std::string>();
+    }
     if (const auto t = o.find("toasts"); t != o.end() && t->second.is<picojson::array>())
     {
       for (const auto& item : t->second.get<picojson::array>())
@@ -1781,6 +1814,27 @@ void ShowRenderFolder(const std::string& id)
   ++s_show_seq;
   s_show_id = id.substr(0, 128);
   WriteStatus();
+}
+
+bool RequestTraining(s64 frame, int port)
+{
+  if (!Following() || frame < 0 || port < 1 || port > 4)
+    return false;
+  std::lock_guard lk(s_mutex);
+  if (!CanSaveClipLocked())
+    return false;
+#ifdef _WIN32
+  // The click was here, so only this process may say who comes to the front next: Training Mode's
+  // window, or the launcher's with what it has to ask.
+  AllowSetForegroundWindow(ASFW_ANY);
+#endif
+  ++s_training_seq;
+  s_training_path = s_armed_path;
+  s_training_frame = frame;
+  s_training_port = port;
+  NOTICE_LOG_FMT(BRAWLBACK, "replay: Training Mode asked for at frame {} as port {}", frame, port);
+  WriteStatus();
+  return true;
 }
 
 WindowPlacement GetWindowPlacement()

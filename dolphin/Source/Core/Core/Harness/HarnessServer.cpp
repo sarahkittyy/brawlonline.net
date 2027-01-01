@@ -2081,6 +2081,24 @@ Result CmdReplaySaveClip(const Args& args)
   return r;
 }
 
+// replay_training {frame, port}: the overlay's Play from here (ReplayPlayback.h, `trainingRequest`):
+// `asked`, and the comm status.
+Result CmdReplayTraining(const Args& args)
+{
+  const auto num = [&](const char* k) {
+    const picojson::value* v = Find(args, k);
+    if (!v || !v->is<double>())
+      Fail(std::string("argument '") + k + "' must be a number");
+    return v->get<double>();
+  };
+  const s64 frame = static_cast<s64>(num("frame"));
+  const int port = static_cast<int>(num("port"));
+  Result r;
+  r["asked"] = picojson::value(Gprb::Replay::Playback::RequestTraining(frame, port));
+  r["comm"] = picojson::value(Gprb::Replay::Playback::Status());
+  return r;
+}
+
 // replay_next {action: "cancel" | "clip_mode" | "clip_mode_off"}: Auto play's countdown at a
 // spectated stream's end (ReplayPlayback.h): its X, or the overlay's clip mode on or off (which
 // holds it). Returns the comm status.
@@ -2690,6 +2708,7 @@ const std::vector<std::pair<std::string_view, Handler>>& Handlers()
       {"replay_control", CmdReplayControl},
       {"replay_save_clip", CmdReplaySaveClip},
       {"replay_nav", CmdReplayNav},
+      {"replay_training", CmdReplayTraining},
       {"replay_next", CmdReplayNext},
       {"replay_recording", CmdReplayRecording},
       {"spectate_status", CmdSpectateStatus},

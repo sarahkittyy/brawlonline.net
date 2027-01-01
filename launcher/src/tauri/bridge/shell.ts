@@ -37,4 +37,8 @@ export const shell = {
     const path = shellArgument(args);
     void hostCall<void>("ppo:shell.showItemInFolder", { path });
   },
+  /** The launcher's window in front of the others (restored when minimized). */
+  showLauncher: (): void => {
+    void hostCall<void>("ppo:shell.showLauncher", {});
+  },
 };

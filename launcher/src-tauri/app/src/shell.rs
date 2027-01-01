@@ -156,6 +156,14 @@ pub fn register(registry: &mut Registry) {
         crate::host::shell_ops::show_item_in_folder(&arg.path);
         Ok(())
     });
+    // The launcher in front: its popup or error is about a click in a game's window (the replay
+    // viewer's Play from here, which lets it: AllowSetForegroundWindow).
+    registry.handle("ppo:shell.showLauncher", |_: serde_json::Value| async move {
+        if let Some((app, _)) = crate::window::app() {
+            crate::window::restore_and_focus(app);
+        }
+        Ok(())
+    });
 }
 
 /// tests/golden/own_channels.json, recorded reference answers: showOpenDialog and

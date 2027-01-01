@@ -8,16 +8,27 @@
  * The netplay game's room watch (a room's game watched while sitting out) has the same Clip and Render: its asks come
  * as statuses of ROOM_WATCH_INSTANCE_ID (dolphin_base's room_watch_files.rs), and its seek bar gets this overlay too.
  *
+ * Play from here (the playback Dolphin only): while a replay plays that Training Mode can play, the overlay says so
+ * (`training`), and the button's ask (status `trainingRequest`) starts Training Mode there, as Practice in Training does.
+ *
  * Mounted once for the whole window (app/create.tsx).
  */
 import { gameOfBuild } from "@common/game_stages";
-import type { DolphinService, PlaybackOverlayFile, PlaybackOverlayToast, RenderJobInfo } from "@dolphin/types";
+import type {
+  DolphinService,
+  PlaybackOverlayFile,
+  PlaybackOverlayToast,
+  RenderJobInfo,
+  ReplayPlaybackStatus,
+} from "@dolphin/types";
 import { DolphinEventType, DolphinLaunchType, ROOM_WATCH_INSTANCE_ID } from "@dolphin/types";
 import type { HighlightPlayer } from "@replays/highlights/types";
 import { useEffect, useRef } from "react";
 
 import { useDolphinActions } from "@/lib/dolphin/use_dolphin_actions";
 import { useSettingsStore } from "@/lib/hooks/use_settings";
+import { ProjectPunchMessages } from "@/lib/project_punch/project_punch.messages";
+import { usePracticeInTraining } from "@/lib/project_punch/use_practice_in_training";
 import { loadGameCharacterIcons } from "@/lib/utils";
 import { HighlightListMessages as Messages } from "@/pages/replays/replay_file_stats/highlights/highlight_list.messages";
 import { renderStatusText } from "@/pages/replays/replay_file_stats/highlights/render_jobs";
@@ -26,7 +37,7 @@ import { useServices } from "@/services";
 import { clipColorOf } from "@/styles/theme_color";
 
 import type { RenderAsk } from "./playback_overlay";
-import { clipLength, cssColorToHex, findClip, findHighlight } from "./playback_overlay";
+import { clipLength, cssColorToHex, findClip, findHighlight, trainingReplayOf } from "./playback_overlay";
 
 /** How often the launcher's colour is looked at (the theme can change while Dolphin is open). */
 const ACCENT_POLL_MS = 1000;
@@ -36,6 +47,8 @@ const CLIP_WAIT_MS = 20_000;
 const MAX_KEPT = 24;
 /** How long a finished render stays in the game. */
 const DONE_SHOWN_MS = 6000;
+/** How long the game says Training Mode is starting, once its game was started (its window comes up). */
+const TRAINING_SHOWN_MS = 3000;
 
 /** The launcher's accent colour as the page has it now (`--accent-primary`). */
 function currentAccent(): string | null {
@@ -72,6 +85,8 @@ export function toastOf(job: RenderJobInfo, ask: RenderAsk, label: string, toast
   };
 }
 
+type TrainingAsk = NonNullable<ReplayPlaybackStatus["trainingRequest"]>;
+
 type Tracked = { ask: RenderAsk; label: string; job: RenderJobInfo | null; doneAt: number | null };
 
 export const usePlaybackOverlay = () => {
@@ -79,6 +94,9 @@ export const usePlaybackOverlay = () => {
   const { renderHighlights } = useDolphinActions(dolphinService);
   const renderRef = useRef(renderHighlights);
   renderRef.current = renderHighlights;
+  const practiceInTraining = usePracticeInTraining();
+  const practiceRef = useRef(practiceInTraining);
+  practiceRef.current = practiceInTraining;
   const replayRef = useRef(replayService);
   replayRef.current = replayService;
 
@@ -90,6 +108,11 @@ export const usePlaybackOverlay = () => {
     const handled = new Map<string, Set<number>>();
     const shownSeq = new Map<string, number>();
     const tracked = new Map<string, Tracked>();
+    // Play from here: the replay playing when Training Mode can play it, the last ask followed, and the line shown
+    // while its game starts.
+    let training: string | null = null;
+    let trainingSeq = 0;
+    let trainingToast: PlaybackOverlayToast | null = null;
     let alive = true;
 
     // Every render asked for from the game in this launcher run (a star's row shows its state), the
@@ -104,7 +127,8 @@ export const usePlaybackOverlay = () => {
       }
       const overlay: PlaybackOverlayFile = {
         ...(accent ? { accent, clip: clipColorOf(accent) } : {}),
-        toasts: toasts.slice(-MAX_KEPT),
+        toasts: [...toasts.slice(-MAX_KEPT), ...(trainingToast ? [trainingToast] : [])],
+        ...(training ? { training } : {}),
       };
       const text = JSON.stringify(overlay);
       if (text !== lastSent) {
@@ -165,6 +189,33 @@ export const usePlaybackOverlay = () => {
       send();
     };
 
+    const playFromHere = async ({ seq, path, frame, port }: TrainingAsk) => {
+      const toast: PlaybackOverlayToast = {
+        id: `training-${seq}`,
+        path,
+        startFrame: frame,
+        endFrame: frame,
+        label: ProjectPunchMessages.buttonTooltip(),
+        text: ProjectPunchMessages.starting(),
+        progress: 0,
+        state: "queued",
+        toast: true,
+        folder: false,
+      };
+      trainingToast = toast;
+      send();
+      const started = await practiceRef.current(path, { frame, port }).catch(() => false);
+      if (started) {
+        await new Promise((resolve) => setTimeout(resolve, TRAINING_SHOWN_MS));
+      }
+      if (trainingToast === toast) {
+        trainingToast = null;
+        if (alive) {
+          send();
+        }
+      }
+    };
+
     const offStatus = dolphinService.onEvent(DolphinEventType.PLAYBACK_STATUS, ({ instanceId, status }) => {
       if (instanceId !== "playback" && instanceId !== ROOM_WATCH_INSTANCE_ID) {
         return;
@@ -181,6 +232,21 @@ export const usePlaybackOverlay = () => {
         }
         asked.add(ask.seq);
         void render(ask).catch(() => undefined);
+      }
+      if (instanceId === "playback") {
+        const replay = trainingReplayOf(status);
+        if (replay !== training) {
+          training = replay;
+          send();
+        }
+        const ask = status.trainingRequest;
+        if (ask && Number.isFinite(ask.seq) && ask.seq > trainingSeq) {
+          trainingSeq = ask.seq;
+          // (One start at a time: a click while it starts is the same wish.)
+          if (!trainingToast) {
+            void playFromHere(ask);
+          }
+        }
       }
       // A finished render's folder button.
       const show = status.showRender;
@@ -212,6 +278,9 @@ export const usePlaybackOverlay = () => {
       ) {
         handled.delete("playback");
         shownSeq.delete("playback");
+        training = null;
+        trainingSeq = 0;
+        send();
       }
     });
     return () => {

@@ -38,6 +38,13 @@ using Clock = std::chrono::steady_clock;
 // same.
 constexpr u32 BOOT_SECONDS = 60;
 
+// Training Mode's skim to the frame a replay was asked to start at (the pack's replay_bridge.h,
+// kHostSkimMagic "TMSK", at its boot token's address): a 15 minute match, the longest there is, is
+// 54,000 frames at some 400 a second of game time. Past the cap it goes on at normal speed.
+constexpr u32 SKIM_FLAG = 0x80003EC0;
+constexpr u32 SKIM_MAGIC = 0x544D534B;
+constexpr u32 SKIM_SECONDS = 180;
+
 // The log's name for the frames with no scene.
 constexpr std::string_view NO_SCENE = "(no scene)";
 
@@ -51,6 +58,7 @@ struct Boot
 };
 
 Boot s_boot;  // CPU thread
+bool s_skimming = false;  // CPU thread
 
 // Not in a whole-machine session or Dolphin netplay, where every frame's timing is shared with the
 // other players. A replay or a spectated game, armed about a second into the boot, has it too: its
@@ -101,12 +109,25 @@ void End(Core::System& system, std::string_view to)
                to.empty() ? NO_SCENE : to, s_boot.frames, emulated_ms, host_ms,
                capped ? " (capped: the rest ran at normal speed)" : "");
 }
+
+void FollowSkim(Core::System& system)
+{
+  const bool skim = Gprb::Guest(system.GetMemory()).U32(SKIM_FLAG) == SKIM_MAGIC && Allowed();
+  if (skim == s_skimming)
+    return;
+  s_skimming = skim;
+  auto& ct = system.GetCoreTiming();
+  const s64 now = static_cast<s64>(ct.GetTicks());
+  ct.SetLoadFastForward(skim, now + s64{SKIM_SECONDS} * system.GetSystemTimers().GetTicksPerSecond());
+  INFO_LOG_FMT(BRAWLBACK, "load fast-forward: Training Mode's replay {}", skim ? "skims" : "is there");
+}
 }  // namespace
 
 void OnBoot(Core::System& system)
 {
   // CoreTimingManager::Init has turned any earlier boot's off.
   s_boot = {};
+  s_skimming = false;
   // A Brawl disc, or a Brawl build's launcher DOL ("ID-Project+ Netplay Launcher"); not any DOL.
   // Dolphin hooks Brawl's loop top for any launcher DOL (Machine::IsBrawlGameId).
   const std::string game_id = SConfig::GetInstance().GetGameID();
@@ -125,9 +146,12 @@ void OnBoot(Core::System& system)
 
 void OnLoopTop(const Core::CPUThreadGuard& guard)
 {
-  if (!s_boot.on)
-    return;
   auto& system = guard.GetSystem();
+  if (!s_boot.on)
+  {
+    FollowSkim(system);
+    return;
+  }
   if (!Allowed())
   {
     End(system, "a session or setting");

@@ -3,7 +3,7 @@
 //! What this needs of the Dolphin manager is the `PunchDolphin` trait.
 
 use crate::ipc::*;
-use crate::project_punch::{ProjectPunch, ProjectPunchOptions, PROJECT_PUNCH_FOLDER};
+use crate::project_punch::{PracticeStart, ProjectPunch, ProjectPunchOptions, PROJECT_PUNCH_FOLDER};
 use crate::PpResult;
 use futures::future::BoxFuture;
 use ppo_common::node_path;
@@ -199,12 +199,14 @@ pub fn setup(registry: &mut Registry, events: Events, deps: PunchSetup) -> Punch
                 },
                 _ => None,
             };
+            // `start`: `{ frame, port }`, where in it to play on and as whom (the viewer's Play from here).
+            let start = raw.get("start").and_then(PracticeStart::from_value);
             h.0.setup.dolphin.keep_card_writes().await;
             // A card behind the pinned build is updated first (its popup shows how far); Cancel plays nothing.
             if !pp.update_for_play().await? {
                 return hashed(&payload_of(&raw), json!({ "cancelled": true }));
             }
-            let card = pp.card_for_play(replay).await?;
+            let card = pp.card_for_play(replay, start).await?;
             pp.set_running(true);
             let closed = pp.clone();
             match h.0.setup.dolphin.launch_project_punch(card, Box::new(move || closed.set_running(false))).await {

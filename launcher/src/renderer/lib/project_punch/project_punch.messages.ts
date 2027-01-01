@@ -16,4 +16,5 @@ export const ProjectPunchMessages = {
   offline: () => "Could not reach GitHub.",
   close: () => "Close",
   practice: () => "Practice in Training",
+  starting: () => "Starting...",
 };

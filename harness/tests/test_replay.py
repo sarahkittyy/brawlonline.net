@@ -895,6 +895,17 @@ def test_launcher_comm_file_saves_manual_clips(backend: OnlineBackend,
     [t] = st["overlay"]["toasts"]
     assert (t["label"], t["text"], t["state"]) == ("Clip (0:05)", "Rendering 42%", "rendering"), t
     assert abs(t["progress"] - 0.42) < 1e-4, t
+    # Play from here: the launcher says whether Training Mode plays the replay armed (`training`, by its build); a
+    # click asks for its frame (from the first) and player.
+    armed = file_status()["armedReplay"]
+    assert armed["path"] == str(fa.path) and armed["gameBuild"].startswith("Project+"), armed
+    for bad in ({"frame": -1, "port": 1}, {"frame": 5, "port": 0}, {"frame": 5, "port": 5}):
+        assert not v.c.call("replay_training", **bad)["asked"], bad
+    assert "trainingRequest" not in file_status()
+    for seq, (frame, port) in enumerate(((900, 2), (30, 1)), 1):
+        assert v.c.call("replay_training", frame=frame, port=port)["asked"]
+        _wait(lambda: file_status().get("trainingRequest") ==
+              {"seq": seq, "path": str(fa.path), "frame": frame, "port": port} or None, 10, "the status file's ask")
     overlay.write_text("{not json")
     _wait(lambda: not _status(v)["overlay"]["accent"] or None, 10, "a broken overlay file to be nothing")
     overlay.unlink()

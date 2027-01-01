@@ -80,7 +80,14 @@
 //    "toasts": [{"id", "path", "startFrame", "endFrame", "label", "text", "progress" (0..1),
 //    "state": "queued" | "rendering" | "done" | "error", "toast", "folder"}, ...] (the renders
 //    asked for here: at the top right while `toast`, and on the row of a star of them; a done one's
-//    folder button says "showRender": {"seq", "id"} in the status)}
+//    folder button says "showRender": {"seq", "id"} in the status),
+//    "training": "<path>" (the replay Training Mode can play: while it is the one armed, the bar
+//    has Play from here)}
+//
+// Play from here (docs/design/training-mode.md): "armedReplay": {"path", "gameBuild"} tells the
+// launcher whether the replay is one Training Mode plays ("training" above). "trainingRequest": {"seq", "path", "frame" (from
+// the replay's first, as the bar's "Frame N"), "port" (1..4: who to play as)}, the last one asked
+// for (seq from 1 for the run). The launcher starts Training Mode there; the replay here pauses.
 //
 // Auto play (spectating, `"autoPlay": true` in a mirror request): at the stream's end the overlay
 // counts down "Next game in N s." (an X stays, clip mode holds it), then the state is "next" (the
@@ -148,6 +155,9 @@ bool RequestRender(s64 start, s64 end, bool music, bool save = true, const std::
 // A finished render's folder button (the launcher's overlay file's `id`): status "showRender"
 // {"seq", "id"}, the launcher opens the file explorer at the video.
 void ShowRenderFolder(const std::string& id);
+// Play from here: asks the launcher to start Training Mode at `frame` (from the replay's first) of
+// the replay armed, playing as `port` (1..4). Any thread but the GPU thread: the playback lock.
+bool RequestTraining(s64 frame, int port);
 
 // The launcher's side of the overlay (<comm.json>.overlay.json), as last read. Any thread.
 // A render asked for from the game, as the launcher has it: which (`id`, the replay and frames),
@@ -174,6 +184,8 @@ struct OverlayView
   bool has_clip = false;
   u8 clip[3] = {0, 0, 0};
   std::vector<OverlayToast> toasts;
+  // The replay Training Mode can play (empty: none).
+  std::string training_path;
 };
 OverlayView GetOverlayView();
 // Room watch's room-watch-overlay.json as read (Online/RoomWatch.h, the Rooms thread): the view

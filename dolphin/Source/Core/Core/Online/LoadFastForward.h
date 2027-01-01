@@ -14,6 +14,9 @@
 // results) starts while the last scene's sound still plays (the stage select's pick sound rings
 // ~0.8 s into the match's load), and dropping the load's audio cut it 50 ms in.
 //
+// Training Mode's replay, started from the seek bar's Play from here (docs/design/training-mode.md),
+// runs so too while it skims to the frame asked for: the pack says when, in a word of guest memory.
+//
 // Never in a whole-machine session or Dolphin netplay, where every frame's timing is shared with
 // the other players. A replay's or a spectated game's boot has it too (bug report #1050).
 // `[Online] LoadFastForward` turns it off.
@@ -31,6 +34,6 @@ namespace Online::LoadFastForward
 // Every boot (HLE::PatchFixedFunctions); it decides whether this is a Brawl build. CPU thread.
 void OnBoot(Core::System& system);
 // Every pass through Brawl's game loop top (HLE_Misc), first thing: ends the boot's fast-forward
-// at the first scene that takes input. CPU thread.
+// at the first scene that takes input. Then follows Training Mode's skim. CPU thread.
 void OnLoopTop(const Core::CPUThreadGuard& guard);
 }  // namespace Online::LoadFastForward

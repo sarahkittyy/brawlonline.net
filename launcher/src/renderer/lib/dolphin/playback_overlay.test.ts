@@ -1,7 +1,7 @@
 import type { ManualClip, ReplayHighlights } from "@replays/highlights/types";
 import { describe, expect, it } from "vitest";
 
-import { clipLength, cssColorToHex, findClip, findHighlight } from "./playback_overlay";
+import { clipLength, cssColorToHex, findClip, findHighlight, trainingReplayOf } from "./playback_overlay";
 
 describe("playback_overlay", () => {
   it("turns the page's colour into #rrggbb", () => {
@@ -10,6 +10,15 @@ describe("playback_overlay", () => {
     expect(cssColorToHex("#ABC")).toBe("#aabbcc");
     expect(cssColorToHex("#5FB4FF")).toBe("#5fb4ff");
     expect(cssColorToHex("var(--x)")).toBeNull();
+  });
+
+  it("offers Training Mode for Project+'s replays only", () => {
+    const of = (path: string, gameBuild: string) => trainingReplayOf({ armedReplay: { path, gameBuild } });
+    expect(of("C:/r/a.brep", "Project+:bc29")).toBe("C:/r/a.brep");
+    expect(of("C:/r/a.brep", "")).toBe("C:/r/a.brep");
+    expect(of("C:/r/a.brep", "vBrawl:674a")).toBeNull();
+    expect(of("C:/r/a.bin", "Project+:bc29")).toBeNull();
+    expect(trainingReplayOf({})).toBeNull();
   });
 
   it("says a clip's length as the lists do", () => {

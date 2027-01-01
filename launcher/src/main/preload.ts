@@ -75,6 +75,7 @@ const api = {
     openPath: shell.openPath,
     openExternal: shell.openExternal,
     showItemInFolder: shell.showItemInFolder,
+    showLauncher: shell.showLauncher,
   },
 };
 
