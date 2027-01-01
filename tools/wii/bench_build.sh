@@ -34,9 +34,12 @@ fi
 mkdir -p "$out" "$work"/{dolphin/Externals,launcher/src/renderer/components,core,game-code/PPOnline}
 unix() { find "$@" -name '*.sh' -exec sed -i 's/\r$//' {} +; }
 if [ "$what" = game ]; then
-    rsync -a --delete --exclude build --exclude '*.rel' --exclude '*.elf' --exclude '*.map' --exclude '*.o' "$repo"/{game-code,tools} "$work/"
-    rsync -a "$repo"/dolphin/Externals/{enet,xxhash} "$work/dolphin/Externals/"
-    rsync -a "$repo/core/include" "$work/core/"
+    # By contents, and dated now: make goes by the files' times, and a file edited before the last build, but built from
+    # another folder then (an older commit's), counted as built already. The rollback module stayed an old one that way.
+    copy="rsync -a --checksum --no-times"
+    $copy --delete --exclude build --exclude '*.rel' --exclude '*.elf' --exclude '*.map' --exclude '*.o' "$repo"/{game-code,tools} "$work/"
+    $copy "$repo"/dolphin/Externals/{enet,xxhash} "$work/dolphin/Externals/"
+    $copy "$repo/core/include" "$work/core/"
     cd "$work"
     unix game-code tools
     [ -e toolchains ] || ln -s "${TOOLCHAINS:-$kit/up/toolchains}" toolchains
