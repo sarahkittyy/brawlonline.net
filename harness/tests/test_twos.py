@@ -456,6 +456,48 @@ def test_twos_partner_didnt_ready_party_kept(backend: OnlineBackend, dolphin: Ca
 
 
 
+@pytest.mark.parametrize("when", ["at-once", "set-up"])
+def test_twos_player_leaves_while_the_match_loads(when: str, backend: OnlineBackend,
+                                                  dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
+    """Everyone is ready and the games load the match when D leaves the group (bug report #1237: the
+    other games played the match alone, nobody but P1 moving, until the player closed the game). The
+    match must not be played: each of A, B and C is back on the CSS and searches again by itself.
+    at-once: D leaves as the CSS closes, before the games set the match up (they go straight back);
+    set-up: the games have set it up, so it comes up and is left."""
+    gs, _users = _boot_four(backend, dolphin, gpu_backend, f"leaves-while-loading-{when}", ["twa", "twb", "twc", "twd"])
+    for g in gs:
+        _to_party_css(g)
+    for g in gs:
+        _search(g)
+    _lobby(gs, 1)
+    rest, d = gs[:3], gs[3]
+    finds = [g.finds() for g in rest]
+
+    def match_set_up(g: Game) -> int:   # scratch[11]: the stage and characters OnlineMatch::setupMatch wrote
+        return ppom.read_debug(g.c, online_set.block(g.c))["scratch"][11]
+    before = [match_set_up(g) for g in gs]
+    for g in gs:
+        _ready(g, 1)
+    _wait(lambda: d.scene() != CSS, 120, "D's match loading", interval=0.02)
+    if when == "set-up":
+        _wait(lambda: all(match_set_up(g) != x for g, x in zip(gs, before)), 60, "the match set up on all", interval=0.02)
+    d.c.mm_cancel()
+    _wait(lambda: all(g.finds() > n for g, n in zip(rest, finds)), 60, "A-C searching again")
+    logs = [(g.inst.user_dir / "Logs" / "dolphin.log").read_text(errors="replace") for g in rest]
+    told = ["the 2v2 group ended while its match loaded: leaving the match" in x for x in logs]
+    print(f"left the unstarted match: {told}; scenes {[g.scene() for g in rest]}")
+    # (one that had reached the match's barrier already leaves it as any match its session lost)
+    assert any(told) == (when == "set-up"), "D left too early or too late"
+    assert all("the 2v2 group ended: " in x and "session running" not in x for x in logs)
+    time.sleep(8)
+    for g in rest:
+        g.shot("01-searching-again")
+        assert g.c.mm_status()["state"] == "matchmaking", (g.name, g.c.mm_status())
+        v = room_view(g)
+        assert v["flags"] & ppom.RF_IN and v["flags"] & ppom.RF_TWOS, (g.name, v)
+        assert not online_set.local(g.c)["disconnected"], g.name
+
+
 # Crossplay (docs/design/brawl-online-core.md §10.2): the 2v2 queue with EmissaryRecomp players,
 # against a Dolphin (vs_dolphin) and against each other (vs_recomp). PPHARNESS_RECOMP names the build.
 @pytest.mark.slow

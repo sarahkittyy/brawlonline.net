@@ -558,6 +558,12 @@ bool s_was_in_match = false;
 // A 2v2 party's pair room: SESSION had its match set up, so the game may be in it (until it is back
 // on the menus). Once its session is gone the game ends that match itself (LOCAL quitLeft).
 bool s_pair_game = false;
+// A 2v2 game that SESSION has set up and whose match has not started: the game loads it once it has
+// left the CSS, and a group that ends then (a player left) leaves it a match of four with no session.
+// The game leaves that match as it comes up (LOCAL quitLeft), and only then hears of the group's end
+// (GET_MATCH_STATE), as after a match the group ended in.
+bool s_twos_loading = false;
+bool s_twos_left = false;  // ... and the game is in that match now, leaving it
 // Frames left for the game to show DISCONNECTED itself before the OSD stands in (-1: none).
 int s_hud_wait = -1;
 std::atomic<u64> s_osd_disconnects{0};
@@ -1487,6 +1493,15 @@ bool PeerGone(const Client::MatchState& ms)
          d->second.get<bool>();
 }
 
+// The game is loading, or in, a 2v2 match that never started (s_twos_loading).
+bool InUnstartedTwosMatch(const Core::CPUThreadGuard& guard)
+{
+  if (!s_twos_loading)
+    return false;
+  const std::string scene = Gprb::CurrentSceneName(Gprb::Guest(guard.GetSystem().GetMemory()));
+  return scene == "scMemoryChange" || scene == "scMelee";
+}
+
 // Tells Ranked how the session ended without this player leaving: aborted for its match quality,
 // or the opponent gone. Before every Client::Cleanup of a session that ended so: Ranked takes a
 // cleanup of a set nobody left yet as this player's own leave. The network thread can end the
@@ -1566,7 +1581,9 @@ void Service(const Core::CPUThreadGuard& guard, u32 mailbox, u16 version)
       // A 2v2 session that ended (docs/design/2v2.md): the connection closes and the game reads
       // IDLE with the group's end in the error text (the line to show) and in `percent` (1: it
       // searches again by itself, 2: back to the party's CSS).
-      if (s_search_mode == MODE_TWOS && ms.handoff == "started")
+      // Not while the game still loads that group's match: it would forget the session, play the
+      // match alone with this player's pad on P1, and never come back (bug report #1237).
+      if (s_search_mode == MODE_TWOS && ms.handoff == "started" && !InUnstartedTwosMatch(guard))
       {
         std::optional<Gprb::Session::TwosEnd> end = Gprb::Session::TakeTwosEnd();
         const auto d = ms.session.detail.find("disconnected");
@@ -3267,6 +3284,19 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
     else if (!pair_on && scene != "scMelee" && scene != "scMemoryChange")
       s_pair_game = false;
     if (s_pair_game && !pair_on && scene == "scMelee")
+      local[L_QUIT_LEFT] = 1;
+
+    // The same for a 2v2 game whose group ended while it loaded (s_twos_loading).
+    const bool loading = scene == "scMelee" || scene == "scMemoryChange";
+    if (lobby.twos && lobby.active && lobby.setup_ready && !lobby.in_match && !lobby.after_match)
+      s_twos_loading = true;
+    else if (lobby.in_match || !loading || (s_twos_left && scene != "scMelee"))
+      s_twos_loading = false;
+    const bool twos_left = s_twos_loading && !lobby.active && scene == "scMelee";
+    if (twos_left && !s_twos_left)
+      NOTICE_LOG_FMT(NETPLAY, "GameBridge: the 2v2 group ended while its match loaded: leaving the match");
+    s_twos_left = twos_left;
+    if (twos_left)
       local[L_QUIT_LEFT] = 1;
   }
   // v10: the stage select's cursors: this player's in, the others' out.

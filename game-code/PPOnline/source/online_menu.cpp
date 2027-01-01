@@ -6180,16 +6180,12 @@ namespace OnlineMenu {
         }
         // 2v2: the group ended on the plain CSS: search again (once SESSION has the party's code
         // back), or back to the party's CSS (built again, as for a launcher join).
-#ifdef WII_NATIVE
-        // When somebody leaves in-game, prepareCss can already have
-        // rebuilt the party panels before the end notice is delivered.
-        // Requeue from either layout. A return-only notice still needs
+        // When somebody leaves while the match loads or in-game, prepareCss can already have
+        // rebuilt the party panels before the end notice is delivered: search again from either
+        // layout (bug report #1237: the PC waited there for START). A return-only notice needs
         // a reload solely when the party panels are absent.
         const bool twosBack = !twosParty() || s.twosRequeue;
         if (s.mode == PPOM::MODE_TWOS && twosBack && s.phase == PH_IDLE && !CodeEntry::active()) {
-#else
-        if (s.mode == PPOM::MODE_TWOS && !twosParty() && s.phase == PH_IDLE && !CodeEntry::active()) {
-#endif
             const bool partyBack = !roomActive() || (PPOM::g_block.session.roomFlags & PPOM::RF_IN);
             if (s.twosRequeue && partyBack) {
                 startTwosSearch();
