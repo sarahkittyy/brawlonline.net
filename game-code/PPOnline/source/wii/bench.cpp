@@ -5,6 +5,7 @@
 #include "wii/bench.h"
 #include "wii/block.h"
 #include "wii/network.h"
+#include "wii/game_log.h"
 #include "wii/so_nowait.h"
 #include "wii/rb_api.h"
 #include <gf/gf_heap_manager.h>
@@ -220,6 +221,7 @@ void crashed(U which,void* context,U dsisr,U dar) {
     if(*(OSThread* volatile*)0x800000e4==&m->thread)
         asm volatile("mr 1,%0\n\tli 0,0\n\tstw 0,0(1)\n\tmtlr %1\n\tori 3,%2,0xa002\n\tmtmsr 3\n\tisync\n\tblr"
             ::"r"((U(m->stack+Stack)-16)&~15u),"r"(U(&worker)),"b"(s):"r3","memory");
+    gamelog::keepCrash(which,context,dsisr,dar);
     asm volatile("ori 0,%0,0xa002\n\tmtmsr 0\n\tisync"::"b"(s):"0","memory");
     for(;;) OSSleepTicks(1000*Ms);
 }

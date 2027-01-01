@@ -3,7 +3,8 @@
 //! Two calls, so the text is kept even when the zip cannot be sent:
 //! - `POST /v1/bug-reports` `{description, launcherVersion, platform}`: stores the text (with the
 //!   account when a session token comes along; reports work logged out too, since logging in may
-//!   be what is broken) and answers `{id, uploadToken}`.
+//!   be what is broken) and answers `{id, uploadToken}`. A Wii has no session: it says who it is with
+//!   `uid` and `playKey` (wii/app/report.h).
 //! - `PUT /v1/bug-reports/{id}/logs` with `X-Upload-Token` and the zip as the body: writes
 //!   `bug-<id>.zip` in `BUG_REPORTS_DIR`. One zip per report, within an hour of the text.
 //!
@@ -43,6 +44,11 @@ pub struct NewBugReport {
     pub launcher_version: String,
     #[serde(default)]
     pub platform: String,
+    /// The account by its play key, from a client without a session (a Wii).
+    #[serde(default)]
+    pub uid: String,
+    #[serde(default)]
+    pub play_key: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -78,9 +84,11 @@ pub async fn create(
     limit(&state, |l, now| l.bug_report_ip.check(&ip, now)).map_err(|wait| {
         ApiError::rate_limited(wait).with_message("You have sent a lot of bug reports. Please try again later.")
     })?;
-    // A logged-out or expired session still reports, just without an account.
+    // A logged-out or expired session (or an old play key) still reports, just without an account.
     let uid = if headers.contains_key("authorization") {
         current_user(&state, &headers).await.ok().map(|u| u.uid)
+    } else if !req.play_key.is_empty() {
+        crate::ranked::reporter(&state, &req.uid, &req.play_key).await.ok()
     } else {
         None
     };

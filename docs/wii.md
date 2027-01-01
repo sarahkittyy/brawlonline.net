@@ -315,6 +315,36 @@ console's side; both are in the plugin (the heap of the two blocks has 4 KB to s
   no opponent's account id in Direct and Unranked (a console is told their name and code only), a start time without a time
   zone, as the console's clock has none.
 
+## Bug reports
+
+**From the app**: Options, Report a problem (`wii/app/report.h`): what kind of problem, a few words if the player wants,
+and it is sent to the same place as the launcher's reports, with the console's logs and the last replay. Signed in, it
+comes with the player's account: a console has no session, so it sends the account's play key (`uid` and `playKey` of
+`POST /v1/bug-reports`; a server that doesn't know them keeps the report without an account). The key is in no file of the
+zip. By hand: the same files on the card.
+
+| In the zip | On the card | What |
+| --- | --- | --- |
+| `game-1.txt` ... `game-4.txt` | `logs/` in the app's folder | the game's log of its last four runs, the newest first |
+| `game.txt` | `Project+/pf/plugins/bo-log.txt` | the run since the app started, if there is one |
+| `bo-net.txt` | `Project+/pf/plugins/bo-net.txt` | the steps to the server and the last two matches (above) |
+| `start.txt` | the app's folder | the app's own start |
+| `card.txt` | - | console, IOS, versions, options, free space, the plugin folder |
+| `last-game.brep` | `Brawl Online Replays` | the newest replay, up to 1 MB |
+
+**The game's log** (`source/wii/game_log.cpp`) is text, a line per event with the seconds since the start: scenes with the
+free memory of four heaps, each fight's stage, fighters, opponent and how it ran, every step of the network, what the
+ONLINE page says is wrong. A match has no card access from it: a line is put in memory (8 KB: the first 2 KB stay, of the rest the
+newest 6), and a thread of its own writes the file from the menus and once as a fight starts, never during one. At most
+about 10 KB a file, one file, at least four seconds apart.
+
+- **A crash** is written before Brawl's own crash screen: where, who called it, registers, and where the modules were
+  (the screen comes up to 6 seconds later than it did). The app then says so on its first screen. Not written: a crash
+  with interrupts off, and a game on USB (its driver drops writes).
+- **A game that stands still** for 15 seconds is written with where its thread stands, and when it went on, if it does.
+- An address in `PPOnlineMain.elf` is the log's minus where that module's code starts; `tick` in the log is
+  `wii::gamelog::tick`, which gives the difference.
+
 ## Ranked
 
 The rules are the server's and the PC client's; the console plays them with `ranked_play.cpp` (what is decided, no
@@ -537,7 +567,7 @@ and everything after that comes over the network. `tools/wii/bench.py` does all 
 | `play_replay.py X.brep --ping 25` | the console plays a replay's inputs in a real Direct match against a player on the PC with that connection, for filming a TV. Pick a game between two players whose port 1 is the one to see: the match then has the replay's random numbers and goes exactly as it did (not the first of its set: `--seed`, see the file's head). It starts from any menu of the game |
 | `bench.py profile` | where the console's time goes, by function (`match --profile`: during the match, with who calls what in new frames and in those played again) |
 | `bench.py shot out.png` | what the TV shows |
-| `bench.py reports` | when the app's home screen stood there, the game's `bo-net.txt`, the app's folder on the card, and why an update was not installed |
+| `bench.py reports` | when the app's home screen stood there, the game's `bo-net.txt` and the log of its last run (`game.txt`), the app's folder on the card, and why an update was not installed |
 | `bench.py card OUT` | the card's files, for a card without a bench build |
 | `bench.py put DIR` | those files onto the card of a Wii that shows the Homebrew Channel (`wii/writer`), without taking the card out |
 

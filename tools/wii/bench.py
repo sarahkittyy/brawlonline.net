@@ -161,7 +161,9 @@ class Site(http.server.BaseHTTPRequestHandler):
         self.answer(b"")
 
     def do_POST(self) -> None:
-        self.answer(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 1 << 20)))
+        self.answer(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 1 << 23)))
+
+    do_PUT = do_POST                            # a bug report's logs
 
     def answer(self, body: bytes) -> None:
         folder, _, name = self.path.rpartition("/")
@@ -183,9 +185,9 @@ class Site(http.server.BaseHTTPRequestHandler):
                 (REPORTS / f"{time.strftime('%m%d-%H%M%S')}-{name}").write_bytes(body)
             return self.reply(200, b"{}", "application/json")
         if folder.startswith("/v1"):
-            ask = urllib.request.Request(f"http://127.0.0.1:{self.accounts}{self.path}", data=body if self.command == "POST" else None,
+            ask = urllib.request.Request(f"http://127.0.0.1:{self.accounts}{self.path}", data=None if self.command == "GET" else body,
                                          method=self.command, headers={k: v for k, v in self.headers.items()
-                                                                       if k.lower() in ("content-type", "authorization", "accept", "user-agent")})
+                                                                       if k.lower() in ("content-type", "authorization", "accept", "user-agent", "x-upload-token")})
             try:
                 with urllib.request.urlopen(ask, timeout=20) as r:
                     return self.reply(r.status, r.read(), "application/json")
@@ -553,7 +555,7 @@ def status() -> None:
 
 
 def reports() -> None:
-    for kind in ("start.txt", "bo-net.txt", "card.txt", "update.txt"):
+    for kind in ("start.txt", "bo-net.txt", "game.txt", "card.txt", "update.txt"):
         for f in sorted(REPORTS.glob(f"*-{kind}"))[-1:]:
             say(f"---- {f.name}\n{f.read_text(errors='replace').strip()}")
 

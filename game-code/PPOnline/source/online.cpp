@@ -14,12 +14,6 @@
 //                          fullwidth form or a lookalike it has (Text::fallbackChar)
 #ifdef WII_NATIVE
 #include "wii/menu.h"
-#ifdef WII_LOCAL
-namespace wii {
-void captureException(unsigned,void*,unsigned,unsigned);
-extern void (*originalException)(unsigned,void*,unsigned,unsigned);
-}
-#endif
 #include <OS/OSCache.h>
 #include <OS/OSError.h>
 #ifdef WII_STAGING
@@ -31,6 +25,7 @@ namespace wii { void liveTick(unsigned); }
 class CoreApi;
 #include "wii/chat_api.h"
 #include "wii/rooms_api.h"
+#include "wii/game_log.h"
 #include "room_rules.h"
 #ifdef WII_CHAT_DEMO
 namespace wii { void heapWatch(const char* scene); }
@@ -278,6 +273,7 @@ namespace Online {
 #ifdef WII_BENCH
         wii::bench::tick();
 #endif
+        wii::gamelog::tick(ms);
         if(Online::inScene("muMenuMain")) wii::roomsCode::load();
         wii::playerTick(ms);
         wii::roomsCode::tick(ms);
@@ -561,9 +557,9 @@ namespace Online {
 #ifdef WII_BENCH
         if(*(volatile u32*)0x801d8a44==0x9421ffd0)
             api->syReplaceFunc(0x801d8a44,reinterpret_cast<void*>(wii::bench::crashed),(void**)&wii::bench::crash);
-#elif defined(WII_LOCAL)
+#else
         if(*(volatile u32*)0x801d8a44==0x9421ffd0)
-            api->syReplaceFunc(0x801d8a44,reinterpret_cast<void*>(wii::captureException),(void**)&wii::originalException);
+            api->syReplaceFunc(0x801d8a44,reinterpret_cast<void*>(wii::gamelog::crashed),(void**)&wii::gamelog::crash);
 #endif
 #endif
         PPOM::g_block.debug.cfg = PPOM::CFG_TEXT | PPOM::CFG_WIFI_HOOKS | PPOM::CFG_LOG;

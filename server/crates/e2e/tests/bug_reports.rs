@@ -38,7 +38,7 @@ fn created(v: &Value) -> (i64, String) {
 async fn report_with_logs() {
     let s =
         Stack::start(StackOptions { bug_report_max_logs_bytes: Some(64 * 1024), ..Default::default() }).await.unwrap();
-    let (alice, _) = s.create_player("alice@x.test", "alice", "ALIC").await;
+    let (alice, user) = s.create_player("alice@x.test", "alice", "ALIC").await;
 
     let body = json!({
         "description": "  The game froze\r\non the CSS\u{0}  ",
@@ -91,6 +91,20 @@ async fn report_with_logs() {
             sqlx::query_scalar("SELECT uid FROM bug_reports WHERE id = $1").bind(id2).fetch_one(&s.pool).await.unwrap();
         assert_eq!(uid, None);
         assert_eq!(put_logs(&s, id2, &upload, EMPTY_ZIP.to_vec()).await.0, 204);
+    }
+
+    // A Wii: no session, its account by the play key. Any other key: a report without an account.
+    for (key, known) in [(user.play_key.as_str(), true), ("not-the-key", false)] {
+        let body = json!({"description": "froze", "launcherVersion": "Wii app 3, game 12", "platform": "Wii (IOS 58 v6176)",
+                          "uid": user.uid, "playKey": key});
+        let (st, v) = s.post("/v1/bug-reports", None, body).await;
+        assert_eq!(st, 201, "{v}");
+        let uid: Option<uuid::Uuid> = sqlx::query_scalar("SELECT uid FROM bug_reports WHERE id = $1")
+            .bind(created(&v).0)
+            .fetch_one(&s.pool)
+            .await
+            .unwrap();
+        assert_eq!(uid.map(|u| u.to_string()), known.then(|| user.uid.to_string()));
     }
 
     // A zip after the upload window: refused.

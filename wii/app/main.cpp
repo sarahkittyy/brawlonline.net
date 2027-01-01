@@ -230,6 +230,7 @@ static media::Scan sdInfo;
 static bool activeVerified,usingActive;
 static unsigned haveApp=Build,haveGame=~0u;      // what the update check has to beat; ~0: no plugin of ours to replace
 static char modeLine[64];
+#include "report.h"
 static const char *checkSelection(bool usb) {
     const char *mount=start::mountFor(usb,usbAsSd,cardMoved);
     if(!mount || !start::plan.loader[0]) return start::plan.issue;
@@ -474,7 +475,7 @@ static bool checkScreen(bool sd,bool first) {
         ui::nav.enabled[ui::SignIn]=canReport && signin::drive && !signin::linked && !ui::restart && !attemptedWrite;
         ui::nav.enabled[ui::Account]=canReport && signin::drive && !ui::restart && !attemptedWrite;
         ui::nav.enabled[ui::Retry]=ui::refresh;
-        ui::nav.enabled[ui::LessLag]=canReport;
+        ui::nav.enabled[ui::LessLag]=ui::nav.enabled[ui::Report]=canReport;
         ui::nav.enabled[ui::SaveReplays]=ui::nav.enabled[ui::ShowPing]=canReport && access("sd:/Project+/pf/plugins",F_OK)==0;
         ui::nav.visible=!attemptedWrite && !ui::restart && canReport;
         // Not signed in: the home screen opens on Sign in (owner 2026-12-20), once per screen.
@@ -726,6 +727,16 @@ static bool checkScreen(bool sd,bool first) {
                     VIDEO_WaitVSync();
                     continue;
                 }
+                if(ui::nav.focus==ui::Report) {
+                    ui::nav.visible=false;
+                    const bool interrupted=updates::cancel();
+                    report::run();
+                    if(!report::crashed) ui::report[0]=0;
+                    if(interrupted) updates::begin();
+                    finish();
+                    VIDEO_WaitVSync();
+                    continue;
+                }
                 if(ui::nav.focus==ui::Exit) return false;
                 static const unsigned keys[]={WPAD_BUTTON_1,WPAD_BUTTON_MINUS,WPAD_BUTTON_A};
                 static_assert(ui::SdTest-ui::Summary==2 && ui::UsbTest==ui::SdTest+1,"option shortcuts");
@@ -870,9 +881,11 @@ void Startup::run() {
         ui::saveReplays=access(noReplays,F_OK)!=0;
         ui::showPing=access(noPing,F_OK)!=0;
         entropy::start();
+        report::keep();
         trace::mark("settings");
     }
     inspect(sd,true);
+    if(report::crashed && !ui::report[0]) snprintf(ui::report,sizeof ui::report,"The game crashed last time. Options > Report a problem.");
     over=true;
 }
 int main(int argc,char **argv) {

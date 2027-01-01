@@ -139,9 +139,9 @@ void fileName(Line& l,const char* s,unsigned port) {
     while(out[from]==' ') ++from;
     if(out[from]) l.add(out+from); else l.add("P").num(port+1);
 }
-struct Clock { unsigned year,month,day,hour,minute,second; };
+}
 // OSGetTime: 60.75 MHz since 2000, the time the console shows. Divided by hand, the runtime has no 64-bit division.
-Clock clock() {
+Clock consoleTime() {
     const unsigned long long t=((unsigned long long(*)())0x801e1b34)();
     unsigned long long left=t; unsigned s=0;
     for(int b=31;b>=0;--b) if(left>>b>=60750000ull) { left-=60750000ull<<b; s|=1u<<b; }
@@ -155,6 +155,7 @@ Clock clock() {
     c.month=m+1; c.day=s+1;
     return c;
 }
+namespace {
 void two(Line& l,unsigned v) { if(v<10) l.add("0"); l.num(v); }
 
 struct Mode { const char *key,*label; };
@@ -219,7 +220,7 @@ void Replays::start(const unsigned char* key,unsigned n,unsigned hi,unsigned lo)
 
     const Mode mode=modeOf(ticket,s);
     const unsigned game=s.game?s.game:l.index+1;
-    const Clock now=clock();
+    const Clock now=consoleTime();
     char name[52],code[28];
     const char* const match=ticket?ticket->id:l.match.id;
     {

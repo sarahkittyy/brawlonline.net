@@ -48,11 +48,15 @@ static void report() {
     if(rounds++) return;
     folder(text,sizeof text);
     send("card.txt",text);
-    FILE* f=fopen("sd:/Project+/pf/plugins/bo-net.txt","rb");
-    if(!f) return;
-    text[fread(text,1,sizeof text-1,f)]=0;
-    fclose(f);
-    send("bo-net.txt",text);
+    static char file[16*1024];
+    static const char* const files[][2]={{"sd:/Project+/pf/plugins/bo-net.txt","bo-net.txt"},{"logs/game-1.txt","game.txt"}};   // report.h, keep
+    for(auto& name:files) {
+        FILE* f=fopen(name[0],"rb");
+        if(!f) continue;
+        file[fread(file,1,sizeof file-1,f)]=0;
+        fclose(f);
+        send(name[1],file);
+    }
 }
 static void starting() { send("starting","{}"); }
 static const bool hooked=(updates::after=report,true);

@@ -18,5 +18,7 @@ struct Replays {
     void tick(unsigned ms);                   // every frame of the game
 };
 extern Replays replays;
+struct Clock { unsigned year,month,day,hour,minute,second; };
+Clock consoleTime();                          // what the console's clock shows
 extern bool pingHidden;                       // the app's other switch, read in begin too (match_hud.cpp drawPing)
 }

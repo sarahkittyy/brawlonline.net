@@ -6,6 +6,7 @@
 #include "wii/rooms_api.h"
 #include "wii/chat_api.h"
 #include "wii/replay.h"
+#include "wii/game_log.h"
 #include "online.h"
 #include <gf/gf_file_io_handle.h>
 #include <gf/gf_heap_manager.h>
@@ -46,6 +47,7 @@ bool readProfile() {
     if(!ok) profile.clear();
     return ok;
 }
+}
 // The profile as the app writes it (wii/app/signin.h save), with the game's own file functions, so that the next start is
 // signed in too. False: nothing was kept, and this sign-in lasts until the game closes. A game on USB is never
 // written: its driver (usb_gct.h) reports writes as done and drops them, so only the SD driver's own table will do.
@@ -69,6 +71,7 @@ bool writeCard(const char* name,const void* data,unsigned size) {
     ((Mutex)0x801dec90)(files);
     return ok;
 }
+namespace {
 alignas(32) unsigned char cardData[1120];
 bool saveProfile() {
     memcpy(cardData,&profile,sizeof profile);

@@ -10,6 +10,7 @@
 #ifdef WII_NATIVE
 #include <OS/OSError.h>
 #include "wii/wifi_null.h"
+#include "wii/game_log.h"
 namespace wii {
 namespace {
 using U=unsigned;
@@ -55,7 +56,14 @@ void fault(unsigned short error,Context* c,U dsisr,U dar) {
     if(!(dsisr&0x08400000) && dar<NullEnd)
         for(const auto& r:code) if(at>=r[0] && at<r[1] && step(c,dar)) {
             for(U i=0;i<seenCount;++i) if(seen[i]==at) return;
-            if(seenCount<16) { seen[seenCount++]=at; OSReport("[BO-Wii] no Wi-Fi object at %08x, address %x, from %08x\n",at,dar,c->lr); }
+            if(seenCount<16) {
+                seen[seenCount++]=at;
+                OSReport("[BO-Wii] no Wi-Fi object at %08x, address %x, from %08x\n",at,dar,c->lr);
+#ifdef WII_PLAYER
+                const U where[]={at,dar,c->lr};
+                gamelog::note("no Wi-Fi object",where,3);
+#endif
+            }
             return;
         }
     if(before) { before(error,c,dsisr,dar); return; }

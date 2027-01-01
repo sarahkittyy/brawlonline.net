@@ -130,8 +130,9 @@ static bool complete(const char* b,unsigned n) {
     return false;
 }
 // The answer's status, or 0 when nothing usable came (failStage says where). The answer stays in `answer`
-// until the caller wipes it. `token` and `body` are never kept or shown.
-static int call(const char* method,const char* where,const char* token,const char* body) {
+// until the caller wipes it. `token` and `body` are never kept or shown. `file`: a bug report's zip as the body (report.h).
+struct Upload { const Byte* data; unsigned size; const char* token; };
+static int call(const char* method,const char* where,const char* token,const char* body,const Upload* file=nullptr) {
     wipe(answer,sizeof answer); answerLength=0;
     failStage=1;
     const uint32_t to=online::address();
@@ -150,11 +151,12 @@ static int call(const char* method,const char* where,const char* token,const cha
             wipe(&direct::stream,sizeof direct::stream);
         }
     } eraseRecords;
-    const unsigned bodyLength=body?strlen(body):0;
+    const unsigned bodyLength=file?file->size:body?strlen(body):0;
     int n=snprintf(head,sizeof head,"%s %s HTTP/1.1\r\nHost: %s\r\nAccept: application/json\r\nUser-Agent: brawl-online-wii/%u\r\n"
         "Accept-Encoding: identity\r\nConnection: close\r\n",method,where,apiHost,Build);
     if(token) n+=snprintf(head+n,sizeof head-n,"Authorization: Bearer %s\r\n",token);
-    if(body) n+=snprintf(head+n,sizeof head-n,"Content-Type: application/json\r\nContent-Length: %u\r\n\r\n",bodyLength);
+    if(file) n+=snprintf(head+n,sizeof head-n,"X-Upload-Token: %s\r\nContent-Type: application/zip\r\nContent-Length: %u\r\n\r\n",file->token,bodyLength);
+    else if(body) n+=snprintf(head+n,sizeof head-n,"Content-Type: application/json\r\nContent-Length: %u\r\n\r\n",bodyLength);
     else n+=snprintf(head+n,sizeof head-n,"%s\r\n",strcmp(method,"POST")?"":"Content-Length: 0\r\n");
     if(n<=0 || unsigned(n)>=sizeof head) { wipe(head,sizeof head); return 0; }
     br_ssl_client_init_full(&direct::client,&direct::cert,wii_roots,wii_root_count);
@@ -169,7 +171,7 @@ static int call(const char* method,const char* where,const char* token,const cha
     wipe(seed,sizeof seed);
     if(!br_ssl_client_reset(&direct::client,apiHost,0)) { failStage=100+br_ssl_engine_last_error(&direct::client.eng); wipe(head,sizeof head); return 0; }
     br_sslio_init(&direct::stream,&direct::client.eng,direct::receive,&fd,direct::send,&fd);
-    bool sent=!br_sslio_write_all(&direct::stream,head,n) && (!bodyLength || !br_sslio_write_all(&direct::stream,body,bodyLength)) &&
+    bool sent=!br_sslio_write_all(&direct::stream,head,n) && (!bodyLength || !br_sslio_write_all(&direct::stream,file?(const void*)file->data:body,bodyLength)) &&
               !br_sslio_flush(&direct::stream);
     wipe(head,sizeof head);
     if(!sent) { failStage=100+br_ssl_engine_last_error(&direct::client.eng); return 0; }
@@ -351,6 +353,7 @@ static const char* const layers[3][4]={
 enum Action { Shift,Symbols,Space,Delete,Field,Enter,Cancel,ActionCount };
 static const char* const actionNames[ActionCount]={"Shift","#+=","Space","Delete","Email / Password","Sign in","Back"};
 static const int actionWidth[ActionCount]={56,56,96,70,128,78,52};
+static const char* const* shownActions=actionNames;
 static int layer=0,keyRow=0,keyCol=0,fieldIndex=0;
 
 static int pointerX=-1,pointerY=-1;
@@ -365,6 +368,24 @@ static void drawChoose() {
         ui::centre(336,"Sign in to Brawl Online on PC first.",248);
         ui::centre(364,"In the launcher: Skins, then Wii SD card.",228);
     } else ui::centre(350,"Online play needs your Brawl Online account.",205);
+}
+static void drawKeys() {
+    for(int r=0;r<4;++r) for(int c=0;c<12;++c) {
+        const bool focus=keyRow==r && keyCol==c;
+        const int x=40+c*47,y=208+r*40;
+        ui::rounded(x,y,43,36,focus?ui::Mint+22:ui::Panel+3);
+        if(focus) ui::rounded(x+2,y+2,39,32,ui::Mint);
+        char k[2]={layers[layer][r][c],0};
+        ui::line(x+21-ui::widthOf(k,false)/2,y+3,k,focus?252:232,false,x+43);
+    }
+    for(int i=0;i<ActionCount;++i) {
+        const bool focus=keyRow==4 && keyCol==i;
+        const int x=actionX(i),y=370;
+        const bool on=(i==Shift && layer==1) || (i==Symbols && layer==2);
+        ui::rounded(x,y,actionWidth[i],36,focus?ui::Mint+22:on?ui::Mint+8:ui::Panel+3);
+        if(focus) ui::rounded(x+2,y+2,actionWidth[i]-4,32,ui::Mint);
+        ui::line(x+actionWidth[i]/2-ui::widthOf(shownActions[i],false)/2,y+3,shownActions[i],focus?252:228,false,x+actionWidth[i]);
+    }
 }
 static void drawKeyboard() {
     ui::centre(94,"Sign in on this Wii",250,true);
@@ -381,22 +402,7 @@ static void drawKeyboard() {
     };
     field(128,"Email",typedEmail,fieldIndex==0,false);
     field(166,"Password",typedPassword,fieldIndex==1,true);
-    for(int r=0;r<4;++r) for(int c=0;c<12;++c) {
-        const bool focus=keyRow==r && keyCol==c;
-        const int x=40+c*47,y=208+r*40;
-        ui::rounded(x,y,43,36,focus?ui::Mint+22:ui::Panel+3);
-        if(focus) ui::rounded(x+2,y+2,39,32,ui::Mint);
-        char k[2]={layers[layer][r][c],0};
-        ui::line(x+21-ui::widthOf(k,false)/2,y+3,k,focus?252:232,false,x+43);
-    }
-    for(int i=0;i<ActionCount;++i) {
-        const bool focus=keyRow==4 && keyCol==i;
-        const int x=actionX(i),y=370;
-        const bool on=(i==Shift && layer==1) || (i==Symbols && layer==2);
-        ui::rounded(x,y,actionWidth[i],36,focus?ui::Mint+22:on?ui::Mint+8:ui::Panel+3);
-        if(focus) ui::rounded(x+2,y+2,actionWidth[i]-4,32,ui::Mint);
-        ui::line(x+actionWidth[i]/2-ui::widthOf(actionNames[i],false)/2,y+3,actionNames[i],focus?252:228,false,x+actionWidth[i]);
-    }
+    drawKeys();
     if(*status) ui::centre(410,status,statusBad?214:246);
 }
 // The code's digits: the big letters three times as large, smoothed.
@@ -490,11 +496,14 @@ static bool keyAt(int x,int y,int& r,int& c) {
     r=(y-208)/40; c=(x-40)/47;
     return true;
 }
-static char* typed() { return fieldIndex?typedPassword:typedEmail; }
+static char* otherText=nullptr;                   // another page's text (report.h), else the field of the sign-in
+static unsigned otherSize=0;
+static char* typed() { return otherText?otherText:fieldIndex?typedPassword:typedEmail; }
+static unsigned typedSize() { return otherText?otherSize:sizeof typedEmail; }
 static void typeChar(char ch) {
     char* t=typed();
     const unsigned n=strlen(t);
-    if(n+1<sizeof typedEmail) { t[n]=ch; t[n+1]=0; }
+    if(n+1<typedSize()) { t[n]=ch; t[n+1]=0; }
     if(layer==1) layer=0;   // one capital, as phone keyboards
 }
 static void backspace() { char* t=typed(); unsigned n=strlen(t); if(n) t[n-1]=0; }
@@ -513,17 +522,85 @@ static bool submitTyped() {
     return ok;
 }
 static bool keyboardReady=false;
-static void enterKeyboard() {
-    screen=Keyboard; layer=0; keyRow=1; keyCol=0; fieldIndex=typedEmail[0]?1:0;
-    status=drive?"Brawl Online account email and password.":"Check Project+ on the USB or SD first."; statusBad=!drive;
+static void startKeys() {
+    layer=0; keyRow=1; keyCol=0;
     if(!keyboardReady && !bo_gca_open()) keyboardReady=KEYBOARD_Init(nullptr)>=0;   // a USB keyboard works too; it stays for the session
     WPAD_SetDataFormat(WPAD_CHAN_0,WPAD_FMT_BTNS_ACC_IR);
     WPAD_SetVRes(WPAD_CHAN_0,640,480);
+}
+static void enterKeyboard() {
+    screen=Keyboard; fieldIndex=typedEmail[0]?1:0;
+    status=drive?"Brawl Online account email and password.":"Check Project+ on the USB or SD first."; statusBad=!drive;
+    startKeys();
 }
 static void leaveKeyboard() {
     clearTyped();
     WPAD_SetDataFormat(WPAD_CHAN_0,WPAD_FMT_BTNS);
 }
+// The on-screen keyboard's buttons, the pointer and a USB keyboard, typing into typed(). What they mean for the page is its own.
+enum Keyed { Nothing, Moved, OtherField, Entered, Submitted, Left };   // Entered: a USB keyboard's Enter
+static Keyed keys(unsigned w,unsigned p) {
+    Keyed did=Nothing;
+    if(keyboardReady) {
+        keyboard_event ev;
+        while(did<OtherField && KEYBOARD_GetEvent(&ev)>0) {
+            if(ev.type!=KEYBOARD_PRESSED) continue;
+            const unsigned s=ev.symbol;
+            did=Moved;
+            if(s>=32 && s<127) { char* t=typed(); unsigned n=strlen(t); if(n+1<typedSize()) { t[n]=char(s); t[n+1]=0; } }
+            else if(s==KS_BackSpace) backspace();
+            else if(s==KS_Tab) did=OtherField;
+            else if(s==KS_Return || s==KS_KP_Enter) did=Entered;
+            else if(s==KS_Escape) did=Left;
+        }
+        wipe(&ev,sizeof ev);
+        if(did>=OtherField) return did;
+    }
+    // The Wii Remote's pointer picks the key under it; the D-pad and the GameCube controller move from key to key.
+    ir_t ir={};   // (without a Wii Remote nothing is written to it)
+    WPAD_IR(WPAD_CHAN_0,&ir);
+    if(ir.valid) {
+        int r,c;
+        const int x=int(ir.x),y=int(ir.y);
+        if((x!=pointerX || y!=pointerY) && keyAt(x,y,r,c) && (r!=keyRow || c!=keyCol)) { keyRow=r; keyCol=c; did=Moved; }
+        pointerX=x; pointerY=y;
+    }
+    static int stickWait;
+    const int sx=PAD_StickX(0),sy=PAD_StickY(0);
+    if(stickWait) --stickWait;
+    int dx=((w&WPAD_BUTTON_RIGHT) || (p&PAD_BUTTON_RIGHT))-((w&WPAD_BUTTON_LEFT) || (p&PAD_BUTTON_LEFT));
+    int dy=((w&WPAD_BUTTON_DOWN) || (p&PAD_BUTTON_DOWN))-((w&WPAD_BUTTON_UP) || (p&PAD_BUTTON_UP));
+    if(!dx && !dy && !stickWait && (sx>50 || sx<-50 || sy>50 || sy<-50)) {
+        dx=sx>50?1:sx<-50?-1:0; dy=sy<-50?1:sy>50?-1:0; stickWait=10;
+    }
+    if(dx || dy) { moveKey(dx,dy); did=Moved; }
+    if((w&WPAD_BUTTON_B) || (p&PAD_BUTTON_B)) { backspace(); did=Moved; }
+    if((w&WPAD_BUTTON_MINUS) || (p&PAD_BUTTON_X)) { layer=layer==1?0:1; did=Moved; }
+    // Its own A alone: a GameCube controller's, with a Wii Remote lying around, typed nothing and changed the field.
+    if(!otherText && (w&WPAD_BUTTON_A) && ir.valid && ir.x>=40 && ir.x<600 && ir.y>=128 && ir.y<202) {
+        fieldIndex=ir.y<165?0:1;
+        return Moved;
+    }
+    if((w&WPAD_BUTTON_1) || (p&PAD_BUTTON_Y)) return otherText?Moved:OtherField;
+    if((w&WPAD_BUTTON_PLUS) || (p&PAD_BUTTON_START)) return Submitted;
+    if((w&WPAD_BUTTON_A) || (p&PAD_BUTTON_A)) {
+        did=Moved;
+        if(keyRow<4) typeChar(layers[layer][keyRow][keyCol]);
+        else switch(keyCol) {
+            case Shift: layer=layer==1?0:1; break;
+            case Symbols: layer=layer==2?0:2; break;
+            case Space: typeChar(' '); break;
+            case Delete: backspace(); break;
+            case Field: return OtherField;
+            case Enter: return Submitted;
+            case Cancel: return Left;
+        }
+    }
+    return did;
+}
+// The same keyboard for another page: its words for the last row, its text.
+static void openKeys(const char* const* names,char* text,unsigned size) { shownActions=names; otherText=text; otherSize=size; startKeys(); }
+static void closeKeys() { shownActions=actionNames; otherText=nullptr; WPAD_SetDataFormat(WPAD_CHAN_0,WPAD_FMT_BTNS); }
 // Options > Account when signed in: sign out (switch accounts by signing in again).
 static bool confirmSignOut() {
     static bool asking;
@@ -595,7 +672,6 @@ static bool run(Screen first=Choose) {
         const bool back=(w&(WPAD_BUTTON_B|WPAD_BUTTON_HOME)) || (p&PAD_BUTTON_B);
         const bool accept=(w&WPAD_BUTTON_A) || (p&PAD_BUTTON_A);
         const bool up=(w&WPAD_BUTTON_UP) || (p&PAD_BUTTON_UP),down=(w&WPAD_BUTTON_DOWN) || (p&PAD_BUTTON_DOWN);
-        const bool left=(w&WPAD_BUTTON_LEFT) || (p&PAD_BUTTON_LEFT),right=(w&WPAD_BUTTON_RIGHT) || (p&PAD_BUTTON_RIGHT);
         if(screen==Done) {
             if(accept || back || (p&PAD_BUTTON_START) || (w&WPAD_BUTTON_PLUS)) { ok=true; break; }
             continue;
@@ -622,67 +698,13 @@ static bool run(Screen first=Choose) {
         }
         // Keyboard
         if(w&WPAD_BUTTON_HOME) { leaveKeyboard(); screen=Choose; status=""; redraw=true; continue; }
-        bool typedSomething=false;
-        if(keyboardReady) {
-            keyboard_event ev;
-            while(KEYBOARD_GetEvent(&ev)>0) {
-                if(ev.type!=KEYBOARD_PRESSED) continue;
-                const unsigned s=ev.symbol;
-                if(s>=32 && s<127) { char* t=typed(); unsigned n=strlen(t); if(n+1<sizeof typedEmail) { t[n]=char(s); t[n+1]=0; } }
-                else if(s==KS_BackSpace) backspace();
-                else if(s==KS_Tab) fieldIndex^=1;
-                else if(s==KS_Return || s==KS_KP_Enter) { if(fieldIndex==0) fieldIndex=1; else { show(footerFor()); submitTyped(); } }
-                else if(s==KS_Escape) { leaveKeyboard(); screen=Choose; status=""; }
-                typedSomething=true;
-                if(screen!=Keyboard) break;
-            }
-            wipe(&ev,sizeof ev);
-            if(screen!=Keyboard) { redraw=true; continue; }
-        }
-        // The Wii Remote's pointer picks the key under it; the D-pad and the GameCube controller move from key to key.
-        ir_t ir={};   // (without a Wii Remote nothing is written to it)
-        WPAD_IR(WPAD_CHAN_0,&ir);
-        if(ir.valid) {
-            int r,c;
-            const int x=int(ir.x),y=int(ir.y);
-            if((x!=pointerX || y!=pointerY) && keyAt(x,y,r,c) && (r!=keyRow || c!=keyCol)) { keyRow=r; keyCol=c; redraw=true; }
-            pointerX=x; pointerY=y;
-        }
-        static int stickWait;
-        const int sx=PAD_StickX(0),sy=PAD_StickY(0);
-        if(stickWait) --stickWait;
-        int dx=(right?1:0)-(left?1:0),dy=(down?1:0)-(up?1:0);
-        if(!dx && !dy && !stickWait && (sx>50 || sx<-50 || sy>50 || sy<-50)) {
-            dx=sx>50?1:sx<-50?-1:0; dy=sy<-50?1:sy>50?-1:0; stickWait=10;
-        }
-        if(dx || dy) { moveKey(dx,dy); redraw=true; }
-        if((w&WPAD_BUTTON_B) || (p&PAD_BUTTON_B)) { backspace(); redraw=true; }
-        if((w&WPAD_BUTTON_MINUS) || (p&PAD_BUTTON_X)) { layer=layer==1?0:1; redraw=true; }
-        // Its own A alone: a GameCube controller's, with a Wii Remote lying around, typed nothing and changed the field.
-        if((w&WPAD_BUTTON_A) && ir.valid && ir.x>=40 && ir.x<600 && ir.y>=128 && ir.y<202) {
-            fieldIndex=ir.y<165?0:1; redraw=true; continue;
-        }
-        if((w&WPAD_BUTTON_1) || (p&PAD_BUTTON_Y)) { fieldIndex^=1; redraw=true; }
-        bool submit=(w&WPAD_BUTTON_PLUS) || (p&PAD_BUTTON_START);
-        if(accept) {
-            if(keyRow<4) typeChar(layers[layer][keyRow][keyCol]);
-            else switch(keyCol) {
-                case Shift: layer=layer==1?0:1; break;
-                case Symbols: layer=layer==2?0:2; break;
-                case Space: typeChar(' '); break;
-                case Delete: backspace(); break;
-                case Field: fieldIndex^=1; break;
-                case Enter: submit=true; break;
-                case Cancel: leaveKeyboard(); screen=Choose; status=""; break;
-            }
-            redraw=true;
-        }
-        if(submit && screen==Keyboard) {
-            if(fieldIndex==0 && !typedPassword[0] && typedEmail[0]) fieldIndex=1;
-            else { show(footerFor()); submitTyped(); }
-            redraw=true;
-        }
-        if(typedSomething) redraw=true;
+        const Keyed did=keys(w,p);
+        if(did==Nothing) continue;
+        redraw=true;
+        if(did==Left) { leaveKeyboard(); screen=Choose; status=""; }
+        else if(did==OtherField || (did==Entered && fieldIndex==0)) fieldIndex^=1;
+        else if(did==Submitted && fieldIndex==0 && !typedPassword[0] && typedEmail[0]) fieldIndex=1;
+        else if(did==Entered || did==Submitted) { show(footerFor()); submitTyped(); }
     }
     if(screen==Keyboard || keyboardReady) leaveKeyboard();
     screen=Choose;

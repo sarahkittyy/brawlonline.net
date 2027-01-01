@@ -6,6 +6,7 @@
 // Dolphin's network is always there. The harness's stand-in has none until this ran (Top.h, PlainWiiNetwork).
 #if defined(WII_PLAYER)
 #include "wii/network.h"
+#include "wii/game_log.h"
 #include <OS/OSError.h>
 #include <string.h>
 namespace wii {
@@ -95,6 +96,7 @@ char hex(unsigned v) { return char(v<10?'0'+v:'a'+v-10); }
 void netNote(const char* what,int value) {
     const unsigned n=__atomic_load_n(&noteCount,__ATOMIC_ACQUIRE);
     for(unsigned i=n;i--;) if(notes[i].what==what) { if(notes[i].value==value) return; break; }
+    gamelog::note(what,(const unsigned*)&value,1);
     const unsigned at=__atomic_fetch_add(&noteCount,1,__ATOMIC_ACQ_REL);
     if(at<32) notes[at]={what,value,seconds()};
     else __atomic_store_n(&noteCount,32,__ATOMIC_RELEASE);
@@ -107,6 +109,7 @@ void matchNote(const unsigned (&figures)[MatchFigures],const unsigned* speed) {
     unsigned* m=matches[matchCount++&1];
     memcpy(m,figures,sizeof figures);
     if(speed) memcpy(m+MatchFigures,speed,4*SpeedFigures);
+    gamelog::note("match",m,MatchFigures+SpeedFigures);
 }
 unsigned netNotes(char* out,unsigned room) {
     static unsigned written,writtenMatches;

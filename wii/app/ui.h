@@ -269,12 +269,12 @@ static void show(const char* action,bool done=false) {
         footer="Up / Down   Move       A   Select       HOME / START   Exit";
     } else if(nav.visible) {
         const char *const titles[]={"Game info","Updates","SD test","USB Play",lessLag?"Less input lag: On":"Less input lag: Off",saveReplays?"Save replays: On":"Save replays: Off",
-            showPing?"Show ping: On":"Show ping: Off","Account","Exit"};
+            showPing?"Show ping: On":"Show ping: Off","Report a problem","Account","Exit"};
         static_assert(sizeof titles/sizeof *titles==PageCount-Summary,"one title per option");
         centre(98,"Options",248,true);
         int y=134,shownRows=0;
         for(int i=Summary;i<PageCount;++i) shownRows+=nav.enabled[i];
-        const int step=shownRows>6?32:shownRows>5?36:39;   // seven leave room for the hint; nine still end above the footer
+        const int step=shownRows>7?29:shownRows>6?32:shownRows>5?36:39;   // eight leave room for the hint; ten still end above the footer
         for(int i=Summary;i<PageCount;++i) if(nav.enabled[i]) {
             bool focus=nav.focus==i;
             rounded(58,y,524,step-4,focus?Mint:Panel);
@@ -287,9 +287,10 @@ static void show(const char* action,bool done=false) {
             nav.focus==LessLag?"Project+ on SD only. Turn it off if the picture misbehaves.":
             nav.focus==SaveReplays?"Online games go to Brawl Online Replays on the SD card":
             nav.focus==ShowPing?"At the top left during an online match":
+            nav.focus==Report?"Tell us about a bug. Your logs are sent with it.":
             nav.focus==Account?(linked[0]?"Sign out of Brawl Online on this Wii":"Sign in to Brawl Online on this Wii"):
             nav.focus==Exit?"Return to Homebrew Channel":"Review test setup";
-        if(y<=363) centre(375,report[0]?report:hint,222);
+        if(y<=366) centre(375,report[0]?report:hint,222);
         footer="Up / Down   Move       A   Select       B   Back";
     } else if(details) {
         centre(101,savedMethod,242,true);

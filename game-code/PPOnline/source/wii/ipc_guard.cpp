@@ -9,6 +9,7 @@
 #ifdef WII_PLAYER
 #include <OS/OSError.h>
 #include <sy_core.h>
+#include "wii/game_log.h"
 extern "C" {
 // Whether `request` is one of Brawl's: allocated in its IPC library's heap. The loader's was at the same place of the
 // same memory (0x935e0ee0, the heap from 0x935e0000), so being inside is not enough: it must not be in a free block.
@@ -27,7 +28,10 @@ __attribute__((used)) bool boAskedByBrawl(unsigned request) {
         }
     }
     static unsigned count;
-    if(count++<4) OSReport("[BO-Wii] answer to a request of another program at %08x left alone\n",request);
+    if(count++<4) {
+        OSReport("[BO-Wii] answer to a request of another program at %08x left alone\n",request);
+        wii::gamelog::note("answer to another program's request",&request,1);
+    }
     volatile unsigned* const control=(volatile unsigned*)0xCD000004;
     *control=(*control&0x30)|8;                                // as the handler does last: IOS may send the next answer
     return false;
