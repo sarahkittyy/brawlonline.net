@@ -121,6 +121,18 @@ A card without the marker (a player's own SD card) keeps upstream's Vault and SD
 
 The menu module's budget went from 140 to 148 KiB (auto-play, then the list), then 152 KiB (takeover controls).
 
+## The replay menu's memory (bug report #1240)
+
+The menu a replay's Start opens (and the characters' names on its HUD) needs its texts unpacked: 12.5 KB, and 51 KB of
+descriptions once it is open. They go in StockResource, beside the stock icons, or in Network. Many added skins fill
+StockResource (the report's icon file was 455,808 of its 475,136 bytes; Project+'s is 346,240), and a `.brep` replay
+leaves Network under 6 KiB over the 0x110000 it keeps for costumes: Start did nothing, watching or playing ("replay
+menu: open blocked (not installed)" in the log). Since fork commit 18ecda89 they go in FighterTechqniq then, whose only
+other user is the recordings (909,064 of 1,153,632 bytes), and which savestates leave out.
+
+A replay now starts on the player who recorded it (INFO `recorder.port`), not on the lowest port, often the opponent.
+D-Pad Up and Down change the player, as does the menu's Take Over row.
+
 ## Takeover controls
 
 A takeover used to play with the replayed player's controls (their tag's layout, recorded in the replay's port
