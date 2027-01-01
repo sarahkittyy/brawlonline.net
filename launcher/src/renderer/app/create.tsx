@@ -1,5 +1,6 @@
 import AlbumOutlinedIcon from "@mui/icons-material/AlbumOutlined";
 import CheckroomOutlinedIcon from "@mui/icons-material/CheckroomOutlined";
+import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
 import HistoryIcon from "@mui/icons-material/History";
 import LeaderboardOutlinedIcon from "@mui/icons-material/LeaderboardOutlined";
 import LiveTvIcon from "@mui/icons-material/LiveTv";
@@ -36,6 +37,7 @@ import { useHighlightNavigation } from "@/pages/replays/replay_file_stats/highli
 import { RulesetsPage } from "@/pages/rulesets/rulesets_page";
 import { createSettingsPage } from "@/pages/settings/create";
 import { SkinsPage } from "@/pages/skins/skins_page";
+import { TournamentsBadge, TournamentsPage } from "@/pages/tournaments/tournaments_page";
 import { WiiPage } from "@/pages/wii/wii_page";
 import { createServiceProvider } from "@/services";
 import type { Services } from "@/services/types";
@@ -44,6 +46,7 @@ import type { MainMenuItem } from "./app";
 import { App as AppImpl } from "./app";
 import { ControllerHost } from "./controller/controller_host";
 import { CreateAppMessages as Messages } from "./create.messages";
+import { HeaderMessages } from "./header/header.messages";
 import { BetaBadge, OtherGamesBadge, SpectateBadge } from "./shell/nav_badges";
 import { ShellMessages } from "./shell/shell.messages";
 
@@ -97,6 +100,16 @@ export function createApp({ services }: { services: Services }): {
       title: () => Messages.rulesets(),
       Component: RulesetsPage,
       Icon: RuleOutlinedIcon,
+    },
+    // The trophy (docs/design/tournaments-ui.md §2): where the header's link to a tournaments page was.
+    {
+      subpath: "tournaments",
+      title: () => HeaderMessages.tournaments(),
+      Component: TournamentsPage,
+      Icon: EmojiEventsRoundedIcon,
+      Badge: TournamentsBadge,
+      gold: true,
+      tournaments: true,
     },
     {
       // docs/design/skins.md: costume previews rendered by the game, the Project+ HD textures.

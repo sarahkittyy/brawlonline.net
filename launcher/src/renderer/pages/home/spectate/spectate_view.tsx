@@ -40,6 +40,7 @@ import { useRowsShown } from "@/lib/hooks/use_rows_shown";
 import { usePlayerMenuOpener } from "@/lib/social/use_player_menu";
 import { useMultiviewDragContext } from "@/lib/spectate/use_multiview";
 import { useNow } from "@/lib/spectate/use_spectate";
+import { useOpenTournament } from "@/lib/tournaments/open_tournament";
 import { openTwitch } from "@/lib/twitch/use_twitch";
 import { getGameCharacterIcon, getGameCharacterName, useEnsureGameCharacterIcons } from "@/lib/utils";
 import chipStyles from "@/pages/play/game_chips/game_chips.module.css";
@@ -257,9 +258,41 @@ function sidesOf(game: LiveGameEntry): LivePlayer[][] {
   return [...teams.values()];
 }
 
-/** The game's mode, after its game's name for a mod's game (docs/design/every-game.md): "Cobalt 1.34 · Unranked". */
-const modeLine = (game: LiveGameEntry): string =>
-  game.build ? `${buildName(game.build) ?? game.build} · ${modeLabel(game.mode)}` : modeLabel(game.mode);
+/**
+ * The game's mode, after its game's name for a mod's game (docs/design/every-game.md): "Cobalt 1.34 · Unranked". A
+ * tournament's set has the tournament's name in the mode's place, which opens the set in its bracket.
+ */
+const ModeLine = ({ game }: { game: LiveGameEntry }) => {
+  const build = game.build && (buildName(game.build) ?? game.build);
+  return (
+    <>
+      {build && `${build} · `}
+      {game.tournament ? <TournamentName of={game.tournament} /> : modeLabel(game.mode)}
+    </>
+  );
+};
+
+/** (Not a button: the list's rows are one.) */
+const TournamentName = ({ of }: { of: NonNullable<LiveGameEntry["tournament"]> }) => {
+  const openTournament = useOpenTournament();
+  const open = (e: React.SyntheticEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    void openTournament(of.code, { event: of.event, set: of.set });
+  };
+  return (
+    <span
+      role="link"
+      tabIndex={0}
+      className={styles.tournamentName}
+      data-testid="live-tournament"
+      onClick={open}
+      onKeyDown={(e) => e.key === "Enter" && open(e)}
+    >
+      {of.name}
+    </span>
+  );
+};
 
 /**
  * Home > Spectate (docs/design/spectating.md §6.1): every live game, newest first (or by Elo), with who plays, how long
@@ -926,7 +959,7 @@ export const LiveGameRow = React.memo(function LiveGameRow({
             </RowTooltip>
           </span>
           <span className={styles.metaGame}>
-            {modeLine(game)} · {Messages.gameScore(game.game.number, setScore(game))}
+            <ModeLine game={game} /> · {Messages.gameScore(game.game.number, setScore(game))}
           </span>
         </div>
         <span className={styles.action}>
@@ -1102,7 +1135,7 @@ const FeaturedGame = ({
         </div>
         {players}
         <div className={styles.cardLine}>
-          {modeLine(game)} · {Messages.gameScore(game.game.number, setScore(game))}
+          <ModeLine game={game} /> · {Messages.gameScore(game.game.number, setScore(game))}
         </div>
       </section>
     );
@@ -1122,7 +1155,9 @@ const FeaturedGame = ({
       <div className={styles.featuredText}>
         <div className={styles.featuredLine}>
           {clock}
-          <span className={styles.mode}>{modeLine(game)}</span>
+          <span className={styles.mode}>
+            <ModeLine game={game} />
+          </span>
           <span>{Messages.gameScore(game.game.number, setScore(game))}</span>
           {eye}
         </div>

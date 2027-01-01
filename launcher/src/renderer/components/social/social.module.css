@@ -499,19 +499,31 @@
 
 /* ---- invites ---- */
 
+/* The stack is 12 px from the right and 44 px from the bottom. In a window too short for all of it (four tournament
+   cards are taller than the smallest window) it scrolls, the newest staying at the bottom, instead of leaving the
+   oldest card's buttons above the window. Its padding is room for the cards' shadow, which a scrolling box would
+   cut; only the cards take the pointer. */
 .invites {
   position: fixed;
-  right: 12px;
-  bottom: 44px;
+  right: -8px;
+  bottom: 24px;
   z-index: 1250; /* over the chat windows, under MUI's dialogs */
   display: flex;
   flex-direction: column-reverse;
   gap: 8px;
   width: 300px;
+  max-height: calc(100vh - 52px);
+  box-sizing: content-box;
+  padding: 4px 20px 20px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  pointer-events: none;
 }
 
 .invite {
   position: relative;
+  flex: none;
+  pointer-events: auto;
   padding: 12px 34px 12px 14px;
   border-radius: 8px;
   background-color: var(--surface-gray);
@@ -574,6 +586,50 @@
 .inviteDetail {
   color: var(--text-dim);
   font-size: 12px;
+}
+
+/* A tournament's card: its name over what happened; the buttons are as wide as their words. */
+.tournamentCardName {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* They won it: in the trophy's gold. */
+.wonCard {
+  border-color: rgb(217 164 65);
+  background: linear-gradient(160deg, rgb(217 164 65 / 38%), rgb(217 164 65 / 8%) 60%), var(--surface-gray);
+  box-shadow: 0 0 22px rgb(217 164 65 / 35%), 0 6px 20px rgb(0 0 0 / 50%);
+}
+
+.wonLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.wonLine svg {
+  color: rgb(217 164 65);
+}
+
+.tournamentCard .inviteActions {
+  flex-wrap: wrap;
+}
+
+.tournamentCard .yes,
+.tournamentCard .no {
+  flex: 1 1 auto;
+  padding: 6px 10px;
+}
+
+.tournamentCard .yes:disabled,
+.tournamentCard .no:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .inviteClose {

@@ -270,6 +270,33 @@ impl SetProgress {
         self.differ = false;
     }
 
+    /// A tournament counts this set's games differently than the room did (a quit game its
+    /// players reported, staff's word): the set goes on from that score. `last_winner`: the side
+    /// that won the last game, when the tournament knows, so the next game's bans and pick are
+    /// right; unknown after game 1, the next game is struck from the start (as after a draw).
+    /// `won_on`: the stage each side last won on, where known ("no stage you won on").
+    pub fn set_wins(&mut self, wins: [u8; 2], last_winner: Option<u8>, won_on: [Option<u16>; 2]) {
+        if self.finished {
+            return;
+        }
+        self.wins = wins;
+        self.game = wins[0] as u32 + wins[1] as u32 + 1;
+        self.last_winner = match last_winner.filter(|side| *side <= 1) {
+            Some(side) => side,
+            None if self.game > 1 => SIDE_DRAW,
+            None => SIDE_NONE,
+        };
+        self.last_win_stage = won_on.map(|stage| stage.unwrap_or(NO_STAGE));
+        self.differ = false;
+        self.reports.clear();
+        self.steps = Steps { game: self.game, ..Default::default() };
+        let need = self.best_of / 2 + 1;
+        if let Some(side) = (0..2).find(|&s| self.wins[s] >= need) {
+            self.finished = true;
+            self.winner = Some(side);
+        }
+    }
+
     /// The host restarts it after reports that differed: the game is played again.
     pub fn replay_game(&mut self) {
         self.differ = false;
@@ -538,5 +565,29 @@ mod tests {
         let t =
             strike_ticket(&bo1, [vec![seat(3, 4, "d"), seat(1, 2, "b")], vec![seat(2, 3, "c"), seat(0, 1, "a")]], 7);
         assert_eq!((t.sides, t.members), ([0, 1], vec![vec![0, 2], vec![1, 3]]));
+    }
+
+    #[test]
+    fn a_tournaments_count_is_taken_with_who_won_last() {
+        // Game 1 was quit on 0x2E; the tournament counts it for side 1 after all.
+        let mut s = bo3();
+        s.report(uid(1), 1, SIDE_VOID, 0x2E);
+        assert_eq!(s.report(uid(3), 1, SIDE_VOID, 0x2E), Reported::Voided);
+        s.set_wins([0, 1], Some(1), [None, Some(0x2E)]);
+        assert_eq!((s.game, s.wins, s.last_winner, s.last_win_stage), (2, [0, 1], 1, [NO_STAGE, 0x2E]));
+        assert_eq!(s.steps, Steps { game: 2, ..Default::default() });
+        // A game played after it counts on top.
+        s.report(uid(1), 2, 0, 0x21);
+        assert_eq!(s.report(uid(3), 2, 0, 0x21), Reported::Counted);
+        assert_eq!((s.game, s.wins), (3, [1, 1]));
+        // A score without its order: nobody won the last game, and the next is struck from the
+        // start as after a draw. At 0-0 it is game 1 again.
+        s.set_wins([1, 1], None, [None, None]);
+        assert_eq!((s.game, s.last_winner, s.last_win_stage), (3, SIDE_DRAW, [NO_STAGE, NO_STAGE]));
+        s.set_wins([0, 0], None, [None, None]);
+        assert_eq!((s.game, s.last_winner, s.finished), (1, SIDE_NONE, false));
+        // A count that is a whole set ends it.
+        s.set_wins([2, 0], Some(0), [Some(0x21), None]);
+        assert_eq!((s.finished, s.winner), (true, Some(0)));
     }
 }

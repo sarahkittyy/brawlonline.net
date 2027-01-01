@@ -26,10 +26,12 @@
 mod builds;
 mod codes_saves;
 mod rooms;
+mod tournament;
 
 pub use builds::{auto_name, room_build, with_card_codes, ModBuildPatch, OwnCopy};
 pub use codes_saves::CodeListsAnswer;
 pub use rooms::MoveSearchOptions;
+pub use tournament::{event_codes, is_set_key};
 
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -336,6 +338,8 @@ struct State {
     removed_catalog: HashSet<String>,
     /// The game the running room plays.
     running_build_id: Option<String>,
+    /// The tournament set the running room was opened for (`host`'s `tournament`), or None.
+    tournament_key: Option<String>,
     /// The running Dolphin plays its game offline (`playOffline`), not a room.
     offline: bool,
     search: Option<Search>,
@@ -748,6 +752,7 @@ impl ModsManager {
                 catalog_newest: None,
                 removed_catalog: HashSet::new(),
                 running_build_id: None,
+                tournament_key: None,
                 offline: false,
                 search: None,
                 list_rooms: None,
@@ -930,6 +935,7 @@ impl ModsManager {
             disc_alone,
             room_games,
             search: st.running && st.search.is_some(),
+            tournament: if st.running { st.tournament_key.clone() } else { None },
         }
     }
 

@@ -346,7 +346,7 @@ async fn the_manager_does_what_was_recorded() {
     let o = mods.set_codes(&melee, codes).await;
     r.step("setCodes of the GameCube game", o).await;
 
-    let host = || ModsHostOptions { build_id: rex.clone(), public: true, uid: Some("host".into()), search: None };
+    let host = || ModsHostOptions { build_id: rex.clone(), public: true, uid: Some("host".into()), search: None, tournament: None, disc_only: None };
     let o = unit(mods.host(host()).await);
     r.step("host of the mod", o).await;
     let o = unit(mods.host(host()).await);

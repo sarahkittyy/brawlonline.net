@@ -131,6 +131,7 @@ struct RoomGame
   int host = 0;
   bool teams = false;
   bool team_colors = false;  // View::team_colors
+  bool tournament = false;   // View::tournament
   Clock::time_point started{};
   bool saw_session = false;
   bool saw_match = false;
@@ -646,6 +647,7 @@ void Handle(const Message& m, Actions* a, Clock::time_point now)
     s.rg.host = m.start_host ? m.start_host : s.view->host;
     s.rg.teams = s.view->teams;
     s.rg.team_colors = s.view->team_colors;
+    s.rg.tournament = s.view->tournament;
     s.rg.started = now;
     ++s.games_started;
     a->start_game = true;
@@ -1358,6 +1360,7 @@ void StartGame(const RoomGame& g, u8 pickers)
   o.room_host_port = g.host;
   o.room_teams = g.teams;
   o.room_team_colors = g.teams && g.team_colors;
+  o.room_tournament = g.tournament;
   o.room_pickers = pickers;
   o.room_code = g.code;
   NOTICE_LOG_FMT(NETPLAY,
@@ -1505,18 +1508,26 @@ void SuperviseGame(Clock::time_point now)
   // The host ended the set (RULES > SET > End set) between its games: the set is gone from the
   // room's state. The session ends with it and everyone is back on the room's CSS (never in a
   // match: the server refuses End set once the game's match started).
+  // A tournament set's room does the same when the tournament's count of the set changed (a game
+  // its players reported, staff's word) or staff held it: the next game starts from the room's
+  // CSS with the tournament's score, and the room's status line says what holds it. Nobody's
+  // host did anything there, so nothing says so.
   bool set_ended = false;
+  bool tournament = false;
   {
     std::lock_guard lk(s_mutex);
     set_ended = g.set && s.view && !s.view->set && s.rg.active && s.rg.match_id == g.match_id;
+    tournament = s.view && s.view->tournament;
   }
   if (set_ended && !lobby.in_match)
   {
     {
       std::lock_guard lk(s_mutex);
-      Log("the host ended the set: the session ends");
+      Log(tournament ? "the tournament changed the set: the session ends" :
+                       "the host ended the set: the session ends");
     }
-    EndGame(true, "The host ended the set.", std::nullopt, true);
+    EndGame(true, tournament ? std::string() : std::string("The host ended the set."), std::nullopt,
+            true);
     return;
   }
   // The match is over once the game has left its scene (the game shows DISCONNECTED or DESYNC

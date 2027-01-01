@@ -25,7 +25,7 @@ use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::IntoResponse;
 use axum::Json;
 use common::ratelimit::{RateLimiter, Window};
-use common::spectate::LiveEntry;
+use common::spectate::{LiveEntry, LiveTournament};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tokio::sync::mpsc;
@@ -517,9 +517,11 @@ pub async fn feed(state: &AppState, status: common::rooms::MmStatus) {
     }
 }
 
-/// The live games of `status`, newest first, each with its spectator count and its players' ranks and flags.
+/// The live games of `status`, newest first, each with its spectator count, its players' ranks and flags, and the
+/// tournament whose set it is.
 async fn games(state: &AppState, status: common::rooms::MmStatus, builds: Option<u8>) -> Vec<LiveEntry> {
     let counts = state.live.counts();
+    let sets = status.tournament_rooms;
     let mut games: Vec<LiveEntry> = status
         .live
         .into_iter()
@@ -531,7 +533,19 @@ async fn games(state: &AppState, status: common::rooms::MmStatus, builds: Option
         .collect();
     crate::staging_fake::spectators(&mut games);
     // The list still goes out without them if the ratings or flags can't be read.
-    let (ratings, flags) = tokio::join!(placed_ratings(&state.pool, &games), flags_of(&state.pool, &games));
+    let (ratings, flags, tournaments) = tokio::join!(
+        placed_ratings(&state.pool, &games),
+        flags_of(&state.pool, &games),
+        tournaments_of(&state.pool, &games, &sets)
+    );
+    match tournaments {
+        Ok(tournaments) => {
+            for g in &mut games {
+                g.tournament = g.room.as_ref().and_then(|room| tournaments.get(room)).cloned();
+            }
+        }
+        Err(e) => tracing::warn!("reading the live games' tournaments failed: {e}"),
+    }
     match ratings {
         Ok(ratings) => fill_ratings(&mut games, &ratings),
         Err(e) => tracing::warn!("reading the live players' ratings failed: {e}"),
@@ -541,6 +555,38 @@ async fn games(state: &AppState, status: common::rooms::MmStatus, builds: Option
         Err(e) => tracing::warn!("reading the live players' flags failed: {e}"),
     }
     games
+}
+
+/// The tournaments whose sets the live games' rooms are, by the room's code. `sets`: the rooms mm keeps for sets.
+async fn tournaments_of(
+    pool: &sqlx::PgPool,
+    games: &[LiveEntry],
+    sets: &[common::rooms::TournamentRoomStatus],
+) -> sqlx::Result<HashMap<String, LiveTournament>> {
+    let live: Vec<(&str, (&str, i16, u32))> = sets
+        .iter()
+        .filter(|set| games.iter().any(|g| g.room.as_deref() == Some(set.code.as_str())))
+        .filter_map(|set| Some((set.code.as_str(), crate::tournaments::played::parse_key(&set.key)?)))
+        .collect();
+    if live.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let codes: Vec<&str> = live.iter().map(|(_, (code, _, _))| *code).collect();
+    let rows: Vec<(String, i16, String, String)> = sqlx::query_as(
+        "SELECT t.code, e.event, t.name, e.name FROM tournaments t
+         JOIN tournament_events e ON e.code = t.code WHERE t.code = ANY($1)",
+    )
+    .bind(&codes)
+    .fetch_all(pool)
+    .await?;
+    Ok(live
+        .into_iter()
+        .filter_map(|(room, (code, event, set))| {
+            let (_, _, name, event_name) = rows.iter().find(|(c, e, _, _)| c == code && *e == event)?;
+            let (code, name, event_name) = (code.to_string(), name.clone(), event_name.clone());
+            Some((room.to_string(), LiveTournament { code, name, event, event_name, set }))
+        })
+        .collect())
 }
 
 /// A placed player's Ranked rating and rank.

@@ -1,0 +1,49 @@
+/* The line over a tournament set's row: across all of its columns, one line whatever the names are. */
+.line {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+/* (The sidebar's Tournaments gold.) */
+.trophy.trophy {
+  flex: none;
+  font-size: 16px;
+  color: #ffc83d;
+}
+
+.name {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
+
+button.name {
+  cursor: pointer;
+}
+
+button.name:hover,
+button.name:focus-visible {
+  text-decoration: underline;
+}
+
+/* What is beside the name gives way first. */
+.where {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+}

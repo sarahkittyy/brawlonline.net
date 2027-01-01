@@ -14,6 +14,8 @@ import type { ServiceUrls } from "@common/product";
 import type { MatchRules, Ruleset, StageChoice, StageLists } from "@common/rulesets";
 import type { LauncherSearchStatus } from "@social/types";
 
+import type { PlayedSet } from "./tournament_types";
+
 export type { Ruleset } from "@common/rulesets";
 
 /** Exactly what Slippi's launcher writes to `user.json` (src-tauri/crates/dolphin_base/src/playkey.rs). */
@@ -317,8 +319,9 @@ export type RankCount = { rank: Rank; floor: number | null; players: number };
  */
 export type RankCounts = { ranks: RankCount[]; total: number };
 
-/** The `mode` filter of `GET /v1/me/matches`. `unranked` is Unranked and Direct; `rooms` is rooms' games. */
-export type MatchHistoryFilter = "all" | "ranked" | "unranked" | "rooms" | "twos";
+/** The `mode` filter of `GET /v1/me/matches`. `unranked` is Unranked and Direct; `rooms` is rooms' games but
+ * tournaments' sets, which are `tournaments`. */
+export type MatchHistoryFilter = "all" | "ranked" | "unranked" | "rooms" | "tournaments" | "twos";
 
 export type MatchHistoryPlayer = {
   uid: string;
@@ -370,6 +373,8 @@ export type MatchHistoryItem = {
     /** The room's best-of set it was a game of: a set's games share `id` (its first game's match id). Absent for a
      * single game, for games from before sets were recorded and from an older server. */
     set?: { id: string; bestOf: number } | null;
+    /** The tournament's set the room was. Absent otherwise and from an older server. */
+    tournament?: PlayedSet | null;
   } | null;
   /** A 2v2 match: its games (each player's `wins` are the ones their team won; the teams change every game).
    * Absent for the other modes, except a room's free-for-all or team battle games that Match history shows as one
@@ -732,6 +737,14 @@ export interface AccountsApi {
   adminCodeOwner(uid: string, code: string): Promise<AdminCodeOwner>;
   /** Renames an open room (P+ or Other Games) as its host would; what was stored comes back. */
   adminRenameRoom(uid: string, code: string, name: string | null): Promise<string | null>;
+  /** Any call of the tournaments API (docs/design/tournaments.md §16, §17), under `/v1/tournaments` or
+   * `/v1/admin/tournaments`; `uid` null reads without a session. The shapes are `@accounts/tournament_types`. */
+  tournament<T>(
+    uid: string | null,
+    method: "GET" | "POST" | "PUT" | "DELETE",
+    path: string,
+    body?: unknown,
+  ): Promise<T>;
   /** The Other Games room with this exact code, private ones too (`GET /v1/mod-rooms/{code}`): 404 `unknown_room`
    * when no room has it, `pplus_room` when it is a P+ room's (bug report #767). */
   modRoom(uid: string, code: string): Promise<PublicModRoom>;

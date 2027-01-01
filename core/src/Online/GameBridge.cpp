@@ -1946,7 +1946,9 @@ void PutRoom(std::vector<u8>& session, const Rooms::Snapshot& room, const Gprb::
       bits |= SLOT_OPEN;
     if (sl.host || v.host == i + 1)
       bits |= SLOT_HOST;
-    session[p + SP_ROOM_TEAM] = GameSetup::NO_TEAM;
+    // An empty slot kept for one side of a doubles tournament set: its panel shows that team.
+    session[p + SP_ROOM_TEAM] =
+        !sl.player && sl.team < Rooms::NUM_TEAMS ? sl.team : GameSetup::NO_TEAM;
     session[p + SP_ROOM_CHAR] = 0xFF;
     session[p + SP_ROOM_COSTUME] = 0;
     session[p + SP_ROOM_STOCKS] = 0;

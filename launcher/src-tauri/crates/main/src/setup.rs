@@ -52,7 +52,7 @@ pub const LAUNCHER_UPDATE_READY_EVENT: &str = "launcherupdate_ready";
 pub const LAUNCHER_UPDATE_FAILED_EVENT: &str = "launcherupdate_failed";
 
 /// The endpoints of main/ipc.ts that are the app's, not registered here.
-pub const LEFT_TO_THE_APP: [&str; 5] = ["showOpenDialog", "openInNewBrowserWindow", "onDragStart", "takeBrawlLinks", "getAppBootstrapSync"];
+pub const LEFT_TO_THE_APP: [&str; 6] = ["showOpenDialog", "openInNewBrowserWindow", "onDragStart", "takeBrawlLinks", "getAppBootstrapSync", "openTestAccount"];
 
 /// The Dolphin manager, as the logs zip and system.txt read it. A folder that cannot be told is an
 /// error with the Dolphin manager's own message.

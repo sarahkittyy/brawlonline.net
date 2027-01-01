@@ -1,11 +1,13 @@
 import type { SocialState } from "@social/types";
 import log from "electron-log";
 
+import { onLinksChanged, useConnections } from "@/lib/connections/use_connections";
 import { useAccount } from "@/lib/hooks/use_account";
 import { awayFromGame, matchAlert, matchConnected } from "@/lib/social/match_alert";
 import { installSavedTabs } from "@/lib/social/saved_tabs";
 import { playSound } from "@/lib/social/sounds";
 import { useSocial } from "@/lib/social/use_social";
+import { onStreamOnline, onTournamentNotice, useTournaments } from "@/lib/tournaments/use_tournaments";
 
 /**
  * The launcher's social connection follows the logged-in account (once online play is set up);
@@ -34,6 +36,14 @@ export function installSocialListeners() {
     useSocial.getState().setState({ ...state, ...changes });
   });
 
+  // A link made or taken away changes who the player is in a linked tournament: the ones read say so again.
+  onLinksChanged(() => {
+    const store = useTournaments.getState();
+    Object.values(store.reads)
+      .filter((read) => read.view?.platform != null)
+      .forEach((read) => void store.refresh(read.view!.code));
+  });
+
   let connected: string | undefined;
   const follow = () => {
     const { user, userData } = useAccount.getState();
@@ -43,6 +53,8 @@ export function installSocialListeners() {
     }
     connected = uid;
     void (uid ? social.connect(uid) : social.disconnect());
+    // The account's links, and the requests waiting for it since it was last here.
+    void useConnections.getState().load();
   };
   useAccount.subscribe(follow);
   follow();
@@ -62,6 +74,9 @@ export function installSocialListeners() {
     }
   };
   useSocial.subscribe((now, before) => {
+    if (now.state.status === "online" && before.state.status !== "online") {
+      onStreamOnline();
+    }
     const sound = now.state === before.state ? null : matchAlert(before.state, now.state);
     if (sound) {
       playAlert(sound).catch(log.warn);
@@ -81,6 +96,12 @@ export function installSocialListeners() {
       case "invite":
       case "friend-request":
         playSound("invite");
+        break;
+      case "tournament":
+        onTournamentNotice(event.notice);
+        break;
+      case "link":
+        void useConnections.getState().load();
         break;
       case "notice":
         if (event.sound) {

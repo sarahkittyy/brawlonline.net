@@ -23,6 +23,7 @@ export const SETTINGS_GROUP = {
   brawlback: "settings-brawlback",
   appearance: "settings-appearance",
   advanced: "settings-advanced",
+  connections: "settings-connections",
 } as const;
 
 /** "/settings/<path>" -> the id of the element the page scrolls to. */
@@ -38,6 +39,7 @@ export const SETTINGS_TARGETS: Record<string, string> = {
   "mod-versions": settingsSectionId(SETTINGS_SECTION.modVersions),
   "appearance-settings": SETTINGS_GROUP.appearance,
   "advanced-settings": SETTINGS_GROUP.advanced,
+  connections: SETTINGS_GROUP.connections,
   help: settingsSectionId(SETTINGS_SECTION.help),
   credits: settingsSectionId(SETTINGS_SECTION.credits),
 };

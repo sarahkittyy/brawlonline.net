@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useHandOff } from "./use_hand_off";
 
-const joinRoomInGame = vi.fn<(code: string) => Promise<RoomHandOffResult>>();
+const joinRoomInGame = vi.fn<(...args: unknown[]) => Promise<RoomHandOffResult>>();
 const prepareRoomLaunch = vi.fn(async () => ({ id: "req" }));
 const cancelRoomLaunch = vi.fn(async () => undefined);
 vi.mock("@/services", () => ({
@@ -79,5 +79,19 @@ describe("useHandOff", () => {
 
     await result.current("create", "R1", "private", retry);
     expect(play.mock.calls[0][0]?.resume).toBe(retry);
+  });
+
+  // A tournament's set, whose clock runs: EmissaryRecomp's popup asks for the open game's place again too.
+  it("asks for the open game's place, and again from the popup", async () => {
+    joinRoomInGame.mockResolvedValue({ outcome: "not-running" });
+    play.mockResolvedValueOnce(false);
+    const { result } = renderHook(() => useHandOff());
+
+    await result.current("WXSC", undefined, undefined, undefined, true);
+    await play.mock.calls[0][0]!.resume!();
+    expect(joinRoomInGame.mock.calls).toEqual([
+      ["WXSC", undefined, undefined, true],
+      ["WXSC", undefined, undefined, true],
+    ]);
   });
 });

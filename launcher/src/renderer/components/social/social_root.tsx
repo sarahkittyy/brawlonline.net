@@ -3,6 +3,7 @@ import type { SearchFound } from "@social/types";
 import log from "electron-log";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 
+import { LinkRequestDialog } from "@/components/connections/link_requests";
 import { useAccount } from "@/lib/hooks/use_account";
 import { useOnlineGame, useOnlineGameStore } from "@/lib/hooks/use_online_game";
 import { useToasts } from "@/lib/hooks/use_toasts";
@@ -57,7 +58,13 @@ export const SocialRoot = React.memo(function SocialRoot() {
 
   // A friend's JOIN and the menus' "Join their room" go through the hand-off here, in the room's game.
   useEffect(() => {
-    setRoomJoiner(roomJoiner({ handOff, currentGame: () => useOnlineGameStore.getState().id, setGame }));
+    setRoomJoiner(
+      roomJoiner({
+        handOff: (code, replaceGame) => handOff(code, undefined, undefined, undefined, replaceGame),
+        currentGame: () => useOnlineGameStore.getState().id,
+        setGame,
+      }),
+    );
     return () => setRoomJoiner(undefined);
   }, [handOff, setGame]);
 
@@ -217,6 +224,7 @@ export const SocialRoot = React.memo(function SocialRoot() {
     <>
       <ChatDock />
       <InviteNotifications />
+      <LinkRequestDialog />
       <PlayerMenuHost />
     </>
   );

@@ -296,7 +296,7 @@ pub struct LeaderboardQuery {
 }
 
 /// `GET /v1/me/matches`'s query. `mode` is a `MatchHistoryFilter`: "all", "ranked", "unranked"
-/// (Unranked and Direct), "rooms" (rooms' games) or "twos".
+/// (Unranked and Direct), "rooms" (rooms' games), "tournaments" (tournaments' sets) or "twos".
 #[derive(Debug, Clone, Default)]
 pub struct MatchHistoryQuery {
     pub mode: Js,

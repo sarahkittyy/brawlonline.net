@@ -4,13 +4,17 @@ import { clsx } from "clsx";
 import React from "react";
 import { useNavigate } from "react-router-dom";
 
+import { LinkRequestCards } from "@/components/connections/link_requests";
+import { shownRequests, useConnections } from "@/lib/connections/use_connections";
 import { useToasts } from "@/lib/hooks/use_toasts";
 import { closeNotice, useOpenNotices } from "@/lib/social/notices";
 import { useFriendActions } from "@/lib/social/use_friends";
 import { useHandOff } from "@/lib/social/use_hand_off";
 import { useSocial } from "@/lib/social/use_social";
+import { useTournamentNotifications } from "@/lib/tournaments/notifications";
 import type { OtherGamesLocationState } from "@/pages/home/mods/mods_tab";
 import { OTHER_GAMES_PATH } from "@/pages/home/mods/paths";
+import { TournamentNotifications } from "@/pages/tournaments/tournament_notifications";
 
 import { NoticeCard } from "./notice_card";
 import { SocialMessages as Messages } from "./social.messages";
@@ -22,17 +26,23 @@ const modeLabel = { "1v1": "1v1", ffa: "FFA", teams: "Teams" } as const;
  * "bob invited you. Join?" in the bottom right, one per inviter, newest at the bottom; and the
  * friend requests that arrived while the launcher was open (docs/design/friends.md), which stay
  * until answered or closed (a closed one stays in Friends > Requests); and an admin's notifications to every launcher
- * (docs/social-protocol.md §11), until closed.
+ * (docs/social-protocol.md §11), until closed. What happened to the player in a tournament is in the same stack
+ * (pages/tournaments/tournament_notifications.tsx).
  */
 export const InviteNotifications = React.memo(function InviteNotifications() {
   const invites = useSocial((s) => s.state.invites);
   const requests = useSocial((s) => s.state.requestPopups);
+  const tournaments = useTournamentNotifications((s) => s.cards.length);
+  // The parry.gg users who say they are this account (components/connections/link_requests.tsx).
+  const links = useConnections((s) => shownRequests(s.links, s.hidden).length);
   const notices = useOpenNotices();
-  if (invites.length === 0 && requests.length === 0 && notices.length === 0) {
+  if (invites.length + requests.length + tournaments + links + notices.length === 0) {
     return null;
   }
   return (
     <div className={styles.invites}>
+      <LinkRequestCards />
+      <TournamentNotifications />
       {requests.slice(-3).map((player) => (
         <RequestCard key={player.uid} player={player} />
       ))}

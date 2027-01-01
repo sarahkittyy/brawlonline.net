@@ -369,6 +369,17 @@ impl AccountsManager {
             .await
     }
 
+    /// A tournaments call (client.rs `tournament`); `uid` null or undefined: without a session, what
+    /// anyone may read.
+    pub async fn tournament(&self, uid: &Js, method: &Js, path: &Js, body: &Js) -> Answer {
+        let (method, path) = (method.to_js_string(), path.to_js_string());
+        if uid.is_nullish() {
+            return wrap(self.0.client.tournament(None, &method, &path, body)).await;
+        }
+        let uid = uid.to_js_string();
+        self.with_session(&uid, |token| async move { self.0.client.tournament(Some(&token), &method, &path, body).await }).await
+    }
+
     pub async fn mod_room(&self, uid: &str, code: &str) -> Answer {
         self.with_session(uid, |token| async move { self.0.client.mod_room(&token, code).await }).await
     }

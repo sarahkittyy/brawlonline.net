@@ -564,7 +564,32 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
         registry.handle_sync("getAppBootstrapSync", move || {
             let update_state = updater.get_update_state().map(|state| serde_json::to_value(state).expect("an update state is JSON"));
             let env = ppo_platform::bootstrap::BootstrapEnv { is_development, test_mode, flags: &flags };
-            Ok(serde_json::to_value(ppo_platform::bootstrap::get_app_bootstrap(&app, env, update_state)).expect("the bootstrap is JSON"))
+            let mut bootstrap = serde_json::to_value(ppo_platform::bootstrap::get_app_bootstrap(&app, env, update_state)).expect("the bootstrap is JSON");
+            // Test mode: a staging seeder's accounts and the account to log in as (test_accounts.rs).
+            crate::test_accounts::add_to_bootstrap(&mut bootstrap, test_mode);
+            Ok(bootstrap)
+        });
+    }
+    // `openTestAccount` (test mode only): another launcher as one of the seeder's accounts (test_accounts.rs).
+    {
+        let (user_data, exe, argv, packaged, test_mode) =
+            (s.app_info.paths.user_data.clone(), s.app_info.paths.exe.clone(), s.argv.clone(), s.app_info.packaged, s.test_mode_active);
+        registry.handle_wire("openTestAccount", move |wire: serde_json::Value| {
+            let (user_data, exe, argv) = (user_data.clone(), exe.clone(), argv.clone());
+            async move {
+                let email = match ppo_common::js_payload::prop(&ppo_common::js_payload::of(&wire), "email") {
+                    ppo_common::js_value::JsValue::String(email) => email,
+                    _ => String::new(),
+                };
+                if !test_mode {
+                    return Err(ppo_ipc::IpcError::new("Test accounts are for test mode."));
+                }
+                tokio::task::spawn_blocking(move || crate::test_accounts::open_test_account(&email, &user_data, &exe, &argv, packaged))
+                    .await
+                    .map_err(|err| ppo_ipc::IpcError::new(err.to_string()))?
+                    .map_err(ppo_ipc::IpcError::new)?;
+                Ok(serde_json::json!({ "success": true }))
+            }
         });
     }
 

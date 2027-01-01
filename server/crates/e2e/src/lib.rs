@@ -131,6 +131,19 @@ pub struct StackOptions {
     pub slur_filter_url: Option<String>,
     /// `TOURNAMENTS_URL` (default: none, no trophy).
     pub tournaments_url: Option<String>,
+    /// A stand-in for start.gg (its base address): the OAuth app is set up against it, with the
+    /// id `e2e-app` and the secret `e2e-secret`. Default: linking is off.
+    pub startgg_url: Option<String>,
+    /// A stand-in for parry.gg (its base address), with the key `e2e-parry-key`. Default: no key.
+    pub parry_url: Option<String>,
+    /// The real start.gg and parry.gg (live tests, `--ignored`): start.gg with the personal token
+    /// in the file `STARTGG_TOKEN_FILE` names, parry.gg with the key in `PARRY_KEY_FILE`'s, and
+    /// writes allowed to the test tournaments only (`PLATFORM_WRITES_ONLY`).
+    pub real_platforms: bool,
+    /// Tournaments' switches as migration 0042 leaves them (the first push to prod): hidden but to
+    /// testers and admin accounts, and only admin accounts create them. Default: there for
+    /// everyone, and anyone creates them.
+    pub tournaments_first_push: bool,
     /// A stand-in for Twitch at this base (`<url>/oauth2`, `<url>/helix`), with test keys and the
     /// shortest poll (10 s); default off.
     pub twitch_url: Option<String>,
@@ -203,6 +216,39 @@ impl Stack {
         if let Some(url) = opts.tournaments_url {
             cfg.tournaments_url = url;
         }
+        if let Some(url) = opts.startgg_url {
+            cfg.startgg = accounts::config::StartggConfig {
+                startgg_client_id: Some("e2e-app".into()),
+                startgg_client_secret: Some(accounts::config::Secret::new("e2e-secret")),
+                startgg_authorize_url: format!("{url}/oauth/authorize"),
+                startgg_token_url: format!("{url}/oauth/access_token"),
+                startgg_refresh_url: format!("{url}/oauth/refresh"),
+                startgg_api_url: format!("{url}/gql/alpha"),
+                startgg_token: None,
+            };
+        }
+        if let Some(url) = opts.parry_url {
+            cfg.parry = accounts::config::ParryConfig {
+                parry_api_key: Some(accounts::config::Secret::new("e2e-parry-key")),
+                parry_url: url,
+            };
+        }
+        if opts.real_platforms {
+            let secret = |var: &str| -> Option<accounts::config::Secret> {
+                let file = std::env::var(var).ok()?;
+                Some(accounts::config::Secret::new(std::fs::read_to_string(file).ok()?.trim()))
+            };
+            cfg.startgg.startgg_api_url = "https://api.start.gg/gql/alpha".into();
+            cfg.startgg.startgg_token = secret("STARTGG_TOKEN_FILE");
+            cfg.parry = accounts::config::ParryConfig {
+                parry_api_key: secret("PARRY_KEY_FILE"),
+                parry_url: "https://grpcweb.parry.gg".into(),
+            };
+            cfg.platform_writes_only = "startgg:test-9197,parry:test-01a1f586".into();
+        }
+        if !opts.tournaments_first_push {
+            accounts::tournaments::access::set(&pool, Some(false), Some(false), "e2e").await?;
+        }
         if let Some(url) = opts.twitch_url {
             cfg.twitch.twitch_client_id = Some("e2e-client".into());
             cfg.twitch.twitch_client_secret = Some(accounts::config::Secret::new("e2e-secret"));
@@ -241,6 +287,39 @@ impl Stack {
 
     pub fn url(&self, path: &str) -> String {
         format!("{}{}", self.base, path)
+    }
+
+    /// Asks for a start.gg link and comes back from its consent page as the user its stand-in's
+    /// `code` names: the browser's key to what waits for its Approve (a cookie).
+    pub async fn startgg_waiting(&self, session: &str, code: &str, manage: bool) -> String {
+        let browser = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).build().unwrap();
+        let (status, answer) = self.post("/v1/me/links/startgg", Some(session), json!({ "manage": manage })).await;
+        assert_eq!(status, 200, "{answer}");
+        let url = answer["url"].as_str().unwrap();
+        let ticket = url.rsplit("t=").next().unwrap();
+        assert_eq!(browser.get(url).send().await.unwrap().status(), 302);
+        let back = self.url(&format!("/v1/link/startgg/callback?code={code}&state={ticket}"));
+        let back = browser.get(back).send().await.unwrap();
+        let to = back.headers().get("location").and_then(|to| to.to_str().ok());
+        assert_eq!((back.status().as_u16(), to), (302, Some(self.url("/link/").as_str())));
+        let cookies = back.headers().get_all("set-cookie").iter().filter_map(|c| c.to_str().ok());
+        let key = cookies.filter_map(|c| c.split(';').next()).find(|c| c.starts_with("pp_link_key=")).unwrap();
+        key.to_string()
+    }
+
+    /// A call on the link waiting in the browser that has `key`.
+    pub async fn startgg_pending(&self, method: &str, key: &str) -> (u16, Value) {
+        let method = reqwest::Method::from_bytes(method.as_bytes()).unwrap();
+        let answer = self.http.request(method, self.url("/v1/link/startgg/pending")).header("cookie", key);
+        let answer = answer.send().await.unwrap();
+        (answer.status().as_u16(), answer.json().await.unwrap_or(Value::Null))
+    }
+
+    /// Links a start.gg account from the launcher to the page's Approve.
+    pub async fn link_startgg(&self, session: &str, code: &str, manage: bool) {
+        let key = self.startgg_waiting(session, code, manage).await;
+        let (status, answer) = self.startgg_pending("POST", &key).await;
+        assert_eq!(status, 200, "{answer}");
     }
 
     pub fn mm_running(&self) -> bool {

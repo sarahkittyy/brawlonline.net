@@ -436,7 +436,7 @@ async fn wait_for(mut cond: impl FnMut() -> bool, ms: u64) {
 const WAIT: u64 = 10_000;
 
 fn host_opts(build_id: &str, uid: Option<&str>, search: Option<bool>) -> ModsHostOptions {
-    ModsHostOptions { build_id: build_id.into(), public: true, uid: uid.map(str::to_owned), search }
+    ModsHostOptions { build_id: build_id.into(), public: true, uid: uid.map(str::to_owned), search, tournament: None, disc_only: None }
 }
 
 fn join_opts(build_id: &str, code: &str, uid: &str) -> ModsJoinOptions {
@@ -2008,6 +2008,74 @@ mod room_codes {
         m.mods.host(host_opts("tvc", None, None)).await.unwrap();
         assert_eq!(room_codes(&m.launches()[0]), [RoomCode { name: codes.on[1].name.clone(), kind: ModCodeKind::Gecko, lines: codes.on[1].lines.clone() }]);
         m.close_all().await;
+    }
+
+    // docs/design/tournaments.md §19.5: a tournament set's Other Games room.
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn hosts_a_tournament_sets_room_under_the_sets_key_private_with_the_events_codes_and_not_the_games() {
+        let r = Rig::new();
+        let mine = json!([{ "name": "Mine", "kind": "gecko", "lines": ["0426B6A0 0000001E"], "source": "yours" }]);
+        let m = r.manager(vec![mario_party(&r, json!({ "codes": { "on": mine, "yours": mine, "changed": true } })).await], Opts::default());
+        let codes = json!([{ "name": "Unlock everything", "kind": "gecko", "lines": ["e0000000  80008000"] }]);
+        let set = |key: &str, codes: Value| ModsHostOptions {
+            tournament: Some(ModsHostSet { key: key.into(), codes }),
+            ..host_opts("mp6", None, None)
+        };
+        m.mods.host(set("ABCDEF/1/12", codes.clone())).await.unwrap();
+        let arg = m.launches()[0].clone();
+        assert_eq!((arg["tournament"].clone(), arg["public"].clone()), (json!("ABCDEF/1/12"), json!(false)));
+        // The event's, as Dolphin takes a line; the game's own code is not run.
+        assert_eq!(room_codes(&arg), [RoomCode { name: "Unlock everything".into(), kind: ModCodeKind::Gecko, lines: vec!["E0000000 80008000".into()] }]);
+        assert_eq!(m.state()["tournament"], json!("ABCDEF/1/12"));
+        m.close_all().await;
+        // An ordinary room after it is nobody's set.
+        m.mods.host(host_opts("mp6", None, None)).await.unwrap();
+        assert!(!has(&m.launches()[1], "tournament"));
+        assert_eq!(m.state()["tournament"], Value::Null);
+        m.close_all().await;
+        // What is not a set's key, or not a code Dolphin runs, starts nothing.
+        let err = m.mods.host(set("../etc", json!([]))).await.unwrap_err();
+        assert!(err.message.contains("not a tournament set"), "{err}");
+        let bad = json!([{ "name": "Bad", "kind": "gecko", "lines": ["2834XXXX YYYYZZZZ"] }]);
+        let err = m.mods.host(set("ABCDEF/1/12", bad)).await.unwrap_err();
+        assert!(err.message.contains("cannot be read"), "{err}");
+        assert_eq!(m.launches().len(), 2);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn opens_a_sets_room_with_the_players_own_game_of_the_events_disc_and_says_when_they_have_none() {
+        let r = Rig::new();
+        let m = r.manager(vec![mario_party(&r, json!({})).await], Opts::default());
+        let game = m.mods.event_game("mp6").await.unwrap();
+        let codes = json!([{ "name": "Unlock everything", "kind": "gecko", "lines": ["E0000000 80008000"] }]);
+        // Another player's copy of the game is the same disc with another name: theirs hosts it.
+        let mut build = serde_json::to_value(&game.build).unwrap();
+        build["name"] = json!("The TO's Mario Party");
+        let event = json!({ "build": build, "codes": codes });
+        assert_eq!(m.mods.host_set(None, "ABCDEF/2/3".into(), &event).await.unwrap(), ModsHostSetResult::Hosting);
+        let arg = m.launches()[0].clone();
+        assert_eq!((arg["tournament"].clone(), arg["public"].clone(), arg["codes"].clone()), (json!("ABCDEF/2/3"), json!(false), codes.clone()));
+        m.close_all().await;
+        let mut other = event.clone();
+        other["build"]["hash"] = json!("ab".repeat(32));
+        other["build"]["disc"] = json!("cd".repeat(20));
+        assert!(matches!(m.mods.host_set(None, "ABCDEF/2/3".into(), &other).await.unwrap(), ModsHostSetResult::NoGame { .. }));
+        assert_eq!(m.launches().len(), 1);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn names_a_game_for_an_event_as_its_rooms_do_with_the_codes_it_has_on() {
+        let r = Rig::new();
+        let mine = json!([{ "name": "Mine", "kind": "gecko", "lines": ["0426B6A0 0000001E"], "source": "yours" }]);
+        let m = r.manager(vec![mario_party(&r, json!({ "codes": { "on": mine, "yours": mine, "changed": true } })).await], Opts::default());
+        let game = m.mods.event_game("mp6").await.unwrap();
+        let build = &m.plain_builds()[0];
+        assert_eq!(game.build.name, s(build, "name"));
+        assert_eq!(game.build.hash, s(build, "hash"));
+        assert!(game.build.disc_label.as_deref().is_some_and(|l| l.starts_with("GP6E01")), "{:?}", game.build.disc_label);
+        assert_eq!(game.build.sd.as_deref(), Some(""));
+        assert_eq!(game.codes, [RoomCode { name: "Mine".into(), kind: ModCodeKind::Gecko, lines: vec!["0426B6A0 0000001E".into()] }]);
     }
 
     #[tokio::test(flavor = "multi_thread")]

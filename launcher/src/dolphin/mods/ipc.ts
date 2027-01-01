@@ -10,7 +10,9 @@ import type {
   ModBuildInput,
   ModCode,
   ModCodeLists,
+  ModEventGame,
   ModFolderParts,
+  ModRoomBuild,
   ModRoomRequest,
   ModSaveImportResult,
   ModSaveInfo,
@@ -18,6 +20,8 @@ import type {
   ModSdCardCheck,
   ModsEvent,
   ModsHostOptions,
+  ModsHostSetOptions,
+  ModsHostSetResult,
   ModsJoinByCodeOptions,
   ModsJoinByCodeResult,
   ModsJoinOptions,
@@ -47,6 +51,12 @@ export const ipc_modsInspectFolder = makeEndpoint.main(
 );
 
 export const ipc_modsHost = makeEndpoint.main("mods_host", <ModsHostOptions>_, <SuccessPayload>_);
+
+export const ipc_modsHostSet = makeEndpoint.main("mods_hostSet", <ModsHostSetOptions>_, <ModsHostSetResult>_);
+
+export const ipc_modsCheckGames = makeEndpoint.main("mods_checkGames", <{ build: ModRoomBuild }>_, <SuccessPayload>_);
+
+export const ipc_modsEventGame = makeEndpoint.main("mods_eventGame", <{ id: string }>_, <ModEventGame>_);
 
 export const ipc_modsPlayOffline = makeEndpoint.main("mods_playOffline", <{ buildId: string }>_, <SuccessPayload>_);
 

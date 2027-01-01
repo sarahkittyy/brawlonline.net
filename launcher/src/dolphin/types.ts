@@ -596,9 +596,15 @@ export interface DolphinService {
   replaceProjectPlusCard(): Promise<void>;
   /**
    * Hands a room code to the running game; `not-running` when no netplay Dolphin is open. `ruleset`:
-   * a create request's ruleset code; `visibility`: who can join its room (default: public).
+   * a create request's ruleset code; `visibility`: who can join its room (default: public). `replaceGame`: another
+   * main game that is open and idle closes (`not-running` then), instead of `other-game` (a tournament's set).
    */
-  joinRoomInGame(code: string, ruleset?: string, visibility?: RoomVisibility): Promise<RoomHandOffResult>;
+  joinRoomInGame(
+    code: string,
+    ruleset?: string,
+    visibility?: RoomVisibility,
+    replaceGame?: boolean,
+  ): Promise<RoomHandOffResult>;
   /** Closes the netplay Dolphin if it is open without a game; true when none is open now. */
   closeNetplayIfIdle(): Promise<boolean>;
   /**

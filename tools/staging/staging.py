@@ -25,6 +25,17 @@ with the core of the stage's `win build` and keeps it as a release the stage's l
     python tools/staging/staging.py --stage emissary emissary build
     python tools/staging/staging.py --stage emissary win run --profile a --engine emissary --controls pad
 
+A second staging beside the first, for a branch whose server the first's database cannot go back
+from (a new migration): `--stage NAME` before the command, or STAGING_STAGE=NAME. It has its own
+folder (run/staging-NAME: database, server binaries, client build, profiles), its own ports (the
+first's + 100) and its own Mac folder, and shares only P+'s release zip. `win build
+--reuse-dolphin` gives it the first stage's Dolphin and game plugin instead of building them again,
+for a branch that changes neither (docs/staging.md).
+
+    python tools/staging/staging.py --stage tournaments win build --reuse-dolphin
+    python tools/staging/staging.py --stage tournaments server seed-tournaments
+    python tools/staging/staging.py --stage tournaments win run --profile a
+
 Everything lives in run/staging/ on this PC (gitignored) and on the Mac in
 ~/code/brawlonline.net/brawl-staging/:
 
@@ -104,13 +115,16 @@ def _stage_name() -> str:
 
 
 STAGE_NAME = _stage_name()
-# The first staging: where a named stage finds P+'s zip.
+# The first staging: where a named stage finds P+'s zip and, with --reuse-dolphin, a built Dolphin.
 FIRST_STAGE = ROOT / "run" / "staging"
 STAGE = FIRST_STAGE if not STAGE_NAME else ROOT / "run" / f"staging-{STAGE_NAME}"
 CONFIG = STAGE / "config.json"
 LOGS = STAGE / "logs"
 PIDS = STAGE / "pids.json"
 FAKE_STATE = STAGE / "fake-state.json"
+# The stand-in for start.gg and parry.gg (fake_platforms.py): what it answers, and its process.
+FAKE_PLATFORMS = STAGE / "fake-platforms.json"
+FAKE_PLATFORMS_PID = STAGE / "fake-platforms.pid"
 SRC = STAGE / "src"
 CARGO_TARGET = STAGE / "cargo-target"
 WIN = STAGE / "win"
@@ -134,6 +148,7 @@ DEFAULTS = {
     "mm_port": 43213,         # for a production one (8080 / 43113)
     "mm_status_port": 43281,
     "pg_port": 54339,
+    "fake_platforms_port": 18090,  # the stand-in for start.gg and parry.gg (fake_platforms.py)
     "latest_version": "0.1.0",  # the tree's own version (Online::APP_VERSION, release/app)
     "mac_host": "192.168.0.147",
     "mac_user": "sarahkitty",
@@ -160,7 +175,8 @@ DEFAULTS = {
 }
 if STAGE_NAME:
     # A named stage's own ports, so both servers run at once: the first's + 100.
-    for _port in ("accounts_port", "mm_port", "mm_status_port", "pg_port", "games_port", "site_port"):
+    for _port in ("accounts_port", "mm_port", "mm_status_port", "pg_port", "games_port", "site_port",
+                  "fake_platforms_port"):
         DEFAULTS[_port] += 100
 # The Mac's staging folder, from its home (scp and git paths) and inside double quotes there ("~"
 # would not expand).
@@ -384,7 +400,72 @@ def server_env(cfg: dict) -> dict[str, str]:
     if cfg.get("discord_client_id") and cfg.get("discord_client_secret"):
         env["DISCORD_CLIENT_ID"] = str(cfg["discord_client_id"])
         env["DISCORD_CLIENT_SECRET"] = cfg["discord_client_secret"]
+    # start.gg and parry.gg are a stand-in on this PC (fake_platforms.py, which `server up` starts):
+    # linking an account and a tournament played from one of them work with nobody's real account
+    # (docs/staging.md "Connections"). The secret is any fixed one: the stored links are sealed
+    # under it.
+    if real_platforms(cfg):
+        # `server platforms real`: the REAL start.gg and parry.gg, with a personal start.gg
+        # token and the Brawl Online parry.gg key from run/secrets (never printed), writing to the
+        # two test tournaments only (docs/staging.md "Linked brackets on the real test
+        # tournaments"). Linking a start.gg account is off: the OAuth app sends people back to
+        # prod only, so players are matched to accounts by hand.
+        secret = lambda name: (ROOT / "run" / "secrets" / name).read_text(encoding="utf-8").strip()
+        env.update({
+            "STARTGG_TOKEN": secret("startgg-token.txt"),
+            "PARRY_API_KEY": secret("parry-key.txt"),
+            "PLATFORM_WRITES_ONLY": REAL_PLATFORM_TESTS,
+        })
+        return env
+    fake = fake_platforms_url(cfg)
+    env.update({
+        "PARRY_URL": fake,
+        "PARRY_API_KEY": "staging",
+        "STARTGG_CLIENT_ID": "staging",
+        "STARTGG_CLIENT_SECRET": cfg["play_key_secret"],
+        "STARTGG_AUTHORIZE_URL": f"{fake}/oauth/authorize",
+        "STARTGG_TOKEN_URL": f"{fake}/oauth/access_token",
+        "STARTGG_REFRESH_URL": f"{fake}/oauth/refresh",
+        "STARTGG_API_URL": f"{fake}/gql/alpha",
+    })
     return env
+
+
+# The only tournaments a stage on the real platforms writes to (the server checks it too).
+REAL_PLATFORM_TESTS = "startgg:test-9197,parry:test-01a1f586"
+
+
+def real_platforms(cfg: dict) -> bool:
+    return cfg.get("platforms") == "real"
+
+
+def fake_platforms_url(cfg: dict) -> str:
+    return f"http://127.0.0.1:{cfg['fake_platforms_port']}"
+
+
+def fake_platforms_pid() -> int | None:
+    try:
+        pid = int(FAKE_PLATFORMS_PID.read_text().strip())
+    except (OSError, ValueError):
+        return None
+    return pid if pid_alive(pid) else None
+
+
+def fake_platforms_up(cfg: dict) -> None:
+    if real_platforms(cfg):
+        return
+    """Starts the stand-in for start.gg and parry.gg, unless it runs."""
+    if fake_platforms_pid():
+        return
+    LOGS.mkdir(parents=True, exist_ok=True)
+    out = open(LOGS / "fake-platforms.log", "ab")  # noqa: SIM115 - inherited by the detached process
+    flags = 0x00000008 | 0x00000200 | 0x08000000 if IS_WINDOWS else 0  # detached, own group, no window
+    say(f"starting the stand-in for start.gg and parry.gg ({fake_platforms_url(cfg)})")
+    proc = subprocess.Popen([sys.executable, str(ROOT / "tools" / "staging" / "fake_platforms.py"),
+                             "--port", str(cfg["fake_platforms_port"]), "--state", str(FAKE_PLATFORMS)],
+                            cwd=STAGE, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                            creationflags=flags, start_new_session=not IS_WINDOWS)
+    FAKE_PLATFORMS_PID.write_text(str(proc.pid))
 
 
 def pg_ctl(*args: str, check: bool = True) -> int:
@@ -506,6 +587,61 @@ def accounts_healthy(cfg: dict) -> bool:
         return False
 
 
+# A start.gg OAuth app of staging's own (docs/staging.md "start.gg OAuth on staging"): its id and
+# secret, and the address its redirect URI names. Ignored by git, as everything in run/ is.
+STARTGG_DEV_ENV = ROOT / "run" / "secrets" / "startgg-dev.env"
+STARTGG_REAL = {
+    "STARTGG_AUTHORIZE_URL": "https://start.gg/oauth/authorize",
+    "STARTGG_TOKEN_URL": "https://api.start.gg/oauth/access_token",
+    "STARTGG_REFRESH_URL": "https://api.start.gg/oauth/refresh",
+    "STARTGG_API_URL": "https://api.start.gg/gql/alpha",
+}
+
+
+def read_env_file(path: Path) -> dict[str, str]:
+    """KEY=value lines (# comments, blank lines and quotes around a value allowed)."""
+    values: dict[str, str] = {}
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        if key.startswith("export "):
+            key = key[len("export "):].strip()
+        values[key] = value.strip().strip('"').strip("'")
+    return values
+
+
+def startgg_dev_env(cfg: dict) -> dict[str, str]:
+    """accounts' environment for the start.gg app in run/secrets/startgg-dev.env, when it is there:
+    STARTGG_CLIENT_ID and STARTGG_CLIENT_SECRET (required), STARTGG_CALLBACK_BASE (the address the
+    app's redirect URI names, without /v1/link/startgg/callback; default http://localhost:<this
+    stage's accounts port>) and STARTGG_STAGE (the stage folder it is for, e.g. staging; default:
+    every stage). Accounts then talks to start.gg itself. Empty when there is no such file."""
+    if not STARTGG_DEV_ENV.exists():
+        return {}
+    values = read_env_file(STARTGG_DEV_ENV)
+    shown = STARTGG_DEV_ENV.relative_to(ROOT)
+    stage = values.get("STARTGG_STAGE", "").strip()
+    if stage and stage != STAGE.name:
+        return {}
+    if not values.get("STARTGG_CLIENT_ID") or not values.get("STARTGG_CLIENT_SECRET"):
+        say(f"{shown} needs STARTGG_CLIENT_ID and STARTGG_CLIENT_SECRET; start.gg linking is left as it was")
+        return {}
+    base = (values.get("STARTGG_CALLBACK_BASE") or f"http://localhost:{cfg['accounts_port']}").rstrip("/")
+    if not re.match(r"^https?://[^/\s]+$", base):
+        say(f"{shown}: STARTGG_CALLBACK_BASE must be like http://localhost:{cfg['accounts_port']} "
+            f"(no path); start.gg linking is left as it was")
+        return {}
+    return {
+        **STARTGG_REAL,
+        "STARTGG_CLIENT_ID": values["STARTGG_CLIENT_ID"],
+        "STARTGG_CLIENT_SECRET": values["STARTGG_CLIENT_SECRET"],
+        "STARTGG_CALLBACK_BASE": base,
+        # A TO linked here grants writing to every tournament they run on start.gg: only the test one is written to.
+        "PLATFORM_WRITES_ONLY": REAL_PLATFORM_TESTS,
+    }
 def games_healthy(cfg: dict) -> bool:
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{cfg['games_port']}/catalog.json", timeout=2) as r:
@@ -612,8 +748,14 @@ def server_up(args: argparse.Namespace) -> None:
         if not server_bin(name).exists():
             die(f"{server_bin(name)} is missing: run `win build` (or `cargo build --workspace` in server/)")
     start_postgres(cfg)
+    fake_platforms_up(cfg)
     pids = load_pids()
     env = server_env(cfg)
+    # The real start.gg with staging's own app, over anything server_env points it at.
+    env.update(startgg_dev_env(cfg))
+    if env.get("STARTGG_CALLBACK_BASE"):
+        say(f"start.gg: the app in {STARTGG_DEV_ENV.relative_to(ROOT)}, redirect URI "
+            f"{env['STARTGG_CALLBACK_BASE']}/v1/link/startgg/callback")
     if not (pids.get("accounts") and pid_alive(pids["accounts"])):
         aenv = dict(env, ACCOUNTS_LISTEN=f"0.0.0.0:{cfg['accounts_port']}")
         say(f"starting accounts ({server_bin('accounts').relative_to(ROOT)})")
@@ -663,6 +805,11 @@ def server_down(_args: argparse.Namespace | None = None) -> None:
                     "from the same kind of window that started it.")
     if STAGE.exists():
         PIDS.write_text(json.dumps(pids))
+    fake = fake_platforms_pid()
+    if fake:
+        say(f"stopping the stand-in for start.gg and parry.gg ({fake})")
+        kill_tree(fake)
+        FAKE_PLATFORMS_PID.unlink(missing_ok=True)
     if (STAGE / "pgdata").exists() and pg_running():
         pg_ctl("-m", "fast", "-w", "stop", check=False)
 
@@ -720,6 +867,68 @@ def server_seed_fake(args: argparse.Namespace) -> None:
          *(["--remove"] if args.remove else []), *(["--include-seed-ranked"] if args.include_seed_ranked else [])])
 
 
+def server_seed_tournaments(args: argparse.Namespace) -> None:
+    """tools/staging/seed_tournaments.py: accounts and tournaments in every state (docs/staging.md)."""
+    cfg = load_config()
+    if not accounts_healthy(cfg):
+        die("the staging server isn't up: run `server up` first")
+    psql = [str(PG_BIN / f"psql{EXE}"), "-h", "127.0.0.1", "-p", str(cfg["pg_port"]), "-U", "pp", "-d", "brawl_staging"]
+    env = dict(os.environ, PGPASSWORD=cfg["pg_password"], PGCONNECT_TIMEOUT="10",
+               STAGING_PSQL=json.dumps(psql), STAGING_ACCOUNTS=f"http://127.0.0.1:{cfg['accounts_port']}",
+               STAGING_ACCOUNTS_FILE=str(STAGE / "tournament-accounts.json"))
+    run([sys.executable, str(ROOT / "tools" / "staging" / "seed_tournaments.py"),
+         *(["--remove"] if args.remove else []), *(["--me", args.me] if args.me else [])], env=env)
+
+
+def server_seed_connections(args: argparse.Namespace) -> None:
+    """tools/staging/seed_connections.py: accounts and tournaments played from the stand-in start.gg
+    and parry.gg, with people in every link state (docs/staging.md "Connections")."""
+    cfg = load_config()
+    if not accounts_healthy(cfg):
+        die("the staging server isn't up: run `server up` first")
+    psql = [str(PG_BIN / f"psql{EXE}"), "-h", "127.0.0.1", "-p", str(cfg["pg_port"]), "-U", "pp", "-d", "brawl_staging"]
+    env = dict(os.environ, PGPASSWORD=cfg["pg_password"], PGCONNECT_TIMEOUT="10",
+               STAGING_PSQL=json.dumps(psql), STAGING_ACCOUNTS=f"http://127.0.0.1:{cfg['accounts_port']}",
+               STAGING_ACCOUNTS_FILE=str(STAGE / "tournament-accounts.json"),
+               STAGING_FAKE_PLATFORMS=str(FAKE_PLATFORMS))
+    run([sys.executable, str(ROOT / "tools" / "staging" / "seed_connections.py"),
+         *(["--remove"] if args.remove else []), *(["--me", args.me] if args.me else [])], env=env)
+
+
+def server_platforms(args: argparse.Namespace) -> None:
+    """Which start.gg and parry.gg the stage's server talks to: the stand-in (`fake`, the default)
+    or the real ones' test tournaments (`real`). Takes effect at the next `server restart`."""
+    cfg = load_config()
+    if args.which is None:
+        print("real" if real_platforms(cfg) else "fake")
+        return
+    if args.which == "real":
+        for name in ("startgg-token.txt", "parry-key.txt"):
+            if not (ROOT / "run" / "secrets" / name).exists():
+                die(f"run/secrets/{name} is missing")
+    cfg["platforms"] = args.which
+    CONFIG.write_text(json.dumps(cfg, indent=2) + "\n")
+    say(f"platforms: {args.which} (run `server restart` for the server to use them)")
+
+
+def server_seed_linked(args: argparse.Namespace) -> None:
+    """tools/staging/seed_linked.py: tournaments linked to the real start.gg and parry.gg test
+    tournaments, everyone there matched to an account here (docs/staging.md "Linked brackets on
+    the real test tournaments")."""
+    cfg = load_config()
+    if not real_platforms(cfg) and not args.remove:
+        die("the stage is on the stand-in platforms: `server platforms real`, then `server restart`")
+    if not accounts_healthy(cfg):
+        die("the staging server isn't up: run `server up` first")
+    psql = [str(PG_BIN / f"psql{EXE}"), "-h", "127.0.0.1", "-p", str(cfg["pg_port"]), "-U", "pp", "-d", "brawl_staging"]
+    env = dict(os.environ, PGPASSWORD=cfg["pg_password"], PGCONNECT_TIMEOUT="10",
+               STAGING_PSQL=json.dumps(psql), STAGING_ACCOUNTS=f"http://127.0.0.1:{cfg['accounts_port']}",
+               STAGING_ACCOUNTS_FILE=str(STAGE / "tournament-accounts.json"))
+    run([sys.executable, str(ROOT / "tools" / "staging" / "seed_linked.py"),
+         *(["--remove"] if args.remove else []), *(["--reset"] if args.reset else []),
+         *(["--me", args.me] if args.me else [])], env=env)
+
+
 def server_reset_db(args: argparse.Namespace) -> None:
     if not args.yes:
         die("this deletes the staging database (accounts, ratings, history); pass --yes")
@@ -748,6 +957,10 @@ def client_env(cfg: dict, profile: Path) -> dict[str, str]:
         "PPO_MM_HOST": u["mm_host"],
         "PPO_UPDATES_URL": u["updates"],
         "PPO_DOLPHIN_EXTRA_ARGS": json.dumps(dolphin_args),
+        # `server seed-tournaments` writes its accounts here: the launcher's sidebar (test mode) opens
+        # another launcher as any of them with one click, each in a profile of its own beside this
+        # one (acct-<name>; launcher src-tauri/app/src/test_accounts.rs). No file, no button.
+        "PPO_TEST_ACCOUNTS": str(STAGE / "tournament-accounts.json"),
         # Other Games' built-in games come from the stage's store (the site has none in staging).
         **({"PPO_GAMES_CATALOG": u["games"]} if u["games"] else {}),
     }
@@ -1010,6 +1223,24 @@ def emissary_release() -> str | None:
     return tags[-1] if tags else None
 
 
+def win_client_env(cfg: dict, profile: Path) -> dict[str, str]:
+    """client_env for a Windows client, with the kept P+ zip: a launcher opened from the account
+    list links it into its new profile, as seed_pplus_win does for `win run`'s."""
+    env = client_env(cfg, profile)
+    env["PPO_TEST_PROFILES"] = str(profile.parent)
+    kept = kept_pplus_zip()
+    if kept:
+        env["PPO_TEST_PPLUS_ZIP"] = str(kept)
+    return env
+
+
+def kept_pplus_zip() -> Path | None:
+    rs = SRC / PPLUS_RELEASE_RS
+    rel = pinned_pplus(rs.read_text(encoding="utf-8")) if rs.exists() else None
+    kept = PPLUS_CACHE / f"pplus-{rel['version']}.zip" if rel else None
+    return kept if kept and kept.exists() else None
+
+
 def staging_env_json(cfg: dict, profile: str) -> str:
     """resources/staging-env.json: the launcher applies it at start-up (ppo-platform's staging_env.rs), so the
     staging app keeps its profile and servers even when started from the Dock, Finder or the .exe."""
@@ -1253,7 +1484,8 @@ def unlink_junctions(root: Path) -> int:
     """Removes the junctions `prepare_worktree` made (never their targets): at this checkout's
     submodule paths and at the worktree's own, which differ once a submodule is dropped."""
     n = 0
-    for rel in [*sorted({*submodule_paths(), *submodule_paths(root)}), "toolchains"]:
+    links = ["toolchains", "launcher/node_modules", "launcher/release/app/node_modules", "launcher/src/node_modules"]
+    for rel in [*sorted({*submodule_paths(), *submodule_paths(root)}), *links]:
         p = root / rel
         if p.is_junction():
             os.rmdir(p)  # the junction itself, not its target
@@ -1279,13 +1511,19 @@ def prepare_worktree(sha: str) -> None:
         unlink_junctions(SRC)
         run(["git", "checkout", "--detach", "--quiet", sha], cwd=SRC)
     # The submodules (Dolphin's Externals, game-code's headers) and the plugin toolchain: links to
-    # this checkout's copies, as the other worktrees have.
+    # this checkout's copies, as the other worktrees have. Run from a worktree that has none of its
+    # own (a branch's, whose submodule folders are empty), they are the main checkout's: without
+    # them Dolphin's configure fails on every Externals folder.
+    main = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir")).parent
     for path in submodule_paths():
-        src = ROOT / path
-        if src.exists() and any(src.iterdir()):
-            junction(SRC / path, src)
-    if (ROOT / "toolchains").exists():
-        junction(SRC / "toolchains", ROOT / "toolchains")
+        for src in (ROOT / path, main / path):
+            if src.exists() and any(src.iterdir()):
+                junction(SRC / path, src)
+                break
+    for root in (ROOT, main):
+        if (root / "toolchains").exists():
+            junction(SRC / "toolchains", root / "toolchains")
+            break
 
 
 # The rank badge PNGs are not in git (Layerlab's license, tools/rank-badges/fetch_badges.sh): a staging
@@ -1465,30 +1703,55 @@ def win_build(args: argparse.Namespace) -> None:
     run(["cargo", "build", "--workspace"], cwd=SRC / "server", log=log,
         env=dict(os.environ, CARGO_TARGET_DIR=str(CARGO_TARGET)))
 
-    # 2. Dolphin: the release preset in the worktree's own build dir (as CI configures it).
-    dsrc = SRC / "dolphin"
-    build = dsrc / "build" / "release" / "x64"
-    if not (build / "build.ninja").exists():
-        msvc("cmake --preset ninja-release-x64 -DENABLE_AUTOUPDATE=OFF -DENABLE_ANALYTICS=OFF "
-             "-DUSE_DISCORD_PRESENCE=OFF -DENABLE_TESTS=OFF -DENABLE_NOGUI=OFF "
-             '"-DDISTRIBUTOR=brawlonline.net"', cwd=dsrc, log=log)
-    clean_after_toolchain_update(build, log)
-    msvc(f'cmake --build "{build}" --target project-plus-dolphin dolphin-tool', cwd=dsrc, log=log,
-         build_dir=build)
+    launcher = SRC / "launcher"
+    lock = hashlib.sha256((launcher / "package-lock.json").read_bytes()).hexdigest()
+    plugin_env = dict(os.environ)
+    if args.reuse_dolphin:
+        # 2-3. Another stage's Dolphin and game plugin, for a branch that changes neither: nothing
+        # of Dolphin is compiled (a full build is half an hour of every core).
+        theirs = FIRST_STAGE / "src"
+        dsrc = theirs / "dolphin"
+        build = dsrc / "build" / "release" / "x64"
+        plugin = theirs / "game-code" / "PPOnline" / "PPOnline.rel"
+        if STAGE == FIRST_STAGE or not (build / "Binaries" / "Dolphin.exe").exists() or not plugin.exists():
+            die("--reuse-dolphin needs the first staging's build (run/staging/src): `win build` there first")
+        built = json.loads((FIRST_STAGE / "win" / "build.json").read_text())["sha"]
+        for tree in ("dolphin", "game-code"):
+            if git("rev-parse", f"{built}:{tree}") != git("rev-parse", f"{sha}:{tree}"):
+                say(f"note: {tree}/ differs between {built[:10]} (the Dolphin reused) and {sha[:10]}")
+        plugin_env["PPO_PLUGIN_PATH"] = str(plugin)
+        # Its node_modules too, when the lock file is the same: linked, not installed again.
+        their_lock = theirs / "launcher" / "node_modules" / ".staging-lock"
+        if their_lock.exists() and their_lock.read_text() == lock:
+            for rel in ("node_modules", "release/app/node_modules"):
+                if not (launcher / rel).exists() and (theirs / "launcher" / rel).exists():
+                    junction(launcher / rel, theirs / "launcher" / rel)
+            # (npm's postinstall makes this one: the app's own modules, seen from src/.)
+            if not (launcher / "src" / "node_modules").exists() and (theirs / "launcher" / "release" / "app" / "node_modules").exists():
+                junction(launcher / "src" / "node_modules", theirs / "launcher" / "release" / "app" / "node_modules")
+    else:
+        # 2. Dolphin: the release preset in the worktree's own build dir (as CI configures it).
+        dsrc = SRC / "dolphin"
+        build = dsrc / "build" / "release" / "x64"
+        if not (build / "build.ninja").exists():
+            msvc("cmake --preset ninja-release-x64 -DENABLE_AUTOUPDATE=OFF -DENABLE_ANALYTICS=OFF "
+                 "-DUSE_DISCORD_PRESENCE=OFF -DENABLE_TESTS=OFF -DENABLE_NOGUI=OFF "
+                 '"-DDISTRIBUTOR=brawlonline.net"', cwd=dsrc, log=log)
+        clean_after_toolchain_update(build, log)
+        msvc(f'cmake --build "{build}" --target project-plus-dolphin dolphin-tool', cwd=dsrc, log=log,
+             build_dir=build)
 
-    # 3. The game plugin.
-    run([bash(), "./build.sh"], cwd=SRC / "game-code", log=log)
+        # 3. The game plugin.
+        run([bash(), "./build.sh"], cwd=SRC / "game-code", log=log)
 
     # 4. The launcher, packaged like a release (the install folder, no installer): the page, its
     # bridge and the program, built by launcher/src-tauri/packaging/win/package.mjs. Version 0.1.0,
     # the tree's own (the bundled Dolphin is 0.1.0-staging.<commit>, the same release).
-    launcher = SRC / "launcher"
-    lock = hashlib.sha256((launcher / "package-lock.json").read_bytes()).hexdigest()
     marker = launcher / "node_modules" / ".staging-lock"
     if not marker.exists() or marker.read_text() != lock:
         run("npm ci --no-audit --no-fund", cwd=launcher, log=log, shell=True)
         marker.write_text(lock)
-    run("npm run stage:plugin", cwd=launcher, log=log, shell=True)
+    run("npm run stage:plugin", cwd=launcher, log=log, shell=True, env=plugin_env)
     stage_windows_dolphin(build / "Binaries", launcher / "release" / "dolphin", dsrc, sha, log,
                           vc_runtime_dir(build))
     shutil.rmtree(launcher / "release" / "build", ignore_errors=True)
@@ -1501,7 +1764,8 @@ def win_build(args: argparse.Namespace) -> None:
     app = WIN / "app"
     shutil.rmtree(app, ignore_errors=True)
     shutil.copytree(unpacked, app)
-    (app / "resources" / "staging-env.json").write_text(staging_env_json(cfg, str(win_profile("a"))))
+    win_env = win_client_env(cfg, win_profile("a"))
+    (app / "resources" / "staging-env.json").write_text(json.dumps(win_env, indent=2))
     (WIN / "build.json").write_text(json.dumps({"sha": sha, "ref": args.ref, "built": time.ctime()}) + "\n")
     say(f"Windows client ready: {app / 'Brawl Online.exe'} ({sha[:10]})")
     if server_was_up:
@@ -1742,7 +2006,7 @@ def win_run(args: argparse.Namespace) -> None:
     if login:
         subprocess.run([sys.executable, "-c", LOGIN_SCRIPT, str(profile), login_payload(login)], check=True)
         say(f"logged in to {account} ({login['email']})")
-    env = dict(os.environ, **client_env(cfg, profile))
+    env = dict(os.environ, **win_client_env(cfg, profile))
     if args.controls:
         set_win_controls(profile, args.controls)
     tag = emissary_release()
@@ -2626,6 +2890,25 @@ def main() -> None:
     p.add_argument("--include-seed-ranked", action="store_true",
                    help="also give seed_ranked.py's accounts fake friends and matches")
     p.set_defaults(func=server_seed_fake)
+    p = s.add_parser("seed-tournaments",
+                     help="accounts and tournaments in every state (--remove: take them out)")
+    p.add_argument("--remove", action="store_true", help="delete the seeded tournaments and accounts")
+    p.add_argument("--me", default="", help="the email of the account that plays every part (default: me@staging.test, made if missing)")
+    p.set_defaults(func=server_seed_tournaments)
+    p = s.add_parser("seed-connections",
+                     help="accounts and tournaments played from the stand-in start.gg and parry.gg")
+    p.add_argument("--remove", action="store_true", help="take the seeded accounts and tournaments out again")
+    p.add_argument("--me", help="an existing account's email to give every part to (default me@staging.test)")
+    p.set_defaults(func=server_seed_connections)
+    p = s.add_parser("platforms", help="the stand-in start.gg and parry.gg (fake) or the real test tournaments (real)")
+    p.add_argument("which", nargs="?", choices=["fake", "real"])
+    p.set_defaults(func=server_platforms)
+    p = s.add_parser("seed-linked",
+                     help="tournaments linked to the real start.gg and parry.gg test tournaments (after `platforms real`)")
+    p.add_argument("--reset", action="store_true", help="take both test brackets there back to the start first")
+    p.add_argument("--remove", action="store_true")
+    p.add_argument("--me", default="")
+    p.set_defaults(func=server_seed_linked)
     p = s.add_parser("reset-db", help="delete the staging database")
     p.add_argument("--yes", action="store_true")
     p.set_defaults(func=server_reset_db)
@@ -2636,6 +2919,9 @@ def main() -> None:
         cs = c.add_subparsers(dest="cmd", required=True)
         p = cs.add_parser("build", help="build and package a commit")
         p.add_argument("--ref", default="main", help="commit to build (default main; committed work only)")
+        if area == "win":
+            p.add_argument("--reuse-dolphin", action="store_true",
+                           help="a named stage: the first staging's Dolphin and plugin, not a build of them")
         p.set_defaults(func=build)
         p = cs.add_parser("run", help="start the client against the staging server")
         p.add_argument("--fresh", action="store_true", help="delete the profile first (a fresh install)")

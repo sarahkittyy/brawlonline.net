@@ -1983,6 +1983,20 @@ impl Section<'_> {
             }
             Some("search-ended") => self.emit(SocialEvent::SearchEnded),
             Some("friends") => self.on_friends_event(ev),
+            Some("tournament") => {
+                let notice = ev.as_object().filter(|o| {
+                    o.get("code").is_some_and(Value::is_string) && o.get("change").is_some_and(Value::is_string)
+                });
+                if let Some(notice) = notice {
+                    let mut notice = notice.clone();
+                    notice.remove("type");
+                    self.emit(SocialEvent::Tournament { notice });
+                }
+            }
+            Some("link") => {
+                let platform = get(ev, "platform").and_then(Value::as_str).unwrap_or("").to_owned();
+                self.emit(SocialEvent::Link { platform });
+            }
             Some("chat") => self.on_global_line(ev),
             Some("rooms") => self.on_feed(Feed::Rooms, ev),
             Some("live") => self.on_feed(Feed::Live, ev),

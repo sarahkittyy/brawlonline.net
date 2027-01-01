@@ -1,0 +1,23 @@
+.popup {
+  position: relative;
+  max-width: 340px;
+  padding: 22px 48px 22px 24px;
+}
+
+.title {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.close {
+  position: absolute !important;
+  top: 8px;
+  right: 8px;
+}

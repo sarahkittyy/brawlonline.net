@@ -203,6 +203,58 @@ impl Default for SlurFilterConfig {
     }
 }
 
+/// start.gg's OAuth app (`crate::links`, `docs/design/tournaments.md` §6.4). Linking is off while
+/// the id or the secret is unset.
+#[derive(Debug, Clone, Args)]
+pub struct StartggConfig {
+    /// The OAuth application's id (start.gg > Developer Settings > OAuth Applications).
+    #[arg(long, env = "STARTGG_CLIENT_ID")]
+    pub startgg_client_id: Option<String>,
+
+    /// The application's secret. Also what the stored tokens are encrypted under: changing it
+    /// forgets every link.
+    #[arg(long, env = "STARTGG_CLIENT_SECRET", hide_env_values = true)]
+    pub startgg_client_secret: Option<Secret>,
+
+    /// start.gg's consent page.
+    #[arg(long, env = "STARTGG_AUTHORIZE_URL", default_value = "https://start.gg/oauth/authorize", hide = true)]
+    pub startgg_authorize_url: String,
+
+    /// Where a code is traded for tokens.
+    #[arg(long, env = "STARTGG_TOKEN_URL", default_value = "https://api.start.gg/oauth/access_token", hide = true)]
+    pub startgg_token_url: String,
+
+    /// Where a token is renewed.
+    #[arg(long, env = "STARTGG_REFRESH_URL", default_value = "https://api.start.gg/oauth/refresh", hide = true)]
+    pub startgg_refresh_url: String,
+
+    /// start.gg's GraphQL API.
+    #[arg(long, env = "STARTGG_API_URL", default_value = "https://api.start.gg/gql/alpha", hide = true)]
+    pub startgg_api_url: String,
+
+    /// Testing and staging only: a personal start.gg token (start.gg > Developer Settings >
+    /// Personal Access Tokens) that linked tournaments read and write with, in place of their
+    /// owners' OAuth tokens. Never on prod.
+    #[arg(long, env = "STARTGG_TOKEN", hide = true, hide_env_values = true)]
+    pub startgg_token: Option<Secret>,
+}
+
+impl Default for StartggConfig {
+    /// Off, and pointing nowhere.
+    fn default() -> Self {
+        let never = || "http://127.0.0.1:9/never".to_string();
+        StartggConfig {
+            startgg_client_id: None,
+            startgg_client_secret: None,
+            startgg_authorize_url: never(),
+            startgg_token_url: never(),
+            startgg_refresh_url: never(),
+            startgg_api_url: never(),
+            startgg_token: None,
+        }
+    }
+}
+
 /// Twitch (`crate::twitch`, docs/design/twitch-live.md): connecting accounts and live streams. Off
 /// while TWITCH_CLIENT_ID or TWITCH_CLIENT_SECRET is unset.
 #[derive(Debug, Clone, Args)]
@@ -238,6 +290,41 @@ impl Default for TwitchConfig {
             twitch_api_url: "http://127.0.0.1:9/never".into(),
             twitch_poll_secs: 60,
         }
+    }
+}
+
+/// parry.gg (`crate::tournaments::parry`, `docs/design/tournaments.md` section 20.2): the key of
+/// the Brawl Online account there, which a tournament's organizer adds as a manager. Without it
+/// a parry.gg tournament's sign-ups cannot be read.
+#[derive(Debug, Clone, Args)]
+pub struct ParryConfig {
+    /// The Brawl Online parry.gg account's API key (its profile > Developer settings > API Keys).
+    #[arg(long, env = "PARRY_API_KEY", hide_env_values = true)]
+    pub parry_api_key: Option<Secret>,
+
+    /// parry.gg's API (its JSON form and binary gRPC-web are on one address).
+    #[arg(long, env = "PARRY_URL", default_value = "https://grpcweb.parry.gg", hide = true)]
+    pub parry_url: String,
+}
+
+impl Default for ParryConfig {
+    /// Off, and pointing nowhere.
+    fn default() -> Self {
+        ParryConfig { parry_api_key: None, parry_url: "http://127.0.0.1:9/never".to_string() }
+    }
+}
+
+impl StartggConfig {
+    /// The testing token, when there is one ([`StartggConfig::startgg_token`]).
+    pub fn token(&self) -> Option<&str> {
+        self.startgg_token.as_ref().map(Secret::expose).filter(|token| !token.is_empty())
+    }
+}
+
+impl ParryConfig {
+    /// The key, when there is one.
+    pub fn key(&self) -> Option<&str> {
+        self.parry_api_key.as_ref().map(Secret::expose).filter(|key| !key.is_empty())
     }
 }
 
@@ -299,6 +386,26 @@ pub struct Config {
 
     #[command(flatten)]
     pub slur_filter: SlurFilterConfig,
+
+    #[command(flatten)]
+    pub startgg: StartggConfig,
+
+    /// Where start.gg sends the browser back to, when not `PUBLIC_BASE_URL`: the address the
+    /// OAuth app's redirect URI names (`<this>/v1/link/startgg/callback`, matched exactly), for a
+    /// server whose players reach it by another one (a staging server with a "dev" app registered
+    /// for `http://localhost:<port>`). The link's first page is served there too, so the browser
+    /// carries its cookie back to the callback.
+    #[arg(long, env = "STARTGG_CALLBACK_BASE")]
+    pub startgg_callback_base: Option<String>,
+
+    #[command(flatten)]
+    pub parry: ParryConfig,
+
+    /// Testing and staging: the only tournaments on start.gg and parry.gg that linked events may
+    /// write to, as `startgg:<name in its address>` / `parry:<name>`, comma-separated. Empty:
+    /// any tournament whose staff linked it.
+    #[arg(long, env = "PLATFORM_WRITES_ONLY", default_value = "", hide = true)]
+    pub platform_writes_only: String,
 
     #[command(flatten)]
     pub twitch: TwitchConfig,
@@ -432,6 +539,10 @@ impl Config {
             public_base_url: "http://127.0.0.1:0".into(),
             mail: MailConfig::for_tests(),
             slur_filter: SlurFilterConfig::default(),
+            startgg: StartggConfig::default(),
+            startgg_callback_base: None,
+            parry: ParryConfig::default(),
+            platform_writes_only: String::new(),
             twitch: TwitchConfig::default(),
             discord: DiscordConfig::default(),
             require_email_verification: true,

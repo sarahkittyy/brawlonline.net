@@ -1,0 +1,53 @@
+/* What the player still has to do (check in, find a partner): the called set's colour. */
+.owed {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: rgb(var(--called));
+}
+
+/* The event's game is not ready here: said under the event's line, with the button that gets it. */
+.needed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0 0 6px;
+  padding: 6px 6px 6px 12px;
+  border-radius: 8px;
+  background-color: var(--raised);
+  font-size: 14px;
+}
+
+.neededText {
+  flex: 1;
+  min-width: 160px;
+}
+
+/* The partner dialog: the search, then the players who have none. */
+.partners {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.partners li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.partnerName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Logged out: nothing of the player's to set apart from the event's facts. */
+.enterFirst.enterFirst {
+  border-left: none;
+}

@@ -1,0 +1,2423 @@
+/*
+ * Tournaments (docs/design/tournaments-ui.md). The launcher's own tokens (styles.scss: --page, --shell, --raised,
+ * --line, --line-soft, --text-*), sizes 12 / 13 / 15 / 18 / 28 only, no shadows but the called set's glow,
+ * and colour only for a state: playing (the accent, the Spectate list's live dot), called (the Friends tab's
+ * request amber), a dispute or an absence (the lists' red).
+ */
+.page,
+.chatWindow,
+.chatTab,
+.setPanel,
+.calledBox,
+.calledFolded,
+.feed,
+.people {
+  --called: 217 164 65;
+  --problem: #e0786e;
+  --fine: #74c27a;
+}
+
+.page {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 28px 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  container: tpage / inline-size;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: 28px;
+  white-space: nowrap;
+}
+
+.tournamentTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.grow {
+  flex: 1;
+}
+
+.dim {
+  color: var(--text-dim);
+}
+
+.ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--fine);
+}
+
+.problem {
+  color: var(--problem);
+}
+
+.notice {
+  margin: 24px 0;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.error {
+  margin: 6px 0;
+  font-size: 13px;
+  color: var(--problem);
+}
+
+.code {
+  font-size: 12px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.plainButton {
+  min-width: 0 !important;
+  border-color: var(--line) !important;
+  text-transform: none !important;
+  white-space: nowrap;
+  font-size: 13px !important;
+}
+
+.frameButton {
+  flex: none;
+  height: 32px;
+  min-width: 96px !important;
+  text-transform: none !important;
+  white-space: nowrap;
+  font-size: 15px !important;
+}
+
+.linkButton {
+  all: unset;
+  font-size: 13px;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.linkButton:hover {
+  color: var(--text-primary);
+}
+
+.linkButton:focus-visible,
+.stripLink:focus-visible,
+.listRow:focus-visible,
+.set:focus-visible,
+.feedRow:focus-visible,
+.resultRow:focus-visible,
+.attentionRow:focus-visible,
+.threadRow:focus-visible,
+.tab:focus-visible {
+  outline: 2px solid var(--accent-primary-dark);
+  outline-offset: -2px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  margin-left: 6px;
+  padding: 0 4px 1px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background-color: rgb(var(--called));
+  color: #1b1b1b;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.star {
+  flex: none;
+  font-size: 16px !important;
+  color: rgb(var(--called));
+}
+
+.quietIcon {
+  flex: none;
+  font-size: 15px !important;
+  color: var(--text-dim);
+}
+
+.tag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background-color: var(--raised-hover);
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* ---- states ---- */
+
+.liveDot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background-color: var(--live-red, #e5484d);
+}
+
+.stateIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.calledIcon {
+  color: rgb(var(--called));
+}
+
+.heldIcon,
+.doneIcon {
+  color: var(--text-dim);
+}
+
+.clock {
+  font-size: 13px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.absentMark {
+  flex: none;
+  font-size: 12px;
+  color: var(--problem);
+  white-space: nowrap;
+}
+
+.phase {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  font-size: 13px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.phaseRunning {
+  color: var(--text-primary);
+}
+
+.phaseCheckIn {
+  color: rgb(var(--called));
+}
+
+.phaseComplete,
+.phaseCancelled,
+.phaseDraft {
+  color: var(--text-dim);
+}
+
+/* ---- the list ---- */
+
+.listScroll {
+  flex: 1;
+  min-height: 0;
+  margin: 12px -10px 0;
+  padding: 0 10px 16px;
+  overflow-y: auto;
+}
+
+.listPart + .listPart {
+  margin-top: 22px;
+}
+
+.partHeading {
+  margin: 18px 0 6px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-dim);
+}
+
+.listPart .partHeading {
+  margin-top: 0;
+}
+
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* A part of the list is a table in an outlined panel (as Public rooms): one set of columns for its head and
+   every row, so they line up whatever a row holds. */
+.listPanel {
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.listPanel .rows {
+  gap: 0;
+}
+
+.listRow {
+  box-sizing: border-box;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 108px minmax(140px, 1fr) minmax(80px, 130px) minmax(60px, 110px) 128px 138px;
+  align-items: center;
+  gap: 12px;
+  height: 36px;
+  padding: 0 14px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 15px;
+  cursor: pointer;
+  outline: none;
+}
+
+.listRow:hover {
+  background-color: var(--raised);
+}
+
+.listRow:active {
+  background-color: var(--raised-hover);
+}
+
+.listHead,
+.listHead:hover,
+.listHead:active {
+  height: 28px;
+  border-top: none;
+  background-color: var(--shell);
+  font-size: 12px;
+  color: var(--text-dim);
+  cursor: default;
+}
+
+.listName {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* What the player's own tournament wants of them, or how it went: below the name where both do not fit. */
+.listName:has(.yourPart) {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.yourPart {
+  flex: none;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.yourPartDue {
+  font-weight: 700;
+  color: rgb(var(--called));
+}
+
+.listTitle {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The games its events play, one after another. */
+.listGame {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.listGame[data-several] * + .gameNameText {
+  display: none;
+}
+
+.listRow:not(.listHead) .listGame {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.listBy,
+.listStart {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.listOwner {
+  all: unset;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.listOwner:hover,
+.listOwner:focus-visible {
+  text-decoration: underline;
+}
+
+.listEvents {
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.eventChip,
+.factIcon {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* A tournament held elsewhere has no game or owner here: its name has those columns too. */
+.promotedRow .listName {
+  grid-column: span 3;
+}
+
+/* A little narrower: the games are their pictures, so the names keep their room (one without a picture its name). */
+@container tournaments (max-width: 860px) {
+  .listRow {
+    grid-template-columns: 108px minmax(140px, 1fr) 62px minmax(60px, 110px) 128px 138px;
+  }
+
+  .listGame * + .gameNameText {
+    display: none;
+  }
+}
+
+/* A narrow page (the smallest window with the rail open): who runs it and when it starts give way. */
+@container tournaments (max-width: 690px) {
+  .listRow {
+    grid-template-columns: 108px minmax(0, 1fr) 62px minmax(60px, 110px) 128px;
+  }
+
+  .listStart,
+  .listHead > :nth-child(6) {
+    display: none;
+  }
+
+  /* A tournament held elsewhere has no entrants here: its day stands there instead. */
+  .promotedRow .listEvents {
+    display: none;
+  }
+
+  .promotedRow .listStart {
+    display: block;
+  }
+}
+
+@container tournaments (max-width: 520px) {
+  .listRow {
+    grid-template-columns: 108px minmax(0, 1fr) 62px 128px;
+  }
+
+  .listBy,
+  .listHead > :nth-child(4) {
+    display: none;
+  }
+
+  .promotedRow .listName {
+    grid-column: span 2;
+  }
+
+  /* Its site's plate is the arrow alone, so the name keeps the room. */
+  .promotedRow .listSite {
+    display: none;
+  }
+}
+
+.listScroll {
+  container: tournaments / inline-size;
+}
+
+/* ---- a tournament ---- */
+
+.facts {
+  display: flex;
+  gap: 16px;
+  min-width: 0;
+  align-items: center;
+  margin: 2px 0 10px 42px;
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.facts > span {
+  flex: none;
+}
+
+.eventBar {
+  display: flex;
+  min-width: 0;
+  margin: 0 0 6px;
+}
+
+/* Any number of events: the tabs go on to the next line. */
+.seg.eventTabs {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+/* The event's facts, then the player's place in it and its buttons, on one line (two when it is narrow). */
+.eventLine {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  min-width: 0;
+  min-height: 32px;
+  margin: 0 0 6px;
+}
+
+.eventFacts {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.eventFacts > span {
+  flex: none;
+}
+
+.seg {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 6px;
+  background-color: var(--shell);
+}
+
+.seg button {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  padding: 5px 10px;
+  border-radius: 4px;
+  font-size: 13px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.seg button:focus-visible {
+  outline: 2px solid var(--accent-primary);
+}
+
+.seg .segOn {
+  color: var(--text-primary);
+  background-color: var(--raised-hover);
+}
+
+.segName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.segCount {
+  flex: none;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+/* The player's own state: one line, one action (rule 3: the page's one focal element). It is as wide as what it
+   says: beside the event's facts when both fit, else on a line of its own, and what does not fit there goes on to
+   a second row (nothing is squeezed to a letter or cut). */
+.strip {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  padding: 0 0 0 14px;
+  box-sizing: border-box;
+  border-left: 1px solid var(--line-soft);
+  font-size: 14px;
+}
+
+/* Called to a set: the line is a box of its own, lit. */
+.strip[data-glow] {
+  padding: 2px 6px 2px 12px;
+  border-left: none;
+  border-radius: 8px;
+  background-color: var(--raised);
+}
+
+.stripEvent {
+  flex: none;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.stripBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* "vs" and who: one piece, so a second row never starts with the name alone. */
+.stripVersus {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* (Leave, on a second row: at its right end, as on the first.) */
+.stripBody > .grow + .plainButton {
+  margin-left: auto;
+}
+
+.stripLink {
+  all: unset;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+}
+
+.stripLink:hover {
+  text-decoration-color: var(--text-primary);
+}
+
+.stripScore {
+  font-size: 15px;
+}
+
+.asks,
+.ask,
+.waits {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ask {
+  flex: none;
+}
+
+.stripBody > *,
+.ask > * {
+  line-height: 20px;
+}
+
+.stripBody .plainButton {
+  padding-top: 2px !important;
+  padding-bottom: 2px !important;
+  line-height: 20px !important;
+}
+
+.placeBig {
+  font-size: 18px;
+}
+
+/* Won: the line is a box of its own, in the trophy's gold. */
+.strip[data-won] {
+  padding: 4px 14px 4px 12px;
+  border-left: none;
+  border-radius: 8px;
+  background: linear-gradient(90deg, rgb(var(--called) / 32%), rgb(var(--called) / 6%));
+  box-shadow: inset 0 0 0 1px rgb(var(--called) / 70%), 0 0 14px 0 rgb(var(--called) / 30%);
+}
+
+.wonIcon {
+  flex: none;
+  color: rgb(var(--called));
+}
+
+.wonText {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.glow {
+  animation: calledGlow 1.8s ease-in-out infinite;
+}
+
+.strip[data-glow] {
+  animation: calledGlow 1.8s ease-in-out infinite;
+}
+
+@keyframes calledGlow {
+  0%,
+  100% {
+    box-shadow: inset 0 0 0 1px rgb(var(--called) / 55%), 0 0 0 0 rgb(var(--called) / 0%);
+  }
+
+  50% {
+    box-shadow: inset 0 0 0 1px rgb(var(--called)), 0 0 12px 0 rgb(var(--called) / 40%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glow,
+  .strip[data-glow] {
+    animation: none;
+    box-shadow: inset 0 0 0 1px rgb(var(--called));
+  }
+}
+
+/* What its admins do next, over the tabs whichever is open (next_step.tsx). */
+.nextStep {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-top: 8px;
+}
+
+.nextStep .error {
+  margin: 0;
+}
+
+.nextFact {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+/* Settings typed and not saved: said beside their Save, and a dot on the tabs they are under. */
+.unsaved {
+  font-size: 13px;
+  color: rgb(var(--called));
+}
+
+.unsavedDot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background-color: rgb(var(--called));
+}
+
+/* A popup's question (confirm.tsx): what the act does, under its title. */
+.confirmBody {
+  max-width: 460px;
+  font-size: 15px;
+}
+
+.confirmBody p {
+  margin: 0 0 8px;
+}
+
+.droppedList {
+  max-height: 220px;
+  margin: 0 0 12px;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  font-size: 13px;
+}
+
+.droppedList li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 3px 0;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
+  margin-top: 6px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.tab {
+  all: unset;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  white-space: nowrap;
+  padding: 6px 0 7px;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  font-size: 15px;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: var(--text-secondary);
+}
+
+.tabOn,
+.tabOn:hover {
+  color: var(--text-primary);
+  border-bottom-color: var(--accent-primary);
+}
+
+.body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.tabScroll {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 6px 20px 0;
+  overflow-y: auto;
+}
+
+/* ---- an entry: stock icons and names ---- */
+
+.entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+/* One player of an entry: the icon and the name stay together. */
+.entryMember {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+/* A team's two players one under the other (a set's panel). */
+.entryStack {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 3px 0;
+}
+
+.entryStack > .entryMember {
+  max-width: 100%;
+}
+
+.entryStack .entrySlash {
+  display: none;
+}
+
+.entryIcon {
+  display: inline-flex;
+  flex: none;
+}
+
+.entryName {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.entrySlash {
+  flex: none;
+  color: var(--text-dim);
+}
+
+.won {
+  color: var(--text-primary);
+}
+
+.lost {
+  color: var(--text-dim);
+}
+
+.out .entryName,
+.out .memberName {
+  text-decoration: line-through;
+  color: var(--text-dim);
+}
+
+/* An Other Games event's game: the Other Games page's own chips. */
+.eventGame {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.eventGameName {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* A main game: Home's picture of it and its name. */
+.gameName {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.gameNameText {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The game menu of an event: a picture and a name a line, and the heading over the Other Games. */
+.gameChoice {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.gameChoiceHead {
+  pointer-events: none;
+  line-height: 32px !important;
+  background-color: transparent !important;
+}
+
+/* ---- the bracket ---- */
+
+.bracketWrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
+.findMe {
+  position: absolute !important;
+  right: 22px;
+  bottom: 22px;
+  z-index: 2;
+  background-color: var(--raised) !important;
+}
+
+.bracketScroll {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0 24px;
+  overflow: auto;
+  cursor: grab;
+  user-select: none;
+}
+
+.bracketScroll:active {
+  cursor: grabbing;
+}
+
+/* (Room around it: the outline of the player's own set is outside the set's edge.) */
+.bracket {
+  position: relative;
+  margin: 0 28px 0 4px;
+}
+
+/* (A player's panel is over its right side: the last rounds can be scrolled out from under it.) */
+.bracket[data-beside] {
+  margin-right: 372px;
+}
+
+.block {
+  position: absolute;
+  left: 0;
+}
+
+.roundHead {
+  position: absolute;
+  top: 0;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 13px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.roundName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.roundBestOf {
+  flex: none;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.links {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+
+.links path {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.links path[data-way] {
+  stroke: var(--accent-primary);
+  stroke-width: 2;
+}
+
+.set {
+  position: absolute;
+  display: flex;
+  height: 50px;
+  box-sizing: border-box;
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  background-color: var(--raised);
+  font-size: 13px;
+  cursor: pointer;
+  content-visibility: auto;
+  contain-intrinsic-size: 200px 50px;
+}
+
+.set:hover,
+.set[data-lit] {
+  background-color: var(--raised-hover);
+}
+
+.set[data-look="called"] {
+  border-color: rgb(var(--called) / 80%);
+}
+
+.set[data-look="playing"] {
+  border-color: var(--accent-primary);
+}
+
+.set[data-look="held"] {
+  border-style: dashed;
+  border-color: var(--line);
+}
+
+.set[data-look="problem"] {
+  border-color: var(--problem);
+}
+
+.set[data-look="waiting"] .sideName {
+  color: var(--text-dim);
+}
+
+.set[data-look="skipped"] {
+  opacity: 0.35;
+}
+
+/* The player's own sets: an outline outside the edge, so a state's edge still shows. */
+.set[data-mine] {
+  outline: 2px solid color-mix(in srgb, var(--accent-primary) 70%, transparent);
+  outline-offset: 1px;
+}
+
+/* A player looked up: the sets on their way through the bracket stand out from the rest. */
+.set[data-way="off"]:not(:hover, [data-lit]) {
+  opacity: 0.4;
+}
+
+.set[data-way="on"]:not([data-look="called"], [data-look="held"], [data-look="problem"]) {
+  border-color: var(--accent-primary);
+}
+
+.setGutter {
+  flex: none;
+  width: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-around;
+  border-right: 1px solid var(--line-soft);
+}
+
+.setLetter {
+  flex: none;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.setSides {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.side {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 0 6px;
+}
+
+.side + .side {
+  border-top: 1px solid var(--line-soft);
+}
+
+.sideSeed {
+  flex: none;
+  width: 16px;
+  font-size: 12px;
+  color: var(--text-dim);
+  text-align: right;
+}
+
+.sideName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sideFrom {
+  font-size: 12px;
+  color: var(--text-very-dim);
+}
+
+.sideScore {
+  flex: none;
+  min-width: 10px;
+  text-align: right;
+}
+
+/* Watch, on a set whose game is live: in the set's gutter where its state's icon is (a button on the corner was
+   cut off: the set's box paints nothing outside itself). */
+.setWatch {
+  all: unset;
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: var(--accent-primary);
+  cursor: pointer;
+}
+
+.setWatch:hover,
+.setWatch:focus-visible {
+  color: var(--text-primary);
+  background-color: var(--raised-hover);
+}
+
+/* ---- a set's panel ---- */
+
+.setPanel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 340px;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 14px 16px;
+  box-sizing: border-box;
+  border-left: 1px solid var(--line);
+  background-color: var(--page);
+  overflow-y: auto;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.panelHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+}
+
+.panelLetter {
+  color: var(--text-dim);
+}
+
+.panelRound {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.panelSides {
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background-color: var(--raised);
+}
+
+.panelSide {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px 0 8px;
+  font-size: 15px;
+}
+
+.panelSide + .panelSide {
+  border-top: 1px solid var(--line-soft);
+}
+
+.panelScore {
+  flex: none;
+  min-width: 14px;
+  font-size: 18px;
+  text-align: right;
+}
+
+.panelState {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 30px;
+  color: var(--text-secondary);
+}
+
+.games {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.gameRow {
+  display: grid;
+  grid-template-columns: 16px 40px minmax(0, 1fr) 40px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+}
+
+.gameRow + .gameRow {
+  border-top: 1px solid var(--line-soft);
+}
+
+.gameNumber {
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.gameChars {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.gameChars img {
+  width: 18px;
+  height: 18px;
+}
+
+.gameWinner,
+.gameStage {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.gameStage {
+  color: var(--text-dim);
+  text-align: right;
+}
+
+.panelActs,
+.staffActs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.staffActs {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.actRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.actLabel {
+  color: var(--text-dim);
+}
+
+.reportGame {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.reportLine {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.claims {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--text-secondary);
+}
+
+.claim {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.staffAt {
+  flex: none;
+  font-size: 16px !important;
+  color: var(--accent-primary);
+}
+
+.scoreEditor {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stepperName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.stepperValue {
+  min-width: 22px;
+  font-size: 15px;
+  text-align: center;
+}
+
+.byGame {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.gameToggle {
+  all: unset;
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.gameToggle[data-slot="0"] {
+  border-bottom-color: transparent;
+  background: linear-gradient(var(--raised-hover) 50%, transparent 50%);
+}
+
+.gameToggle[data-slot="1"] {
+  border-top-color: transparent;
+  background: linear-gradient(transparent 50%, var(--raised-hover) 50%);
+}
+
+.checkLine,
+.switchLine {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* ---- entrants, results ---- */
+
+.entrants,
+.placings {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.entrantRow,
+.placing {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 15px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 30px;
+}
+
+.entrantRow:hover {
+  background-color: var(--raised);
+}
+
+.ownRow {
+  background-color: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+}
+
+.seedCell {
+  flex: none;
+  width: 26px;
+  font-size: 13px;
+  color: var(--text-dim);
+  text-align: right;
+}
+
+.members {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+
+  /* (Room for the stock icon, which the players rail's slot pulls 4 px to its left.) */
+  padding-left: 4px;
+  overflow: hidden;
+}
+
+/* A team's two players are two columns down the list. */
+.team {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  max-width: 620px;
+}
+
+/* A team: its first player in the game's red, its second in its blue, each with their own tools after them. */
+.member[data-side="0"] {
+  --side: #f15959;
+}
+
+.member[data-side="1"] {
+  --side: #7b7bff;
+}
+
+.member[data-side] .memberName {
+  color: var(--side);
+}
+
+.member[data-side] .memberTools .toolButton {
+  color: var(--side);
+}
+
+.memberTools {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.checkInButton {
+  height: 24px;
+  margin-right: 4px;
+  padding: 0 8px !important;
+}
+
+.pickerRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px 8px 44px;
+}
+
+/* Staff picked the first of two players to pair: the others' Pair buttons are lit until the second is picked. */
+.pairTarget {
+  border-color: rgb(var(--called)) !important;
+  box-shadow: 0 0 8px rgb(var(--called) / 55%);
+}
+
+.member {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.memberName {
+  all: unset;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The code gives way before the name does. */
+.member > .code {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+button.memberName,
+.entryLink {
+  cursor: pointer;
+}
+
+button.memberName:hover,
+button.memberName:focus-visible,
+.entryLink:hover,
+.entryLink:focus-visible {
+  text-decoration: underline;
+}
+
+.entryLink {
+  all: unset;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+/* Staff's acts on a row: always there (nobody looks for a button that only shows under the mouse), dim until then. */
+.rowTools {
+  display: inline-flex;
+  flex: none;
+}
+
+.entrantRow:not(:hover) .toolButton:not(:focus-visible) {
+  opacity: 0.6;
+}
+
+.toolButton {
+  width: 26px;
+  height: 26px;
+}
+
+.placeCell {
+  flex: none;
+  min-width: 34px;
+  display: inline-flex;
+  justify-content: flex-end;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.placing .placeCell {
+  justify-content: flex-start;
+  font-size: 15px;
+}
+
+.placing .placeCell[data-place="1"] {
+  color: rgb(var(--called));
+}
+
+.askCell {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.codeBox {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+}
+
+.textInput {
+  box-sizing: border-box;
+  width: 150px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  outline: none;
+  background-color: var(--shell);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+}
+
+.textInput:focus {
+  border-color: var(--accent-primary-dark);
+}
+
+.placings {
+  margin-bottom: 18px;
+}
+
+.resultRow,
+.attentionRow,
+.threadRow {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 30px;
+}
+
+.resultRow:hover,
+.attentionRow:hover,
+.threadRow:hover {
+  background-color: var(--raised);
+}
+
+.resultRow .setLetter,
+.attentionRow .setLetter {
+  width: 20px;
+  text-align: center;
+}
+
+.resultRound {
+  flex: none;
+  width: 150px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-dim);
+}
+
+.resultSide {
+  flex: 1;
+  min-width: 0;
+  max-width: 230px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 15px;
+}
+
+.attentionWhy {
+  flex: none;
+  width: 130px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.attentionSides,
+.threadLast {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.attentionNote {
+  flex: none;
+  font-size: 13px;
+  color: rgb(var(--called));
+}
+
+.threadName {
+  flex: none;
+  max-width: 160px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 15px;
+}
+
+.threadLast {
+  color: var(--text-secondary);
+}
+
+/* ---- seeds and the bracket's preview (staff) ---- */
+
+.tabBar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 34px;
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+
+.previewTab {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: 6px;
+}
+
+.seedRow {
+  gap: 8px;
+}
+
+/* A row an admin drags to its place. (The app turns dragging off for every element, styles.scss: Chromium then
+   starts no drag at all unless the row says it is one.) */
+.seedDrag {
+  cursor: grab;
+  -webkit-user-drag: element;
+}
+
+.seedDrag * {
+  -webkit-user-drag: auto;
+}
+
+.dragGrip {
+  flex: none;
+  font-size: 16px !important;
+  color: var(--text-very-dim);
+  cursor: grab;
+}
+
+.seedNumber {
+  all: unset;
+  flex: none;
+  width: 34px;
+  padding: 2px 0;
+  border-radius: 4px;
+  font-size: 15px;
+  text-align: right;
+  cursor: text;
+}
+
+.seedNumber:not(:disabled):hover {
+  background-color: var(--raised-hover);
+}
+
+.seedNumber.dim {
+  color: var(--text-dim);
+}
+
+.seedInput {
+  width: 46px;
+  padding: 2px 4px;
+  text-align: right;
+}
+
+.dropHere {
+  box-shadow: inset 0 2px 0 var(--accent-primary);
+}
+
+/* A setting with something to say about it: an (i) in its top right corner; the sentence shows on hovering any
+   of it (field_tip.tsx). */
+.tip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.tipIcon {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  font-size: 13px !important;
+  color: var(--text-dim);
+  pointer-events: none;
+}
+
+.tip:hover .tipIcon {
+  color: var(--text-primary);
+}
+
+/* A switch has no box: its (i) follows its words. */
+.tip > .switchLine {
+  padding-right: 20px;
+}
+
+.tip > .switchLine + .tipIcon {
+  top: 50%;
+  right: 2px;
+  transform: translateY(-50%);
+}
+
+/* Adding a member: the staff list's last row, its search where a member's name is. */
+.addStaffRow {
+  content-visibility: visible;
+}
+
+.addStaffIcon {
+  flex: none;
+  width: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-dim);
+}
+
+.addStaffRow:hover {
+  background-color: transparent;
+}
+
+.staffPicker {
+  width: 260px;
+  max-width: 100%;
+}
+
+/* (As tall as a member's row: the shared search box is a 34 px control.) */
+.staffPicker > div > div {
+  min-height: 28px !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  font-size: 15px;
+}
+
+.staffPicker input {
+  height: 20px !important;
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+}
+
+.staffPicker svg {
+  font-size: 18px !important;
+}
+
+.addEventRow {
+  padding: 14px 0;
+}
+
+/* Nothing to list yet: one dim line saying what will be here. */
+.emptyNote {
+  margin: 2px 0 12px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+/* The first line of a player's thread with the staff: what the thread is for. It scrolls away with the lines. */
+.chatIntro {
+  flex: none;
+  padding: 2px 0 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-dim);
+}
+
+/* ---- details ---- */
+
+.form,
+.readDetails {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 760px;
+  padding: 12px 0 16px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.formRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+}
+
+.numField {
+  width: 132px !important;
+}
+
+.selectField {
+  width: 210px !important;
+}
+
+.nameField {
+  flex: 1 1 240px;
+  max-width: 420px;
+}
+
+.dateField {
+  width: 250px !important;
+}
+
+.roleSelect {
+  width: 84px;
+}
+
+.description {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.factList {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 18px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.factList dt {
+  color: var(--text-dim);
+}
+
+.factList dd {
+  margin: 0;
+}
+
+.roleTag,
+.roleHeading {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.roleTag[data-role="owner"],
+.roleHeading[data-role="owner"],
+.lineAuthor[data-role="owner"] {
+  color: rgb(var(--called));
+}
+
+.roleTag[data-role="admin"],
+.roleHeading[data-role="admin"],
+.lineAuthor[data-role="admin"] {
+  color: var(--accent-primary);
+}
+
+.roleTag[data-role="mod"],
+.roleHeading[data-role="mod"],
+.lineAuthor[data-role="mod"] {
+  color: var(--fine);
+}
+
+/* ---- the rail ---- */
+
+.people {
+  --called: 217 164 65;
+}
+
+.roleHeading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px 3px;
+}
+
+.roleCount {
+  color: var(--text-very-dim);
+}
+
+.personRow {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 32px;
+}
+
+.feed {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.feedEmpty {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 14px 6px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.feedList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.feedHeading {
+  margin: 8px 4px 4px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-dim);
+}
+
+.feed section:first-child .feedHeading {
+  margin-top: 2px;
+}
+
+.feedDivider {
+  height: 1px;
+  margin: 4px;
+  background-color: var(--line-soft);
+}
+
+.feedRow {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 9px 6px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 13px;
+  cursor: pointer;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 62px;
+}
+
+.feedRow:hover {
+  background-color: rgb(255 255 255 / 5%);
+}
+
+.feedRow[data-look="called"] {
+  border-color: rgb(var(--called) / 50%);
+}
+
+.feedRow[data-look="playing"] {
+  border-color: color-mix(in srgb, var(--accent-primary) 60%, transparent);
+}
+
+.feedRow[data-look="problem"] {
+  border-color: var(--problem);
+}
+
+.feedTop {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.feedRound {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.feedSide {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.feedName {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ---- the called set, in the sidebar and on top of the feed (the queue box's look) ---- */
+
+.calledBox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 7px 8px 7px 12px;
+  border-radius: 10px;
+  background-color: var(--raised);
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.feed .calledBox {
+  margin: 0;
+}
+
+.calledText {
+  all: unset;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  cursor: pointer;
+}
+
+.calledTop {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.calledName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.calledClock {
+  flex: none;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.calledSub {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.calledPlay {
+  flex: none;
+  height: 28px;
+  min-width: 52px !important;
+  padding: 0 10px !important;
+  text-transform: none !important;
+  font-size: 13px !important;
+}
+
+.calledFolded {
+  all: unset;
+  width: 48px;
+  margin: 0 0 8px;
+  padding: 7px 0 5px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  border-radius: 10px;
+  background-color: var(--raised);
+  color: rgb(var(--called));
+  cursor: pointer;
+}
+
+.navDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: rgb(217 164 65);
+}
+
+/* ---- chat ---- */
+
+/* As wide as its name and its count, never more than a DM's tab. */
+
+/* As wide as its name and count (the social tab is a size container, which has no width of its own). */
+.chatTab {
+  container-type: normal !important;
+  flex: 0 0 auto !important;
+  min-width: 0 !important;
+  max-width: 200px;
+  gap: 6px !important;
+  padding-right: 10px !important;
+}
+
+.chatTabName {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.chatCount {
+  flex: none;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background-color: rgb(217 164 65);
+  color: #1b1b1b;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Between a set's letter and its state. */
+.setGutter .chatCount {
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+/* Over the first line not read when the window opened. */
+.unreadMark {
+  flex: none;
+  height: 1px;
+  margin: 4px 0;
+  background-color: rgb(217 164 65 / 70%);
+}
+
+.unreadDot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: rgb(217 164 65);
+}
+
+.roomGlyph {
+  flex: none;
+  font-size: 16px !important;
+  color: var(--text-dim);
+}
+
+.chatWindow {
+  border-color: var(--line);
+}
+
+.chatTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pins {
+  max-height: 96px;
+  padding: 4px 10px;
+  border-bottom: 1px solid rgb(255 255 255 / 6%);
+  background-color: rgb(217 164 65 / 7%);
+  overflow-y: auto;
+  font-size: 13px;
+}
+
+.groupLines {
+  gap: 1px;
+  font-size: 13px;
+}
+
+.groupLine {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 2px 0;
+  line-height: 1.4;
+}
+
+.lineBody {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.lineAuthor {
+  margin-right: 6px;
+  color: var(--text-dim);
+}
+
+.lineTools {
+  flex: none;
+  display: inline-flex;
+  visibility: hidden;
+}
+
+.groupLine:hover .lineTools {
+  visibility: visible;
+}
+
+/* ---- window sizes ---- */
+
+/* A wide window: the lists keep to a width the eye crosses (a place is not 2000 px from its name). */
+.tabScroll > .entrants,
+.tabScroll > .placings,
+.tabScroll > .rows,
+.tabScroll > .tabBar {
+  max-width: 960px;
+}
+
+/* A narrow page (the smallest window with the rail open is 436 px of page): what was side by side goes under. */
+@container tpage (max-width: 520px) {
+  /* The name: smaller, on two lines before it is cut. */
+  .tournamentTitle {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 18px;
+    line-height: 22px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .tabs {
+    column-gap: 14px;
+  }
+
+  /* A team's two players: one under the other. */
+  .team {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
+  /* A player's tools go under their name when both do not fit. */
+  .member {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  /* A row's buttons go under its player when both do not fit. */
+  .entrantRow {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .entrantRow > .members {
+    flex-basis: 190px;
+  }
+
+  .askCell {
+    margin-left: auto;
+    padding-bottom: 4px;
+  }
+
+  /* A result: its round over its two sides (a team's side has a line of its own). */
+  .resultRow,
+  .attentionRow {
+    flex-wrap: wrap;
+    row-gap: 0;
+    height: auto;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    contain-intrinsic-size: auto 48px;
+  }
+
+  .resultRow .resultRound {
+    flex: 1 1 60%;
+    width: auto;
+    font-size: 12px;
+  }
+
+  .resultSide {
+    flex: 1 1 40%;
+    max-width: none;
+    box-sizing: border-box;
+    padding-left: 30px;
+  }
+
+  .resultSide + .resultSide {
+    padding-left: 12px;
+  }
+
+  .rows[data-teams] .resultSide,
+  .rows[data-teams] .resultSide + .resultSide {
+    flex-basis: 100%;
+    padding-left: 30px;
+  }
+
+  /* What needs a TO: why and where, then who. */
+  .attentionWhy {
+    flex: 0 1 auto;
+    width: auto;
+  }
+
+  .attentionRow .resultRound {
+    flex: 1 1 0;
+    width: auto;
+  }
+
+  .attentionSides {
+    flex: 1 1 100%;
+    box-sizing: border-box;
+    padding-left: 24px;
+  }
+
+  .threadRow .code {
+    display: none;
+  }
+}
+
+/* A short window (the smallest is 450 px high): the head gives its room to the bracket. */
+@media (height <= 560px) {
+  .page {
+    padding-top: 10px;
+  }
+
+  .head {
+    min-height: 32px;
+  }
+
+  .title {
+    font-size: 18px;
+  }
+
+  .tournamentTitle {
+    -webkit-line-clamp: 1;
+  }
+
+  .facts {
+    margin-bottom: 4px;
+  }
+}

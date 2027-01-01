@@ -190,7 +190,7 @@ export const ipc_netplayFocused = makeEndpoint.main("netplayFocused", <EmptyPayl
 /** A room in the list was clicked while the game may be running (docs/rooms-protocol.md). */
 export const ipc_joinRoomInGame = makeEndpoint.main(
   "joinRoomInGame",
-  <{ code: string; ruleset?: string; visibility?: RoomVisibility }>_,
+  <{ code: string; ruleset?: string; visibility?: RoomVisibility; replaceGame?: boolean }>_,
   <RoomHandOffResult>_,
 );
 

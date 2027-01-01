@@ -2,6 +2,7 @@
  * Which sets Replays lists: the server's of a mode, or the spectated games or starred ones kept here. A select, each
  * with its icon, as the Highlights page's categories.
  */
+import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
 import GroupsIcon from "@mui/icons-material/Groups";
 import MeetingRoomIcon from "@mui/icons-material/MeetingRoom";
@@ -31,10 +32,14 @@ const MODES: { id: ListMode; icon: React.ReactNode; label: () => string }[] = [
   { id: "ranked", icon: <EmojiEventsIcon fontSize="small" />, label: Messages.ranked },
   { id: "unranked", icon: <SportsEsportsIcon fontSize="small" />, label: Messages.unranked },
   { id: "rooms", icon: <MeetingRoomIcon fontSize="small" />, label: Messages.rooms },
+  { id: "tournaments", icon: <AccountTreeIcon fontSize="small" />, label: Messages.tournaments },
   { id: "twos", icon: <GroupsIcon fontSize="small" />, label: Messages.twos },
   { id: "spectated", icon: <VisibilityIcon fontSize="small" />, label: Messages.spectated },
   { id: "favorites", icon: <StarIcon fontSize="small" />, label: AllHighlightsMessages.favorites },
 ];
+
+/** The lists of a player the server doesn't show tournaments. */
+export const WITHOUT_TOURNAMENTS: readonly ListMode[] = MODES.map((m) => m.id).filter((id) => id !== "tournaments");
 
 /** The lists of the games on this computer alone: all a logged-out player has. */
 export const LOCAL_MODES: readonly ListMode[] = ["all", "spectated", "favorites"];

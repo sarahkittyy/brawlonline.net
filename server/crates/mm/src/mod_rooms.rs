@@ -33,6 +33,10 @@ use crate::engine::{ConnId, Output};
 use crate::rooms::MemberInfo;
 
 pub const NOT_FOUND: &str = "Room not found.";
+/// `mods-create` for a tournament's set whose room one of its players already opened.
+pub const SET_ROOM_OPEN: &str = "This set's room is open. Join it.";
+/// `mods-create` for a tournament's set with other codes than the event's.
+pub const SET_CODES: &str = "Use the tournament's codes.";
 pub const ROOM_FULL: &str = "This room is full.";
 pub const NOT_HOST: &str = "Only the host can do that.";
 pub const NOT_IN_ROOM: &str = "You are not in a room.";
@@ -112,6 +116,16 @@ struct Room {
     host: usize,
     slots: [Option<Member>; mods::MAX_PLAYERS],
     open: [bool; mods::MAX_PLAYERS],
+    /// A tournament set's room (`docs/design/tournaments.md` §19): the set's key. Private; only
+    /// the set's players and the tournament's staff join it; its slots are not its host's to
+    /// change. Gone when the set is over: the room is an ordinary private room from then on.
+    #[serde(default)]
+    tournament: Option<String>,
+    /// The set this room was for, once that set is over: staff may open the set again, and the
+    /// room is the set's again while one of its players is still in it. Players who are both still in
+    /// it and meet again in the event (a grand final's reset) play that set in it too.
+    #[serde(default)]
+    former: Option<String>,
     /// Made as a lobby: its game waits for the host's start.
     #[serde(default)]
     lobby: bool,
@@ -185,6 +199,8 @@ impl Room {
 }
 
 pub struct ModRoomBook {
+    /// The rooms tournaments' sets may be played in, by their key ([`Self::reconcile_tournaments`]).
+    reserved: HashMap<String, common::rooms::TournamentModRoomSpec>,
     cfg: ModRoomsConfig,
     rooms: HashMap<String, Room>,
     member_of: HashMap<ConnId, String>,
@@ -227,6 +243,7 @@ impl ModRoomBook {
             join_limiter: RateLimiter::new(&cfg.join_windows),
             request_limiter: RateLimiter::new(&cfg.request_windows),
             cfg,
+            reserved: HashMap::new(),
             rooms: HashMap::new(),
             member_of: HashMap::new(),
             tokens: HashMap::new(),
@@ -315,6 +332,111 @@ impl ModRoomBook {
         self.rooms.values().take(limit).map(Room::listed).collect()
     }
 
+    /// The Other Games rooms tournaments' sets may be played in, the whole list from accounts
+    /// ([`common::rooms::TournamentModRoomSpec`]). A set's room whose set is no longer in it (it
+    /// has its result) is an ordinary private room from then on, and the set's again if the set
+    /// is back in the list (staff opened it again) while one of its players is still in the room.
+    /// Players who are both still in it and meet again in the event play that set in it too.
+    /// A member who is not one of its set's players or the tournament's staff (a substitute took
+    /// their place; someone who came in while it was an ordinary room) is taken out.
+    pub fn reconcile_tournaments(&mut self, specs: Vec<common::rooms::TournamentModRoomSpec>, out: &mut Vec<Output>) {
+        self.reserved = specs.into_iter().map(|spec| (spec.key.clone(), spec)).collect();
+        let mut held: std::collections::HashSet<String> = self.rooms.values().filter_map(|r| r.tournament.clone()).collect();
+        let codes: Vec<String> =
+            self.rooms.values().filter(|r| r.tournament.is_some() || r.former.is_some()).map(|r| r.code.clone()).collect();
+        for code in codes {
+            let Some(room) = self.rooms.get_mut(&code) else { continue };
+            let mut back = false;
+            if room.tournament.is_none() {
+                // Its set was opened again: the set's room again, unless its players have gone
+                // (the next of them to press Play opens a new one). Or its players meet again.
+                let Some(former) = room.former.clone() else { continue };
+                let event = |key: &str| key.rsplit_once('/').map(|(event, _)| event.to_string());
+                let next = || {
+                    self.reserved.values().find(|spec| {
+                        event(&spec.key) == event(&former)
+                            && !held.contains(&spec.key)
+                            && (spec.build.hash == room.build.hash && spec.codes == room.build.codes)
+                            && spec.players.iter().all(|uid| room.members().any(|(_, m)| m.info.uid == *uid))
+                    })
+                };
+                let Some(spec) = self.reserved.get(&former).or_else(next) else { continue };
+                let key = spec.key.clone();
+                room.former = None;
+                if held.contains(&key) || !room.members().any(|(_, m)| spec.players.contains(&m.info.uid)) {
+                    continue;
+                }
+                tracing::info!(%code, "mod room is its tournament set's again");
+                held.insert(key.clone());
+                room.tournament = Some(key);
+                room.public = false;
+                back = true;
+                // Its slots as when it was opened: its players' and one more, counting who of
+                // them is in it (anyone else is taken out below).
+                let theirs: Vec<bool> = room
+                    .slots
+                    .iter()
+                    .map(|m| m.as_ref().is_some_and(|m| spec.players.contains(&m.info.uid) || spec.staff.contains(&m.info.uid)))
+                    .collect();
+                let mut spare = (spec.players.len() + 1).min(mods::MAX_PLAYERS).saturating_sub(theirs.iter().filter(|t| **t).count());
+                for (slot, theirs) in theirs.into_iter().enumerate() {
+                    room.open[slot] = theirs || spare > 0;
+                    spare -= (!theirs && spare > 0) as usize;
+                }
+            }
+            let Some(spec) = room.tournament.as_ref().and_then(|key| self.reserved.get(key)) else {
+                tracing::info!(%code, "tournament set's mod room is an ordinary room now");
+                room.former = room.tournament.take();
+                continue;
+            };
+            let gone: Vec<usize> = room
+                .members()
+                .filter(|(_, m)| !spec.players.contains(&m.info.uid) && !spec.staff.contains(&m.info.uid))
+                .map(|(slot, _)| slot)
+                .collect();
+            if gone.is_empty() {
+                // Nobody to take out of a room that is the set's again: its members hear of it.
+                if back {
+                    self.broadcast(&code, out);
+                }
+                continue;
+            }
+            let taken: Vec<Member> = gone.into_iter().filter_map(|slot| room.slots[slot].take()).collect();
+            for m in taken {
+                self.remove_member(&code, m, REMOVED, out);
+            }
+            let Some(room) = self.rooms.get_mut(&code) else { continue };
+            if room.members().next().is_none() {
+                self.changed.push((code.clone(), room.serial));
+                self.rooms.remove(&code);
+                continue;
+            }
+            if room.slots[room.host].is_none() {
+                room.host = room.members().min_by_key(|(_, m)| m.joined).map(|(i, _)| i).expect("not empty");
+            }
+            self.broadcast(&code, out);
+        }
+    }
+
+    /// The tournament sets' rooms that are open, for accounts
+    /// ([`common::rooms::MmStatus::tournament_mod_rooms`]).
+    pub fn tournament_status(&self) -> Vec<common::rooms::TournamentModRoomStatus> {
+        let mut rooms: Vec<common::rooms::TournamentModRoomStatus> = self
+            .rooms
+            .values()
+            .filter_map(|room| {
+                Some(common::rooms::TournamentModRoomStatus {
+                    key: room.tournament.clone()?,
+                    code: room.code.clone(),
+                    here: room.members().map(|(_, m)| m.info.uid).collect(),
+                    build: room.build.clone(),
+                })
+            })
+            .collect();
+        rooms.sort_by(|a, b| a.key.cmp(&b.key));
+        rooms
+    }
+
     fn broadcast(&mut self, code: &str, out: &mut Vec<Output>) {
         let Some(room) = self.rooms.get(code) else { return };
         self.changed.push((code.to_string(), room.serial));
@@ -340,10 +462,34 @@ impl ModRoomBook {
             return mods_error(out, conn, "invalid", TOO_MANY);
         }
         match req {
-            ModsRequest::Create { build, public, controller, lobby } => {
+            ModsRequest::Create { build, public, controller, lobby, tournament } => {
                 if self.create_limiter.check(&who.uid, now).is_err() {
                     return mods_error(out, conn, mods::MODS_CREATE, TOO_MANY);
                 }
+                // A tournament set's room: one of the set's players opens it, with the event's
+                // game and codes (the card is their own), once.
+                let mut slots_open = [true; mods::MAX_PLAYERS];
+                if let Some(key) = &tournament {
+                    let Some(spec) = self.reserved.get(key).filter(|spec| spec.players.contains(&who.uid)) else {
+                        return mods_error(out, conn, mods::MODS_CREATE, NOT_FOUND);
+                    };
+                    if self.rooms.values().any(|r| r.tournament.as_ref() == Some(key)) {
+                        return mods_error(out, conn, mods::MODS_CREATE, SET_ROOM_OPEN);
+                    }
+                    let theirs = mods::BuildKey { hash: build.hash.clone(), disc: build.disc.clone(), sd: build.sd.clone() };
+                    if let Some(why) = mods::join_mismatch(&spec.build, &theirs) {
+                        return mods_error(out, conn, mods::MODS_CREATE, &why);
+                    }
+                    let names = |codes: &[String]| codes.iter().cloned().collect::<std::collections::BTreeSet<_>>();
+                    if names(&build.codes) != names(&spec.codes) {
+                        return mods_error(out, conn, mods::MODS_CREATE, SET_CODES);
+                    }
+                    // Its players, and one more slot for the tournament's staff where there is one.
+                    for (slot, open) in slots_open.iter_mut().enumerate() {
+                        *open = slot < spec.players.len() + 1;
+                    }
+                }
+                let public = public && tournament.is_none();
                 self.leave(conn, out);
                 let code = {
                     let mut rng = rand::thread_rng();
@@ -371,7 +517,9 @@ impl ModRoomBook {
                         public,
                         host: 0,
                         slots,
-                        open: [true; mods::MAX_PLAYERS],
+                        open: slots_open,
+                        tournament,
+                        former: None,
                         lobby,
                         started: !lobby,
                         start: None,
@@ -413,6 +561,16 @@ impl ModRoomBook {
                     self.member_of.insert(conn, code.clone());
                     tracing::info!(%code, player = %who.connect_code, slot = slot + 1, "back in the mod room after the restart");
                     return self.broadcast(&code, out);
+                }
+                // A tournament set's room: its players and the tournament's staff, nobody else.
+                if let Some(set) = &room.tournament {
+                    let let_in = self
+                        .reserved
+                        .get(set)
+                        .is_some_and(|spec| spec.players.contains(&who.uid) || spec.staff.contains(&who.uid));
+                    if !let_in {
+                        return mods_error(out, conn, mods::MODS_JOIN, NOT_FOUND);
+                    }
                 }
                 if let Some(why) = mods::join_mismatch(&room.build, &key) {
                     return mods_error(out, conn, mods::MODS_JOIN, &why);
@@ -564,6 +722,11 @@ impl ModRoomBook {
         let idx = room.slot_of(conn)?;
         if idx != room.host {
             mods_error(out, conn, op, NOT_HOST);
+            return None;
+        }
+        // A tournament set's room: who is in it and that it is private are the tournament's.
+        if room.tournament.is_some() {
+            mods_error(out, conn, op, crate::messages::TOURNAMENT_SET);
             return None;
         }
         Some((code.clone(), idx))
@@ -759,7 +922,7 @@ mod tests {
     }
 
     fn create(b: &mut ModRoomBook, conn: ConnId) -> String {
-        let out = req(b, conn, conn as u8, ModsRequest::Create { build: build(), public: true, controller: Controller::Gc, lobby: false });
+        let out = req(b, conn, conn as u8, ModsRequest::Create { build: build(), public: true, controller: Controller::Gc, lobby: false, tournament: None });
         last_state(&out, conn)["code"].as_str().unwrap().to_string()
     }
 
@@ -784,7 +947,7 @@ mod tests {
         // docs/design/room-lobby.md: a lobby waits for its host's start; then the host and every
         // member whose join said it can start boot together, the rest join the running game.
         let mut b = ModRoomBook::new(ModRoomsConfig::default());
-        let out = req(&mut b, 1, 1, ModsRequest::Create { build: build(), public: true, controller: Controller::Gc, lobby: true });
+        let out = req(&mut b, 1, 1, ModsRequest::Create { build: build(), public: true, controller: Controller::Gc, lobby: true, tournament: None });
         let s = last_state(&out, 1);
         assert_eq!((s["lobby"].clone(), s["started"].clone(), s.get("start").cloned()), (json!(true), json!(false), None));
         let code = s["code"].as_str().unwrap().to_string();
@@ -814,7 +977,7 @@ mod tests {
         // A host who took over and is no starter: the room starts with its starters; with none,
         // it cannot start.
         let mut c = ModRoomBook::new(ModRoomsConfig::default());
-        let out = req(&mut c, 1, 1, ModsRequest::Create { build: build(), public: true, controller: Controller::Gc, lobby: true });
+        let out = req(&mut c, 1, 1, ModsRequest::Create { build: build(), public: true, controller: Controller::Gc, lobby: true, tournament: None });
         let lobby = last_state(&out, 1)["code"].as_str().unwrap().to_string();
         let join = |starter| ModsRequest::Join { code: lobby.clone(), build: key(HASH), controller: Controller::Gc, slot: None, starter };
         req(&mut c, 2, 2, join(false));
@@ -954,7 +1117,7 @@ mod tests {
             save: Some("7".repeat(64)),
             ..build()
         };
-        let out = req(&mut b, 1, 1, ModsRequest::Create { build: room_build, public: true, controller: Controller::Gc, lobby: false });
+        let out = req(&mut b, 1, 1, ModsRequest::Create { build: room_build, public: true, controller: Controller::Gc, lobby: false, tournament: None });
         let state = last_state(&out, 1);
         assert_eq!(state["build"]["disc"], json!(disc));
         // The host's code names go to every member and to the public list (room-codes.md).
@@ -1098,5 +1261,114 @@ mod tests {
         assert!(req(&mut b, 2, 2, ModsRequest::Controller { controller: Controller::Gc }).is_empty());
         let out = req(&mut b, 9, 9, ModsRequest::Controller { controller: Controller::Gc });
         assert_eq!(msgs(&out, 9)[0]["error"], NOT_IN_ROOM);
+    }
+
+    // ---- a tournament set's room (docs/design/tournaments.md §19)
+
+    fn set_spec(key: &str, players: &[u8], staff: &[u8], codes: &[&str]) -> common::rooms::TournamentModRoomSpec {
+        common::rooms::TournamentModRoomSpec {
+            key: key.into(),
+            players: players.iter().map(|&n| who(n).uid).collect(),
+            staff: staff.iter().map(|&n| who(n).uid).collect(),
+            build: build(),
+            codes: codes.iter().map(|c| c.to_string()).collect(),
+        }
+    }
+
+    fn host_set(b: &mut ModRoomBook, conn: ConnId, key: &str, with: Build) -> Vec<Output> {
+        let create = ModsRequest::Create { build: with, public: true, controller: Controller::Gc, lobby: false, tournament: Some(key.into()) };
+        req(b, conn, conn as u8, create)
+    }
+
+    fn error_of(out: &[Output], conn: ConnId) -> Option<String> {
+        msgs(out, conn).into_iter().find(|m| m["type"] == "mods-error").map(|m| m["error"].as_str().unwrap().to_string())
+    }
+
+    #[test]
+    fn a_tournament_sets_room_is_opened_by_one_of_its_players_for_them_and_the_staff() {
+        let mut b = ModRoomBook::new(ModRoomsConfig::default());
+        let key = "BCDFGH/1/0";
+        // Nobody opens a room for a set the tournament has not named.
+        assert_eq!(error_of(&host_set(&mut b, 1, key, build()), 1).as_deref(), Some(NOT_FOUND));
+        let mut out = vec![];
+        b.reconcile_tournaments(vec![set_spec(key, &[1, 2], &[9], &["Unlock everything"])], &mut out);
+        // Not someone else, not staff, not another game, not other codes than the event's.
+        let coded = || Build { codes: vec!["Unlock everything".into()], ..build() };
+        assert_eq!(error_of(&host_set(&mut b, 3, key, coded()), 3).as_deref(), Some(NOT_FOUND));
+        assert_eq!(error_of(&host_set(&mut b, 9, key, coded()), 9).as_deref(), Some(NOT_FOUND));
+        assert_eq!(error_of(&host_set(&mut b, 1, key, build()), 1).as_deref(), Some(SET_CODES));
+        let other = Build { hash: "1".repeat(64), ..coded() };
+        assert!(error_of(&host_set(&mut b, 1, key, other), 1).is_some_and(|why| why.starts_with("You need")));
+        // Player 2 is first: they host it. Private whatever was asked, three slots open.
+        let s = last_state(&host_set(&mut b, 2, key, coded()), 2);
+        let code = s["code"].as_str().unwrap().to_string();
+        let open: Vec<bool> = s["slots"].as_array().unwrap().iter().map(|slot| slot["open"].as_bool().unwrap()).collect();
+        assert_eq!((s["public"].as_bool(), s["host"].as_u64(), open), (Some(false), Some(1), vec![true, true, true, false]));
+        assert!(b.public_rooms(10).is_empty());
+        // The other player opening it too is told it is open; they join it. So does the TO, as
+        // a third player. Nobody else finds it.
+        assert_eq!(error_of(&host_set(&mut b, 1, key, coded()), 1).as_deref(), Some(SET_ROOM_OPEN));
+        assert_eq!(last_state(&join(&mut b, 1, &code), 1)["you"], 2);
+        assert_eq!(error_of(&join(&mut b, 3, &code), 3).as_deref(), Some(NOT_FOUND));
+        assert_eq!(last_state(&join(&mut b, 9, &code), 9)["you"], 3);
+        let status = b.tournament_status();
+        assert_eq!((status.len(), status[0].key.as_str(), status[0].code.as_str(), status[0].here.len()), (1, key, code.as_str(), 3));
+        // Its host does not close slots, remove anyone or make it public.
+        for request in [ModsRequest::Slot { slot: 4, open: true }, ModsRequest::Kick { slot: 3 }, ModsRequest::Public { public: true }] {
+            assert_eq!(error_of(&req(&mut b, 2, 2, request), 2).as_deref(), Some(crate::messages::TOURNAMENT_SET));
+        }
+        // Staff put player 4 in player 1's place: player 1 is out of the room, player 4 gets in.
+        let mut out = vec![];
+        b.reconcile_tournaments(vec![set_spec(key, &[4, 2], &[9], &["Unlock everything"])], &mut out);
+        assert!(msgs(&out, 1).iter().any(|m| m["type"] == "mods-left"));
+        assert_eq!(b.tournament_status()[0].here.len(), 2);
+        assert_eq!(last_state(&join(&mut b, 4, &code), 4)["you"], 2);
+        // The set is over: an ordinary private room, its host's to run, and anyone with the code
+        // gets in.
+        let mut out = vec![];
+        b.reconcile_tournaments(vec![], &mut out);
+        assert!(b.tournament_status().is_empty());
+        assert!(error_of(&req(&mut b, 2, 2, ModsRequest::Slot { slot: 4, open: true }), 2).is_none());
+        assert_eq!(last_state(&join(&mut b, 3, &code), 3)["you"], 4);
+        // Staff open the set again: the room is the set's again, and player 3 is out of it.
+        let mut out = vec![];
+        b.reconcile_tournaments(vec![set_spec(key, &[4, 2], &[9], &["Unlock everything"])], &mut out);
+        assert!(msgs(&out, 3).iter().any(|m| m["type"] == "mods-left"));
+        let status = b.tournament_status();
+        assert_eq!((status.len(), status[0].here.len()), (1, 3));
+        let state = last_state(&out, 2);
+        assert_eq!((state["public"].as_bool(), state["slots"][3]["open"].as_bool()), (Some(false), Some(false)));
+        assert_eq!(error_of(&join(&mut b, 3, &code), 3).as_deref(), Some(NOT_FOUND));
+        assert_eq!(
+            error_of(&req(&mut b, 2, 2, ModsRequest::Slot { slot: 4, open: true }), 2).as_deref(),
+            Some(crate::messages::TOURNAMENT_SET)
+        );
+        // Over again, and opened again when none of its players is in the room any more: the room
+        // stays an ordinary one, and the set's next player opens a new one.
+        b.reconcile_tournaments(vec![], &mut vec![]);
+        b.reconcile_tournaments(vec![set_spec(key, &[1, 3], &[], &["Unlock everything"])], &mut vec![]);
+        assert!(b.tournament_status().is_empty());
+        assert!(last_state(&host_set(&mut b, 1, key, coded()), 1)["code"].as_str().is_some_and(|other| other != code));
+        // Players who are both still in the room of their last set, and meet again in the event,
+        // play the next one in it; one of them alone does not take it along.
+        let mut b = ModRoomBook::new(ModRoomsConfig::default());
+        b.reconcile_tournaments(vec![set_spec(key, &[1, 2], &[], &[])], &mut vec![]);
+        let code = last_state(&host_set(&mut b, 1, key, build()), 1)["code"].as_str().unwrap().to_string();
+        join(&mut b, 2, &code);
+        b.reconcile_tournaments(vec![], &mut vec![]);
+        b.reconcile_tournaments(vec![set_spec("BCDFGH/1/1", &[1, 3], &[], &[])], &mut vec![]);
+        assert!(b.tournament_status().is_empty());
+        b.reconcile_tournaments(vec![set_spec("BCDFGH/1/2", &[2, 1], &[], &[])], &mut vec![]);
+        let status = b.tournament_status();
+        assert_eq!((status.len(), status[0].key.as_str(), status[0].code.as_str()), (1, "BCDFGH/1/2", code.as_str()));
+        // Saved and put back, a set's room is still the set's.
+        let mut b = ModRoomBook::new(ModRoomsConfig::default());
+        b.reconcile_tournaments(vec![set_spec(key, &[1, 2], &[], &[])], &mut vec![]);
+        host_set(&mut b, 1, key, build());
+        let saved = b.save();
+        let mut back = ModRoomBook::new(ModRoomsConfig::default());
+        back.restore(Instant::now(), saved);
+        back.reconcile_tournaments(vec![set_spec(key, &[1, 2], &[], &[])], &mut vec![]);
+        assert_eq!(back.tournament_status().len(), 1);
     }
 }

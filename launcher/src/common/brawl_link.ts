@@ -11,7 +11,11 @@
  * Brawl Online button on a TV PC). `brawlonline://mod?id=<id>` opens that GameBanana mod's page on the Skins page
  * (the copied link `/?mod=<id>` goes through the website to it). `brawlonline://ruleset/use?code=<code>` (the website's
  * ENABLE THIS RULESET) makes the code the remembered ruleset and opens it on the Rulesets page. `brawlonline://wii` (the
- * website's /wii) opens the Wii page. Nothing else is acted on; anything else in the scheme is logged and dropped.
+ * website's /wii) opens the Wii page. The website's `/t/<code>` page (docs/design/tournaments-ui.md §8) opens
+ * `brawlonline://tournament/<code>?event=<n>`: the launcher shows that tournament on that event; with `&set=<id>` the
+ * set's panel is open, and with `&watch=1` too the launcher watches the set's game (or waits for it to start). Nothing
+ * else is acted on; anything else in the scheme is logged and dropped.
+ * The app parses links itself (src-tauri/crates/common/src/brawl_link.rs); this is the page's copy of the same rules.
  */
 
 import { BASE_DOMAIN, URL_SCHEME } from "@common/product";
@@ -24,6 +28,17 @@ export type BrawlLink =
       ruleset: string | null;
       /** `private=1` (or `true`): a private room, joinable by its code only. */
       isPrivate: boolean;
+    }
+  | {
+      kind: "tournament";
+      /** The tournament's code, normalized (the alphabet of a ruleset's). */
+      code: string;
+      /** The event shown (its number, from 1); null: the tournament's first. */
+      event: number | null;
+      /** A set (its id) whose panel is open; null: none. */
+      set: number | null;
+      /** `watch=1` with a set: its game is watched, or waited for. */
+      watch: boolean;
     }
   | {
       kind: "join-room";
@@ -82,6 +97,29 @@ export function parseBrawlLink(link: string): BrawlLink | null {
   }
   // `brawlonline://room/create`: host "room", path "/create" (a trailing slash is fine).
   const target = `${url.hostname}${url.pathname}`.replace(/\/+$/, "").toLowerCase();
+  // `brawlonline://tournament/<code>`: host "tournament", the code its only path part.
+  const tournament = /^tournament\/([^/]+)$/.exec(target);
+  if (tournament) {
+    const code = parseRulesetCode(tournament[1]!);
+    if (!code) {
+      return null;
+    }
+    // A small whole number, or nothing: an event's number (from 1), a set's id (from 0).
+    const whole = (name: string, least: number): number | null => {
+      const raw = url.searchParams.get(name) ?? "";
+      const n = /^\d{1,6}$/.test(raw) ? Number(raw) : NaN;
+      return Number.isInteger(n) && n >= least ? n : null;
+    };
+    const set = whole("set", 0);
+    const watching = (url.searchParams.get("watch") ?? "").toLowerCase();
+    return {
+      kind: "tournament",
+      code,
+      event: whole("event", 1),
+      set,
+      watch: set != null && (watching === "1" || watching === "true"),
+    };
+  }
   if (target === "room/join") {
     const code = (url.searchParams.get("code") ?? "").toUpperCase();
     return /^[BCDFGHJKLMNPQRSTVWXZ]{4}$/.test(code) ? { kind: "join-room", code } : null;

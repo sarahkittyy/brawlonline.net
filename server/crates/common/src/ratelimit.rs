@@ -69,6 +69,25 @@ pub const TAG_CHECK_WINDOWS: [Window; 2] = [Window::new(20, MINUTE), Window::new
 /// a row that is never deleted, so the limit is the store's growth.
 pub const RULESET_PUBLISH_WINDOWS: [Window; 2] = [Window::new(10, HOUR), Window::new(30, DAY)];
 
+/// Lines an account writes in tournaments' chat (the room and the threads with the staff,
+/// together): 5 in 10 seconds and 30 per minute, the pace of a conversation.
+pub const TOURNAMENT_CHAT_WINDOWS: [Window; 2] = [Window::new(5, Duration::from_secs(10)), Window::new(30, MINUTE)];
+
+/// Tournaments created per account (`POST /v1/tournaments`): 5 per hour and 20 per day.
+pub const TOURNAMENT_CREATE_WINDOWS: [Window; 2] = [Window::new(5, HOUR), Window::new(20, DAY)];
+
+/// The tournament list and a tournament read without a session (`GET /v1/tournaments`,
+/// `GET /v1/tournaments/<code>`: the website's page) per client IP (IPv6 per /64): 120 per minute
+/// and 2,000 per hour. A page that follows a live bracket reads it every few seconds.
+pub const TOURNAMENT_IP_WINDOWS: [Window; 2] = [Window::new(120, MINUTE), Window::new(2000, HOUR)];
+
+/// Every tournament read without a session per client IP (IPv6 per /64), the ones answered from
+/// the view shared for a few seconds too (only a read that makes the view counts against
+/// [`TOURNAMENT_IP_WINDOWS`]): 600 per minute and 10,000 per hour, so a room full of people
+/// behind one address can follow a bracket on the website (one read every 15 s each: 40 viewers
+/// at 160 a minute, 9,600 an hour), and a flood still stops.
+pub const TOURNAMENT_VIEW_IP_WINDOWS: [Window; 2] = [Window::new(600, MINUTE), Window::new(10_000, HOUR)];
+
 /// Ruleset lookups by code (`GET /v1/rulesets/<code>`, public: the website's /r/ page) per client
 /// IP (IPv6 per /64): 60 per minute and 1,000 per hour. Codes are random, so this also keeps
 /// anyone from walking the 64 M codes.

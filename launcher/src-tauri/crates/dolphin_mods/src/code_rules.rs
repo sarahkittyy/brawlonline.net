@@ -25,6 +25,18 @@ impl CodeParts for ModCode {
     }
 }
 
+impl CodeParts for crate::code_keys::RoomCode {
+    fn name(&self) -> &str {
+        &self.name
+    }
+    fn kind(&self) -> ModCodeKind {
+        self.kind
+    }
+    fn lines(&self) -> &[String] {
+        &self.lines
+    }
+}
+
 impl CodeParts for ModOnCode {
     fn name(&self) -> &str {
         &self.name

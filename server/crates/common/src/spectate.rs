@@ -591,6 +591,21 @@ pub struct LiveEntry {
     /// for Project+ (docs/design/every-game.md). A spectator plays it on that build's card.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub build: Option<String>,
+    /// The tournament's set the room is, while it is one. Filled in by accounts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tournament: Option<LiveTournament>,
+}
+
+/// Whose set a tournament room's game is (`docs/design/tournaments.md` §10.2).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LiveTournament {
+    pub code: String,
+    pub name: String,
+    pub event: i16,
+    pub event_name: String,
+    /// The set's id in the event's bracket.
+    pub set: u32,
 }
 
 /// One line of mm's `GET /live/{stream}` (`docs/spectate-protocol.md` §2).

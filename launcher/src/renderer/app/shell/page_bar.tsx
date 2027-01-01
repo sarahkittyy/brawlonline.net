@@ -11,6 +11,7 @@ import { useAccount } from "@/lib/hooks/use_account";
 import { useLoginModal } from "@/lib/hooks/use_login_modal";
 import { useSettingsModal } from "@/lib/hooks/use_settings_modal";
 import { useToasts } from "@/lib/hooks/use_toasts";
+import { CalledSets } from "@/pages/tournaments/called_box";
 
 import { QueueBox } from "./queue_box";
 import type { NavItem } from "./sidebar";
@@ -24,6 +25,7 @@ import {
   ToolsMenu,
   TournamentsLink,
   useNavIndicator,
+  useShownPages,
 } from "./sidebar";
 import styles from "./sidebar.module.css";
 
@@ -41,6 +43,7 @@ export const PageBar = ({ items }: { items: readonly NavItem[] }) => {
   const currentUser = useAccount((store) => store.user);
   const { showError } = useToasts();
   const { navRef, indicatorRef } = useNavIndicator(true);
+  const pages = useShownPages(items);
   const rowRef = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(false);
 
@@ -65,7 +68,7 @@ export const PageBar = ({ items }: { items: readonly NavItem[] }) => {
         <PageButton action="prevPage" />
         <nav ref={navRef} className={styles.nav} data-indicator="">
           <span ref={indicatorRef} className={styles.indicator} aria-hidden="true" />
-          {items.map((item) => (
+          {pages.map((item) => (
             <NavLink key={item.subpath} item={item} folded={true} inBar={true} />
           ))}
           <TournamentsLink folded={true} inBar={true} />
@@ -73,6 +76,7 @@ export const PageBar = ({ items }: { items: readonly NavItem[] }) => {
         </nav>
         <PageButton action="nextPage" />
         <span className={styles.barLine} />
+        <CalledSets folded={true} />
         <QueueBox folded={true} />
         {narrow ? (
           <ToolsMenu openSettings={() => openSettings()} />

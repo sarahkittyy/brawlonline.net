@@ -244,6 +244,12 @@ export const ipc_accountsAdminRenameRoom = makeEndpoint.main(
   <R<string | null>>_,
 );
 
+export const ipc_accountsTournament = makeEndpoint.main(
+  "accounts_tournament",
+  <{ uid: string | null; method: "GET" | "POST" | "PUT" | "DELETE"; path: string; body?: unknown }>_,
+  <R<unknown>>_,
+);
+
 export const ipc_accountsModRoom = makeEndpoint.main(
   "accounts_modRoom",
   <{ uid: string; code: string }>_,

@@ -77,6 +77,77 @@
   justify-content: center;
 }
 
+/* Test mode's account switch (test_accounts.tsx): at the row's left, away from the fold arrow. */
+.testAccounts {
+  margin-right: auto !important;
+}
+
+.testAccountsMenu {
+  width: 330px;
+  max-height: 420px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  box-sizing: border-box;
+  font-size: 13px;
+}
+
+.testAccountsSearch {
+  margin-bottom: 4px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  outline: none;
+  background-color: var(--shell);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.testAccountsMenu ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+}
+
+.testAccountsMenu li button {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.testAccountsMenu li button:hover,
+.testAccountsMenu li button[data-active] {
+  background-color: var(--raised-hover);
+}
+
+.testAccountName {
+  flex: none;
+}
+
+.testAccountCode {
+  flex: none;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.testAccountNote {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
 .foldButton {
   padding: 4px !important;
   color: var(--text-dim) !important;

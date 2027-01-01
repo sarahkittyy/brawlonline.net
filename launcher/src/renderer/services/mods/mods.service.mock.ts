@@ -196,6 +196,22 @@ class MockModsClient implements ModsService {
     this.open(build, "KFQB", true, this.controller);
   }
 
+  async hostSet() {
+    return { outcome: "hosting" as const };
+  }
+
+  async checkGames() {
+    // The mock's games are hashed already.
+  }
+
+  async eventGame(buildId: string) {
+    const build = await this.hashBuild(buildId);
+    return {
+      build: { hash: build.hash ?? "", name: build.name, disc: build.parts?.disc ?? "", discLabel: "RSBE01", sd: "" },
+      codes: [],
+    };
+  }
+
   async playOffline(buildId: string) {
     await this.hashBuild(buildId);
   }

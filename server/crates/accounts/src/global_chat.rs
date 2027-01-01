@@ -78,14 +78,14 @@ pub struct ChatSent {
 }
 
 /// What the filter said in time.
-enum Screen {
+pub(crate) enum Screen {
     Clean,
     Flagged(i64),
     /// No answer within [`FILTER_WAIT`]: the check goes on in the background.
     Late(tokio::task::JoinHandle<anyhow::Result<Option<i64>>>),
 }
 
-async fn screen(state: &AppState, text: &str) -> Screen {
+pub(crate) async fn screen(state: &AppState, text: &str) -> Screen {
     let filter = state.slur_filter.clone();
     let owned = text.to_string();
     let mut check = tokio::spawn(async move {

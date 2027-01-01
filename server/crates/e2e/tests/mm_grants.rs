@@ -89,6 +89,7 @@ async fn mm_queries_work_as_pp_mm() {
     let id = format!("mode.room-ABCD-grants-{}", Uuid::new_v4());
     let room = db::MatchRoom {
         code: "ABCD".into(),
+        tournament: Some("BCDFGH/1/0".into()),
         mode: "teams".into(),
         ports: vec![1, 3],
         teams: Some(vec![0, 1]),

@@ -41,6 +41,7 @@ struct SearchOptions
   int room_host_port = 0;
   bool room_teams = false;
   bool room_team_colors = false;  // with room_teams: every player in their team's costume
+  bool room_tournament = false;   // a tournament set's room: its games are always streamed
   u8 room_pickers = 0;
   std::string room_code;
   // The game's own search (GameBridge's FIND_OPPONENT): the game stopping cancels it while it has

@@ -513,7 +513,9 @@ std::optional<View> ParseView(const picojson::object& o, std::string* why)
     return std::nullopt;
   }
   // A 2v2 party (2026-11-02); any other kind (a newer mm's) is taken as a room.
-  v.twos = Str(o, "kind", 16).value_or("") == "twos";
+  const std::string room_kind = Str(o, "kind", 16).value_or("");
+  v.twos = room_kind == "twos";
+  v.tournament = room_kind == "tournament";
   v.pair_room = v.twos && Bool(o, "pairRoom").value_or(false);
   v.you = static_cast<int>(*you);
   v.host = static_cast<int>(*host);
@@ -657,6 +659,8 @@ std::optional<View> ParseView(const picojson::object& o, std::string* why)
     Slot& slot = v.slots[*n - 1];
     slot.open = *open;
     slot.host = *is_host;
+    if (const auto team = Int(so, "team", 0, NUM_TEAMS - 1))
+      slot.team = static_cast<u8>(*team);
     const picojson::value* pv = Find(so, "player");
     if (pv && pv->is<picojson::object>())
     {

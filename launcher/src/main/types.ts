@@ -58,6 +58,17 @@ export type AppBootstrap = {
   launcherUpdateMode: LauncherUpdateMode;
   /** The launcher's test mode (common/test_mode.ts): previews for screenshots and tests. */
   testMode: boolean;
+  /** Test mode only: a staging seeder's accounts, for the sidebar's one-click switch (`PPO_TEST_ACCOUNTS`). */
+  testAccounts?: TestAccounts;
+  /** Test mode only: the account this launcher logs in as at its start (`PPO_TEST_LOGIN`, a launcher opened from
+   * another one's account list: src-tauri/app/src/test_accounts.rs). */
+  testLogin?: { email: string; password: string };
+};
+
+/** `PPO_TEST_ACCOUNTS`' file (tools/staging/seed_tournaments.py writes it): accounts that share one password. */
+export type TestAccounts = {
+  password: string;
+  accounts: { email: string; name: string; code: string; note?: string }[];
 };
 
 /**

@@ -7,6 +7,7 @@ export const SettingsCreateMessages = {
   appSettings: () => "App Settings",
   appearance: () => "Appearance",
   advanced: () => "Advanced",
+  connections: () => "Connections",
   // App Settings' group of every folder the launcher keeps things in.
   folders: () => "Folders",
   changelog: () => "Changelog",

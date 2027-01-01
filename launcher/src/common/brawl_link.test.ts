@@ -39,6 +39,48 @@ describe("brawlonline:// links", () => {
     expect(created("brawlonline://room/create?ruleset=KFQBTR&private=")?.isPrivate).toBe(false);
   });
 
+  it("reads a tournament, its event, and a set to open or watch (the website's /t/<code> page)", () => {
+    expect(parseBrawlLink("brawlonline://tournament/GKCLRV")).toEqual({
+      kind: "tournament",
+      code: "GKCLRV",
+      event: null,
+      set: null,
+      watch: false,
+    });
+    expect(parseBrawlLink("brawlonline://tournament/gkclrv/?event=2")).toEqual({
+      kind: "tournament",
+      code: "GKCLRV",
+      event: 2,
+      set: null,
+      watch: false,
+    });
+    expect(parseBrawlLink("brawlonline://tournament/GKCLRV?event=1&set=0&watch=1")).toEqual({
+      kind: "tournament",
+      code: "GKCLRV",
+      event: 1,
+      set: 0,
+      watch: true,
+    });
+    // A set without watch opens its panel; watch without a set is nothing to watch.
+    expect(parseBrawlLink("brawlonline://tournament/GKCLRV?set=9")).toMatchObject({ set: 9, watch: false });
+    expect(parseBrawlLink("brawlonline://tournament/GKCLRV?watch=1")).toMatchObject({ set: null, watch: false });
+    // Numbers that are not small whole ones are left out, not guessed.
+    expect(parseBrawlLink("brawlonline://tournament/GKCLRV?event=0&set=-1")).toMatchObject({ event: null, set: null });
+    expect(parseBrawlLink("brawlonline://tournament/GKCLRV?event=1e3&set=1.5")).toMatchObject({
+      event: null,
+      set: null,
+    });
+    for (const bad of [
+      "brawlonline://tournament/",
+      "brawlonline://tournament/AEIOUY",
+      "brawlonline://tournament/GKCL",
+      "brawlonline://tournament/GKCLRV/extra",
+      "brawlonline://tournaments/GKCLRV",
+    ]) {
+      expect(parseBrawlLink(bad), bad).toBeNull();
+    }
+  });
+
   it("reads the Wii page (the website's /wii)", () => {
     expect(parseBrawlLink("brawlonline://wii")).toEqual({ kind: "wii" });
     expect(parseBrawlLink("brawlonline://wii/")).toEqual({ kind: "wii" });

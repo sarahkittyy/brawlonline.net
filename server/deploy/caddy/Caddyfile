@@ -49,6 +49,23 @@ brawlonline.net {
 			file_server
 		}
 	}
+	# Tournament pages: /t/<code> is website/t/index.html (docs/design/tournaments-ui.md §8), and
+	# link previews get accounts' preview page (the name, one line of its phase), as for /r/.
+	handle /t/* {
+		@tunfurler {
+			path_regexp tcode ^/t/([A-Za-z]{6})$
+			header_regexp ua User-Agent (?i)(discordbot|twitterbot|slackbot|facebookexternalhit|telegrambot|whatsapp|linkedinbot|redditbot|mastodon|bluesky|skypeuripreview|embedly|iframely)
+		}
+		handle @tunfurler {
+			rewrite * /v1/tournaments/{re.tcode.1}/preview
+			reverse_proxy 127.0.0.1:8080
+		}
+		handle {
+			root * /var/www/brawlonline
+			try_files {path} /t/index.html
+			file_server
+		}
+	}
 	handle {
 		root * /var/www/brawlonline
 		file_server

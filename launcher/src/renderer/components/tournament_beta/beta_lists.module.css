@@ -1,0 +1,118 @@
+.lists {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 24px 16px;
+  border-top: 1px solid rgb(255 255 255 / 10%);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+}
+
+.toggle {
+  all: unset;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.toggle:focus-visible {
+  outline: 2px solid var(--accent-primary);
+}
+
+.arrow {
+  transition: transform 120ms;
+}
+
+.arrowOpen {
+  transform: rotate(90deg);
+}
+
+.count {
+  color: var(--text-dim);
+  font-weight: 400;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 0 8px;
+}
+
+/* (The search box's own flex basis is a width.) */
+.find {
+  display: flex;
+}
+
+.find > * {
+  max-width: none;
+}
+
+/* As the search box over it (player_search.module.css). */
+.search > div {
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  background-color: var(--shell);
+  font-size: 13px;
+}
+
+.search > div::before,
+.search > div::after {
+  display: none;
+}
+
+.players {
+  max-height: 220px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.player {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  font-size: 14px;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.code {
+  flex: 1;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.plate {
+  padding: 1px 6px;
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 8px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.nobody {
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.error {
+  margin: 0;
+  color: var(--mui-palette-error-main, #f44336);
+  font-size: 13px;
+}

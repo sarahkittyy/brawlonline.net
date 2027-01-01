@@ -717,6 +717,17 @@ impl LiveBook {
         Some(progress)
     }
 
+    /// Each player's character in the game of match `match_id` being streamed now; empty between
+    /// games and for a match not streamed.
+    pub fn match_characters(&self, match_id: &str) -> HashMap<Uuid, u8> {
+        let entry = self.matches.get(match_id).and_then(|m| self.store.entry_any(&m.stream));
+        let Some((entry, _)) = entry.filter(|(e, _)| e.game.state == GameState::Playing) else {
+            return HashMap::new();
+        };
+        let of = |p: &LivePlayer| Some((Uuid::parse_str(&p.uid).ok()?, u8::try_from(p.character_id).ok()?));
+        entry.players.iter().filter_map(of).collect()
+    }
+
     /// A match mm made (a pairing or a room's start). `names`: each player's name and connect code
     /// as mm knows them (from their online connection), which the list uses instead of what an
     /// upload says.
@@ -1535,6 +1546,7 @@ impl LiveBook {
             players: Vec::new(),
             spectators: None,
             build: m.as_ref().map(|m| m.game.clone()).filter(|g| !g.is_empty()),
+            tournament: None,
         };
         if let Some(v) = info {
             entry.is_teams = v.get("isTeams").and_then(|t| t.as_bool()).unwrap_or(false);
@@ -3298,6 +3310,7 @@ mod tests {
         let p = t.book.match_progress(MATCH).unwrap();
         assert_eq!((p.game, p.wins.get(&t.a).copied(), p.wins.get(&t.b).copied()), (1, Some(1), Some(0)));
         assert_eq!(p.live_id, Some(stream_id(&t)));
+        assert!(t.book.match_characters(MATCH).is_empty(), "between games");
         play_game(&mut t, 2, r#"{"endMethod":"game","winnerPort":1}"#);
         t.advance(Duration::from_secs(1));
         assert_eq!(t.book.match_progress(MATCH), None, "2-0: the set is over");
@@ -3312,6 +3325,9 @@ mod tests {
         t.send_chunk(A, slot, 0, &info);
         let p = t.book.match_progress(MATCH).unwrap();
         assert_eq!((p.game, p.live_id), (1, None));
+        // The characters are the ones of the game being played.
+        assert_eq!(t.book.match_characters(MATCH), HashMap::from([(t.a, 17), (t.b, 9)]));
+        assert!(t.book.match_characters("mode.unranked-unknown").is_empty());
     }
 
     /// The only uploader stops mid-game (players first): spectators get the rest cut at once
@@ -3661,6 +3677,7 @@ mod tests {
             ladder: String::new(),
             room: Some(common::db::MatchRoom {
                 code: "TLSZ".into(),
+                tournament: None,
                 mode: "1v1".into(),
                 ports: vec![1, 2],
                 teams: None,

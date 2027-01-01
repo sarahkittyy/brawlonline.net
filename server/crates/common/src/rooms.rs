@@ -64,6 +64,12 @@ pub const ROOM_LEFT: &str = "room-left";
 pub const ROOM_START: &str = "room-start";
 /// A 2v2 party's kind (`room-create.kind`, `room-state.kind`).
 pub const TWOS: &str = "twos";
+/// `room-state`'s `kind` for a room mm keeps for a tournament's set ([`TournamentRoomSpec`]).
+pub const TOURNAMENT: &str = "tournament";
+/// What such a room's ruleset is called while it is the tournament's, and once its host changed
+/// it.
+pub const TOURNAMENT_RULESET: &str = "Tournament Ruleset";
+pub const ALTERED_RULESET: &str = "Altered Ruleset";
 /// `twos-off`, server → the players of a 2v2 match on their online connections: another player's
 /// connect to them failed and that player searches again, so the match is off (`matchId`).
 pub const TWOS_OFF: &str = "twos-off";
@@ -755,6 +761,11 @@ pub struct RoomSlot {
     pub open: bool,
     pub host: bool,
     pub player: Option<RoomPlayer>,
+    /// An empty slot of a doubles tournament set's room: the team of the side it is kept for
+    /// (0 the first side's, slots 1-2; 1 the second's, slots 3-4), so the game shows the set's two
+    /// teams before all four are in. Written only then; older games ignore it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub team: Option<u8>,
 }
 
 /// `room-state`, server → every member after every change.
@@ -1221,6 +1232,13 @@ pub struct MmStatus {
     /// exact code (`GET /v1/mod-rooms/{code}`: which game a code needs) and never lists it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mod_room_index: Vec<crate::mods::PublicModRoom>,
+    /// The rooms kept for tournaments' sets ([`TournamentRoomSpec`]). Internal: accounts brings
+    /// each set in line with its room and never serves this to launchers.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tournament_rooms: Vec<TournamentRoomStatus>,
+    /// The Other Games rooms open for tournaments' sets ([`TournamentModRoomSpec`]). Internal too.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tournament_mod_rooms: Vec<TournamentModRoomStatus>,
     /// Every room player's room, public and private rooms alike. Internal: accounts reads it to
     /// check and address launcher invites (`docs/social-protocol.md`) and never serves it to
     /// launchers (`GET /v1/rooms` sends only the fields above).
@@ -1474,6 +1492,136 @@ pub struct RoomMember {
     /// A 2v2 party, not a room (2026-11-02).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub twos: bool,
+}
+
+/// A room accounts asks mm to keep for a tournament's set that is called
+/// (`docs/design/tournaments.md` §10.1; `PUT /tournament-rooms` on mm's status listener, the whole
+/// list each time). mm keeps it while it is empty, gives it an ordinary room code and lets only
+/// `sides`' accounts take its playing slots. A room no longer asked for is over: empty it closes,
+/// with players in it nothing starts in it until they leave, and it is the room of the next set
+/// asked for with the same players.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TournamentRoomSpec {
+    /// `<tournament code>/<event>/<set>`.
+    pub key: String,
+    /// Each side's accounts: one each, or two each (a doubles event).
+    pub sides: [Vec<uuid::Uuid>; 2],
+    /// The build of the game the event is played in, as rooms name it (`Room::game`, the games
+    /// table's ids; empty: P+). Only players whose game is that build join it.
+    #[serde(default)]
+    pub game: String,
+    /// What it plays when it is made: the event's ruleset (of `game`); none: that game's default
+    /// with its match rules. Its host may change the rules as in any room.
+    #[serde(default)]
+    pub ruleset: Option<crate::rules::Ruleset>,
+    /// The set's length, whatever the ruleset's or the host's: 1, 3, 5, 7 or 9.
+    pub best_of: u8,
+    /// Nothing starts in it (the stream, a dispute).
+    #[serde(default)]
+    pub held: bool,
+    /// What holds it is its players' disagreement about a game, which staff decide.
+    #[serde(default)]
+    pub disputed: bool,
+    /// The games each side has as the tournament counts them (a game the players reported, staff's
+    /// word): the room's set goes on from there.
+    #[serde(default)]
+    pub score: [u8; 2],
+    /// The side that won the last of those games, when the tournament knows: the next game's bans
+    /// and pick are the winner's and the loser's. None with games in `score` (staff entered a
+    /// score without its order): the next game is struck from the start, as game 1 is.
+    #[serde(default)]
+    pub last_winner: Option<u8>,
+    /// The stage each side last won on, where the tournament knows ("no stage you won on").
+    #[serde(default)]
+    pub won_on: [Option<u16>; 2],
+    /// How many of the room's [`TournamentRoomStatus::games`] `score` knows of: a room that has
+    /// counted a game since keeps its own count until the tournament has seen it (so a score sent
+    /// just before a game ended does not undo that game). None: `score` is taken as it is.
+    #[serde(default)]
+    pub counted: Option<u32>,
+    /// The code the set's room had when accounts last looked: a room made again (mm crashed, and
+    /// with it went its rooms) takes the same one, so the players' games find it by themselves.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+}
+
+/// An Other Games room a tournament's set may be played in (`docs/design/tournaments.md` §19;
+/// `PUT /tournament-mod-rooms` on mm's status listener, the whole list each time). mm makes no
+/// room for it: a room is its host's running game. It lets one of `players` open the set's room
+/// (`mods-create {tournament: key}`), and only `players` and `staff` join it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TournamentModRoomSpec {
+    /// `<tournament code>/<event>/<set>`.
+    pub key: String,
+    /// The set's players, both sides.
+    pub players: Vec<uuid::Uuid>,
+    /// The tournament's staff: they may come into the room (to watch, as a third player).
+    #[serde(default)]
+    pub staff: Vec<uuid::Uuid>,
+    /// The event's game: the room's host has to have its disc and its launcher file. The card is
+    /// the host's.
+    pub build: crate::mods::Build,
+    /// The names of the event's codes: the room's host runs exactly these.
+    #[serde(default)]
+    pub codes: Vec<String>,
+}
+
+/// A tournament set's Other Games room as mm has it, for accounts.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TournamentModRoomStatus {
+    pub key: String,
+    pub code: String,
+    /// The accounts in the room.
+    pub here: Vec<uuid::Uuid>,
+    /// What its host plays (its card's root is the host's own).
+    pub build: crate::mods::Build,
+}
+
+/// A game a tournament set's room counted.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TournamentGame {
+    /// The side that won it.
+    pub winner: u8,
+    /// Its stage (none: lost by leaving it).
+    #[serde(default)]
+    pub stage: Option<u16>,
+    /// Each side's characters, in its players' order; empty where one is not known.
+    #[serde(default)]
+    pub characters: [Vec<u8>; 2],
+}
+
+/// A tournament set's room as mm has it, for accounts.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TournamentRoomStatus {
+    pub key: String,
+    /// The room's code: what the launcher hands the game.
+    pub code: String,
+    /// The accounts in the room.
+    pub here: Vec<uuid::Uuid>,
+    /// The ones locked in.
+    pub ready: Vec<uuid::Uuid>,
+    /// Seconds since each one last did anything in the room.
+    pub idle: Vec<(uuid::Uuid, u64)>,
+    /// On its character select, between games.
+    pub waiting: bool,
+    /// A game is starting: its players' games are connecting.
+    pub starting: bool,
+    /// In a game that is not counted or quit yet.
+    pub playing: bool,
+    /// The games each side has in the room's set.
+    pub wins: [u8; 2],
+    /// The games the room itself counted since it was made, in order (its players' results, a
+    /// player who left a match): only ever more, whatever [`TournamentRoomSpec::score`] said.
+    pub games: Vec<TournamentGame>,
+    /// The stage of the game last quit in it (everyone said so), while no game was counted since.
+    pub quit_stage: Option<u16>,
+    /// Its host changed the rules.
+    pub altered: bool,
 }
 
 #[cfg(test)]

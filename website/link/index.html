@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080b">
+<title>Connect start.gg · Brawl Online</title>
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="preload" href="/assets/fonts/barlow-condensed-900-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/auth/auth.css">
+<link rel="stylesheet" href="/login/login.css">
+<link rel="stylesheet" href="/link/link.css">
+<script src="/auth/auth.js" defer></script>
+<script src="/link/link.js" defer></script>
+<!-- Connecting a start.gg account to a Brawl Online account from the website
+     (docs/design/tournaments.md section 21): a tournament's organizer puts this page's address in
+     their sign-up on start.gg. It needs the site's login (/login/) and sends the browser to
+     start.gg's consent page. That page comes back here, from a link begun in the launcher too,
+     and both accounts are shown before anything is linked. -->
+</head>
+<body class="app">
+<div class="backdrop" aria-hidden="true"></div>
+<main class="login">
+  <a class="app-mark" href="/"><span class="name">Brawl <span class="w2">Online</span></span></a>
+
+  <!-- start.gg sent the browser back: both accounts, and the question. Also where it starts when
+       the browser came back from start.gg's page without an answer. -->
+  <section class="card login-card" id="confirm" hidden>
+    <h1 class="app-title">Connect start.gg account?</h1>
+    <div class="accounts" id="confirm-accounts"></div>
+    <p class="error" id="error" role="alert" hidden></p>
+    <div class="actions">
+      <button class="btn" id="approve" type="button">Approve</button>
+      <button class="pill" id="cancel" type="button">Cancel</button>
+    </div>
+  </section>
+
+  <section class="card login-card" id="done" hidden>
+    <h1 class="app-title">You're connected!</h1>
+    <div class="accounts" id="done-accounts"></div>
+    <p class="note small"><a href="/">Download Brawl Online</a></p>
+  </section>
+
+  <section class="card login-card" id="already" hidden>
+    <p class="lead">You're already connected. Nothing more needs to be done.</p>
+    <div class="accounts" id="already-accounts"></div>
+    <p class="note small"><a href="/">Download Brawl Online</a></p>
+  </section>
+
+  <!-- The server cannot link start.gg, or did not answer: its own sentence. -->
+  <section class="card login-card" id="off" hidden>
+    <p class="error" id="off-text" role="alert"></p>
+  </section>
+</main>
+</body>
+</html>

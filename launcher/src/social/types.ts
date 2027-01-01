@@ -4,6 +4,7 @@
  * the connection, the keys and this state, and sends the page a fresh copy on every change.
  */
 
+import type { TournamentNotice } from "@accounts/tournament_types";
 import type { NameBadge } from "@common/badges";
 
 export type RoomMode = "1v1" | "ffa" | "teams";
@@ -266,7 +267,11 @@ export type SocialEvent =
    * last event of that feed (applyPatch), only when something did.
    */
   | { type: "feed"; feed: Feed; full: Record<string, unknown> }
-  | { type: "feed"; feed: Feed; patch: Record<string, unknown> };
+  | { type: "feed"; feed: Feed; patch: Record<string, unknown> }
+  /** Something of a tournament changed for this player (docs/design/tournaments.md §16, §17). */
+  | { type: "tournament"; notice: TournamentNotice }
+  /** The account's links to start.gg and parry.gg, or the requests to it, changed (tournaments.md §21). */
+  | { type: "link"; platform: string };
 
 /**
  * A launcher search's match (docs/design/every-game.md §6): `pair` is its id (`search_pairs.id`; absent from an

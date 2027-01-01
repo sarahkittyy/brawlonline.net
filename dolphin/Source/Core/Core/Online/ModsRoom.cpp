@@ -116,6 +116,10 @@ struct Room
   bool armed = false;
   std::string join_code;
   bool is_public = true;
+  // The tournament set this room is hosted for ("<code>/<event>/<set>", the launcher's; a
+  // host only): mm lets one of the set's players open it, and only its players and the
+  // tournament's staff in (docs/design/tournaments.md section 19).
+  std::string tournament;
   std::string controller = "gc";
   u64 sent_on = 0;  // the connection the create or join went on
   // The room this player is in (for a rejoin on a new connection: the same code and slot).
@@ -400,6 +404,8 @@ std::string CreateJson()
   m["build"] = picojson::value(build);
   m["public"] = picojson::value(s.is_public);
   m["controller"] = picojson::value(s.controller);
+  if (!s.tournament.empty())
+    m["tournament"] = picojson::value(s.tournament);
   if (s.lobby)
     m["lobby"] = picojson::value(true);
   return picojson::value(m).serialize();
@@ -691,6 +697,11 @@ std::optional<Machine::Options> FromEnvironment(std::string* error)
     s.start_save_is_store = host && Flag(o, "start_save_is_store", false);
     s.join_code = join;
     s.is_public = Flag(o, "public", true);
+    const std::string set = Str(o, "tournament", 41);
+    const bool set_key = !set.empty() && set.size() <= 40 && std::ranges::all_of(set, [](char c) {
+      return (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '/';
+    });
+    s.tournament = host && set_key ? set : std::string();
     s.controller = controller;
     s.lobby = lobby;
     s.starter = starter;

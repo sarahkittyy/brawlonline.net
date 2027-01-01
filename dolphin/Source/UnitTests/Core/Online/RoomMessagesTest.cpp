@@ -993,6 +993,14 @@ TEST(RoomMessages, TwosParty)
   const Message room = Parse(STATE);
   ASSERT_EQ(room.kind, Message::Kind::RoomState);
   EXPECT_FALSE(room.view->twos);
+  EXPECT_FALSE(room.view->tournament);
+  // A tournament set's room is a room, and says so.
+  const Message set_room =
+      Parse(Replace(Replace(STATE, R"("status": "waiting",)", R"("status": "waiting", "kind": "tournament",)"),
+                    R"("public": true,)", R"("public": false,)"));
+  ASSERT_EQ(set_room.kind, Message::Kind::RoomState) << set_room.why;
+  EXPECT_TRUE(set_room.view->tournament);
+  EXPECT_FALSE(set_room.view->twos);
   const Message party =
       Parse(Replace(Replace(STATE, R"("status": "waiting",)", R"("status": "searching", "kind": "twos",)"),
                     R"("public": true,)", R"("public": false,)"));

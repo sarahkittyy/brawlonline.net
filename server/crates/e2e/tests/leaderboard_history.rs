@@ -840,6 +840,7 @@ async fn room_match(
     let uids: Vec<Uuid> = ps.iter().map(|u| uuid(u)).collect();
     let room = common::db::MatchRoom {
         code: "ABCD".into(),
+        tournament: None,
         mode: room_mode.into(),
         ports: ports.to_vec(),
         teams: teams.map(<[i16]>::to_vec),
@@ -932,10 +933,26 @@ async fn room_games_in_the_history() {
     let (st, _) = report(&stack, e, &m1, 1, Some(e)).await;
     assert_eq!(st, 404);
 
+    // Games 3 and 4 were tournament sets' (mm records the set's key with the game): 3 of a
+    // tournament that is there, 4 of one that is gone.
+    let (st, made) = stack.post("/v1/tournaments", Some(s0), json!({"name": "Catfight 2"})).await;
+    assert_eq!(st, 201, "{made}");
+    let tournament = made["code"].as_str().unwrap().to_string();
+    for (id, key) in [(&m3, format!("{tournament}/1/5")), (&m4, "ZZZZZZ/2/0".to_string())] {
+        sqlx::query("UPDATE mm_matches SET tournament = $2 WHERE match_id = $1")
+            .bind(id)
+            .bind(key)
+            .execute(&stack.pool)
+            .await
+            .unwrap();
+    }
+
     let all = history(&stack, s0, "").await;
     assert_eq!(ids(&all), vec![m6.clone(), m4.clone(), m3.clone(), m2.clone(), m1.clone()]);
     assert!(!ids(&all).contains(&m5));
-    assert_eq!(ids(&history(&stack, s0, "?mode=rooms").await), vec![m4.clone(), m3.clone(), m2.clone(), m1.clone()]);
+    // The sets of tournaments are a list of their own, and not among the rooms' games.
+    assert_eq!(ids(&history(&stack, s0, "?mode=rooms").await), vec![m2.clone(), m1.clone()]);
+    assert_eq!(ids(&history(&stack, s0, "?mode=tournaments").await), vec![m4.clone(), m3.clone()]);
     assert_eq!(ids(&history(&stack, s0, "?mode=unranked").await), vec![m6.clone()]);
     assert!(ids(&history(&stack, s0, "?mode=ranked").await).is_empty());
     assert!(item(&all, &m6)["room"].is_null());
@@ -990,6 +1007,15 @@ async fn room_games_in_the_history() {
 
     let r3 = item(&all, &m3);
     assert_eq!(r3["room"]["mode"], "1v1");
+    // A tournament set's game says whose it was; other rooms' games have no such key.
+    assert_eq!(
+        r3["room"]["tournament"],
+        json!({"code": tournament, "name": "Catfight 2", "event": 1, "eventName": "Singles", "set": 5})
+    );
+    assert_eq!(
+        item(&all, &m4)["room"]["tournament"],
+        json!({"code": "ZZZZZZ", "name": "", "event": 2, "eventName": "", "set": 0})
+    );
     assert_eq!(
         (r3["room"]["ruleset"]["code"].as_str(), r3["room"]["ruleset"]["name"].as_str()),
         (Some("BCDFGH"), Some("Weekly"))

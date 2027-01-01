@@ -43,6 +43,9 @@ export const ipc_showOpenDialog = makeEndpoint.main(
   <{ filePaths: string[]; canceled: boolean }>_,
 );
 
+/** Test mode: another launcher, as one of the seeder's accounts (main/test_instance.ts). */
+export const ipc_openTestAccount = makeEndpoint.main("openTestAccount", <{ email: string }>_, <SuccessPayload>_);
+
 export const ipc_clearTempFolder = makeEndpoint.main("clearTempFolder", <EmptyPayload>_, <SuccessPayload>_);
 
 export const ipc_runNetworkDiagnostics = makeEndpoint.main(

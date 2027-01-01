@@ -59,6 +59,7 @@ import {
   teamName,
 } from "@/lib/ranked_format";
 import { convertFrameCountToDurationString } from "@/lib/time";
+import { useTournamentsShown } from "@/lib/tournaments/use_tournaments";
 import { FolderButtons } from "@/pages/replays/folder_buttons/folder_buttons";
 import { FileListMessages } from "@/pages/replays/replay_browser/file_list/file_list.messages";
 import { useMatchRenders } from "@/pages/replays/replay_browser/file_list/use_match_renders";
@@ -75,7 +76,7 @@ import { useServices } from "@/services";
 import type { MatchHistoryFilter, MatchHistoryItem, MatchHistoryPlayer } from "@/services/backend/types";
 
 import { FavoriteStar, fileNameOf } from "./favorite_replays";
-import { ListModeSelect, LOCAL_MODES } from "./list_mode_select";
+import { ListModeSelect, LOCAL_MODES, WITHOUT_TOURNAMENTS } from "./list_mode_select";
 import {
   leaveJump,
   setCharacter,
@@ -110,7 +111,8 @@ import {
   winsByPlayer,
 } from "./match_sets";
 import { type TaggedPlayer, PlayerFilter, TaggedPicture } from "./player_filter";
-import { type MatchHistoryRow, condenseRoomRuns } from "./room_runs";
+import { type MatchHistoryRow, condenseRoomRuns, resultAmong } from "./room_runs";
+import { TournamentLine, usePlayedSets } from "./tournament_line";
 
 /**
  * Stage tiles shown on a set's row; the rest are "+N" (all of them show when the row is opened). A page under 900 px
@@ -138,7 +140,9 @@ export const MatchHistoryPage = React.memo(function MatchHistoryPage() {
   const jump = useListView((store) => store.jump);
   const hideShortGames = useListView((store) => store.hideShortGames);
   const uid = user?.uid;
-  const mode = uid || LOCAL_MODES.includes(picked) ? picked : "all";
+  const tournamentsShown = useTournamentsShown();
+  const modes = !uid ? LOCAL_MODES : tournamentsShown ? undefined : WITHOUT_TOURNAMENTS;
+  const mode = !modes || modes.includes(picked) ? picked : "all";
 
   return (
     <div className={styles.page}>
@@ -158,7 +162,7 @@ export const MatchHistoryPage = React.memo(function MatchHistoryPage() {
         <FolderButtons row={true} />
       </div>
       <div className={styles.filters}>
-        <ListModeSelect value={mode} onChange={setMode} only={uid ? undefined : LOCAL_MODES} />
+        <ListModeSelect value={mode} onChange={setMode} only={modes} />
         {uid ? <PlayerFilter value={players} onChange={setPlayers} /> : null}
         <FighterPicker value={character} onChange={setCharacter} />
         {jump && (
@@ -297,20 +301,22 @@ const MatchHistory = ({
   // Games of no server set are listed in All alone (their mode is only the file's name), with every tagged player in
   // them: the games the head-to-head counts besides the server's sets, and all a player of the replays alone has.
   // Spectated games are in their own tab.
-  // The Rooms tab takes a room game the server has no match for into its room run, as All does (roomRunsOf).
+  // The Rooms and Tournaments tabs take a room game the server has no match for into its room run or set, as All does
+  // (roomRunsOf).
   const withLocal = mode === "all";
   const local = useLocalOnlyGames(
-    withLocal || mode === "rooms",
+    withLocal || mode === "rooms" || mode === "tournaments",
     items.map((m) => m.matchId),
     codes,
     false,
     character,
     day,
   );
+  const playedSets = usePlayedSets(local);
   const joined = useMemo(() => {
-    const runs = roomRunsOf(rows, found.games, local);
+    const runs = roomRunsOf(rows, found.games, local, playedSets);
     return local.filter((g) => runs.has(g.fullPath));
-  }, [rows, found.games, local]);
+  }, [rows, found.games, local, playedSets]);
   const joinedEndings = useJoinedEndings(joined);
   const allSets = useMemo(
     () =>
@@ -319,9 +325,10 @@ const MatchHistory = ({
         games: found.games,
         endings: found.endings && { ...joinedEndings, ...found.endings },
         localOnly: withLocal ? local : joined,
+        played: playedSets,
         complete: !pages.hasMore,
       }),
-    [rows, found, local, joined, joinedEndings, withLocal, pages.hasMore],
+    [rows, found, local, joined, joinedEndings, playedSets, withLocal, pages.hasMore],
   );
   const sets = useShownSets(allSets);
   // The set jumped to can be on a later page of its day's.
@@ -430,7 +437,11 @@ const LocalSets = ({
   /** Short games too, whatever Hide short games says. */
   everyLength?: boolean;
 }) => {
-  const all = useMemo(() => mergeSets({ rows: [], games: new Map(), localOnly: games, complete: true }), [games]);
+  const played = usePlayedSets(games);
+  const all = useMemo(
+    () => mergeSets({ rows: [], games: new Map(), localOnly: games, played, complete: true }),
+    [games, played],
+  );
   const shown = useShownSets(all);
   const sets = everyLength ? all : shown;
   return (
@@ -799,6 +810,16 @@ const HeadToHead = ({
 /** Whether the set went the player's way: from the server's score, else from the games here. */
 function setResult(set: MatchSet, me: Me, myUid: string | undefined): "win" | "loss" | "draw" | null {
   const item = set.item;
+  const players = item ? item.players.map((p) => p.uid) : set.games[0]?.game.players.map((p) => p.userId) ?? [];
+  // A tournament's set went as its bracket says (a forfeit's winner can be behind in games).
+  const result = resultAmong(set.tournament, players);
+  if (result && me.uid && players.includes(me.uid)) {
+    const mine = item?.players.find((p) => p.uid === me.uid)?.team;
+    const won = item?.players.some(
+      (p) => result.winners.includes(p.uid) && (p.uid === me.uid || (mine != null && p.team === mine)),
+    );
+    return won || result.winners.includes(me.uid) ? "win" : "loss";
+  }
   if (!item) {
     const [won, lost] = gameRecord(set.games, me);
     return won + lost === 0 ? null : won > lost ? "win" : won < lost ? "loss" : "draw";
@@ -862,14 +883,15 @@ export const MatchRow = React.memo(function MatchRow({
   return (
     <div className={clsx(styles.set, open && styles.setOpen)} data-result={result ?? undefined}>
       <div
-        className={styles.setRow}
+        className={clsx(styles.setRow, set.tournament && styles.tournamentRow)}
         // Only a click on the row itself: a player's hover card and menu are portals, whose clicks React bubbles here.
         onClick={set.games.length > 0 ? (e) => e.currentTarget.contains(e.target as Node) && toggle() : undefined}
       >
+        {set.tournament && <TournamentLine set={set.tournament} />}
         {set.item ? (
           <ServerSet item={set.item} myUid={myUid} replays={set.replays} games={set.games} />
         ) : (
-          <LocalSet games={set.games} me={me} time={set.time} />
+          <LocalSet games={set.games} me={me} time={set.time} tournament={set.tournament} />
         )}
         <div className={styles.tiles} data-part="tiles">
           {set.games.length > 0 ? (
@@ -959,16 +981,17 @@ const OneGameSet = ({
     >
       {picture ? <img className={styles.oneGameStage} src={picture} alt="" draggable={false} /> : null}
       <div
-        className={styles.setRow}
+        className={clsx(styles.setRow, set.tournament && styles.tournamentRow)}
         // Only a click on the row itself: the menu and a player's hover card are portals, whose clicks React bubbles.
         {...rowButton((e) => e.currentTarget.contains(e.target as Node) && actions.select(0))}
         {...rowMenu((at) => actions.openRowMenu(0, at))}
         data-part="game"
       >
+        {set.tournament && <TournamentLine set={set.tournament} />}
         {set.item ? (
           <ServerSet item={set.item} myUid={myUid} replays={set.replays} games={set.games} />
         ) : (
-          <LocalSet games={set.games} me={me} time={set.time} />
+          <LocalSet games={set.games} me={me} time={set.time} tournament={set.tournament} />
         )}
         <Tooltip title={stage?.name ?? ReplayFileMessages.unknownStage()}>
           <div className={clsx(styles.tiles, styles.oneGame)} data-part="tiles">
@@ -1038,7 +1061,14 @@ const ServerSet = ({
   // A room run's free-for-all or team battle: each player's wins, as a 2v2 match's (a 1v1 run's are the score).
   const runWins = item.mode === "room" && item.room?.mode !== "1v1" && (item.matchIds?.length ?? 1) > 1;
   const showPlaces = item.room?.mode === "ffa" && !runWins;
-  const note = matchNote(item);
+  const tournament = item.room?.tournament;
+  // (A tournament's set is no room of anybody's: its length alone.)
+  const note = tournament ? null : matchNote(item);
+  const fromBracket = resultAmong(
+    tournament,
+    item.players.map((p) => p.uid),
+  );
+  const bestOf = item.room?.set?.bestOf ? RulesetsPageMessages.summaryBestOf(item.room.set.bestOf) : null;
   return (
     <>
       <div className={styles.mode} data-part="mode">
@@ -1047,13 +1077,8 @@ const ServerSet = ({
           {item.game ? `${buildName(item.game) ?? item.game} · ` : null}
           {modeLabel(item.mode, item.room?.mode)}
         </div>
-        {note && (
-          <div className={styles.small}>
-            {note}
-            {/* A room's best-of set (its games are this row), as the Rulesets page names its length. */}
-            {item.room?.set?.bestOf ? ` · ${RulesetsPageMessages.summaryBestOf(item.room.set.bestOf)}` : null}
-          </div>
-        )}
+        {/* A room's best-of set (its games are this row), as the Rulesets page names its length. */}
+        {(note || bestOf) && <div className={styles.small}>{[note, bestOf].filter(Boolean).join(" · ")}</div>}
         {item.room?.ruleset && <RulesetLink ruleset={item.room.ruleset} />}
         <div className={styles.small}>{timeOf(Date.parse(item.createdAt))}</div>
       </div>
@@ -1073,14 +1098,15 @@ const ServerSet = ({
                 player={p}
                 fighter={fighterOf(games, p)}
                 showPlace={showPlaces}
-                showWins={item.mode === "twos" || runWins}
+                showWins={item.mode === "twos" || (runWins && !tournament)}
               />
             ))}
       </div>
       <div className={styles.score} data-part="score">
         <div className={styles.scoreValue}>{formatMatchScore(item, myUid)}</div>
         <OwnRatingChange player={mine.find((p) => p.uid === myUid)} />
-        <NoWinGamesNote replays={replays} />
+        {/* (Not beside a bracket's result, which can count a game that was quit.) */}
+        <NoWinGamesNote replays={fromBracket ? null : replays} />
       </div>
     </>
   );
@@ -1090,17 +1116,39 @@ const ServerSet = ({
  * A set of games of no server match, as the files say: its mode (the file's name), the time, the other players (every
  * player when the account did not play, or in a team battle, by side) and the score.
  */
-const LocalSet = ({ games, me, time }: { games: FileResult[]; me: Me; time: number }) => {
+const LocalSet = ({
+  games,
+  me,
+  time,
+  tournament,
+}: {
+  games: FileResult[];
+  me: Me;
+  time: number;
+  /** The tournament's set it was: its bracket's result is the score. */
+  tournament?: MatchSet["tournament"];
+}) => {
   const first = games[0];
   const mine = myPortOf(first, me);
   const myKey = mine != null ? playerKey(first.game.players.find((p) => p.port === mine)!) : undefined;
   const sides = winsByPlayer(games);
-  const others = sides.filter((s) => playerKey(s.player) !== myKey).sort((a, b) => b.wins - a.wins);
+  const result = resultAmong(
+    tournament,
+    first.game.players.map((p) => p.userId),
+  );
+  const wonIt = ({ player }: (typeof sides)[number]) => Number(result?.winners.includes(player.userId ?? "") ?? false);
+  const others = sides
+    .filter((s) => playerKey(s.player) !== myKey)
+    .sort((a, b) => wonIt(b) - wonIt(a) || b.wins - a.wins);
   // A team battle's sides, mine first; teams that changed from game to game have none (everyone, me first).
   const inTeams = first.game.isTeams && first.game.players.length > 2;
   const teams = inTeams && games.every((g) => sameTeams(g, first)) ? sidesOf(first, mine) : undefined;
   const listed = inTeams ? [...sides.filter((s) => playerKey(s.player) === myKey), ...others] : others;
-  const [won, lost] = gameRecord(games, me);
+  const [won, lost] = !result
+    ? gameRecord(games, me)
+    : me.uid && result.winners.includes(me.uid)
+    ? result.score
+    : [result.score[1], result.score[0]];
   const recordedOn = gameOfRecording(first.game.gameBuild);
   const mode = modeOfFile(first.fileName);
   const count = first.game.players.length;
@@ -1111,7 +1159,7 @@ const LocalSet = ({ games, me, time }: { games: FileResult[]; me: Me; time: numb
     myKey != null ? (
       `${won} - ${lost}`
     ) : others.length === 2 ? (
-      <WinnerFirstScore wins={[others[0].wins, others[1].wins]} />
+      <WinnerFirstScore wins={result?.score ?? [others[0].wins, others[1].wins]} />
     ) : null;
   return (
     <>

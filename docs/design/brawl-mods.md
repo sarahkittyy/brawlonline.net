@@ -73,7 +73,7 @@ Mod rooms live next to P+ rooms in mm (`server/crates/mm/src/mod_rooms.rs`, mess
 
 | | P+ rooms | Mod rooms |
 |---|---|---|
-| Create | `room-create {public, ruleset}` | `mods-create {build: {hash, name, disc, discLabel, sd, codes}, public, controller}` (`controller` is `"gc"` or `"wiimote"`; the parts since 2026-10-15, §6.5; `codes`, the names of the host's codes, since 2026-10-30, `room-codes.md`) |
+| Create | `room-create {public, ruleset}` | `mods-create {build: {hash, name, disc, discLabel, sd, codes}, public, controller}` (`controller` is `"gc"` or `"wiimote"`; the parts since 2026-10-15, §6.5; `codes`, the names of the host's codes, since 2026-10-30, `room-codes.md`; `tournament`, the key of the tournament set the room is for, `tournaments.md` §19.5) |
 | Join | anyone | `mods-join {code, build: {hash}, controller}`: only with the same `build.hash` (`mods-error` "You need <name> (<hash>) to join.") |
 | Ruleset, rules, stages, sets, ready, teams | yes | **none** |
 | Start | when every open slot is ready | **never**: the host's session runs from creation; members plug in |

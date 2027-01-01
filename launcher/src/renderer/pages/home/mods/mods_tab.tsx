@@ -49,6 +49,8 @@ import { useToasts } from "@/lib/hooks/use_toasts";
 import { useHandOff } from "@/lib/social/use_hand_off";
 import { useRoomList } from "@/lib/social/use_room_list";
 import { useRoomName } from "@/lib/social/use_room_name";
+import { parseSetKey, roomIsSets, SET_ROOM_OPEN, setRoomCode, useSetRoom } from "@/lib/tournaments/other_games";
+import { useTournaments } from "@/lib/tournaments/use_tournaments";
 import { ADDONS_SETTINGS_PATH, BRAWLBACK_FLASH_STATE } from "@/pages/settings/addons_settings/paths";
 import { useServices } from "@/services";
 
@@ -368,6 +370,67 @@ export const ModsTab = React.memo(function ModsTab() {
     }
   };
 
+  // A tournament set's room (docs/design/tournaments.md §19.5): its Play, or a TO's way in, asks this page to
+  // host or join it, so the room's own questions (the SD card's, a game that is missing) are asked as for any
+  // room. A set's host plays their own game of the event's disc, with the event's codes.
+  const setAsk = useSetRoom((s) => s.ask);
+  useEffect(() => {
+    if (!setAsk) {
+      return;
+    }
+    const ask = useSetRoom.getState().take();
+    if (!ask) {
+      return;
+    }
+    if (ask.kind === "join") {
+      void joinCode(ask.room);
+      return;
+    }
+    // The main process checks the player's games first, and picks the one on the event's disc.
+    void (async () => {
+      setError(null);
+      try {
+        if (!(await ensureOnline())) {
+          return;
+        }
+        const result = await modsService.hostSet({ uid: uid ?? undefined, key: ask.key, game: ask.game });
+        if (result.outcome === "no-game") {
+          setMissing(result);
+        }
+      } catch (err) {
+        setError(errorText(err));
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setAsk]);
+
+  // Both players pressed Play at once: the second host is told the room is open, and joins it.
+  const lastError = state?.lastError ?? state?.status?.error ?? null;
+  const retried = useRef<string | null>(null);
+  useEffect(() => {
+    const key = useSetRoom.getState().last;
+    const parsed = key ? parseSetKey(key) : null;
+    if (lastError !== SET_ROOM_OPEN || !parsed || retried.current === key) {
+      return;
+    }
+    retried.current = key;
+    void useTournaments
+      .getState()
+      .refresh(parsed.code)
+      .then(() => {
+        const view = useTournaments.getState().reads[parsed.code]?.view;
+        const event = view?.events.find((e) => e.event === parsed.event);
+        const set = event?.bracket?.sets.find((s) => s.id === parsed.set);
+        const room = event && set ? setRoomCode(event, set) : null;
+        if (room) {
+          void joinCode(room);
+        }
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastError]);
+  // While the running room is a set's, its host's slot, remove, public and move controls are mm's to refuse.
+  const views = useTournaments((s) => s.reads);
+  const inSet = !!state?.running && roomIsSets(state.tournament, views);
   /** The game's files on this computer and current: its download first when it needs one. Null when it did not
    * get there (cancelled, failed: the panel says why; or no Brawl disc is set). */
   const readyBuild = async (entry: GameEntry | undefined, build: ModBuild | undefined): Promise<ModBuild | null> => {
@@ -811,6 +874,7 @@ export const ModsTab = React.memo(function ModsTab() {
         // The room's part that differs: the game's edit window, that field pulsing gold.
         onFixBuild={(build, part) => openEdit(build, part)}
         onRequest={onRequest}
+        inSet={inSet}
         yourRoom={
           query.data?.yourRoom?.kind === "mods"
             ? { ...query.data.yourRoom, name: shownRoomName(query.data.yourRoom.code, query.data.yourRoom.name) }

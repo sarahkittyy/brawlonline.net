@@ -695,7 +695,7 @@ bool Streamed(const MatchMeta& meta)
   if (meta.match_id.empty())
     return false;
   const bool ranked = meta.mode == 0 && !meta.room;
-  return ranked || Config::Get(Config::ONLINE_STREAM_GAMES);
+  return ranked || meta.tournament || Config::Get(Config::ONLINE_STREAM_GAMES);
 }
 
 bool Enabled(const MatchMeta& meta)
@@ -753,7 +753,7 @@ bool Begin(Core::System& system, const BeginInfo& info)
   const std::string spec_json = save ? FighterSpecJson() : std::string();
   const bool ranked = info.meta.mode == 0 && !info.meta.room;
   const Online::Spectate::GameInfo game{info.meta.match_id, info.uid, info.game,
-                                        Config::Get(Config::ONLINE_STREAM_GAMES),
+                                        Config::Get(Config::ONLINE_STREAM_GAMES) || info.meta.tournament,
                                         ranked ? Online::Ranked::GameIndexOf(info.session_game) : 0};
   Queue(
       [dir, stem, fallback_dir, info_json, setup_json, spec_json, game](Output& out) {

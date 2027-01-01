@@ -560,6 +560,10 @@ pub struct ModsState {
     pub disc_alone: Map<String, Value>,
     pub room_games: Value,
     pub search: bool,
+    /// The tournament set the running room was opened for, by its key (`ModsHostOptions.tournament`);
+    /// null for any other room. While that set is played the room is the set's: its host has no
+    /// slot, remove, public or move controls (mm answers "Disabled in a set.").
+    pub tournament: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -646,6 +650,51 @@ pub struct ModsHostOptions {
     pub uid: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub search: Option<bool>,
+    /// The room is a tournament set's (docs/design/tournaments.md §19.5): mm opens it under the
+    /// set's key (`<tournament's code>/<event>/<set>`), private, for the set's players and the
+    /// tournament's staff, and it runs the event's codes, whatever the game's own are.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tournament: Option<ModsHostSet>,
+    /// The room plays `build_id`'s disc alone, no launcher and no SD card (an event of the plain
+    /// disc, hosted by a player who has that disc only in a mod: room_match.rs `disc_only`, as a
+    /// join).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub disc_only: Option<bool>,
+}
+
+/// `ModsHostOptions.tournament`: the set's key and the event's codes as the tournament keeps them
+/// (from its server: checked as typed-in codes are, [`crate::mods_manager::event_codes`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ModsHostSet {
+    pub key: String,
+    #[serde(default)]
+    pub codes: Value,
+}
+
+/// What an Other Games event plays (an event's `settings.game`): one of the TO's games as rooms
+/// name it, and the codes its sets' rooms run.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ModEventGame {
+    pub build: ModRoomBuild,
+    pub codes: Vec<crate::code_keys::RoomCode>,
+}
+
+/// `hostSet`'s answer: hosting, or the player has no game that plays the event's (as `joinByCode`
+/// says it, without a room).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "outcome")]
+pub enum ModsHostSetResult {
+    #[serde(rename = "hosting")]
+    Hosting,
+    #[serde(rename = "no-game", rename_all = "camelCase")]
+    NoGame {
+        name: String,
+        hash: String,
+        #[serde(serialize_with = "ppo_ipc::js::undefined_if_none")]
+        disc_label: Option<String>,
+        #[serde(serialize_with = "ppo_ipc::js::undefined_if_none")]
+        closest: Option<ModsClosestGame>,
+    },
 }
 
 /// What a joiner would download of a room's SD card.

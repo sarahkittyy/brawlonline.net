@@ -1,0 +1,55 @@
+/* /link/: the login page's card, with the two accounts being connected. */
+
+.accounts {
+  display: grid;
+  gap: 8px;
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 8px;
+}
+
+.plate {
+  flex: none;
+  width: 92px;
+  color: var(--dim);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.who {
+  overflow: hidden;
+  color: var(--fg);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+a.who {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.detail {
+  flex: none;
+  margin-left: auto;
+  color: var(--dim);
+  font-size: 13px;
+}
+
+.lead {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.4;
+}
+
+.small {
+  font-size: 13px;
+}

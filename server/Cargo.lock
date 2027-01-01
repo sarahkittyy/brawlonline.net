@@ -12,6 +12,7 @@ dependencies = [
  "axum",
  "base64 0.22.1",
  "blake2",
+ "chacha20poly1305",
  "chrono",
  "clap",
  "common",
@@ -31,6 +32,7 @@ dependencies = [
  "subtle",
  "thiserror",
  "tokio",
+ "tournament",
  "tower-http",
  "tracing",
  "tracing-subscriber",
@@ -679,6 +681,7 @@ dependencies = [
  "sha2",
  "sqlx",
  "tokio",
+ "tournament",
  "uuid",
 ]
 
@@ -2676,6 +2679,15 @@ dependencies = [
  "futures-sink",
  "pin-project-lite",
  "tokio",
+]
+
+[[package]]
+name = "tournament"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror",
 ]
 
 [[package]]

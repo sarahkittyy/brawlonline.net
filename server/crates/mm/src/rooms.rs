@@ -81,6 +81,10 @@ pub struct RoomsConfig {
     pub restore_grace: Duration,
     /// The same for a member whose online connection dropped ([`RoomBook::hold`]).
     pub drop_grace: Duration,
+    /// For this long after mm started, a join by a code no room has waits for the tournaments'
+    /// rooms: after a crash accounts asks for them again a second later, with their old codes,
+    /// and the players' games may be back before that.
+    pub settle: Duration,
 }
 
 /// A mod's default ruleset's name: "<game> default" as P+'s "P+ default" ("Default" when that is
@@ -132,6 +136,7 @@ impl Default for RoomsConfig {
             rules: ModeRules::default(),
             casual: Vec::new(),
             games: HashMap::new(),
+            settle: Duration::ZERO,
             restore_grace: Duration::from_secs(60),
             drop_grace: Duration::from_secs(60),
         }
@@ -285,6 +290,51 @@ enum Phase {
     },
 }
 
+/// What makes a room a tournament set's ([`common::rooms::TournamentRoomSpec`]).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct Tourney {
+    key: String,
+    sides: [Vec<Uuid>; 2],
+    held: bool,
+    /// Held because its players disagree about a game.
+    #[serde(default)]
+    disputed: bool,
+    /// The games each side has as the tournament counts them, who won the last one and the
+    /// stage each side last won on, where the tournament knows.
+    score: [u8; 2],
+    #[serde(default)]
+    last_winner: Option<u8>,
+    #[serde(default)]
+    won_on: [Option<u16>; 2],
+    /// The ruleset it was made with: changed by its host, the room says so.
+    original: Ruleset,
+    /// The games the room itself counted, in order.
+    #[serde(default)]
+    games: Vec<rooms::TournamentGame>,
+    /// The stage of the game last quit in it, while no game was counted since.
+    #[serde(default)]
+    quit_stage: Option<u16>,
+    /// Each side's characters in the game being played.
+    #[serde(default)]
+    chars: [Vec<u8>; 2],
+    /// The first game of the session the room is in was counted or quit: its players are on their
+    /// way back, or go on in the same session.
+    #[serde(default)]
+    settled: bool,
+    /// The tournament asks for the room no more (the set has its result): nothing starts in it,
+    /// it closes when its players have left, and until then it can be the room of their next set
+    /// against each other, or of this one opened again ([`Room::plays_again`]).
+    #[serde(default)]
+    over: bool,
+    /// When each member last asked the room anything.
+    #[serde(skip)]
+    active: HashMap<Uuid, Instant>,
+    /// The set as its players' games still have it, in a room made again after mm crashed while
+    /// they played ([`Room::late_set`]), until both have reported that game.
+    #[serde(skip)]
+    late: Option<SetProgress>,
+}
+
 /// Who a room is listed to and joinable by, as its create asks (`RoomRequest::Create`): none of them is a private room.
 #[derive(Debug, Clone, Copy, Default)]
 struct Listing {
@@ -369,6 +419,10 @@ struct Room {
     /// players search the 2v2 queue together once all are ready ([`Room::party_status`]).
     #[serde(default)]
     twos: bool,
+    /// A tournament set's room (`docs/design/tournaments.md` §10.1): kept while empty, only its
+    /// set's players in it, their slots and teams fixed, the set's length the tournament's.
+    #[serde(default)]
+    tournament: Option<Tourney>,
     /// The build of the game the room plays: its creator's ([`MemberInfo::game`]; empty: P+).
     #[serde(default)]
     game: String,
@@ -413,8 +467,12 @@ impl Room {
         let plays = |m: &Member| !self.sits_out(m) && m.watching.is_none() && !m.dropped;
         self.members().filter(|(_, m)| plays(m)).map(|(i, _)| i).collect()
     }
-    /// From the players (the open slots while fewer than two play: what the room is for).
+    /// From the players (the open slots while fewer than two play: what the room is for). A
+    /// tournament set's room is what its set is, however many are in it yet: 1v1, or two teams.
     fn mode(&self) -> RoomMode {
+        if let Some(t) = &self.tournament {
+            return if t.sides[0].len() > 1 { RoomMode::Teams } else { RoomMode::OneVsOne };
+        }
         let n = self.playing().len();
         RoomMode::of(if n >= 2 { n } else { self.open_count() }, self.teams)
     }
@@ -536,6 +594,20 @@ impl Room {
             && self.members().all(|(_, m)| !m.in_game)
             && !self.one_colour()
             && !self.set.as_ref().is_some_and(|s| s.paused())
+            && !self.tourney_waits()
+    }
+
+    /// A tournament set's room where nothing starts: held, a side's player missing (or their
+    /// connection dropped, though their slot is kept: [`RoomBook::hold`]), or the set is over (by
+    /// the room's count or the tournament's).
+    fn tourney_waits(&self) -> bool {
+        let Some(t) = &self.tournament else { return false };
+        let need = t.original.best_of / 2 + 1;
+        t.held
+            || t.over
+            || self.members().filter(|(_, m)| !m.dropped).count() < t.sides[0].len() + t.sides[1].len()
+            || t.score.iter().any(|&w| w >= need)
+            || self.set.as_ref().is_some_and(|s| s.finished)
     }
 
     /// A 2v2 party: in a 2v2 match while any of its players is in one; searching once every player
@@ -622,25 +694,42 @@ impl Room {
     /// a ruleset without a strike pattern gets Ranked's ([1, 2, 1] over five starters), and
     /// turning a set on gives the winner Ranked's two bans and Dave's rule.
     fn with_best_of(&self, best_of: u8) -> Result<Ruleset, &'static str> {
-        let mut r = self.ruleset.clone();
-        if best_of > 0 {
-            if r.strikes.is_empty() {
-                r.strikes = room_set::default_strikes(r.stages.starters.len());
-            }
-            if r.best_of == 0 {
-                r.bans = 2.min(r.stages.all().count().saturating_sub(2) as u8);
-                r.dsr = true;
-            }
-        }
-        r.best_of = best_of;
-        r.normalize();
-        r.validate().map_err(|e| {
-            tracing::debug!(code = %self.code, "best of {best_of}: {e}");
-            msg::SETS_NOT_POSSIBLE
-        })?;
-        Ok(r)
+        sets_of(&self.ruleset, best_of, &self.code)
     }
+}
 
+/// The slot and team of an account in a tournament set's room. Singles: slots 1 and 2. Doubles:
+/// the first side in slots 1 and 2, the second in 3 and 4.
+fn seat_in(sides: &[Vec<Uuid>; 2], uid: Uuid) -> Option<(usize, u8)> {
+    let doubles = sides[0].len() > 1;
+    (0..2).find_map(|side| {
+        let at = sides[side].iter().position(|u| *u == uid)?;
+        Some((if doubles { side * 2 + at } else { side }, side as u8))
+    })
+}
+
+/// [`Room::with_best_of`] of any ruleset (`code`: the room, for the log).
+fn sets_of(ruleset: &Ruleset, best_of: u8, code: &str) -> Result<Ruleset, &'static str> {
+    let mut r = ruleset.clone();
+    if best_of > 0 {
+        if r.strikes.is_empty() {
+            r.strikes = room_set::default_strikes(r.stages.starters.len());
+        }
+        if r.best_of == 0 {
+            r.bans = 2.min(r.stages.all().count().saturating_sub(2) as u8);
+            r.dsr = true;
+        }
+    }
+    r.best_of = best_of;
+    r.normalize();
+    r.validate().map_err(|e| {
+        tracing::debug!(%code, "best of {best_of}: {e}");
+        msg::SETS_NOT_POSSIBLE
+    })?;
+    Ok(r)
+}
+
+impl Room {
     /// The room's ruleset with the host's stages from the game's STAGE SWITCH, and the loser's
     /// choice between any stage and the list (only between those two: strike and random are the
     /// launcher's). A strike pattern that no longer fits the starters becomes the default one.
@@ -724,6 +813,24 @@ impl Room {
         }
     }
 
+    /// mm crashed during a game of a tournament's set: the players' games played on, and their
+    /// room, made again, has no set yet. The set that game is of, from the tournament's score, for
+    /// their reports of it.
+    fn late_set(&mut self) -> Option<SetProgress> {
+        if self.set.is_some() || !matches!(self.phase, Phase::Waiting) {
+            return None;
+        }
+        let sides = self.set_sides()?;
+        let best_of = self.ruleset.best_of;
+        let t = self.tournament.as_mut().filter(|t| !t.over && best_of > 0)?;
+        let mut set = SetProgress::new(best_of, sides, 0);
+        set.set_wins(t.score, t.last_winner, t.won_on);
+        match t.late.take() {
+            Some(late) if late.wins == set.wins && late.sides == set.sides => Some(late),
+            _ => Some(set),
+        }
+    }
+
     /// The ruleset plays a set and the room makes two sides.
     fn plays_set(&self) -> bool {
         self.ruleset.best_of > 0 && self.set_sides().is_some()
@@ -756,10 +863,56 @@ impl Room {
         self.plays_set() && self.set.as_ref().is_none_or(|s| s.finished || s.game == 1)
     }
 
+    /// A tournament set's room: whether its host changed what the tournament gave it.
+    fn altered(&self) -> Option<bool> {
+        let t = self.tournament.as_ref()?;
+        Some(self.ruleset.canonical_json() != t.original.canonical_json())
+    }
+
+    /// An empty slot of a doubles tournament set's room: the team of the side it is kept for (the
+    /// first side in slots 1 and 2, the second in 3 and 4, [`seat_in`]).
+    fn kept_team(&self, slot: usize) -> Option<u8> {
+        let t = self.tournament.as_ref().filter(|t| t.sides[0].len() > 1)?;
+        (self.slots[slot].is_none() && slot < t.sides[0].len() + t.sides[1].len()).then_some((slot / 2) as u8)
+    }
+
+    /// A tournament set's room: the slot and team that are this account's.
+    fn tourney_seat(&self, uid: Uuid) -> Option<(usize, u8)> {
+        seat_in(&self.tournament.as_ref()?.sides, uid)
+    }
+
+    /// The room of a set that is over, with players still in it, for a set of the same players
+    /// (their next one, as a grand final's reset, or the same set opened again).
+    fn plays_again(&self, spec: &rooms::TournamentRoomSpec) -> bool {
+        let sorted = |side: &[Uuid]| {
+            let mut side = side.to_vec();
+            side.sort();
+            side
+        };
+        let pair = |sides: &[Vec<Uuid>; 2]| {
+            let mut pair = [sorted(&sides[0]), sorted(&sides[1])];
+            pair.sort();
+            pair
+        };
+        self.tournament.as_ref().is_some_and(|t| t.over && pair(&t.sides) == pair(&spec.sides)) && self.game == spec.game
+    }
+
+    /// The games a member has won, as the room shows them. In a tournament set's room: their
+    /// side's in the set, with what staff or the players set, not only what was played here.
+    fn wins_of(&self, m: &Member) -> u16 {
+        let Some(t) = self.tournament.as_ref().filter(|t| !t.over || self.set.is_some()) else { return m.wins };
+        let Some((_, side)) = seat_in(&t.sides, m.info.uid) else { return m.wins };
+        self.set.as_ref().map_or(t.score, |s| s.wins)[side as usize] as u16
+    }
+
     fn ruleset_view(&self) -> rooms::RoomRuleset {
         rooms::RoomRuleset {
             code: self.ruleset_code.clone(),
-            name: self.ruleset.name.clone(),
+            name: match self.altered() {
+                Some(false) => rooms::TOURNAMENT_RULESET.to_string(),
+                Some(true) => rooms::ALTERED_RULESET.to_string(),
+                None => self.ruleset.name.clone(),
+            },
             version: self.ruleset.version,
             by: self.ruleset.by.clone(),
             based_on: self.based_on.clone(),
@@ -803,6 +956,10 @@ impl Room {
             Phase::Waiting => {
                 let players = self.player_count();
                 let playing = self.playing();
+                // A tournament's set that staff hold: nothing starts, whoever is ready.
+                if let Some(t) = self.tournament.as_ref().filter(|t| t.held) {
+                    return if t.disputed { msg::SET_TO_DECIDES } else { msg::WAIT_FOR_STREAM }.into();
+                }
                 if let Some(set) = self.set.as_ref().filter(|s| s.paused()) {
                     let view = set.view();
                     return match view.waiting_for {
@@ -813,11 +970,14 @@ impl Room {
                 }
                 // After a set: its result until someone readies for the next one (decision B).
                 if let Some((set, w)) = self.set.as_ref().and_then(|s| s.winner.map(|w| (s, w))) {
-                    if self.members().all(|(_, m)| !m.ready) {
+                    // (A tournament's set has no next one: its result stays.)
+                    if self.tournament.is_some() || self.members().all(|(_, m)| !m.ready) {
                         return msg::set_won(&set.side_name(w), set.wins[w], set.wins[1 - w]);
                     }
                 }
-                if players == 1 {
+                if self.tournament.as_ref().is_some_and(|t| t.over) {
+                    msg::SET_OVER.to_string()
+                } else if players == 1 {
                     msg::ROOM_WAITING.to_string()
                 } else if playing.len() < 2 {
                     let dropped: Vec<&str> = self
@@ -897,11 +1057,12 @@ impl Room {
                         }),
                         in_game: m.in_game,
                         // Not in a 2v2 party (its games are the 2v2 queue's, not the party's).
-                        wins: if self.twos { 0 } else { m.wins },
+                        wins: if self.twos { 0 } else { self.wins_of(m) },
                         sitting_out: self.sits_out(m),
                         watching: m.watching.is_some(),
                         pair_room: self.twos && m.info.pair_room,
                     }),
+                    team: self.kept_team(i),
                 })
                 .collect(),
             status_text: self.status_text(me),
@@ -910,7 +1071,10 @@ impl Room {
             ruleset: self.ruleset_view(),
             set: self.set.as_ref().map(|s| s.view()),
             pickers: if self.twos { None } else { self.next_pickers(&self.playing()) },
-            room_kind: self.twos.then(|| rooms::TWOS.to_string()),
+            room_kind: match &self.tournament {
+                Some(_) => Some(rooms::TOURNAMENT.to_string()),
+                None => self.twos.then(|| rooms::TWOS.to_string()),
+            },
             pair_room: self.pair_ready(),
         })
     }
@@ -1009,6 +1173,9 @@ pub struct RoomBook {
     /// and when. Two players who enter each other's codes at once: the second join finds the
     /// first's party gone, its player already in the joiner's own, and is a no-op ([`Self::join`]).
     moved: HashMap<String, (Uuid, Instant)>,
+    /// When this mm was first asked anything, and the joins that wait ([`RoomsConfig::settle`]).
+    born: Option<Instant>,
+    early: Vec<(ConnId, MemberInfo, String)>,
 }
 
 /// The pair room's stage (`docs/design/2v2.md`, "The pair room"): P+'s Training Room (srStageKind
@@ -1074,6 +1241,26 @@ impl RoomBook {
             search_of: HashMap::new(),
             pair_of: HashMap::new(),
             moved: HashMap::new(),
+            born: None,
+            early: Vec::new(),
+        }
+    }
+
+    /// mm has only just started ([`RoomsConfig::settle`]).
+    fn settling(&mut self, now: Instant) -> bool {
+        now.saturating_duration_since(*self.born.get_or_insert(now)) < self.cfg.settle
+    }
+
+    /// The joins that waited for the tournaments' rooms, tried again.
+    fn join_early(&mut self, now: Instant, out: &mut Vec<Output>) {
+        let settling = self.settling(now);
+        for (conn, who, code) in std::mem::take(&mut self.early) {
+            let known = rooms::parse_typed_room_code(&code).is_some_and(|code| self.rooms.contains_key(&code));
+            if settling && !known {
+                self.early.push((conn, who, code));
+            } else if let Err(e) = self.join(now, conn, &who, &code, out) {
+                room_error(out, conn, rooms::ROOM_JOIN, e);
+            }
         }
     }
 
@@ -1112,7 +1299,32 @@ impl RoomBook {
                     continue;
                 }
             };
-            if self.rooms.contains_key(&room.code) || room.player_count() == 0 {
+            if room.player_count() == 0 {
+                continue;
+            }
+            // A tournament set's room, and the tournament's list came first and made the set a new
+            // one: the room with the players in it is the set's. An empty new one goes; one that
+            // someone is in already stays the set's, and nothing more starts in this one.
+            if let Some(key) = room.tournament.as_ref().filter(|t| !t.over).map(|t| t.key.clone()) {
+                let made = self
+                    .rooms
+                    .values()
+                    .find(|r| r.tournament.as_ref().is_some_and(|t| t.key == key && !t.over))
+                    .map(|r| (r.code.clone(), r.player_count()));
+                match made {
+                    Some((code, 0)) => {
+                        self.rooms.remove(&code);
+                    }
+                    Some(_) => {
+                        if let Some(t) = room.tournament.as_mut() {
+                            t.over = true;
+                        }
+                        room.set = None;
+                    }
+                    None => {}
+                }
+            }
+            if self.rooms.contains_key(&room.code) {
                 continue;
             }
             if matches!(room.phase, Phase::Starting { .. }) {
@@ -1252,7 +1464,7 @@ impl RoomBook {
                     open_slots: entry.open_slots,
                     mode: entry.mode,
                     status: entry.status,
-                    joinable: entry.joinable,
+                    joinable: entry.joinable && room.tournament.is_none(),
                     host: i == room.host,
                     name: entry.name.clone(),
                     twos: room.twos,
@@ -1372,6 +1584,25 @@ impl RoomBook {
         if self.request_limiter.check(&conn, now).is_err() {
             return room_error(out, conn, op, msg::TOO_MANY_REQUESTS);
         }
+        // A sign of life in a tournament set's room: what a player does, not what their game
+        // sends by itself.
+        let by_hand = !matches!(
+            req,
+            RoomRequest::Step { .. }
+                | RoomRequest::Result { .. }
+                | RoomRequest::Unreachable { .. }
+                | RoomRequest::RulesetList
+                | RoomRequest::Watch { .. }
+        );
+        if let (true, Some(t)) = (
+            by_hand,
+            self.member_of.get(&conn).and_then(|c| self.rooms.get_mut(c)).and_then(|r| r.tournament.as_mut()),
+        ) {
+            t.active.insert(who.uid, now);
+        }
+        if matches!(req, RoomRequest::Create { .. } | RoomRequest::Join { .. } | RoomRequest::Leave) {
+            self.early.retain(|(waits, ..)| *waits != conn);
+        }
         let result = match req {
             RoomRequest::Create { public, friends, invite, ruleset, remembered } => {
                 let invite = invite && !public;
@@ -1404,7 +1635,13 @@ impl RoomBook {
                 out.push(Output::FetchRulesetList { conn, uid: who.uid, game, stages });
                 Ok(())
             }
-            RoomRequest::Join { code } => self.join(now, conn, who, &code, out),
+            RoomRequest::Join { code } => match self.join(now, conn, who, &code, out) {
+                Err(e) if e == msg::ROOM_NOT_FOUND && self.settling(now) => {
+                    self.early.push((conn, who.clone(), code));
+                    Ok(())
+                }
+                joined => joined,
+            },
             RoomRequest::Leave => match self.member_of.get(&conn).cloned() {
                 Some(code) => {
                     self.leave(now, &code, conn, None, true, out);
@@ -1506,6 +1743,7 @@ impl RoomBook {
                 pick_draw: 0,
                 game_over_at: None,
                 twos,
+                tournament: None,
                 game: who.game.clone(),
             },
         );
@@ -1599,8 +1837,14 @@ impl RoomBook {
         }
         // A set that waits keeps its missing players' slots for them (room-rules.md A).
         let reserved = room.set.as_ref().map(|s| s.reserved()).unwrap_or_default();
-        let slot = match reserved.iter().find(|(kept, uid)| *uid == who.uid && room.open[*kept]) {
-            Some((kept, _)) if room.slots[*kept].is_none() => *kept,
+        let seat = match &room.tournament {
+            Some(_) => Some(room.tourney_seat(who.uid).ok_or(msg::ROOM_NOT_FOUND)?),
+            None => None,
+        };
+        let slot = match (seat, reserved.iter().find(|(kept, uid)| *uid == who.uid && room.open[*kept])) {
+            (Some((own, _)), _) if room.slots[own].is_none() => own,
+            (Some(_), _) => return Err(msg::ROOM_FULL),
+            (None, Some((kept, _))) if room.slots[*kept].is_none() => *kept,
             _ => (0..ROOM_SLOTS)
                 .find(|&i| room.open[i] && room.slots[i].is_none() && !reserved.iter().any(|(k, _)| *k == i))
                 .ok_or(msg::ROOM_FULL)?,
@@ -1626,8 +1870,9 @@ impl RoomBook {
             info: who.clone(),
             joined: seq,
             ready: false,
-            // Default colours by slot: red, blue, green, red (a valid split for 4).
-            team: slot as u8 % TEAM_COUNT,
+            // Default colours by slot: red, blue, green, red (a valid split for 4). A tournament
+            // set's sides are its teams.
+            team: seat.map_or(slot as u8 % TEAM_COUNT, |(_, team)| team),
             character: None,
             costume: None,
             skin: None,
@@ -1647,6 +1892,13 @@ impl RoomBook {
         // RANDOM teams: the new player goes on the smaller team (Sarah's board, 2026-11-30).
         room.onto_smaller_team(slot);
         tracing::info!(%code, player = %who.connect_code, slot = slot + 1, "joined room");
+        if room.player_count() == 1 {
+            // The first one into a room that was kept empty is its host.
+            room.host = slot;
+        }
+        if let Some(t) = room.tournament.as_mut() {
+            t.active.insert(who.uid, now);
+        }
         room.allowed.insert(who.uid);
         if let Some(set) = room.set.as_mut() {
             if set.back(who.uid) {
@@ -1719,8 +1971,11 @@ impl RoomBook {
         if let (Some(set), Some(m)) = (room.set.as_mut(), gone.as_ref()) {
             if let Some(side) = set.side_of(m.info.uid) {
                 if !set.on() {
-                    // Another player after this set: the next one starts from 0-0 (decision B).
-                    room.set = None;
+                    // Another player after this set: the next one starts from 0-0 (decision B). A
+                    // tournament's set has no next one: its result stays.
+                    if room.tournament.is_none() {
+                        room.set = None;
+                    }
                 } else if reason == Some(msg::REMOVED) || reason == Some(msg::BANNED) {
                     // The host closed their slot, or the account was banned: their side forfeits
                     // the set (decision A) instead of the set waiting for them.
@@ -1728,6 +1983,13 @@ impl RoomBook {
                     tracing::info!(%code, side, "room set forfeited");
                 } else if set.left(m.info.uid) {
                     tracing::info!(%code, side, game = set.game - 1, "room set game lost by leaving");
+                    if let Some(t) = room.tournament.as_mut() {
+                        let game =
+                            rooms::TournamentGame { winner: 1 - side as u8, stage: None, characters: t.chars.clone() };
+                        t.games.push(game);
+                        t.quit_stage = None;
+                        t.settled = true;
+                    }
                 }
             }
         }
@@ -1755,6 +2017,11 @@ impl RoomBook {
                 if room_code == code {
                     self.ticket_of.remove(&c);
                 }
+            }
+            if room.tournament.as_ref().is_some_and(|t| !t.over) {
+                // Kept for its set's players until the tournament stops asking for it.
+                room.phase = Phase::Waiting;
+                return;
             }
             self.rooms.remove(code);
             tracing::info!(%code, "room closed");
@@ -2006,6 +2273,22 @@ impl RoomBook {
         let waiting = matches!(room.phase, Phase::Waiting);
         let starting = matches!(room.phase, Phase::Starting { .. });
         let mut kick: Option<ConnId> = None;
+        // A tournament set's room: its slots, teams, set and its length are the tournament's. The
+        // rules are the host's to change, as in any room.
+        if room.tournament.is_some()
+            && matches!(
+                req,
+                RoomRequest::Slot { .. }
+                    | RoomRequest::Teams { .. }
+                    | RoomRequest::Public { .. }
+                    | RoomRequest::SitOut { .. }
+                    | RoomRequest::Team { .. }
+                    | RoomRequest::Set { .. }
+                    | RoomRequest::BestOf { .. }
+            )
+        {
+            return Err(msg::TOURNAMENT_SET);
+        }
         // A 2v2 party has no settings, slots, teams or sets: its players ready up and come back.
         if room.twos {
             let m = room.slots[me].as_mut().ok_or(msg::NOT_IN_ROOM)?;
@@ -2335,14 +2618,50 @@ impl RoomBook {
             }
             RoomRequest::Result { game, winner_side, stage } => {
                 let uid = room.slots[me].as_ref().map(|m| m.info.uid).ok_or(msg::NOT_IN_ROOM)?;
-                let set = room.set.as_mut().ok_or(msg::NO_SET_GAME)?;
-                match set.report(uid, game, winner_side, stage) {
+                let mut late = room.late_set();
+                let set = late.as_mut().or(room.set.as_mut()).ok_or(msg::NO_SET_GAME)?;
+                let reported = set.report(uid, game, winner_side, stage);
+                if let (Some(set), Some(t)) = (late, room.tournament.as_mut()) {
+                    match reported {
+                        room_set::Reported::Waiting | room_set::Reported::Ignored => t.late = Some(set),
+                        _ => room.set = Some(set),
+                    }
+                }
+                match reported {
                     room_set::Reported::Ignored => return Err(msg::NO_SET_GAME),
                     r => {
                         tracing::info!(%code, game, winner_side, stage, ?r, "set game reported");
                         // Each game of the set the players agree on (a quit or a runback is not one).
                         if let (room_set::Reported::Counted, Some(ruleset)) = (r, &room.ruleset_code) {
                             out.push(Output::RulesetPlayed { code: ruleset.clone() });
+                        }
+                        if let Some(t) = room.tournament.as_mut() {
+                            match r {
+                                room_set::Reported::Counted => {
+                                    // A draw is a game of nobody's.
+                                    if winner_side <= 1 {
+                                        t.games.push(rooms::TournamentGame {
+                                            winner: winner_side,
+                                            stage: Some(stage),
+                                            characters: t.chars.clone(),
+                                        });
+                                    }
+                                    t.quit_stage = None;
+                                    t.settled = true;
+                                }
+                                room_set::Reported::Voided => {
+                                    t.quit_stage = Some(stage);
+                                    t.settled = true;
+                                }
+                                // Played, but not counted: its players can say who won it.
+                                room_set::Reported::Differ => t.quit_stage = Some(stage),
+                                _ => {}
+                            }
+                            // The tournament ended the set while this game was played: no next
+                            // one (the players' games end the session when the set is gone).
+                            if t.over && t.settled && room.set.as_ref().is_some_and(|s| s.on()) {
+                                room.set = None;
+                            }
                         }
                     }
                 }
@@ -2560,6 +2879,11 @@ impl RoomBook {
             }
         }
         tracing::info!(code = %room_code, ruleset = ?code, name = %ruleset.name, "room ruleset");
+        // A tournament's set keeps its length whatever the ruleset's.
+        let ruleset = match &room.tournament {
+            Some(t) => sets_of(&ruleset, t.original.best_of, room_code)?,
+            None => ruleset,
+        };
         room.ruleset = ruleset;
         room.ruleset_code = code;
         room.based_on = None;
@@ -2600,6 +2924,10 @@ impl RoomBook {
             }
             room.phase = Phase::Waiting;
             room.game_over_at = Some(Instant::now());
+            // What is left of a tournament's set that ended while this game was played.
+            if room.tournament.as_ref().is_some_and(|t| t.over) && room.set_on() {
+                room.set = None;
+            }
             room.deal_after_game();
         }
     }
@@ -2623,6 +2951,388 @@ impl RoomBook {
     /// Members whose watch stopped (`want: false`, or they left the room) since the last call.
     pub fn take_watch_stops(&mut self) -> Vec<ConnId> {
         std::mem::take(&mut self.watch_stops)
+    }
+
+    /// The tournament rooms whose players are in a session, with its match id.
+    pub fn tournament_games(&self) -> Vec<(String, String)> {
+        let of = |(code, room): (&String, &Room)| match &room.phase {
+            Phase::InGame { match_id, .. } if room.tournament.is_some() => Some((code.clone(), match_id.clone())),
+            _ => None,
+        };
+        self.rooms.iter().filter_map(of).collect()
+    }
+
+    /// The characters of the game a tournament room's session is in, by its stream: they can
+    /// change from one game to the next without the room starting anything. A side not wholly
+    /// known keeps the ones it has.
+    pub fn game_characters(&mut self, code: &str, characters: &HashMap<Uuid, u8>) {
+        let Some(t) = self.rooms.get_mut(code).and_then(|r| r.tournament.as_mut()) else { return };
+        for (side, chars) in t.sides.iter().zip(t.chars.iter_mut()) {
+            let of = |uid: &Uuid| characters.get(uid).copied();
+            if let Some(known) = side.iter().map(of).collect::<Option<Vec<u8>>>().filter(|k| !k.is_empty()) {
+                *chars = known;
+            }
+        }
+    }
+
+    /// The rooms accounts wants kept for tournaments' sets, the whole list. The ones missing are
+    /// made (empty), or are the room the same players are still in from a set that is over
+    /// ([`Room::plays_again`]). The ones there take their hold and their count from it. The ones no
+    /// longer asked for are over: empty they close, with players in them they show their result
+    /// and start nothing until those have left. A room whose set has other players now (staff put
+    /// a substitute in) is closed and made again for them.
+    pub fn reconcile_tournaments(&mut self, now: Instant, specs: Vec<rooms::TournamentRoomSpec>, out: &mut Vec<Output>) {
+        let wanted: HashMap<&str, &[Vec<Uuid>; 2]> = specs.iter().map(|s| (s.key.as_str(), &s.sides)).collect();
+        // (the room, whether its set goes on with other players)
+        let over: Vec<(String, bool)> = self
+            .rooms
+            .values()
+            .filter_map(|r| {
+                let t = r.tournament.as_ref().filter(|t| !t.over)?;
+                match wanted.get(t.key.as_str()) {
+                    Some(sides) if **sides == t.sides => None,
+                    other => Some((r.code.clone(), other.is_some())),
+                }
+            })
+            .collect();
+        for (code, moved) in over {
+            if !moved {
+                self.release_tournament(now, &code, out);
+                continue;
+            }
+            let conns: Vec<ConnId> =
+                self.rooms.get(&code).map(|r| r.members().map(|(_, m)| m.conn).collect()).unwrap_or_default();
+            for conn in conns {
+                // A slot kept after a restart for a member who is not back has nobody to tell.
+                let here = self.away.remove(&conn).is_none();
+                self.leave(now, &code, conn, None, here, out);
+            }
+            self.rooms.remove(&code);
+            tracing::info!(%code, "tournament set's room closed: the set has other players");
+        }
+        for spec in specs {
+            let players = spec.sides[0].len();
+            let mut all: Vec<Uuid> = spec.sides.iter().flatten().copied().collect();
+            all.sort();
+            all.dedup();
+            if !(1..=2).contains(&players) || spec.sides[1].len() != players || all.len() != 2 * players {
+                tracing::warn!(key = %spec.key, "tournament room refused: its sides are not two of one or two players");
+                continue;
+            }
+            let its = |r: &&Room| r.tournament.as_ref().is_some_and(|t| t.key == spec.key && !t.over);
+            let existing = self.rooms.values().find(its);
+            if let Some(code) = existing.map(|r| r.code.clone()) {
+                let Some(room) = self.rooms.get_mut(&code) else { continue };
+                let waiting = matches!(room.phase, Phase::Waiting);
+                let starting = matches!(room.phase, Phase::Starting { .. });
+                // The set's session between two of its games: its players' games are on their
+                // own CSS or the stage strikes, the next match not started (what End set takes).
+                let between = matches!(room.phase, Phase::InGame { set: true, .. })
+                    && room.set.as_ref().is_some_and(|s| s.on() && !s.steps.match_started);
+                let Some(t) = room.tournament.as_mut() else { continue };
+                let mut changed = (t.held, t.disputed) != (spec.held, spec.disputed);
+                (t.held, t.disputed) = (spec.held, spec.disputed);
+                // A score from before a game the room has counted since waits for the next one.
+                let current = spec.counted.is_none_or(|counted| counted as usize == t.games.len());
+                if current {
+                    // The game that was quit has a winner now: the next one was not played yet.
+                    if t.score != spec.score {
+                        t.quit_stage = None;
+                    }
+                    t.score = spec.score;
+                    t.last_winner = spec.last_winner;
+                    t.won_on = spec.won_on;
+                }
+                // The session ends between games (below), or a start is called off.
+                let mut end_session = false;
+                let mut cancel: Option<&'static str> = None;
+                // Between games the room's set takes the tournament's count. A set the room
+                // finished and the tournament did not (staff took a game back) is played on as a
+                // new one from that count. A start not connected yet takes it too: the session it
+                // starts is given the set then.
+                if let (true, Some(set)) = (current, room.set.as_mut()) {
+                    if set.wins != spec.score && (waiting || starting) {
+                        tracing::info!(%code, score = ?spec.score, "tournament counts the set differently");
+                        if set.finished && waiting {
+                            room.set = None;
+                        } else {
+                            set.set_wins(spec.score, spec.last_winner, spec.won_on);
+                            // A score that is the whole set: nothing more is played in it.
+                            if set.finished && starting {
+                                cancel = Some(msg::TOURNAMENT_SET);
+                            }
+                        }
+                        if waiting {
+                            for m in room.slots.iter_mut().flatten() {
+                                m.ready = false;
+                            }
+                        }
+                        changed = true;
+                    } else if set.wins != spec.score && between {
+                        // The players' games play the set's games in one session and keep its
+                        // score themselves: a score staff or the players set reaches them only
+                        // in a new session.
+                        end_session = true;
+                    }
+                }
+                // Held: nothing starts, the session's next game neither (it needs no start).
+                if spec.held {
+                    if between {
+                        end_session = true;
+                    } else if starting {
+                        cancel = Some(if spec.disputed { msg::SET_TO_DECIDES } else { msg::WAIT_FOR_STREAM });
+                    }
+                }
+                if end_session {
+                    // As End set does between games (never in a match): the set is gone from the
+                    // room's state, so its players' games end the session and come back to the
+                    // room's CSS, where the next game starts from the tournament's count, with
+                    // its last winner and the stages won on (strikes, bans, "no stage you won
+                    // on"), once nothing holds it.
+                    tracing::info!(%code, score = ?spec.score, held = spec.held,
+                        "tournament set's session ends between games: the room follows the tournament");
+                    room.set = None;
+                    if let Some(t) = room.tournament.as_mut() {
+                        t.settled = true;
+                    }
+                    for m in room.slots.iter_mut().flatten() {
+                        m.ready = false;
+                    }
+                    changed = true;
+                }
+                if let Some(why) = cancel {
+                    self.cancel_start(&code, why, out);
+                    changed = true;
+                }
+                if changed {
+                    self.broadcast(&code, out);
+                    self.maybe_start(now, &code, out);
+                }
+                continue;
+            }
+            // No ruleset: the game's default with its match rules (a set's strikes, bans and
+            // Dave's rule come with its length). A ruleset of another game is refused, as a room's.
+            let basis = spec.ruleset.clone().unwrap_or_else(|| self.pplus_default(&spec.game));
+            if basis.game != spec.game {
+                tracing::warn!(key = %spec.key, game = %spec.game, "tournament room refused: its ruleset is another game's");
+                continue;
+            }
+            let ruleset = match sets_of(&basis, spec.best_of, &spec.key) {
+                Ok(r) if spec.best_of > 0 => r,
+                _ => {
+                    tracing::warn!(key = %spec.key, best_of = spec.best_of, "tournament room refused: its ruleset has no such set");
+                    continue;
+                }
+            };
+            // Its players are still in the room of a set that is over, against each other: that
+            // room again, this set's own if it is there (staff opened the set again).
+            let was = self
+                .rooms
+                .values()
+                .filter(|r| r.plays_again(&spec))
+                .max_by_key(|r| (r.tournament.as_ref().is_some_and(|t| t.key == spec.key), r.serial))
+                .map(|r| r.code.clone());
+            if let Some(code) = was {
+                self.play_again(now, &code, spec, ruleset, out);
+                continue;
+            }
+            if self.rooms.len() >= self.cfg.max_rooms {
+                tracing::warn!(key = %spec.key, "tournament room refused: no rooms left");
+                continue;
+            }
+            let mut rng = rand::thread_rng();
+            let had = spec.code.as_deref().and_then(rooms::parse_room_code);
+            let Some(code) = had
+                .into_iter()
+                .chain((0..64).map(|_| rooms::random_room_code(&mut rng)))
+                .find(|c| !self.rooms.contains_key(c))
+            else {
+                continue;
+            };
+            self.room_counter += 1;
+            let mut open = [false; ROOM_SLOTS];
+            for slot in open.iter_mut().take(2 * players) {
+                *slot = true;
+            }
+            tracing::info!(%code, key = %spec.key, held = spec.held, "tournament set's room made");
+            self.rooms.insert(
+                code.clone(),
+                Room {
+                    code: code.clone(),
+                    name: None,
+                    public: false,
+                    friends: false,
+                    teams: players == 2,
+                    team_colors: false,
+                    open,
+                    slots: Default::default(),
+                    host: 0,
+                    phase: Phase::Waiting,
+                    created: now,
+                    serial: self.room_counter,
+                    ruleset: ruleset.clone(),
+                    ruleset_code: None,
+                    based_on: None,
+                    set: None,
+                    public_before_pause: None,
+                    friends_before_pause: None,
+                    pickers: None,
+                    pick_owed: false,
+                    pick_draw: 0,
+                    game_over_at: None,
+                    twos: false,
+                    invite: false,
+                    allowed: all.iter().copied().collect(),
+                    random_teams: false,
+                    game: spec.game.clone(),
+                    tournament: Some(Tourney {
+                        key: spec.key,
+                        sides: spec.sides,
+                        held: spec.held,
+                        disputed: spec.disputed,
+                        score: spec.score,
+                        last_winner: spec.last_winner,
+                        won_on: spec.won_on,
+                        original: ruleset,
+                        games: Vec::new(),
+                        quit_stage: None,
+                        chars: Default::default(),
+                        settled: false,
+                        over: false,
+                        active: HashMap::new(),
+                        late: None,
+                    }),
+                },
+            );
+        }
+        self.join_early(now, out);
+    }
+
+    /// The room of a set that is over becomes the one of its players' next set against each other
+    /// (a grand final's reset), or of the same set, which staff opened again: what the room
+    /// counted for it before stays counted.
+    fn play_again(
+        &mut self,
+        now: Instant,
+        code: &str,
+        spec: rooms::TournamentRoomSpec,
+        ruleset: Ruleset,
+        out: &mut Vec<Output>,
+    ) {
+        let Some(room) = self.rooms.get_mut(code) else { return };
+        // Its players are still in the last game or on their way back from it: in a moment.
+        if !matches!(room.phase, Phase::Waiting) {
+            return;
+        }
+        let Some(t) = room.tournament.as_mut() else { return };
+        let same = t.key == spec.key;
+        if !same {
+            t.key = spec.key;
+            t.original = ruleset.clone();
+            t.games.clear();
+            t.chars = Default::default();
+        }
+        (t.held, t.disputed, t.score) = (spec.held, spec.disputed, spec.score);
+        (t.last_winner, t.won_on) = (spec.last_winner, spec.won_on);
+        (t.over, t.settled, t.quit_stage) = (false, false, None);
+        t.sides = spec.sides;
+        // Their sides may be the other way round now: each in their own slot.
+        let host = room.slots[room.host].as_ref().map(|m| m.info.uid);
+        let mut seated: [Option<Member>; ROOM_SLOTS] = Default::default();
+        for mut m in std::mem::take(&mut room.slots).into_iter().flatten() {
+            if let Some((slot, team)) = seat_in(&t.sides, m.info.uid) {
+                (m.ready, m.team) = (false, team);
+                if !same {
+                    m.wins = 0;
+                }
+                seated[slot] = Some(m);
+            }
+        }
+        room.slots = seated;
+        let host_at = room.members().find(|(_, m)| Some(m.info.uid) == host).map(|(at, _)| at);
+        if let Some(at) = host_at {
+            room.host = at;
+        }
+        room.set = None;
+        (room.pickers, room.pick_owed) = (None, false);
+        if !same {
+            (room.ruleset, room.ruleset_code, room.based_on) = (ruleset, None, None);
+        }
+        let key = room.tournament.as_ref().map(|t| t.key.as_str()).unwrap_or_default();
+        tracing::info!(%code, %key, same, "tournament set's room: its players play in it again");
+        self.changed.push((code.to_string(), room.serial));
+        self.broadcast(code, out);
+        self.maybe_start(now, code, out);
+    }
+
+    /// A tournament set's room whose set is over (or gone): empty, it closes; with players in it,
+    /// it stays as it is until they leave, and no game starts in it. (It was an ordinary room from
+    /// then on until 2026-12-30: two players who were still in it, or who met there again, played
+    /// their next set in it, and the tournament knew nothing of it.)
+    fn release_tournament(&mut self, now: Instant, code: &str, out: &mut Vec<Output>) {
+        let Some(room) = self.rooms.get_mut(code) else { return };
+        let Some(t) = room.tournament.as_mut() else { return };
+        if room.slots.iter().all(|m| m.is_none()) {
+            self.rooms.remove(code);
+            tracing::info!(%code, "tournament set's room closed");
+            return;
+        }
+        tracing::info!(%code, key = %t.key, "tournament set's room: the set is over");
+        t.over = true;
+        // A set the tournament ended otherwise (staff's word, a forfeit) is not played on here: it
+        // goes now, or when the game being played is over. A finished one stays as its result.
+        let in_match = matches!(room.phase, Phase::InGame { .. })
+            && room.set.as_ref().is_none_or(|s| s.steps.match_started);
+        if room.set.as_ref().is_some_and(|s| s.on()) && !in_match {
+            room.set = None;
+        }
+        let starting = matches!(room.phase, Phase::Starting { .. });
+        for m in room.slots.iter_mut().flatten() {
+            m.ready = false;
+        }
+        self.changed.push((code.to_string(), room.serial));
+        if starting {
+            self.cancel_start(code, msg::SET_OVER, out);
+        }
+        self.broadcast(code, out);
+        self.maybe_start(now, code, out);
+    }
+
+    /// The tournament sets' rooms, for accounts ([`common::rooms::MmStatus::tournament_rooms`]).
+    pub fn tournament_status(&self, now: Instant) -> Vec<rooms::TournamentRoomStatus> {
+        let mut rooms: Vec<rooms::TournamentRoomStatus> = self
+            .rooms
+            .values()
+            .filter_map(|room| {
+                let t = room.tournament.as_ref().filter(|t| !t.over)?;
+                Some(rooms::TournamentRoomStatus {
+                    key: t.key.clone(),
+                    code: room.code.clone(),
+                    // (Not one whose connection dropped: their slot is kept, they are not there.)
+                    here: room.members().filter(|(_, m)| !m.dropped).map(|(_, m)| m.info.uid).collect(),
+                    ready: room.members().filter(|(_, m)| m.ready).map(|(_, m)| m.info.uid).collect(),
+                    idle: room
+                        .members()
+                        .filter_map(|(_, m)| {
+                            let at = t.active.get(&m.info.uid)?;
+                            Some((m.info.uid, now.saturating_duration_since(*at).as_secs()))
+                        })
+                        .collect(),
+                    waiting: matches!(room.phase, Phase::Waiting),
+                    starting: matches!(room.phase, Phase::Starting { .. }),
+                    // A set's games are one session: from its second game on (or a quit one's
+                    // replay) it is the match's start that says one is being played.
+                    playing: matches!(room.phase, Phase::InGame { .. })
+                        && (!t.settled || room.set.as_ref().is_some_and(|s| s.on() && s.steps.match_started)),
+                    wins: room.set.as_ref().map_or([0, 0], |s| s.wins),
+                    games: t.games.clone(),
+                    quit_stage: t.quit_stage,
+                    altered: room.altered().unwrap_or(false),
+                })
+            })
+            .collect();
+        rooms.sort_by(|a, b| a.key.cmp(&b.key));
+        rooms
     }
 
     /// The connection's `room-watch` `want` in the room it is in now. A member who goes straight
@@ -2673,11 +3383,26 @@ impl RoomBook {
             ?pickers,
             "room starting"
         );
+        // A tournament's game: each side's characters, for the tournament's record of it.
+        let picked: Option<[Vec<u8>; 2]> = room.tournament.as_ref().map(|t| {
+            [0, 1].map(|side| {
+                let of = |uid: &Uuid| room.members().find(|(_, m)| m.info.uid == *uid).and_then(|(_, m)| m.character);
+                t.sides[side].iter().map(of).collect::<Option<Vec<u8>>>().unwrap_or_default()
+            })
+        });
+        if let (Some(t), Some(picked)) = (room.tournament.as_mut(), picked) {
+            t.settled = false;
+            t.chars = picked;
+            t.late = None;
+        }
         if room.set.as_ref().is_none_or(|s| s.finished) {
             room.set = match room.set_sides() {
                 Some(sides) if room.ruleset.best_of > 0 => {
                     tracing::info!(%code, best_of = room.ruleset.best_of, "room set starts");
                     let mut set = SetProgress::new(room.ruleset.best_of, sides, rand::random());
+                    if let Some(t) = &room.tournament {
+                        set.set_wins(t.score, t.last_winner, t.won_on);
+                    }
                     set.id = match_id.clone();
                     Some(set)
                 }
@@ -2850,6 +3575,7 @@ impl RoomBook {
             game: room.game.clone(),
             room: common::db::MatchRoom {
                 code: code.to_string(),
+                tournament: room.tournament.as_ref().map(|t| t.key.clone()),
                 mode: match mode {
                     RoomMode::OneVsOne => "1v1",
                     RoomMode::Ffa => "ffa",
@@ -2978,6 +3704,7 @@ impl RoomBook {
 
     /// An online connection or a ticket connection went away.
     pub fn conn_gone(&mut self, now: Instant, conn: ConnId, out: &mut Vec<Output>) {
+        self.early.retain(|(waits, ..)| *waits != conn);
         if let Some(code) = self.member_of.get(&conn).cloned() {
             if !self.hold(now, &code, conn, out) {
                 self.leave(now, &code, conn, None, false, out);
@@ -2995,6 +3722,9 @@ impl RoomBook {
     /// Starts that waited too long fail; games that never reported their end are over; members
     /// who did not come back after a restart or a dropped connection leave.
     pub fn tick(&mut self, now: Instant, out: &mut Vec<Output>) {
+        if !self.settling(now) {
+            self.join_early(now, out);
+        }
         let gone: Vec<(ConnId, String)> =
             self.away.iter().filter(|(_, (_, until))| now >= *until).map(|(c, (code, _))| (*c, code.clone())).collect();
         for (conn, code) in gone {
@@ -5128,6 +5858,7 @@ mod tests {
             rec.room,
             common::db::MatchRoom {
                 code: code.clone(),
+                tournament: None,
                 mode: "ffa".into(),
                 ports: vec![1, 2, 3],
                 teams: None,
@@ -5826,5 +6557,615 @@ mod tests {
         assert_eq!(s["slots"][0]["player"]["ready"], true, "1 searches");
         // 2 readies: the party searches (2's game then sends its ticket).
         assert_eq!(last_state(&ready(&mut t, 2), 2)["status"], "searching");
+    }
+
+    // ---- a tournament set's room (docs/design/tournaments.md §10.1)
+
+    fn spec(key: &str, sides: [&[u8]; 2], held: bool, score: [u8; 2]) -> rooms::TournamentRoomSpec {
+        let mut ruleset = Ruleset { name: "Weekly".into(), version: 3, ..Default::default() };
+        ruleset.normalize();
+        rooms::TournamentRoomSpec {
+            key: key.into(),
+            sides: sides.map(|side| side.iter().map(|&n| info(n).uid).collect()),
+            game: String::new(),
+            ruleset: Some(ruleset),
+            best_of: 3,
+            held,
+            disputed: false,
+            score,
+            last_winner: None,
+            won_on: [None, None],
+            counted: None,
+            code: None,
+        }
+    }
+
+    fn keep(t: &mut T, specs: Vec<rooms::TournamentRoomSpec>) -> Vec<Output> {
+        let mut out = vec![];
+        t.book.reconcile_tournaments(t.now, specs, &mut out);
+        out
+    }
+
+    fn kept(t: &T, key: &str) -> rooms::TournamentRoomStatus {
+        t.book.tournament_status(t.now).into_iter().find(|r| r.key == key).expect("the set's room")
+    }
+
+    /// A player whose connection drops before the set's first game keeps their slot, but is not
+    /// there for the tournament, and a doubles set does not start as 1 against 2 without them.
+    #[test]
+    fn a_dropped_player_of_a_tournament_set_is_not_there() {
+        let mut t = T::new();
+        let key = "ABCDEF/1/0";
+        keep(&mut t, vec![spec(key, [&[1, 2], &[3, 4]], false, [0, 0])]);
+        let code = kept(&t, key).code;
+        for n in 1..=4 {
+            join(&mut t, n, &code);
+        }
+        assert_eq!(kept(&t, key).here.len(), 4);
+        t.book.conn_gone(t.now, 4, &mut vec![]);
+        assert!(!kept(&t, key).here.contains(&info(4).uid));
+        assert_eq!(kept(&t, key).here.len(), 3);
+        ready_all(&mut t, &[1, 2, 3]);
+        assert!(kept(&t, key).waiting, "no game without the fourth player");
+        // Back: their own slot and side, and the set starts once they are ready.
+        let now = t.now;
+        let s = last_state(&rejoin(&mut t.book, now, 14, 4, &code), 14);
+        assert_eq!((s["you"].as_u64(), s["kind"].as_str()), (Some(4), Some("tournament")));
+        assert_eq!(kept(&t, key).here.len(), 4);
+        let ready = RoomRequest::Ready { ready: true, character: Some(4), costume: Some(0), skin: None, stocks: None, hp: None };
+        t.book.request(now, 14, &info(4), ready, &mut vec![]);
+        assert!(kept(&t, key).starting);
+    }
+
+    #[test]
+    fn a_tournament_sets_room_is_kept_for_its_players() {
+        let mut t = T::new();
+        keep(&mut t, vec![spec("ABCDEF/1/0", [&[1], &[2]], false, [0, 0])]);
+        let room = kept(&t, "ABCDEF/1/0");
+        let code = room.code.clone();
+        assert!(room.here.is_empty() && !room.playing && !room.altered);
+        // The same list again makes no second room.
+        keep(&mut t, vec![spec("ABCDEF/1/0", [&[1], &[2]], false, [0, 0])]);
+        assert_eq!(t.book.room_count(), 1);
+        // Nobody else gets in; it is in no list.
+        assert_eq!(msgs(&join(&mut t, 3, &code), 3)[0]["error"], msg::ROOM_NOT_FOUND);
+        assert!(t.book.public_rooms(10).is_empty() && t.book.friend_rooms(10).is_empty());
+        // Side 2's player is first in: their own slot, and the host while alone.
+        let s = last_state(&join(&mut t, 2, &code), 2);
+        assert_eq!((s["you"].as_u64(), s["host"].as_u64(), s["kind"].as_str()), (Some(2), Some(2), Some("tournament")));
+        assert_eq!(
+            (s["ruleset"]["name"].as_str(), s["ruleset"]["bestOf"].as_u64()),
+            (Some(rooms::TOURNAMENT_RULESET), Some(3))
+        );
+        let s = last_state(&join(&mut t, 1, &code), 1);
+        assert_eq!((s["you"].as_u64(), s["host"].as_u64()), (Some(1), Some(2)));
+        assert!(t.book.member_rooms(10).iter().all(|m| !m.joinable));
+        // Its slots, teams and set are the tournament's.
+        for req in [
+            RoomRequest::Slot { slot: 3, open: true },
+            RoomRequest::Teams { on: true, colors: false, random: false },
+            RoomRequest::Public { public: true, friends: false, invite: false },
+            RoomRequest::SitOut { slot: 2, sit_out: true },
+            RoomRequest::Set { resume: false },
+            RoomRequest::BestOf { best_of: 5 },
+        ] {
+            assert_eq!(msgs(&t.req(2, req), 2)[0]["error"], msg::TOURNAMENT_SET);
+        }
+        // The rules are its host's to change, and the room says they were.
+        let rules = MatchRules { stock_control: true, ..Default::default() };
+        assert_eq!(msgs(&t.req(1, RoomRequest::Rules { rules: rules.clone() }), 1)[0]["error"], msg::HOST_ONLY);
+        let s = last_state(&t.req(2, RoomRequest::Rules { rules }), 1);
+        assert_eq!(
+            (s["ruleset"]["name"].as_str(), s["ruleset"]["bestOf"].as_u64()),
+            (Some(rooms::ALTERED_RULESET), Some(3))
+        );
+        assert!(kept(&t, "ABCDEF/1/0").altered);
+        // Another ruleset keeps the set's length, and the tournament's own is the tournament's again.
+        let mut out = vec![];
+        let other = Ruleset { name: "Other".into(), best_of: 5, strikes: vec![1, 2, 1], ..Default::default() };
+        t.book.apply_ruleset(&code, other, Some("BCDFGH".into()), &mut out).unwrap();
+        assert_eq!(last_state(&out, 1)["ruleset"]["bestOf"], 3);
+        t.book.apply_ruleset(&code, spec("x", [&[1], &[2]], false, [0, 0]).ruleset.unwrap(), None, &mut out).unwrap();
+        assert_eq!(last_state(&out, 1)["ruleset"]["name"], rooms::TOURNAMENT_RULESET);
+        assert!(!kept(&t, "ABCDEF/1/0").altered);
+        // Empty, it stays; whoever comes back first hosts it.
+        t.req(1, RoomRequest::Leave);
+        t.req(2, RoomRequest::Leave);
+        assert!(kept(&t, "ABCDEF/1/0").here.is_empty());
+        let s = last_state(&join(&mut t, 1, &code), 1);
+        assert_eq!((s["you"].as_u64(), s["host"].as_u64()), (Some(1), Some(1)));
+        // Staff put player 3 in player 2's place: the room is made again for the set as it is
+        // now, and whoever was in the old one is told.
+        let out = keep(&mut t, vec![spec("ABCDEF/1/0", [&[1], &[3]], false, [0, 0])]);
+        assert_eq!(msgs(&out, 1)[0]["type"], "room-left");
+        let again = kept(&t, "ABCDEF/1/0").code;
+        assert_eq!(msgs(&join(&mut t, 2, &again), 2)[0]["error"], msg::ROOM_NOT_FOUND);
+        assert_eq!(last_state(&join(&mut t, 3, &again), 3)["you"], 2);
+        assert_eq!(last_state(&join(&mut t, 1, &again), 1)["you"], 1);
+        // The tournament no longer asks for it (the set is over): its players may stay in it, but
+        // nothing starts in it and nobody else gets in, and it closes when they have left.
+        let other = spec("ABCDEF/1/1", [&[5], &[6]], false, [0, 0]);
+        keep(&mut t, vec![other.clone(), spec("ABCDEF/1/0", [&[1], &[3]], false, [0, 0])]);
+        let out = keep(&mut t, vec![other]);
+        let s = last_state(&out, 1);
+        assert_eq!((s["kind"].as_str(), s["statusText"].as_str()), (Some("tournament"), Some(msg::SET_OVER)));
+        assert_eq!(t.book.tournament_status(t.now).len(), 1);
+        assert!(start_of(&ready_all(&mut t, &[1, 3]), 1).is_none());
+        assert_eq!(msgs(&t.req(3, RoomRequest::Slot { slot: 3, open: true }), 3)[0]["error"], msg::TOURNAMENT_SET);
+        assert_eq!(msgs(&join(&mut t, 2, &again), 2)[0]["error"], msg::ROOM_NOT_FOUND);
+        t.req(1, RoomRequest::Leave);
+        assert_eq!(t.book.room_count(), 2);
+        t.req(3, RoomRequest::Leave);
+        assert_eq!(t.book.room_count(), 1);
+        // An empty one closes.
+        keep(&mut t, vec![]);
+        assert_eq!(t.book.room_count(), 0);
+    }
+
+    #[test]
+    fn a_held_room_starts_nothing_and_its_set_follows_the_tournaments_count() {
+        let mut t = T::new();
+        let key = "ABCDEF/1/4";
+        keep(&mut t, vec![spec(key, [&[1], &[2]], true, [0, 0])]);
+        let code = kept(&t, key).code;
+        join(&mut t, 1, &code);
+        // One player is no game, and in a hold two are none either.
+        ready_all(&mut t, &[1]);
+        join(&mut t, 2, &code);
+        let out = ready_all(&mut t, &[1, 2]);
+        assert!(start_of(&out, 1).is_none());
+        assert_eq!(last_state(&out, 1)["statusText"], msg::WAIT_FOR_STREAM);
+        // Held because the players disagree about a game, the line says that instead.
+        let disputed = rooms::TournamentRoomSpec { disputed: true, ..spec(key, [&[1], &[2]], true, [0, 0]) };
+        assert_eq!(last_state(&keep(&mut t, vec![disputed]), 1)["statusText"], msg::SET_TO_DECIDES);
+        keep(&mut t, vec![spec(key, [&[1], &[2]], true, [0, 0])]);
+        let room = kept(&t, key);
+        assert_eq!((room.here.len(), room.ready.len(), room.playing), (2, 2, false));
+        assert_eq!(room.idle.len(), 2);
+        // The release starts it: both were ready.
+        let out = keep(&mut t, vec![spec(key, [&[1], &[2]], false, [0, 0])]);
+        assert!(start_of(&out, 1).is_some() && start_of(&out, 2).is_some());
+        let done = tickets(&mut t, &code, &[1, 2]);
+        let set = done.matched[0].1.set.clone().expect("the set ticket");
+        assert_eq!((set.best_of, set.game, set.wins), (3, 1, [0, 0]));
+        // The game's record says whose set it is, for the match history.
+        assert_eq!(done.record.as_ref().and_then(|r| r.room.tournament.as_deref()), Some(key));
+        assert!(kept(&t, key).playing);
+        // Game 1 is quit (both say so), and the players are back in the room.
+        t.req(1, RoomRequest::Result { game: 1, winner_side: rooms::SIDE_VOID, stage: 0x2E });
+        t.req(2, RoomRequest::Result { game: 1, winner_side: rooms::SIDE_VOID, stage: 0x2E });
+        let room = kept(&t, key);
+        assert!(!room.playing && !room.waiting, "quit: on their way back, or setting it up again where they are");
+        assert_eq!(room.quit_stage, Some(0x2E));
+        // They replay it in the same session, and quit it again.
+        t.req(1, RoomRequest::Step { game: 1, actions: [vec![0x02], vec![0x21]], match_started: true });
+        assert!(kept(&t, key).playing, "a session's later matches are being played too");
+        t.req(1, RoomRequest::Result { game: 1, winner_side: rooms::SIDE_VOID, stage: 0x2E });
+        t.req(2, RoomRequest::Result { game: 1, winner_side: rooms::SIDE_VOID, stage: 0x2E });
+        assert!(!kept(&t, key).playing);
+        t.req(1, RoomRequest::Back { pickers: None, wins: None });
+        t.req(2, RoomRequest::Back { pickers: None, wins: None });
+        let room = kept(&t, key);
+        assert_eq!((room.waiting, room.playing, room.wins, room.games.len()), (true, false, [0, 0], 0));
+        assert_eq!(room.quit_stage, Some(0x2E));
+        // The tournament counts it for side 2 (they reported it): the room's set goes on from
+        // there, on the stage that was quit, and everyone readies again.
+        let reported = rooms::TournamentRoomSpec {
+            last_winner: Some(1),
+            won_on: [None, Some(0x2E)],
+            ..spec(key, [&[1], &[2]], false, [0, 1])
+        };
+        let out = keep(&mut t, vec![reported]);
+        let s = last_state(&out, 1);
+        assert_eq!((s["set"]["score"].clone(), s["set"]["game"].as_u64()), (serde_json::json!([0, 1]), Some(2)));
+        assert!(kept(&t, key).games.is_empty());
+        let set = play(&mut t, &code, 111);
+        assert_eq!((set.game, set.wins, set.last_winner, set.last_win_stage[1]), (2, [0, 1], 1, 0x2E));
+        // A game the room counts is one it played.
+        t.req(1, RoomRequest::Result { game: 2, winner_side: 0, stage: 0x21 });
+        t.req(2, RoomRequest::Result { game: 2, winner_side: 0, stage: 0x21 });
+        let room = kept(&t, key);
+        let game = rooms::TournamentGame { winner: 0, stage: Some(0x21), characters: [vec![1], vec![2]] };
+        assert_eq!((room.wins, room.games, room.quit_stage), ([1, 1], vec![game], None));
+        // Leaving during game 3's match loses it, the set with it: the result stays in the room
+        // whoever leaves, and nothing more starts in it.
+        t.req(1, RoomRequest::Step { game: 3, actions: [vec![0x02], vec![0x21]], match_started: true });
+        t.req(2, RoomRequest::Leave);
+        t.req(1, RoomRequest::Back { pickers: None, wins: None });
+        let room = kept(&t, key);
+        assert_eq!((room.wins, room.games.len(), room.playing), ([2, 1], 2, false));
+        assert_eq!((room.games[1].winner, room.games[1].stage), (0, None));
+        // A score from before that game (the tournament had seen one game counted, not two)
+        // does not undo it.
+        let stale = rooms::TournamentRoomSpec { counted: Some(1), ..spec(key, [&[1], &[2]], false, [1, 1]) };
+        keep(&mut t, vec![stale]);
+        assert_eq!(kept(&t, key).wins, [2, 1]);
+        let seen = rooms::TournamentRoomSpec { counted: Some(2), ..spec(key, [&[1], &[2]], false, [2, 1]) };
+        keep(&mut t, vec![seen]);
+        join(&mut t, 2, &code);
+        t.req(1, RoomRequest::Leave);
+        join(&mut t, 1, &code);
+        let out = ready_all(&mut t, &[1, 2]);
+        assert!(start_of(&out, 1).is_none());
+        assert_eq!(last_state(&out, 1)["set"]["finished"], true);
+        // Staff take the last game back: the set is played on from 1-1.
+        let out = keep(&mut t, vec![spec(key, [&[1], &[2]], false, [1, 1])]);
+        assert!(last_state(&out, 1).get("set").is_none());
+        // Nobody is known to have won game 2 by that score: game 3 is struck from the start.
+        let set = play(&mut t, &code, 121);
+        assert_eq!((set.game, set.wins, set.last_winner), (3, [1, 1], rooms::SIDE_DRAW));
+    }
+
+    #[test]
+    fn a_finished_sets_room_starts_nothing_until_its_set_is_opened_again() {
+        let mut t = T::new();
+        let key = "ABCDEF/1/0";
+        keep(&mut t, vec![spec(key, [&[1], &[2]], false, [1, 0])]);
+        let code = kept(&t, key).code;
+        join(&mut t, 1, &code);
+        join(&mut t, 2, &code);
+        // At 1-0, player 2's game crashes in game 2's match: the room counts it, the set is over.
+        play(&mut t, &code, 111);
+        t.req(1, RoomRequest::Step { game: 2, actions: [vec![0x02], vec![0x21]], match_started: true });
+        t.req(2, RoomRequest::Leave);
+        t.req(1, RoomRequest::Back { pickers: None, wins: None });
+        assert_eq!(kept(&t, key).wins, [2, 0]);
+        // The tournament has seen it and asks for the room no more. Player 2 is back in it: it
+        // shows the result, and both of them ready start nothing.
+        let out = keep(&mut t, vec![]);
+        assert_eq!(last_state(&out, 1)["statusText"], msg::set_won("player1", 2, 0));
+        assert_eq!(last_state(&join(&mut t, 2, &code), 2)["you"], 2);
+        assert!(start_of(&ready_all(&mut t, &[1, 2]), 1).is_none());
+        // Staff open the set again at 1-0 (they agreed to play the game again): the same room is
+        // the set's again, and its set goes on from 1-0 with player 1 the last winner.
+        let again = rooms::TournamentRoomSpec {
+            last_winner: Some(0),
+            won_on: [Some(0x21), None],
+            ..spec(key, [&[1], &[2]], false, [1, 0])
+        };
+        let out = keep(&mut t, vec![again.clone()]);
+        assert_eq!(kept(&t, key).code, code);
+        let s = last_state(&out, 2);
+        assert_eq!((s["kind"].as_str(), s["ruleset"]["name"].as_str()), (Some("tournament"), Some(rooms::TOURNAMENT_RULESET)));
+        // The games each has won are the tournament's, not only what this room played.
+        assert_eq!((s["slots"][0]["player"]["wins"].as_u64(), s["slots"][1]["player"]["wins"].as_u64()), (Some(1), None));
+        assert_eq!(kept(&t, key).games.len(), 1, "what it counted before stays counted");
+        let set = play(&mut t, &code, 121);
+        assert_eq!((set.game, set.wins, set.last_winner, set.last_win_stage[0]), (2, [1, 0], 0, 0x21));
+        // A set the tournament ends by staff's word while its game is played: that game goes on,
+        // the set's next one does not follow it, and the room starts nothing after it.
+        t.req(1, RoomRequest::Step { game: 2, actions: [vec![0x02], vec![0x21]], match_started: true });
+        let out = keep(&mut t, vec![]);
+        assert_eq!(last_state(&out, 1)["set"]["game"], 2);
+        t.req(1, RoomRequest::Result { game: 2, winner_side: 1, stage: 0x02 });
+        let out = t.req(2, RoomRequest::Result { game: 2, winner_side: 1, stage: 0x02 });
+        assert!(last_state(&out, 1).get("set").is_none());
+        // Opened again while its players are still on their way back: in a moment, and no second
+        // room meanwhile.
+        keep(&mut t, vec![again.clone()]);
+        assert!(t.book.tournament_status(t.now).is_empty() && t.book.room_count() == 1);
+        t.req(1, RoomRequest::Back { pickers: None, wins: None });
+        let out = t.req(2, RoomRequest::Back { pickers: None, wins: None });
+        assert_eq!(last_state(&out, 1)["statusText"], msg::SET_OVER);
+        keep(&mut t, vec![again]);
+        assert_eq!((kept(&t, key).code, t.book.room_count()), (code, 1));
+        // A set ended between two of its games: its players' session ends.
+        let code = kept(&t, key).code;
+        play(&mut t, &code, 131);
+        assert!(last_state(&keep(&mut t, vec![]), 1).get("set").is_none());
+    }
+
+    /// Found walking the whole experience (docs/design/tournaments-ux-review.md): two players
+    /// still in the room of their last set played the next one there, and nothing counted.
+    #[test]
+    fn players_who_meet_again_play_on_in_the_room_of_their_last_set() {
+        let mut t = T::new();
+        let (final_, reset) = ("ABCDEF/1/7", "ABCDEF/1/8");
+        keep(&mut t, vec![spec(final_, [&[1], &[2]], false, [1, 0])]);
+        let code = kept(&t, final_).code;
+        join(&mut t, 1, &code);
+        join(&mut t, 2, &code);
+        t.req(1, RoomRequest::Rules { rules: MatchRules { stock_control: true, ..Default::default() } });
+        play(&mut t, &code, 111);
+        t.req(1, RoomRequest::Result { game: 2, winner_side: 0, stage: 0x21 });
+        t.req(2, RoomRequest::Result { game: 2, winner_side: 0, stage: 0x21 });
+        // The reset is called while they are still on the results: it waits for them, then it is
+        // theirs, from 0-0, with the tournament's rules and length, each on their new side.
+        let next = rooms::TournamentRoomSpec { best_of: 5, counted: Some(0), ..spec(reset, [&[2], &[1]], false, [0, 0]) };
+        keep(&mut t, vec![next.clone()]);
+        assert!(t.book.tournament_status(t.now).is_empty() && t.book.room_count() == 1);
+        t.req(1, RoomRequest::Back { pickers: None, wins: None });
+        t.req(2, RoomRequest::Back { pickers: None, wins: None });
+        let out = keep(&mut t, vec![next.clone()]);
+        let room = kept(&t, reset);
+        assert_eq!((room.code.as_str(), room.wins, room.games.len(), room.altered), (code.as_str(), [0, 0], 0, false));
+        assert_eq!((room.here.len(), room.ready.len()), (2, 0));
+        let s = last_state(&out, 1);
+        assert_eq!((s["you"].as_u64(), s["host"].as_u64(), s["ruleset"]["bestOf"].as_u64()), (Some(2), Some(2), Some(5)));
+        assert!(s.get("set").is_none() && s["slots"][1]["player"]["wins"].is_null(), "{s}");
+        let set = play(&mut t, &code, 121);
+        assert_eq!((set.best_of, set.game, set.wins), (5, 1, [0, 0]));
+        t.req(1, RoomRequest::Result { game: 1, winner_side: 0, stage: 0x21 });
+        t.req(2, RoomRequest::Result { game: 1, winner_side: 0, stage: 0x21 });
+        assert_eq!(kept(&t, reset).games.len(), 1);
+        // Another opponent next: a room of its own, whoever is still in this one.
+        let third = "ABCDEF/1/9";
+        keep(&mut t, vec![spec(third, [&[1], &[3]], false, [0, 0])]);
+        assert_ne!(kept(&t, third).code, code);
+        let there = kept(&t, third).code;
+        assert_eq!(last_state(&join(&mut t, 1, &there), 1)["you"], 1);
+    }
+
+    #[test]
+    fn a_doubles_sets_room_seats_each_team_and_waits_for_all_four() {
+        let mut t = T::new();
+        let key = "ABCDEF/2/0";
+        // Sides that are not two of one or two players make no room.
+        keep(&mut t, vec![spec("bad/1", [&[1, 2], &[3]], false, [0, 0]), spec("bad/2", [&[1], &[1]], false, [0, 0])]);
+        assert_eq!(t.book.room_count(), 0);
+        keep(&mut t, vec![spec(key, [&[1, 2], &[3, 4]], false, [0, 0])]);
+        let code = kept(&t, key).code;
+        let s = last_state(&join(&mut t, 4, &code), 4);
+        assert_eq!((s["you"].as_u64(), s["teams"].as_bool()), (Some(4), Some(true)));
+        // Alone in it, the room is already the set's two teams (found on staging,
+        // 2026-11-19: one player in a doubles set's room saw every other panel red and open):
+        // its mode is teams, and each empty slot says the team it is kept for.
+        assert_eq!(s["mode"], "teams");
+        let kept_for = |s: &Value, slot: usize| s["slots"][slot]["team"].as_u64();
+        assert_eq!([0, 1, 2, 3].map(|slot| kept_for(&s, slot)), [Some(0), Some(0), Some(1), None]);
+        assert_eq!(s["slots"][3]["player"]["team"], 1);
+        // Two in it (one a side) is still the doubles set, not a 1v1.
+        let s = last_state(&join(&mut t, 1, &code), 1);
+        assert_eq!(s["mode"], "teams");
+        assert_eq!([0, 1, 2, 3].map(|slot| kept_for(&s, slot)), [None, Some(0), Some(1), None]);
+        t.req(1, RoomRequest::Leave);
+        join(&mut t, 1, &code);
+        let s = last_state(&join(&mut t, 3, &code), 3);
+        let team = |slot: usize| s["slots"][slot]["player"]["team"].as_u64();
+        assert_eq!((team(0), team(2), team(3)), (Some(0), Some(1), Some(1)));
+        assert_eq!(msgs(&t.req(3, RoomRequest::Team { team: 0 }), 3)[0]["error"], msg::TOURNAMENT_SET);
+        // Three of four ready: it waits for the fourth.
+        let out = ready_all(&mut t, &[1, 3, 4]);
+        assert!(start_of(&out, 1).is_none());
+        join(&mut t, 2, &code);
+        let out = ready_all(&mut t, &[2]);
+        assert_eq!(start_of(&out, 2).expect("room-start")["players"], serde_json::json!([1, 2, 3, 4]));
+        let done = tickets(&mut t, &code, &[1, 2, 3, 4]);
+        let set = done.matched[0].1.set.clone().expect("the set ticket");
+        assert_eq!((set.best_of, set.sides, set.members), (3, [0, 2], vec![vec![0, 1], vec![2, 3]]));
+        // Full, no slot is kept for anyone; a singles set's room and an ordinary one say nothing.
+        let mut out = vec![];
+        t.book.announce(&code, &mut out);
+        let s = last_state(&out, 1);
+        assert!((0..4).all(|slot| s["slots"][slot].get("team").is_none()), "{s}");
+        keep(
+            &mut t,
+            vec![spec(key, [&[1, 2], &[3, 4]], false, [0, 0]), spec("ABCDEF/1/0", [&[5], &[6]], false, [0, 0])],
+        );
+        let single = kept(&t, "ABCDEF/1/0").code;
+        let s = last_state(&join(&mut t, 5, &single), 5);
+        assert_eq!(s["mode"], "1v1");
+        assert!((0..4).all(|slot| s["slots"][slot].get("team").is_none()), "{s}");
+    }
+
+    #[test]
+    fn a_sets_room_follows_the_tournament_between_the_games_of_its_session() {
+        // Found on staging (2026-11-19): a score the players reported or staff set
+        // reached the room only on its character select, and players who stay in the set's
+        // session between games never go back there.
+        let mut t = T::new();
+        let key = "ABCDEF/1/5";
+        keep(&mut t, vec![spec(key, [&[1], &[2]], false, [0, 0])]);
+        let code = kept(&t, key).code;
+        join(&mut t, 1, &code);
+        join(&mut t, 2, &code);
+        play(&mut t, &code, 111);
+        // Game 1 counted in the session; game 2 is struck, then quit.
+        t.req(1, RoomRequest::Result { game: 1, winner_side: 0, stage: 0x21 });
+        t.req(2, RoomRequest::Result { game: 1, winner_side: 0, stage: 0x21 });
+        t.req(1, RoomRequest::Step { game: 2, actions: [vec![0x02], vec![0x2E]], match_started: true });
+        t.req(1, RoomRequest::Result { game: 2, winner_side: rooms::SIDE_VOID, stage: 0x2E });
+        t.req(2, RoomRequest::Result { game: 2, winner_side: rooms::SIDE_VOID, stage: 0x2E });
+        // The tournament's count is the room's: nothing changes.
+        let same = rooms::TournamentRoomSpec {
+            counted: Some(1),
+            last_winner: Some(0),
+            won_on: [Some(0x21), None],
+            ..spec(key, [&[1], &[2]], false, [1, 0])
+        };
+        let out = keep(&mut t, vec![same]);
+        assert!(msgs(&out, 1).is_empty());
+        // A score from before game 1 was seen does not end anything either.
+        let stale = rooms::TournamentRoomSpec { counted: Some(0), ..spec(key, [&[1], &[2]], false, [0, 0]) };
+        assert!(msgs(&keep(&mut t, vec![stale]), 1).is_empty());
+        // The players report the quit game for side 2: the session ends between its games (the
+        // set is gone from the room's state, as End set does), and nobody is ready.
+        let reported = rooms::TournamentRoomSpec {
+            counted: Some(1),
+            last_winner: Some(1),
+            won_on: [Some(0x21), Some(0x2E)],
+            ..spec(key, [&[1], &[2]], false, [1, 1])
+        };
+        let s = last_state(&keep(&mut t, vec![reported.clone()]), 1);
+        assert!(s.get("set").is_none() && s["status"] == "in-game", "{s}");
+        assert!(!kept(&t, key).playing, "on their way back");
+        // Back on the room's CSS, the next session plays game 3 from 1-1: side 2 won the last
+        // game (it bans, side 1 picks) and the stage each side won on is known.
+        t.req(1, RoomRequest::Back { pickers: None, wins: None });
+        t.req(2, RoomRequest::Back { pickers: None, wins: None });
+        keep(&mut t, vec![reported.clone()]);
+        let set = play(&mut t, &code, 121);
+        assert_eq!((set.game, set.wins, set.last_winner, set.last_win_stage), (3, [1, 1], 1, [0x21, 0x2E]));
+        // Mid-match, nothing is touched: not by a hold, not by a score.
+        t.req(1, RoomRequest::Step { game: 3, actions: [vec![0x02], vec![0x21]], match_started: true });
+        let held = rooms::TournamentRoomSpec { held: true, ..reported.clone() };
+        let s = last_state(&keep(&mut t, vec![held.clone()]), 1);
+        assert_eq!(s["set"]["game"], 3);
+        let other = rooms::TournamentRoomSpec { counted: Some(1), ..spec(key, [&[1], &[2]], true, [0, 1]) };
+        keep(&mut t, vec![other]);
+        assert_eq!(kept(&t, key).wins, [1, 1]);
+    }
+
+    #[test]
+    fn a_character_changed_between_the_games_of_a_session_is_the_next_games() {
+        let mut t = T::new();
+        let key = "ABCDEF/1/5";
+        keep(&mut t, vec![spec(key, [&[1], &[2]], false, [0, 0])]);
+        let code = kept(&t, key).code;
+        join(&mut t, 1, &code);
+        join(&mut t, 2, &code);
+        assert!(t.book.tournament_games().is_empty());
+        play(&mut t, &code, 111);
+        let playing = t.book.tournament_games();
+        assert_eq!(playing.iter().map(|(c, _)| c).collect::<Vec<_>>(), [&code]);
+        t.req(1, RoomRequest::Result { game: 1, winner_side: 0, stage: 0x21 });
+        t.req(2, RoomRequest::Result { game: 1, winner_side: 0, stage: 0x21 });
+        // Game 2 is streamed with another character of player 2's; player 1's is not known.
+        t.book.game_characters(&code, &HashMap::from([(uid(2), 0x2C)]));
+        t.req(1, RoomRequest::Result { game: 2, winner_side: 1, stage: 0x2E });
+        t.req(2, RoomRequest::Result { game: 2, winner_side: 1, stage: 0x2E });
+        let games = kept(&t, key).games;
+        let characters: Vec<_> = games.into_iter().map(|g| g.characters).collect();
+        assert_eq!(characters, [[vec![1], vec![2]], [vec![1], vec![0x2C]]]);
+    }
+
+    #[test]
+    fn a_hold_between_the_games_of_a_session_or_at_a_start_stops_the_next_game() {
+        let mut t = T::new();
+        let key = "ABCDEF/1/6";
+        keep(&mut t, vec![spec(key, [&[1], &[2]], false, [0, 0])]);
+        let code = kept(&t, key).code;
+        join(&mut t, 1, &code);
+        join(&mut t, 2, &code);
+        // A hold while the start connects calls the start off.
+        let out = ready_all(&mut t, &[1, 2]);
+        assert!(start_of(&out, 1).is_some());
+        let out = keep(&mut t, vec![spec(key, [&[1], &[2]], true, [0, 0])]);
+        assert!(msgs(&out, 1).iter().any(|m| m["op"] == rooms::ROOM_START && m["error"] == msg::WAIT_FOR_STREAM));
+        assert_eq!(last_state(&out, 1)["status"], "waiting");
+        assert_eq!(last_state(&out, 1)["statusText"], msg::WAIT_FOR_STREAM);
+        // Released, game 1 is played in the session and counted.
+        keep(&mut t, vec![spec(key, [&[1], &[2]], false, [0, 0])]);
+        play(&mut t, &code, 111);
+        t.req(1, RoomRequest::Result { game: 1, winner_side: 0, stage: 0x21 });
+        t.req(2, RoomRequest::Result { game: 1, winner_side: 0, stage: 0x21 });
+        let one = |held: bool| rooms::TournamentRoomSpec {
+            counted: Some(1),
+            last_winner: Some(0),
+            won_on: [Some(0x21), None],
+            ..spec(key, [&[1], &[2]], held, [1, 0])
+        };
+        // Held for the stream before game 2: the session would start it by itself, so it ends.
+        let s = last_state(&keep(&mut t, vec![one(true)]), 1);
+        assert!(s.get("set").is_none(), "{s}");
+        t.req(1, RoomRequest::Back { pickers: None, wins: None });
+        let out = t.req(2, RoomRequest::Back { pickers: None, wins: None });
+        assert_eq!(last_state(&out, 1)["statusText"], msg::WAIT_FOR_STREAM);
+        let out = ready_all(&mut t, &[1, 2]);
+        assert!(start_of(&out, 1).is_none());
+        // Released: game 2 from 1-0, side 1 the last winner.
+        let out = keep(&mut t, vec![one(false)]);
+        assert!(start_of(&out, 1).is_some());
+        let done = tickets(&mut t, &code, &[1, 2]);
+        let set = done.matched[0].1.set.clone().expect("the set ticket");
+        assert_eq!((set.game, set.wins, set.last_winner, set.last_win_stage[0]), (2, [1, 0], 0, 0x21));
+        // A dispute held at the start says so.
+        t.req(1, RoomRequest::Result { game: 2, winner_side: rooms::SIDE_VOID, stage: 0x02 });
+        t.req(2, RoomRequest::Result { game: 2, winner_side: rooms::SIDE_VOID, stage: 0x02 });
+        t.req(1, RoomRequest::Back { pickers: None, wins: None });
+        t.req(2, RoomRequest::Back { pickers: None, wins: None });
+        let out = ready_all(&mut t, &[1, 2]);
+        assert!(start_of(&out, 1).is_some());
+        let disputed = rooms::TournamentRoomSpec { disputed: true, ..one(true) };
+        let out = keep(&mut t, vec![disputed]);
+        assert!(msgs(&out, 2).iter().any(|m| m["op"] == rooms::ROOM_START && m["error"] == msg::SET_TO_DECIDES));
+    }
+
+    #[test]
+    fn a_tournament_sets_room_with_players_is_put_back_after_a_restart() {
+        let mut t = T::new();
+        let key = "ABCDEF/1/0";
+        keep(&mut t, vec![spec(key, [&[1], &[2]], false, [0, 0]), spec("ABCDEF/1/1", [&[3], &[4]], false, [0, 0])]);
+        let code = kept(&t, key).code;
+        join(&mut t, 1, &code);
+        // The room with a player is put back as the set's; the empty one is made again when the
+        // tournament asks.
+        let mut book = restart(&t);
+        assert_eq!(book.room_count(), 1);
+        let back = book.tournament_status(t.now);
+        assert_eq!((back.len(), back[0].key.as_str(), back[0].code.as_str()), (1, key, code.as_str()));
+        let mut out = vec![];
+        book.reconcile_tournaments(
+            t.now,
+            vec![spec(key, [&[1], &[2]], false, [0, 0]), spec("ABCDEF/1/1", [&[3], &[4]], false, [0, 0])],
+            &mut out,
+        );
+        assert_eq!(book.room_count(), 2);
+        assert_eq!(msgs(&rejoin(&mut book, t.now, 9, 3, &code), 9)[0]["error"], msg::ROOM_NOT_FOUND);
+        assert_eq!(last_state(&rejoin(&mut book, t.now, 7, 1, &code), 7)["kind"], "tournament");
+
+        // The tournament's list reaches the next mm before its saved rooms do: the set has a new,
+        // empty room for a moment, and then the one its player is in again, alone.
+        let saved: Value = serde_json::from_str(&t.book.save().to_string()).unwrap();
+        let mut book = RoomBook::new(RoomsConfig::default());
+        let mut out = vec![];
+        book.reconcile_tournaments(t.now, vec![spec(key, [&[1], &[2]], false, [0, 0])], &mut out);
+        assert_ne!(book.tournament_status(t.now)[0].code, code);
+        book.restore(t.now, saved.clone());
+        let rooms = book.tournament_status(t.now);
+        assert_eq!((rooms.len(), rooms[0].code.as_str(), book.room_count()), (1, code.as_str(), 1));
+        // The same when the new one has the code of the old one: the set's room is the one with
+        // its player.
+        let mut book = RoomBook::new(RoomsConfig::default());
+        let known = rooms::TournamentRoomSpec { code: Some(code.clone()), ..spec(key, [&[1], &[2]], false, [0, 0]) };
+        book.reconcile_tournaments(t.now, vec![known.clone()], &mut out);
+        assert_eq!(book.tournament_status(t.now)[0].code, code);
+        book.restore(t.now, saved.clone());
+        assert_eq!((book.tournament_status(t.now).len(), book.room_count()), (1, 1));
+        assert_eq!(last_state(&rejoin(&mut book, t.now, 7, 1, &code), 7)["you"], 1);
+        // A game that was back before the tournament's list waits for it, and one whose code no
+        // room has is told so soon after.
+        let mut book = RoomBook::new(RoomsConfig { settle: Duration::from_secs(3), ..Default::default() });
+        assert!(msgs(&rejoin(&mut book, t.now, 7, 1, &code), 7).is_empty());
+        assert!(msgs(&rejoin(&mut book, t.now, 9, 3, "ZZZZ"), 9).is_empty());
+        let mut out = vec![];
+        book.reconcile_tournaments(t.now + Duration::from_secs(1), vec![known.clone()], &mut out);
+        assert_eq!(last_state(&out, 7)["you"], 1);
+        assert!(msgs(&out, 9).is_empty());
+        let mut out = vec![];
+        book.tick(t.now + Duration::from_secs(4), &mut out);
+        assert_eq!(msgs(&out, 9)[0]["error"], msg::ROOM_NOT_FOUND);
+        // mm crashed, and nothing was saved: the room is made again with its code and the
+        // tournament's score, and the games that join it again are in it.
+        let mut book = RoomBook::new(RoomsConfig::default());
+        let known = rooms::TournamentRoomSpec { score: [1, 0], counted: Some(1), ..known };
+        book.reconcile_tournaments(t.now, vec![known], &mut out);
+        let s = last_state(&rejoin(&mut book, t.now, 7, 1, &code), 7);
+        assert_eq!((s["you"].as_u64(), s["slots"][0]["player"]["wins"].as_u64()), (Some(1), Some(1)));
+        // Their games played on meanwhile: that game counts once both have reported it.
+        rejoin(&mut book, t.now, 8, 2, &code);
+        let result = |book: &mut RoomBook, conn: ConnId, n: u8, game: u32, winner_side: u8| {
+            let mut out = vec![];
+            let req = RoomRequest::Result { game, winner_side, stage: 0x2E };
+            book.request(t.now, conn, &info(n), req, &mut out);
+            out
+        };
+        assert_eq!(msgs(&result(&mut book, 7, 1, 3, 1), 7)[0]["error"], msg::NO_SET_GAME, "game 2 is being played");
+        assert!(msgs(&result(&mut book, 7, 1, 2, 1), 7).iter().all(|m| m["error"].is_null()));
+        assert_eq!(book.tournament_status(t.now)[0].games.len(), 0, "one report");
+        let s = last_state(&result(&mut book, 8, 2, 2, 1), 7);
+        assert_eq!((s["set"]["score"].clone(), s["set"]["game"].as_u64()), (serde_json::json!([1, 1]), Some(3)));
+        let room = book.tournament_status(t.now).remove(0);
+        assert_eq!((room.wins, room.games.len(), room.games[0].winner), ([1, 1], 1, 1));
+        // Unless someone is in the new one already: that one stays the set's, and nothing starts
+        // in the room put back.
+        let mut book = RoomBook::new(RoomsConfig::default());
+        book.reconcile_tournaments(t.now, vec![spec(key, [&[1], &[2]], false, [0, 0])], &mut out);
+        let new = book.tournament_status(t.now)[0].code.clone();
+        rejoin(&mut book, t.now, 8, 2, &new);
+        book.restore(t.now, saved);
+        let rooms = book.tournament_status(t.now);
+        assert_eq!((rooms.len(), rooms[0].code.as_str(), book.room_count()), (1, new.as_str(), 2));
+        assert_eq!(last_state(&rejoin(&mut book, t.now, 7, 1, &code), 7)["statusText"], msg::SET_OVER);
     }
 }

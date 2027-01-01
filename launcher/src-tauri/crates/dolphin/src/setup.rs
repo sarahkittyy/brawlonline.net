@@ -211,6 +211,11 @@ fn visibility_of(visibility: &JsValue) -> IpcResult<RoomVisibility> {
     .ok_or_else(|| IpcError::new(format!("Not a kind of room: {}", jp::string_of(visibility))))
 }
 
+/// `replaceGame` of a hand-off: another main game that is open and idle closes for it (a tournament's set).
+fn replaces_game(payload: &JsValue) -> bool {
+    matches!(jp::prop(payload, "replaceGame"), JsValue::Bool(true))
+}
+
 /// `roomDetails(ruleset, visibility)` of the values as they came.
 fn room_details_of(ruleset: &JsValue, visibility: RoomVisibility) -> String {
     let ruleset = jp::truthy(ruleset).then(|| jp::string_of(ruleset));
@@ -818,6 +823,13 @@ pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinMa
             // never go to the room (bug report #281, a Cobalt game in Training).
             let details = room_details_of(&ruleset, visibility);
             if let Some(other_game) = m.hand_off_refused_by() {
+                // A tournament's set, whose clock runs: another main game that is idle makes way for it.
+                if replaces_game(&p) {
+                    if let Some(result) = m.close_netplay_for_set().await.map_err(ipc_error)? {
+                        LOG.info(format!("Room {code}{details}: the open Dolphin plays {other_game}, which {}", if matches!(result, RoomHandOffResult::Busy) { "is busy" } else { "was closed" }));
+                        return Ok(result);
+                    }
+                }
                 LOG.info(format!("Room {code}{details} not handed off: the open Dolphin plays {other_game}"));
                 return Ok(RoomHandOffResult::OtherGame { game: other_game });
             }
@@ -912,4 +924,17 @@ pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinMa
 /// A press with no key in it (chatKeyExpression's answer for it is null).
 fn no_key() -> ChatKeyPress {
     ChatKeyPress { code: String::new(), key: String::new(), ctrl_key: None, alt_key: None, shift_key: None, meta_key: None }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_hand_off_replaces_the_open_game_only_when_the_page_says_so() {
+        let asked = |payload: Value| replaces_game(&jp::of(&payload));
+        assert!(asked(serde_json::json!({"code": "ABCD", "replaceGame": true})));
+        assert!(!asked(serde_json::json!({"code": "ABCD", "replaceGame": false})));
+        assert!(!asked(serde_json::json!({"code": "ABCD"})));
+    }
 }

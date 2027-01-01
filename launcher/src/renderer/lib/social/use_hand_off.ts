@@ -17,7 +17,8 @@ import { useServices } from "@/services";
  * else the launcher leaves it for the game and starts it like Play. A create can carry a ruleset code
  * (docs/rulesets-protocol.md §4) and who can join the room (`visibility`; default: everyone). Resolves to whether the game took it (or is starting with it).
  * When starting it opens EmissaryRecomp's popup to set it up first, the popup's Play does this hand-off again
- * (`resume`, by default this same call), so the room, invite or queue isn't lost to a plain Play.
+ * (`resume`, by default this same call), so the room, invite or queue isn't lost to a plain Play. `replaceGame`: another
+ * main game that is open and idle closes for it (a tournament's set, whose clock runs).
  */
 export const useHandOff = () => {
   const { dolphinService } = useServices();
@@ -27,7 +28,13 @@ export const useHandOff = () => {
   const handOffRef = useRef<HandOff>(async () => false);
 
   const handOff = useCallback(
-    async (code: string, ruleset?: string, visibility?: RoomVisibility, resume?: EmissaryResume): Promise<boolean> => {
+    async (
+      code: string,
+      ruleset?: string,
+      visibility?: RoomVisibility,
+      resume?: EmissaryResume,
+      replaceGame?: boolean,
+    ): Promise<boolean> => {
       const kind =
         code === CREATE_ROOM ? "create" : isQueueTarget(code) ? "queue" : code.includes("#") ? "direct" : "room";
       const target = isQueueTarget(code) ? queueOf(code).queue : undefined;
@@ -56,7 +63,7 @@ export const useHandOff = () => {
       return await watchStart(`Sending the game to ${kind === "queue" ? queue : kind}`, async () => {
         try {
           startStep("the running game's answer (joinRoomInGame)");
-          const result = await dolphinService.joinRoomInGame(code, ruleset, visibility);
+          const result = await dolphinService.joinRoomInGame(code, ruleset, visibility, replaceGame);
           switch (result.outcome) {
             case "accepted":
               showInfo(text.accepted[kind]);
@@ -76,7 +83,7 @@ export const useHandOff = () => {
             case "not-running": {
               startStep("the request for the game's start (prepareRoomLaunch)");
               const { id } = await dolphinService.prepareRoomLaunch(code, ruleset, visibility);
-              const again = resume ?? (() => handOffRef.current(code, ruleset, visibility));
+              const again = resume ?? (() => handOffRef.current(code, ruleset, visibility, undefined, replaceGame));
               if (await play({ bootGame: true, resume: again })) {
                 showInfo(text.starting[kind]);
                 return true;
@@ -103,4 +110,5 @@ type HandOff = (
   ruleset?: string,
   visibility?: RoomVisibility,
   resume?: EmissaryResume,
+  replaceGame?: boolean,
 ) => Promise<boolean>;

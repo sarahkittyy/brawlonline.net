@@ -177,6 +177,7 @@ public:
     o.replay_meta.match_id = match.match_id;
     o.replay_meta.mode = match.mode;
     o.replay_meta.room = room;
+    o.replay_meta.tournament = room && match.room_tournament;
     if (match.rules)
       o.replay_meta.rules = Online::ToJson(*match.rules);
     for (const auto& p : match.players)

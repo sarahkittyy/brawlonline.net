@@ -15,6 +15,12 @@ pub const MODS_HASH_BUILD: &str = "mods_hashBuild";
 pub const MODS_INSPECT_FOLDER: &str = "mods_inspectFolder";
 /// `ModsHostOptions` → `{ success: true }`
 pub const MODS_HOST: &str = "mods_host";
+/// `{ uid?, key, game: ModEventGame }` → `ModsHostSetResult`
+pub const MODS_HOST_SET: &str = "mods_hostSet";
+/// `{ build: ModRoomBuild }` → `{ success: true }`
+pub const MODS_CHECK_GAMES: &str = "mods_checkGames";
+/// `{ id }` → `ModEventGame`
+pub const MODS_EVENT_GAME: &str = "mods_eventGame";
 /// `{ buildId }` → `{ success: true }`
 pub const MODS_PLAY_OFFLINE: &str = "mods_playOffline";
 /// `ModsJoinOptions` → `ModsJoinResult`
@@ -64,7 +70,7 @@ pub const MODS_DATABASE_CODES: &str = "mods_databaseCodes";
 pub const MODS_EVENT: &str = "mods_event";
 
 /// Every channel the page invokes, in the order of the page's ipc.ts.
-pub const CHANNELS: [&str; 29] = [
+pub const CHANNELS: [&str; 32] = [
     MODS_GET_STATE,
     MODS_ADD_BUILD,
     MODS_UPDATE_BUILD,
@@ -72,6 +78,9 @@ pub const CHANNELS: [&str; 29] = [
     MODS_HASH_BUILD,
     MODS_INSPECT_FOLDER,
     MODS_HOST,
+    MODS_HOST_SET,
+    MODS_CHECK_GAMES,
+    MODS_EVENT_GAME,
     MODS_PLAY_OFFLINE,
     MODS_JOIN,
     MODS_ONLINE_BUILD_OF,

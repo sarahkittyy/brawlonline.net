@@ -1,0 +1,330 @@
+/* A set's panel (set_panel.tsx): the line score, a quit game's reports, and the staff's foot. The panel's frame,
+   its head and the words shared with the bracket are in tournaments.module.css. */
+
+/* The scoreboard needs more room than the panel's 340 px (tournaments.module.css's .setPanel, which also caps
+   it at the page's width). `aside`: over that rule whichever file loads last. */
+aside.wide {
+  width: 372px;
+}
+
+/* The line score: seed, side, clock, a column per game, the set's score. */
+.lineScore {
+  --cell: 26px;
+
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto repeat(var(--games), var(--cell)) 26px;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px 8px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background-color: var(--raised);
+  font-size: 15px;
+}
+
+/* (Longer sets: narrower columns, so the names keep their room.) */
+.lineScore[data-games="5"] {
+  --cell: 22px;
+}
+
+.lineScore[data-games="7"],
+.lineScore[data-games="9"] {
+  --cell: 18px;
+
+  gap: 4px 2px;
+}
+
+.lineLead {
+  grid-column: 1 / 4;
+}
+
+.lineNumber {
+  font-size: 11px;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+.lineQuit {
+  color: rgb(var(--called));
+}
+
+/* (As high as a team's two names, one under the other: shared.tsx's `stack`.) */
+.lineSide {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+}
+
+.lineClock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.lineCell {
+  box-sizing: border-box;
+  width: var(--cell);
+  height: var(--cell);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.lineCell img {
+  width: 18px;
+  height: 18px;
+  opacity: 0.5;
+}
+
+.lineWon {
+  background-color: color-mix(in srgb, var(--accent-primary) 60%, transparent);
+  color: #fff;
+}
+
+.lineWon img {
+  opacity: 1;
+}
+
+/* A report not counted yet: outlined, where its player says the game went. */
+.lineClaim {
+  border-color: rgb(var(--called));
+  color: rgb(var(--called));
+}
+
+/* A cell the viewer ticks. */
+.lineBox {
+  border-color: var(--line);
+  background-color: var(--shell);
+  cursor: pointer;
+}
+
+.lineBox:hover:not(:disabled) {
+  border-color: var(--text-secondary);
+}
+
+.lineBox:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.lineBox.lineWon {
+  border-color: transparent;
+  background-color: var(--accent-primary);
+  opacity: 1;
+}
+
+.lineBox:focus-visible,
+.tile:focus-visible,
+.laterSet:focus-visible {
+  outline: 2px solid var(--accent-primary-dark);
+  outline-offset: 1px;
+}
+
+.lineTotal {
+  font-size: 18px;
+  text-align: right;
+}
+
+/* "Forfeit" where the games are: as small as "Absent", and over the columns nobody played. */
+.lineTotal[data-forfeit] {
+  justify-self: end;
+  width: max-content;
+  font-size: 13px;
+}
+
+.stageList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stageList li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  height: 22px;
+}
+
+.stageName {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.wideButton {
+  width: 100%;
+}
+
+.dangerButton {
+  border-color: color-mix(in srgb, var(--problem) 55%, transparent) !important;
+  color: var(--problem) !important;
+}
+
+/* A game that was quit: what its players say of it. */
+.quit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.quitHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: rgb(var(--called));
+}
+
+.quitClock {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.quitLine {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* The staff's acts, at the panel's foot. */
+.staffFoot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
+  gap: 6px;
+}
+
+.tiles:empty {
+  display: none;
+}
+
+.tile {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 50px;
+  padding: 6px 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--text-secondary);
+  text-align: center;
+  cursor: pointer;
+}
+
+.tile:hover:not(:disabled) {
+  background-color: var(--raised);
+  color: var(--text-primary);
+}
+
+.tile:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.tile[aria-pressed="true"] {
+  border-color: var(--accent-primary);
+  background-color: color-mix(in srgb, var(--accent-primary) 18%, transparent);
+  color: var(--text-primary);
+}
+
+.forfeitRow {
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.laterSets {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.laterSet {
+  all: unset;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.laterSet span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.laterSet:hover {
+  color: var(--text-primary);
+}
+
+/* ---- the staff (set_staff.tsx) ---- */
+
+/* Who won a game its players reported: the first thing the panel asks of the staff, as wide as it is. */
+.ruling {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid color-mix(in srgb, var(--problem) 55%, transparent);
+  border-radius: 8px;
+  background-color: var(--raised);
+}
+
+.rulingHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+}
+
+.rulingSides {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.rulingSide {
+  min-width: 0;
+  min-height: 40px;
+  overflow-wrap: anywhere;
+}
+
+.lastAct,
+.elsewhere {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}

@@ -5,6 +5,7 @@
 mod badges;
 mod changelog;
 mod filter;
+mod tournament;
 
 use std::time::Duration as StdDuration;
 
@@ -72,6 +73,11 @@ enum Cmd {
     /// The icon shown in place of a player's primary main.
     #[command(subcommand)]
     MainIcon(badges::MainIconCmd),
+    /// Tournaments: who sees them (testers or everyone), who creates them (admins or everyone),
+    /// the testers, and tournaments on other sites to promote (docs/design/tournaments.md 12.1,
+    /// 12.3). No restart needed.
+    #[command(subcommand, alias = "tournaments")]
+    Tournament(tournament::TournamentCmd),
     /// Bug reports from the launcher's bug button, with their logs zips.
     #[command(subcommand)]
     Bug(BugCmd),
@@ -1084,6 +1090,7 @@ async fn main() -> anyhow::Result<()> {
         }
         Cmd::Filter(cmd) => filter::run(&pool, &actor, cmd).await?,
         Cmd::Icon(cmd) => badges::icon(&pool, &actor, cmd).await?,
+        Cmd::Tournament(cmd) => tournament::tournament(&pool, &actor, cmd).await?,
         Cmd::Changelog(cmd) => changelog::run(&pool, &actor, cmd).await?,
         Cmd::Games(cmd) => admin::games::run(&pool, &actor, cmd).await?,
         Cmd::Badge(cmd) => badges::badge(&pool, &actor, cmd).await?,

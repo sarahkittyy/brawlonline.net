@@ -53,6 +53,8 @@ The answer is server-sent events: one JSON object per `data:` line, a `: ping` c
 | `chat-delete` | `id`: a global chat line is gone (an admin deleted it, or the name filter flagged it late) |
 | `notice` | `notice`: an admin's notification to every launcher (§11) |
 | `notice-gone` | `id`: a notification was withdrawn, or its time is over (§11) |
+| `tournament` | `code`, `event`, `change` and what goes with it: something about a tournament (`docs/design/tournaments.md` §16, §16.1). `changed` (read it again) and `list` go only to launchers that have that page open (`POST /v1/tournaments/watch`); `access` says that this account was let into the closed beta or taken out of it |
+| `link` | `platform`: the account's start.gg or parry.gg link, or a request for one, changed: read `GET /v1/me/links` again |
 | `rooms` | `full` or `patch`: the room list feed (§3.5), only after the launcher asked for it |
 | `live` | `full` or `patch`: the live games feed (§3.5), only after the launcher asked for it |
 

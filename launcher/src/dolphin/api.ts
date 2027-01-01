@@ -178,8 +178,8 @@ const dolphinApi: DolphinService = {
     const { result } = await ipc_netplayFocused.renderer!.trigger({});
     return result;
   },
-  async joinRoomInGame(code: string, ruleset?: string, visibility?: RoomVisibility) {
-    const { result } = await ipc_joinRoomInGame.renderer!.trigger({ code, ruleset, visibility });
+  async joinRoomInGame(code: string, ruleset?: string, visibility?: RoomVisibility, replaceGame?: boolean) {
+    const { result } = await ipc_joinRoomInGame.renderer!.trigger({ code, ruleset, visibility, replaceGame });
     return result;
   },
   async prepareRoomLaunch(code: string, ruleset?: string, visibility?: RoomVisibility) {

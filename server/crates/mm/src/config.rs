@@ -272,6 +272,7 @@ impl Config {
             max_conns_per_ip: self.max_conns_per_ip.max(1),
             rooms: crate::rooms::RoomsConfig {
                 start_timeout: Duration::from_secs(self.room_start_timeout_secs.max(1)),
+                settle: Duration::from_secs(3),
                 ..defaults.rooms.clone()
             },
             live: crate::live::LiveConfig {

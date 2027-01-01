@@ -50,6 +50,29 @@ export function playSound(role: SoundRole, opts: { preview?: boolean; volume?: n
     .catch(log.warn);
 }
 
+/**
+ * `playSound`, waiting up to `waitMs` for the sounds to be there: a launcher that has just opened has things to tell
+ * before it has read what it extracted from the disc.
+ */
+export function playSoundWhenReady(role: SoundRole, waitMs: number) {
+  const ready = () => useGameAssets.getState().state?.manifest != null;
+  if (ready()) {
+    playSound(role);
+    return;
+  }
+  const stop = useGameAssets.subscribe(() => {
+    if (ready()) {
+      done();
+      playSound(role);
+    }
+  });
+  const timer = setTimeout(() => done(), waitMs);
+  const done = () => {
+    clearTimeout(timer);
+    stop();
+  };
+}
+
 function playInPage(role: SoundRole, url: string, volume: number) {
   // No Audio in the page: Linux without GStreamer's autoaudiosink, where playing one crashes the web view's page
   // process (src-tauri app/src/linux/webview.rs NO_AUDIO_SHIM).

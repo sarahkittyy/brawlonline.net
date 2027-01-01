@@ -19,6 +19,7 @@ pub mod history;
 pub mod icons;
 pub mod launcher;
 pub mod leaderboard;
+pub mod links;
 pub mod live;
 pub mod mail;
 pub mod mentions;
@@ -37,6 +38,7 @@ pub mod slur_filter;
 pub mod social;
 pub mod staging_fake;
 pub mod store;
+pub mod tournaments;
 pub mod twitch;
 pub mod twos;
 pub mod unranked;
@@ -54,6 +56,7 @@ use common::ratelimit::{
     ROOM_NAME_WINDOWS, RULESET_EDIT_WINDOWS, RULESET_LOOKUP_IP_WINDOWS, RULESET_PUBLISH_WINDOWS,
     ROOM_SAVE_FETCH_WINDOWS, ROOM_SAVE_UPLOAD_WINDOWS, SD_LISTING_FETCH_WINDOWS, SD_LISTING_UPLOAD_WINDOWS,
     SIGNUP_IP_WINDOWS, TAG_CHECK_WINDOWS, FRIEND_REQUEST_WINDOWS, COIN_PAY_WINDOWS, WII_CODE_IP_WINDOWS,
+    TOURNAMENT_CHAT_WINDOWS, TOURNAMENT_CREATE_WINDOWS, TOURNAMENT_IP_WINDOWS, TOURNAMENT_VIEW_IP_WINDOWS,
 };
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
@@ -83,6 +86,13 @@ pub struct AppState {
     pub slur_filter: Arc<slur_filter::SlurFilter>,
     /// `GET /v1/rooms`' `queueEta`, refreshed by [`queue_stats::eta_watcher`].
     pub queue_eta: Arc<queue_stats::EtaCache>,
+    /// Each tournament set's room in mm, by its key ([`tournaments::set_rooms`], which keeps it).
+    pub tournament_rooms: Arc<std::sync::RwLock<tournaments::set_rooms::SetRooms>>,
+    /// Tournaments that changed and whose readers are not told yet ([`tournaments::changes`]).
+    pub tournament_changes: Arc<tournaments::changes::Changes>,
+    /// Tournaments as a reader without a session sees them, shared for a few seconds
+    /// ([`tournaments::get`]).
+    pub tournament_views: Arc<tournaments::ViewCache>,
     /// Twitch connects and the live streams (`/v1/twitch/streams`), refreshed by [`twitch::poller`].
     pub twitch: Arc<twitch::TwitchHub>,
     /// Discord connects waiting for Discord's sign-in (`/v1/me/discord/connect`).
@@ -109,6 +119,9 @@ impl AppState {
             friend_cache: Arc::new(friends::FriendCache::default()),
             slur_filter,
             queue_eta: Arc::new(queue_stats::EtaCache::default()),
+            tournament_rooms: Arc::default(),
+            tournament_changes: Arc::default(),
+            tournament_views: Arc::default(),
             twitch: Arc::new(twitch::TwitchHub::default()),
             discord: Arc::new(discord_link::DiscordHub::default()),
             search: Arc::new(search::SearchBook::default()),
@@ -143,6 +156,15 @@ pub struct Limits {
     pub tag_check: RateLimiter<uuid::Uuid>,
     /// Live game list requests per account: [`ROOMS_WINDOWS`] as well.
     pub live: RateLimiter<uuid::Uuid>,
+    /// Tournament chat lines per account: [`TOURNAMENT_CHAT_WINDOWS`].
+    pub tournament_chat: RateLimiter<uuid::Uuid>,
+    /// Tournaments created per account: [`TOURNAMENT_CREATE_WINDOWS`].
+    pub tournament_create: RateLimiter<uuid::Uuid>,
+    /// Tournament reads without a session per client IP (IPv6 per /64): [`TOURNAMENT_IP_WINDOWS`].
+    pub tournament_ip: RateLimiter<IpAddr>,
+    /// Every tournament read without a session per client IP, the shared ones too:
+    /// [`TOURNAMENT_VIEW_IP_WINDOWS`].
+    pub tournament_view_ip: RateLimiter<IpAddr>,
     /// Rulesets published per account: [`RULESET_PUBLISH_WINDOWS`].
     pub ruleset_publish: RateLimiter<uuid::Uuid>,
     /// Ruleset lookups per client IP (IPv6 per /64): [`RULESET_LOOKUP_IP_WINDOWS`].
@@ -192,6 +214,10 @@ impl Limits {
             room_name: RateLimiter::new(&ROOM_NAME_WINDOWS),
             tag_check: RateLimiter::new(&TAG_CHECK_WINDOWS),
             live: RateLimiter::new(&ROOMS_WINDOWS),
+            tournament_chat: RateLimiter::new(&TOURNAMENT_CHAT_WINDOWS),
+            tournament_create: RateLimiter::new(&TOURNAMENT_CREATE_WINDOWS),
+            tournament_ip: RateLimiter::new(&TOURNAMENT_IP_WINDOWS),
+            tournament_view_ip: RateLimiter::new(&TOURNAMENT_VIEW_IP_WINDOWS),
             ruleset_publish: RateLimiter::new(&RULESET_PUBLISH_WINDOWS),
             ruleset_lookup_ip: RateLimiter::new(&RULESET_LOOKUP_IP_WINDOWS),
             profile_ip: RateLimiter::new(&PROFILE_IP_WINDOWS),
@@ -245,6 +271,51 @@ pub fn router(state: AppState) -> Router {
     let media_limit = usize::try_from(state.cfg.blog_media_max_bytes.saturating_add(1024 * 1024)).unwrap_or(usize::MAX);
     let blog_media =
         Router::new().route("/v1/blog/media", put(blog::upload_media)).layer(RequestBodyLimitLayer::new(media_limit));
+    // Tournaments: while they are hidden from a caller (`pp-admin tournament who-sees testers`),
+    // tournaments::access::gate answers for every one of these.
+    let tournament_routes = Router::new()
+        .route("/v1/tournaments", get(tournaments::list).post(tournaments::create))
+        .route("/v1/tournaments/{code}", get(tournaments::get).put(tournaments::update).delete(tournaments::delete))
+        .route("/v1/tournaments/{code}/preview", get(tournaments::preview))
+        .route("/v1/tournaments/{code}/state", post(tournaments::set_state))
+        .route("/v1/tournaments/{code}/staff/{uid}", put(tournaments::set_staff).delete(tournaments::remove_staff))
+        .route("/v1/tournaments/{code}/events", post(tournaments::add_event))
+        .route(
+            "/v1/tournaments/{code}/events/{event}",
+            put(tournaments::update_event).delete(tournaments::delete_event),
+        )
+        .route("/v1/tournaments/{code}/events/{event}/state", post(tournaments::set_event_state))
+        .route("/v1/tournaments/{code}/events/{event}/seeds", put(tournaments::set_seeds))
+        .route("/v1/tournaments/{code}/events/{event}/platform", put(tournaments::follow::set))
+        .route("/v1/tournaments/{code}/events/{event}/players/{uid}", post(tournaments::player_action))
+        .route("/v1/tournaments/{code}/events/{event}/sets/{id}", post(tournaments::set))
+        .route("/v1/tournaments/{code}/chat", get(tournaments::chat::room).post(tournaments::chat::say))
+        .route("/v1/tournaments/{code}/chat/{id}", put(tournaments::chat::pin).delete(tournaments::chat::remove))
+        .route("/v1/tournaments/{code}/threads", get(tournaments::chat::threads))
+        .route(
+            "/v1/tournaments/{code}/threads/{uid}",
+            get(tournaments::chat::thread).post(tournaments::chat::say_to_staff),
+        )
+        .route(
+            "/v1/tournaments/{code}/events/{event}/sets/{id}/chat",
+            get(tournaments::chat::set_chat).post(tournaments::chat::say_in_set),
+        )
+        .route("/v1/tournaments/{code}/read", put(tournaments::chat::mark_read))
+        .route("/v1/tournaments/chats/unread", get(tournaments::chat::unread))
+        .route("/v1/tournaments/matches", post(tournaments::played::of_matches))
+        .route("/v1/tournaments/{code}/platform", put(tournaments::platform::set))
+        .route("/v1/tournaments/{code}/platform/check", post(tournaments::platform::check))
+        .route("/v1/tournaments/{code}/platform/match", put(tournaments::platform::match_))
+        .route("/v1/tournaments/{code}/platform/fix", post(tournaments::platform::fix))
+        .route("/v1/admin/tournaments/{code}/featured", put(tournaments::set_featured))
+        .route("/v1/admin/tournaments/beta", get(tournaments::access::lists))
+        .route(
+            "/v1/admin/tournaments/beta/{list}/{uid}",
+            put(tournaments::access::add).delete(tournaments::access::remove),
+        )
+        .route("/v1/tournaments/watch", post(tournaments::changes::watch))
+        .route_layer(axum::middleware::from_fn_with_state(state.clone(), tournaments::changes::note))
+        .route_layer(axum::middleware::from_fn_with_state(state.clone(), tournaments::access::gate));
     Router::new()
         .route("/v1/auth/signup", post(api::signup))
         .route("/v1/auth/login", post(api::login))
@@ -262,6 +333,17 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/me/netplay", post(api::init_netplay))
         .route("/v1/me/rename", post(api::rename))
         .route("/v1/me/accept-rules", post(api::accept_rules))
+        .route("/v1/me/links", get(links::list))
+        .route("/v1/me/links/startgg", post(links::start_startgg).delete(links::unlink_startgg))
+        .route("/v1/me/links/parry", delete(links::unlink_parry))
+        .route("/v1/me/links/parry/reset", post(links::reset_parry))
+        .route("/v1/me/links/requests/{id}", post(links::answer))
+        .route("/v1/link/startgg/start", get(links::startgg_start))
+        .route("/v1/link/startgg/callback", get(links::startgg_callback))
+        .route(
+            "/v1/link/startgg/pending",
+            get(links::pending_startgg).post(links::approve_startgg).delete(links::cancel_startgg),
+        )
         .route("/v1/me/user-json", get(api::user_json))
         .route("/v1/me/cooldown", get(api::get_cooldown))
         .route("/v1/me/cooldown/dismiss", post(api::dismiss_cooldown))
@@ -286,6 +368,14 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/changelogs", get(changelog::page))
         .route("/v1/changelogs/latest", get(changelog::latest))
         .route("/login", get(blog::login_redirect))
+        // The website's tournament page, for a server without nginx (staging): its files, and the
+        // page itself for any code.
+        .route("/t/tournament.css", get(profile::site_file))
+        .route("/t/tournament.js", get(profile::site_file))
+        .route("/t/{code}", get(tournaments::site_page))
+        .route("/link", get(links::link_redirect))
+        .route("/link/", get(profile::site_file))
+        .route("/link/{file}", get(profile::site_file))
         .route("/login/", get(profile::site_file))
         .route("/login/{file}", get(profile::site_file))
         .route("/auth/{file}", get(profile::site_file))
@@ -311,6 +401,7 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/me/ignores", get(friends::ignores_list))
         .route("/v1/me/ignores/import", post(friends::import))
         .route("/v1/me/ignores/{uid}", put(friends::ignore).delete(friends::unignore))
+        .merge(tournament_routes)
         .route("/v1/admin/players", get(admin::players))
         .route("/v1/admin/users/{uid}", get(admin::user).put(admin::update_user))
         .route("/v1/admin/users/{uid}/muted", put(admin::set_muted))
@@ -423,6 +514,12 @@ pub async fn serve(listener: tokio::net::TcpListener, state: AppState) -> anyhow
     let account_watcher = social::account_watcher(state.clone());
     let live_ticker = live::ticker(state.live.clone());
     let eta_watcher = queue_stats::eta_watcher(state.pool.clone(), state.queue_eta.clone());
+    let tournament_ticker = tournaments::ticker(state.clone());
+    let tournament_rooms = tournaments::set_rooms::ticker(state.clone());
+    let tournament_changes = tournaments::changes::sender(state.clone());
+    let tournament_access = tournaments::changes::access_watcher(state.clone());
+    let tournament_platforms = tournaments::platform::poller(state.clone());
+    let tournament_links = tournaments::follow::follower(state.clone());
     let twitch_poller = twitch::poller(state.clone());
     let search_ticker = search::ticker(state.clone());
     let notice_watcher = notices::watcher(state.clone());
@@ -434,6 +531,12 @@ pub async fn serve(listener: tokio::net::TcpListener, state: AppState) -> anyhow
         () = account_watcher => {}
         () = live_ticker => {}
         () = eta_watcher => {}
+        () = tournament_ticker => {}
+        () = tournament_rooms => {}
+        () = tournament_changes => {}
+        () = tournament_access => {}
+        () = tournament_platforms => {}
+        () = tournament_links => {}
         () = twitch_poller => {}
         () = search_ticker => {}
         () = chat_pruner => {}

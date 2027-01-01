@@ -449,7 +449,7 @@ pub struct HandOffOptions {
 /// (`other`: a menu page under the main menu's, a rules or controls page) is the game's to answer:
 /// it says "Go back to the menus first." there, which the launcher showed as "Finish your current
 /// game first." (bug report #224, on the main menu's VERSUS page).
-fn is_busy(status: &GameStatus) -> bool {
+pub fn is_busy(status: &GameStatus) -> bool {
     status.state() == GameState::Busy && status.screen() != Some("other")
 }
 

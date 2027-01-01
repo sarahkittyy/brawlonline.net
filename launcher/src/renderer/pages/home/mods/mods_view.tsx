@@ -99,6 +99,9 @@ export type ModsViewProps = {
   /** A room's part that differs from the player's game: its edit window, that field pulsing. */
   onFixBuild: (build: ModBuild, part: "disc" | "sd") => void;
   onRequest: (request: ModRoomRequest) => void;
+  /** The running room is a tournament set's (docs/design/tournaments.md §19.5): its host has no slot, remove,
+   * public or move controls while the set is played (mm answers "Disabled in a set."). */
+  inSet?: boolean;
   onCopyCode: (code: string) => void;
   /** The room the player is in, as the server lists it (its name; whether they host it). */
   yourRoom?: YourRoom | null;
@@ -386,6 +389,7 @@ export const ModsView = (props: ModsViewProps) => {
                 props.onRequest(request);
               }}
               onCopyCode={props.onCopyCode}
+              inSet={props.inSet}
               yourRoom={props.yourRoom}
               onRename={props.onRenameRoom}
               onAdminRename={props.onAdminRenameRoom}
@@ -1187,9 +1191,12 @@ export const RoomPanel = ({
   onRename,
   onAdminRename,
   onCodes,
+  inSet = false,
 }: {
   status: ModRoomStatus | null;
   onRequest: (request: ModRoomRequest) => void;
+  /** A tournament set's room: nobody has a host's controls in it. */
+  inSet?: boolean;
   onCopyCode: (code: string) => void;
   yourRoom?: YourRoom | null;
   onRename?: (code: string, name: string) => Promise<void>;
@@ -1204,7 +1211,7 @@ export const RoomPanel = ({
   // it agrees, or when it never does (refused, lost).
   const [publicClicked, setPublicClicked] = useState<boolean | null>(null);
   const room = status?.room ?? null;
-  const isHost = !!room && room.host === room.you;
+  const isHost = !!room && room.host === room.you && !inSet;
   // A lobby before its start (docs/design/room-lobby.md): the host starts it.
   const lobby = !!room?.lobby && room.started === false;
   const roomPublic = room?.public;

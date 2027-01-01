@@ -10,6 +10,7 @@ import { CharacterIcon } from "@/components/profile/character_icon";
 import { useToasts } from "@/lib/hooks/use_toasts";
 import { useFriendRelation } from "@/lib/social/use_friends";
 import { findPlayer, frontTab, isOnline, useSocial } from "@/lib/social/use_social";
+import { TournamentChatTabs, TournamentChatWindows } from "@/pages/tournaments/tournament_chat";
 
 import { FriendsIcon } from "./friend_icons";
 import { FriendPill } from "./friend_pill";
@@ -53,6 +54,8 @@ export const ChatDock = React.memo(function ChatDock() {
   const slotRefs = useRef(new Map<string, HTMLDivElement>());
   const [lefts, setLefts] = useState<Record<string, number>>({});
   const [menu, setMenu] = useState<PlayerMenuTarget | null>(null);
+  // The tournaments' tabs changed, and with them where the tabs after them are.
+  const [tournamentTabs, setTournamentTabs] = useState(0);
   const [listOpen, setListOpen] = useState(false);
   const front = frontTab(tabs);
   const closeList = useCallback(() => setListOpen(false), []);
@@ -70,7 +73,7 @@ export const ChatDock = React.memo(function ChatDock() {
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
-  }, [tabs]);
+  }, [tabs, tournamentTabs]);
 
   return (
     <div className={styles.dock} ref={dockRef} data-testid="chat-dock">
@@ -103,8 +106,11 @@ export const ChatDock = React.memo(function ChatDock() {
           onMenu={(t) => setMenu({ ...t, report: dmReport(t.player.uid, state.conversations[t.player.uid]?.lines) })}
         />
       )}
+      <TournamentChatWindows />
       <MessagesButton open={listOpen} onClick={() => setListOpen((o) => !o)} />
       <div className={clsx(styles.tabs, styles.afterMessages)}>
+        {/* A tournament's chat and staff thread, while its page shows (docs/design/tournaments-ui.md §2). */}
+        <TournamentChatTabs onMeasured={() => setTournamentTabs((n) => n + 1)} />
         {tabs.map((tab) => {
           const player = findPlayer(state, tab.uid) ?? tab.player;
           if (!player) {

@@ -1,0 +1,503 @@
+/* Connections (docs/design/tournaments.md section 21): the "Is this you?" popup, Settings > Connections, and the
+   bits a tournament's pages show about start.gg and parry.gg. */
+
+/* A platform's name as a small plate: start.gg, parry.gg. */
+.platform {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border: 1px solid var(--line, rgb(255 255 255 / 18%));
+  border-radius: 4px;
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+button.platform {
+  background: none;
+  cursor: pointer;
+}
+
+button.platform:hover {
+  color: var(--text-primary);
+}
+
+/* The red broken chain of someone who is not linked. */
+.broken {
+  flex: none;
+  color: #e5484d;
+}
+
+.fine {
+  flex: none;
+  color: #4f9a57;
+}
+
+/* Buttons: the green filled one is what to press, the outlined one is there. */
+.filled,
+.outlined,
+.quiet {
+  all: unset;
+  box-sizing: border-box;
+  padding: 6px 16px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.filled {
+  background-color: #4f9a57;
+  color: #fff;
+}
+
+.filled:hover {
+  background-color: #5daf66;
+}
+
+.outlined {
+  border: 1px solid rgb(255 255 255 / 25%);
+  color: var(--text-dim);
+}
+
+.outlined:hover {
+  border-color: rgb(255 255 255 / 45%);
+  color: var(--text-primary);
+}
+
+.filled:disabled,
+.outlined:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* A button that is only an explanation: grey, nothing to press. */
+.quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  color: var(--surface-3, rgb(255 255 255 / 40%));
+  cursor: default;
+}
+
+/* "Is this you?" */
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 22px 24px 20px;
+}
+
+.askTitle {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.askProfile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.askName {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.askLink {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+  color: var(--accent, #8ab4f8);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.askLink:hover {
+  text-decoration: underline;
+}
+
+.askNote {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.askSmall {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.askText {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.askActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+/* Settings > Connections: a row a platform. */
+.rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+}
+
+.row + .row {
+  border-top: 1px solid rgb(255 255 255 / 12%);
+}
+
+.rowHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 32px;
+}
+
+.rowName {
+  flex: none;
+  width: 76px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.rowState {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.rowWho {
+  overflow: hidden;
+  color: var(--text-primary);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowSub {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding-left: 86px;
+  font-size: 13px;
+}
+
+/* A request waiting for its answer: what it is, then who asks and from which tournament. */
+.rowAsk {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rowAsk > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowAskTitle {
+  font-weight: 600;
+}
+
+.rowDim {
+  color: var(--text-dim);
+  font-weight: 400;
+}
+
+.rowSub .rowWho {
+  flex: 1;
+}
+
+.textButton {
+  all: unset;
+  color: var(--text-dim);
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.textButton:hover {
+  color: var(--text-primary);
+}
+
+/* The tournaments' own bits. */
+
+/* Who you are and what you have linked, over the list. */
+.you {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  min-width: 0;
+  padding: 0 0 10px;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.youName {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.youLink {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.youLink:hover .platform {
+  color: var(--text-primary);
+}
+
+/* A tournament's line about its platform, under its facts. */
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+  padding: 2px 0 6px;
+  font-size: 13px;
+}
+
+.lineState {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-dim);
+}
+
+.small {
+  padding: 3px 12px;
+  font-size: 12px;
+}
+
+/* The people signed up there: a row each. */
+.people {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 8px;
+  list-style: none;
+}
+
+.person {
+  display: grid;
+  grid-template-columns: 20px minmax(90px, 1fr) minmax(120px, 1.4fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 3px 12px;
+  font-size: 13px;
+}
+
+.person + .person,
+.person + .picker,
+.picker + .person {
+  border-top: 1px solid rgb(255 255 255 / 8%);
+}
+
+.personName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.personAccount {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-dim);
+}
+
+.personAccount > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.accountName {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.typed {
+  padding: 0 5px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 7%);
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+}
+
+.picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+}
+
+.picker > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.own {
+  background: rgb(255 255 255 / 4%);
+}
+
+/* The staff's alerts: what is still to set up, over everything else of their tab. */
+.alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.alert {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid rgb(229 72 77 / 45%);
+  border-radius: 8px;
+  background: rgb(229 72 77 / 8%);
+  font-size: 13px;
+}
+
+.alert > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+
+.note {
+  border-color: rgb(255 255 255 / 12%);
+  background: none;
+}
+
+.noteText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.noteText > span:last-child {
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Details: which tournament there this one is played from. */
+.setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 640px;
+  margin: 4px 0 16px;
+}
+
+.settingLabel {
+  flex: none;
+  width: 100%;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.seg {
+  display: inline-flex;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 6px;
+}
+
+.seg > button {
+  all: unset;
+  padding: 5px 12px;
+  color: var(--text-dim);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.seg > button + button {
+  border-left: 1px solid rgb(255 255 255 / 18%);
+}
+
+.seg > button[aria-pressed="true"] {
+  background: rgb(255 255 255 / 12%);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.address {
+  flex: 1;
+  min-width: 180px;
+  padding: 6px 10px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 6px;
+  background: none;
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.address:focus {
+  border-color: rgb(255 255 255 / 45%);
+  outline: none;
+}
+
+.error {
+  width: 100%;
+  margin: 0;
+  color: #e5484d;
+  font-size: 12px;
+}

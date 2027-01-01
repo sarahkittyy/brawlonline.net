@@ -144,6 +144,9 @@ struct Match
   bool room_teams = false;
   bool room_team_colors = false;
   u8 room_pickers = 0;
+  // The room is a tournament set's (room-state `kind: "tournament"`): its games are offered to
+  // spectators whatever [Online] StreamGames says (docs/design/tournaments.md, decision 3).
+  bool room_tournament = false;
   // A room's game: the room's code (its random stages go on from its last game's).
   std::string room_code;
   // A 2v2 match (mode 5, get-ticket-resp `splits`): the team splits the session may play, a team

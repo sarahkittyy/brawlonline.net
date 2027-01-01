@@ -3,7 +3,9 @@
 
 use super::{DolphinManager, ManagerResult, LOG};
 use crate::instance::DolphinInstance;
+use ppo_dolphin_base::js::date_now;
 use ppo_dolphin_base::quit_if_idle::{close_if_idle, QuitIfIdleOptions};
+use ppo_dolphin_base::room_handoff::{is_busy, read_game_status, RoomHandOffResult, StatusRead};
 use ppo_dolphin_base::DolphinError;
 use ppo_dolphin_install::InstallError;
 use ppo_emissary::close::{close_emissary, emissary_idle, CloseOptions};
@@ -70,6 +72,28 @@ impl DolphinManager {
     /// game with the paired Play.
     pub async fn close_netplay_for_switch(&self) -> ManagerResult<()> {
         self.close_netplay_on_purpose("A search's match is in another game", 1500).await
+    }
+
+    /// Play on a tournament's set while another of the main games is open (docs/design/tournaments.md §22): that game
+    /// closes and the set's starts, as a match found in another game does, unless it is in a match or a search
+    /// ([`RoomHandOffResult::Busy`]). None when it has to be closed by hand: a game without P+'s online plugin (an
+    /// Other Games game, Project Punch) says nothing of what it is doing, nor does one that is still starting.
+    pub async fn close_netplay_for_set(&self) -> ManagerResult<Option<RoomHandOffResult>> {
+        let no_plugin = {
+            let state = self.state();
+            state.netplay_other_game.is_some() && state.netplay_plus_family.is_none()
+        };
+        if no_plugin {
+            return Ok(None);
+        }
+        let StatusRead::Fresh { status } = read_game_status(&self.netplay_online_dir(), date_now() as i64).await else {
+            return Ok(None);
+        };
+        if is_busy(&status) {
+            return Ok(Some(RoomHandOffResult::Busy));
+        }
+        self.close_netplay_on_purpose("A tournament's set is in another game", 1500).await?;
+        Ok(Some(RoomHandOffResult::NotRunning))
     }
 
     async fn close_netplay_on_purpose(&self, why: &str, closing_timeout_ms: i64) -> ManagerResult<()> {

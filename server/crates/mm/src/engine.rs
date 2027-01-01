@@ -442,6 +442,10 @@ pub enum Input {
     },
     /// The answer to [`Output::FetchRuleset`].
     RulesetFetched(RulesetFetch, Result<Option<(String, common::rules::Ruleset)>, String>),
+    /// The rooms accounts wants kept for tournaments' sets (`PUT /tournament-rooms`), all of them.
+    TournamentRooms(Vec<common::rooms::TournamentRoomSpec>),
+    /// The Other Games rooms tournaments' sets may be played in (`PUT /tournament-mod-rooms`).
+    TournamentModRooms(Vec<common::rooms::TournamentModRoomSpec>),
     /// The answer to [`Output::FetchRulesetList`].
     RulesetListFetched {
         conn: ConnId,
@@ -539,7 +543,7 @@ pub enum Output {
     },
     /// Ask accounts for a console ([`crate::account_calls::run`]); comes back as [`Input::AccountAnswer`].
     AccountCall(Box<crate::account_calls::Job>),
-    RecordMatch(MatchRecord),
+    RecordMatch(Box<MatchRecord>),
     /// Look a ruleset up (a code, or the account's remembered one) for a room; comes back as
     /// [`Input::RulesetFetched`].
     FetchRuleset(RulesetFetch),
@@ -1545,6 +1549,8 @@ impl Engine {
             updated_at: wall.to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
             mod_rooms: self.mod_rooms.public_rooms(200),
             mod_room_index: self.mod_rooms.all_rooms(4000),
+            tournament_rooms: self.rooms.tournament_status(Instant::now()),
+            tournament_mod_rooms: self.mod_rooms.tournament_status(),
             live: self.live.store().entries(),
             mod_members: self.mod_rooms.member_rooms(4000),
             your_room: None,
@@ -1806,6 +1812,8 @@ impl Engine {
                 self.rooms.allow_invited(&code, uid);
             }
             Input::RulesetFetched(f, result) => self.rooms.ruleset_fetched(f, result, &mut out),
+            Input::TournamentRooms(specs) => self.rooms.reconcile_tournaments(now, specs, &mut out),
+            Input::TournamentModRooms(specs) => self.mod_rooms.reconcile_tournaments(specs, &mut out),
             Input::RulesetListFetched { conn, result } => match result {
                 Ok(rulesets) => Self::send(
                     &mut out,
@@ -3193,7 +3201,7 @@ impl Engine {
                 .collect();
             regions.sort_unstable();
             regions.dedup();
-            out.push(Output::RecordMatch(MatchRecord {
+            out.push(Output::RecordMatch(Box::new(MatchRecord {
                 match_id: rec.match_id,
                 mode: Mode::Teams,
                 players: rec.players,
@@ -3204,7 +3212,7 @@ impl Engine {
                 ladder: self.cfg.games.ladder(&rec.game),
                 game: rec.game,
                 pairs: [0; 4],
-            }));
+            })));
         }
         for (c, _) in &outcome.matched {
             self.finish(out, *c);
@@ -3266,6 +3274,9 @@ impl Engine {
         });
         let memory = self.cfg.rematch_memory;
         self.last_opponent.retain(|_, l| now.saturating_duration_since(l.at) < memory);
+        for (code, match_id) in self.rooms.tournament_games() {
+            self.rooms.game_characters(&code, &self.live.match_characters(&match_id));
+        }
         self.rooms.tick(now, out);
         self.mod_rooms.tick(now, out);
         self.fail_room_tickets(out);
@@ -4067,7 +4078,7 @@ impl Engine {
             }
             self.twos_matches.insert(match_id.clone(), (uids.clone(), Instant::now()));
         }
-        out.push(Output::RecordMatch(MatchRecord {
+        out.push(Output::RecordMatch(Box::new(MatchRecord {
             match_id,
             mode,
             players: uids,
@@ -4078,7 +4089,7 @@ impl Engine {
             ladder: self.cfg.games.ladder(&game),
             game,
             pairs,
-        }));
+        })));
         for (conn, _, w) in &entrants {
             out.extend(search_ended(now, w, true));
             // Not Waiting any more, so `finish` does not record the search again as given up.
@@ -4635,7 +4646,7 @@ mod tests {
             let rec = out
                 .iter()
                 .find_map(|o| match o {
-                    Output::RecordMatch(m) => Some(m.clone()),
+                    Output::RecordMatch(m) => Some((**m).clone()),
                     _ => None,
                 })
                 .unwrap();
@@ -5140,7 +5151,7 @@ mod tests {
     fn matches(out: &[Output]) -> Vec<MatchRecord> {
         out.iter()
             .filter_map(|o| match o {
-                Output::RecordMatch(m) => Some(m.clone()),
+                Output::RecordMatch(m) => Some((**m).clone()),
                 _ => None,
             })
             .collect()
@@ -7327,7 +7338,7 @@ mod tests {
         let rec = out
             .iter()
             .find_map(|o| match o {
-                Output::RecordMatch(m) => Some(m.clone()),
+                Output::RecordMatch(m) => Some((**m).clone()),
                 _ => None,
             })
             .expect("the room game is recorded");

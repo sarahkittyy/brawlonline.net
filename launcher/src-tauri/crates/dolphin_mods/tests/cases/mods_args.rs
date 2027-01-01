@@ -80,6 +80,7 @@ fn boots_the_launcher_with_the_build_s_sd_card_and_disc_and_opens_the_room() {
         code_keys: None,
         start_save: None,
         start_save_is_store: None,
+        tournament: None,
     });
     let args = build_mods_dolphin_args(&f.input(true, true, Some(&room))).unwrap();
     let mut want = f.user_args.clone();

@@ -107,6 +107,25 @@ struct Inner {
 #[derive(Clone)]
 pub struct AccountsHttpClient(Arc<Inner>);
 
+/// Whether `path` is one of the tournaments API's (no `..`, no host, no other route):
+/// `/v1/tournaments`, `/v1/admin/tournaments` or `/v1/me/links`, then any `/<word>` parts
+/// (letters, digits, `_`, `-`), then an optional query of those and `=` / `&`.
+pub fn is_tournament_path(path: &str) -> bool {
+    let (path, query) = match path.split_once('?') {
+        Some((path, query)) => (path, Some(query)),
+        None => (path, None),
+    };
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
+    if query.is_some_and(|q| !q.chars().all(|c| word(c) || c == '=' || c == '&')) {
+        return false;
+    }
+    let rest = ["/v1/tournaments", "/v1/admin/tournaments", "/v1/me/links"]
+        .iter()
+        .find_map(|root| path.strip_prefix(root).filter(|rest| rest.is_empty() || rest.starts_with('/')));
+    let Some(rest) = rest else { return false };
+    rest.split('/').skip(1).all(|part| !part.is_empty() && part.chars().all(word))
+}
+
 /// `{ key: value, ... }` of the values that are not `undefined` (JSON.stringify leaves those out).
 fn object(fields: &[(&str, &Js)]) -> Js {
     let mut out = Map::new();
@@ -353,6 +372,27 @@ impl AccountsHttpClient {
         let path = format!("/v1/admin/rooms/{}/name", encode_uri_component(code));
         let res = self.json("PUT", &path, Opts { token: Some(token), body: object(&[("name", name)]), ..Opts::default() }).await?;
         Ok(res.get("name")?)
+    }
+
+    /// Any call of the tournaments API (docs/design/tournaments.md §16, §17) or of the account's
+    /// links to start.gg and parry.gg (§21): `path` is under `/v1/tournaments`,
+    /// `/v1/admin/tournaments` or `/v1/me/links` (anything else is refused here, so the page cannot
+    /// reach other routes through it). Without a token: what anyone may read. A GET or DELETE has
+    /// no body; any other method sends `body`, `{}` when it is null or undefined.
+    pub async fn tournament(&self, token: Option<&str>, method: &str, path: &str, body: &Js) -> Result<Js, Thrown> {
+        if !is_tournament_path(path) {
+            return Err(AccountsHttpError::new("invalid", "Not a tournaments path.", None, None).into());
+        }
+        let method = match method {
+            "GET" | "POST" | "PUT" | "DELETE" => method,
+            _ => return Err(AccountsHttpError::new("invalid", "Not a tournaments method.", None, None).into()),
+        };
+        let body = match method {
+            "GET" | "DELETE" => Js::UNDEFINED,
+            _ if body.is_nullish() => Js::of(Value::Object(Map::new())),
+            _ => body.clone(),
+        };
+        self.json(method, path, Opts { token, body, ..Opts::default() }).await
     }
 
     /// The Other Games room with this exact code, private ones too (which game it needs).

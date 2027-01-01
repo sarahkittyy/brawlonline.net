@@ -29,6 +29,7 @@ use crate::api::{current_user, limit};
 use crate::cursor;
 use crate::error::{ApiError, ApiResult};
 use crate::ranked::MODE_RANKED;
+use crate::tournaments::played::{self, PlayedSet};
 use crate::twos::MODE_TWOS;
 use crate::AppState;
 
@@ -45,8 +46,10 @@ pub enum ModeFilter {
     Ranked,
     /// Unranked and Direct.
     Unranked,
-    /// Rooms' games.
+    /// Rooms' games, but a tournament's sets.
     Rooms,
+    /// Tournaments' sets (docs/design/tournaments.md §10.2).
+    Tournaments,
     /// 2v2 matches (docs/design/2v2.md).
     Twos,
 }
@@ -58,6 +61,7 @@ impl ModeFilter {
             "ranked" => Some(ModeFilter::Ranked),
             "unranked" => Some(ModeFilter::Unranked),
             "rooms" => Some(ModeFilter::Rooms),
+            "tournaments" => Some(ModeFilter::Tournaments),
             "twos" => Some(ModeFilter::Twos),
             _ => None,
         }
@@ -68,7 +72,8 @@ impl ModeFilter {
             ModeFilter::All => "",
             ModeFilter::Ranked => " AND m.mode = 0",
             ModeFilter::Unranked => " AND m.mode IN (1, 2)",
-            ModeFilter::Rooms => " AND m.mode = 3",
+            ModeFilter::Rooms => " AND m.mode = 3 AND m.tournament IS NULL",
+            ModeFilter::Tournaments => " AND m.mode = 3 AND m.tournament IS NOT NULL",
             ModeFilter::Twos => " AND m.mode = 5",
         }
     }
@@ -251,6 +256,9 @@ pub struct MatchRoom {
     /// row. Absent for a single game and for games from before sets were recorded.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub set: Option<MatchRoomSet>,
+    /// A tournament set's game: the tournament, its event and the set. Left out for other rooms.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tournament: Option<PlayedSet>,
 }
 
 /// A room set: its games share `id` (the first game's match id).
@@ -326,6 +334,7 @@ struct Row {
     ruleset_code: Option<String>,
     ruleset_name: Option<String>,
     ruleset_version: Option<i32>,
+    tournament: Option<String>,
     room_set_id: Option<String>,
     room_set_best_of: Option<i16>,
     game: String,
@@ -333,7 +342,7 @@ struct Row {
 
 /// One page of `uid`'s matches older than `before` (newest first); with `players`, only those
 /// every one of them played in too; with `only`, only these match ids and the other games of their
-/// room sets.
+/// sets (a room's, a tournament's).
 #[allow(clippy::too_many_arguments)]
 pub async fn matches(
     pool: &PgPool,
@@ -352,13 +361,15 @@ pub async fn matches(
     let sql = format!(
         "SELECT m.match_id, m.mode, m.created_at, m.status, m.players, m.winner, m.end_reason,
                 m.room_code, m.room_mode, m.ports, m.teams, m.ruleset_code, m.ruleset_name, m.ruleset_version,
-                m.room_set_id, m.room_set_best_of, m.game
+                m.room_set_id, m.room_set_best_of, m.game, m.tournament
            FROM mm_matches m
           WHERE m.players @> ARRAY[$1]::uuid[]{}
             AND m.players @> $5::uuid[]
             AND ($6::text[] IS NULL OR m.match_id = ANY($6)
                  OR m.room_set_id IN (SELECT s.room_set_id FROM mm_matches s
-                                       WHERE s.match_id = ANY($6) AND s.room_set_id IS NOT NULL))
+                                       WHERE s.match_id = ANY($6) AND s.room_set_id IS NOT NULL)
+                 OR m.tournament IN (SELECT s.tournament FROM mm_matches s
+                                      WHERE s.match_id = ANY($6) AND s.tournament IS NOT NULL))
             AND ($2::timestamptz IS NULL OR (m.created_at, m.match_id) < ($2, $3))
             AND (EXISTS (SELECT 1 FROM game_reports g WHERE g.match_id = m.match_id)
                  OR (m.mode = {MODE_RANKED} AND m.status <> 'ASSIGNED'
@@ -388,6 +399,8 @@ pub async fn matches(
     };
 
     let ids: Vec<String> = rows.iter().map(|r| r.match_id.clone()).collect();
+    let keys: Vec<&str> = rows.iter().filter_map(|r| r.tournament.as_deref()).collect();
+    let tournaments = played::sets(&mut tx, &keys).await?;
     let reports: Vec<ReportRow> = sqlx::query_as(
         "SELECT match_id, game_index, reporter, winner, created_at FROM game_reports WHERE match_id = ANY($1)",
     )
@@ -573,6 +586,7 @@ pub async fn matches(
                         version: r.ruleset_version.and_then(|v| u32::try_from(v).ok()).unwrap_or(0),
                         link: String::new(),
                     }),
+                    tournament: r.tournament.as_deref().and_then(|key| tournaments.get(key).cloned()),
                     set: r.room_set_id.map(|id| MatchRoomSet {
                         id,
                         best_of: r.room_set_best_of.and_then(|n| u8::try_from(n).ok()).unwrap_or(0),
@@ -638,7 +652,7 @@ pub fn parse_match_ids(matches: Option<&str>) -> Result<Option<Vec<String>>, ()>
     Ok(Some(out))
 }
 
-/// `GET /v1/me/matches?mode=all|ranked|unranked|rooms|twos&limit=&before=&opponent=&matches=`. Session
+/// `GET /v1/me/matches?mode=all|ranked|unranked|rooms|tournaments|twos&limit=&before=&opponent=&matches=`. Session
 /// auth; limited per account ([`common::ratelimit::HISTORY_WINDOWS`]). 400 `invalid_opponent`
 /// when `opponent` is not comma-separated uids (at most [`MAX_FILTER_PLAYERS`]), `invalid_matches`
 /// for more than [`MAX_LIMIT`] `matches`.
@@ -652,8 +666,9 @@ pub async fn my_matches(
         ApiError::rate_limited(wait)
             .with_message(format!("Too many requests. Try again in {} s.", wait.as_secs().max(1)))
     })?;
-    let mode = ModeFilter::parse(q.mode.as_deref())
-        .ok_or_else(|| ApiError::bad_request("invalid_mode", "mode must be all, ranked, unranked or rooms"))?;
+    let mode = ModeFilter::parse(q.mode.as_deref()).ok_or_else(|| {
+        ApiError::bad_request("invalid_mode", "mode must be all, ranked, unranked, rooms, tournaments or twos")
+    })?;
     let before = match q.before.as_deref().filter(|b| !b.is_empty()) {
         None => None,
         Some(b) => Some(Key::parse(b).ok_or_else(|| ApiError::bad_request("invalid_cursor", "Invalid cursor"))?),
@@ -769,6 +784,7 @@ mod tests {
         assert_eq!(ModeFilter::parse(Some("ranked")), Some(ModeFilter::Ranked));
         assert_eq!(ModeFilter::parse(Some("unranked")), Some(ModeFilter::Unranked));
         assert_eq!(ModeFilter::parse(Some("rooms")), Some(ModeFilter::Rooms));
+        assert_eq!(ModeFilter::parse(Some("tournaments")), Some(ModeFilter::Tournaments));
         assert_eq!(ModeFilter::parse(Some("direct")), None);
         assert_eq!((mode_name(0), mode_name(1), mode_name(2), mode_name(3)), ("ranked", "unranked", "direct", "room"));
         assert_eq!(ModeFilter::parse(Some("twos")), Some(ModeFilter::Twos));

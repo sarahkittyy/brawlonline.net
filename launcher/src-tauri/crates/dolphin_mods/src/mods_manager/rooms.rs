@@ -233,11 +233,22 @@ impl ModsManager {
 
     /// `host` with the room's `public` as the page sent it (setup.rs; `options.public` is not read).
     pub async fn host_js(&self, options: ModsHostOptions, public: &ppo_common::js_value::JsValue) -> ModsResult<()> {
-        let build = self.hash_build(&options.build_id).await?;
+        // A tournament set's room (tournaments.md §19.5): only a set's key, and only codes Dolphin runs.
+        let set = options.tournament.as_ref();
+        let event_codes = set.map(|s| super::tournament::event_codes(&s.codes)).transpose()?;
+        if set.is_some_and(|s| !super::tournament::is_set_key(&s.key)) {
+            return Err(ModsError::new("That is not a tournament set."));
+        }
+        let source = if options.disc_only == Some(true) { id_of(&self.disc_alone_build(&options.build_id).await?) } else { options.build_id.clone() };
+        let build = self.hash_build(&source).await?;
         let id = id_of(&build);
         let name = tpl(build.get("name"));
         // The game's codes, as the player left them: the room runs them on every machine (room-codes.md).
-        let codes = room_codes(Some(&super::codes_saves::typed_codes(&self.build_codes(&id).await?)));
+        // A tournament set's room runs the event's instead, whatever the game's own are.
+        let codes = match event_codes {
+            Some(codes) => codes,
+            None => room_codes(Some(&super::codes_saves::typed_codes(&self.build_codes(&id).await?))),
+        };
         if !codes.is_empty() {
             LOG.info(format!(
                 "{name}'s room runs {} code(s): {}",
@@ -261,8 +272,8 @@ impl ModsManager {
             room.save = Some(key.clone());
         }
         let controller = self.launch_controller().await;
-        // (Dolphin's argument is the object's JSON: a BigInt cannot be written.)
-        let public = crate::payload::json_of(public)?;
+        // (Dolphin's argument is the object's JSON: a BigInt cannot be written.) A set's room is private.
+        let public = if set.is_some() { Some(Value::Bool(false)) } else { crate::payload::json_of(public)? };
         let arg = ModsHostArg {
             host: true,
             build: room,
@@ -275,8 +286,13 @@ impl ModsManager {
             codes: (!codes.is_empty()).then(|| codes.clone()),
             start_save: save.as_ref().and_then(|s| s.dir.clone()).filter(|d| !d.is_empty()),
             start_save_is_store: save.as_ref().filter(|s| s.store).map(|_| true),
+            tournament: set.map(|s| s.key.clone()),
         };
         self.launch(&build, Some(ModsRoomArg::Host(arg)), None).await?;
+        if let Some(set) = set {
+            self.state().tournament_key = Some(set.key.clone());
+            self.emit_state();
+        }
         if options.search == Some(true) {
             {
                 let mut st = self.state();
@@ -797,6 +813,7 @@ impl ModsManager {
             st.running = true;
             st.offline = !has_room;
             st.running_build_id = Some(id_of(build));
+            st.tournament_key = None;
             st.search = None;
             st.last_error = None;
             st.status = None;
@@ -855,7 +872,7 @@ impl ModsManager {
                 LOG.info(format!("the search's move failed ({error}): opening its own room again"));
                 let this = self.clone();
                 tokio::spawn(async move {
-                    let options = ModsHostOptions { build_id: back.build_id, public: true, uid: Some(back.uid), search: Some(true) };
+                    let options = ModsHostOptions { build_id: back.build_id, public: true, uid: Some(back.uid), search: Some(true), tournament: None, disc_only: None };
                     if let Err(err) = this.host(options).await {
                         LOG.warn(format!("the search's room could not be opened again: {err}"));
                     }

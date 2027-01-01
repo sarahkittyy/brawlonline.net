@@ -607,7 +607,8 @@ class MockBackendClient implements BackendService {
           mode === "all" ||
           (mode === "ranked" && m.ranked) ||
           (mode === "unranked" && (m.mode === "unranked" || m.mode === "direct")) ||
-          (mode === "rooms" && m.mode === "room") ||
+          (mode === "rooms" && m.mode === "room" && !m.room?.tournament) ||
+          (mode === "tournaments" && m.room?.tournament != null) ||
           (mode === "twos" && m.mode === "twos"),
       );
     const { rows, next } = mockPage(all, before, 20);

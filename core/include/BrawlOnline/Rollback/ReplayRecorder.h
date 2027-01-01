@@ -92,6 +92,9 @@ struct MatchMeta
   std::string match_id;
   int mode = -1;  // Matchmaking::Mode: 0 ranked, 1 unranked, 2 direct, 3 teams
   bool room = false;
+  // A tournament set's room: streamed and listed whatever the player's setting, as the
+  // tournament's sets are always watchable.
+  bool tournament = false;
   std::array<PlayerMeta, PORTS> players{};
   picojson::object rules;  // MatchRules::ToJson, {} when the server sent none
 };

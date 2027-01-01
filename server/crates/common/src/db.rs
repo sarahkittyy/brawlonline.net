@@ -149,6 +149,9 @@ pub async fn latest_games_table(pool: &sqlx::PgPool) -> sqlx::Result<Option<(i64
 #[derive(Debug, Clone, PartialEq)]
 pub struct MatchRoom {
     pub code: String,
+    /// A tournament set's room: the set's key, `<tournament code>/<event>/<set>`
+    /// (`migrations/0041_match_tournament.sql`).
+    pub tournament: Option<String>,
     /// `1v1`, `ffa` or `teams`.
     pub mode: String,
     /// 1-4.
@@ -214,8 +217,8 @@ pub async fn insert_match_of(
     sqlx::query(
         "INSERT INTO mm_matches (match_id, mode, players, is_host, stages, region, room_code, room_mode, ports, teams,
                                  ruleset_code, ruleset_name, ruleset_version, ruleset_hash, room_set_id, room_set_best_of, game,
-                                 ladder)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+                                 ladder, tournament)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
          ON CONFLICT (match_id) DO NOTHING",
     )
     .bind(match_id)
@@ -236,6 +239,7 @@ pub async fn insert_match_of(
     .bind(room.and_then(|r| r.set.as_ref()).map(|s| s.best_of))
     .bind(game)
     .bind(ladder)
+    .bind(room.and_then(|r| r.tournament.as_deref()))
     .execute(pool)
     .await
     .map(|_| ())

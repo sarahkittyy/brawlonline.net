@@ -1,6 +1,6 @@
 import { newRuleset } from "@common/rulesets";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -23,6 +23,17 @@ const adminPlayers = vi.fn(async () => [{ uid: "u-bob", displayName: "Bob", conn
 vi.mock("@/services", () => ({ useServices: () => ({ backendService: { fetchRuleset, adminPlayers } }) }));
 const showSuccess = vi.fn();
 vi.mock("@/lib/hooks/use_toasts", () => ({ useToasts: () => ({ showSuccess }) }));
+const beta = vi.hoisted(() => ({
+  beta: vi.fn(async () => ({
+    testers: [
+      { uid: "u-amy", displayName: "Amy", connectCode: "AMY#1", tester: true },
+      { uid: "u-cat", displayName: "Cat", connectCode: "CAT#1", tester: false, organizer: true },
+    ],
+    organizers: [{ uid: "u-cat", displayName: "Cat", connectCode: "CAT#1" }],
+  })),
+  setBeta: vi.fn(async () => ({ testers: [], organizers: [] })),
+}));
+vi.mock("@/lib/tournaments/api", () => ({ tournamentApi: beta, errorText: String }));
 vi.mock("@/lib/social/use_hand_off", () => ({ useHandOff: () => vi.fn() }));
 vi.mock("@/lib/social/use_friends", () => ({ useFriendActions: () => ({}) }));
 const playSound = vi.hoisted(() => vi.fn());
@@ -151,5 +162,37 @@ describe("the Admin box", () => {
     fireEvent.click(screen.getByTestId("admin-notice-send"));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(sendNotice).toHaveBeenCalledWith("Tournament at 8", true, undefined);
+  });
+
+  it("has who is in the tournaments' beta, closed until clicked: search, add, remove", async () => {
+    show(<AdminDialog open={true} onClose={vi.fn()} />);
+    const section = within(screen.getByTestId("beta-testers"));
+    await waitFor(() => expect(section.getByText("2")).toBeTruthy());
+    expect(section.queryByText("Amy")).toBeNull();
+    fireEvent.click(section.getByText("Tournament beta"));
+    expect(section.getByTestId("beta-player-CAT#1").textContent).toContain("TO");
+    // A TO is taken off the TOs' list.
+    expect(section.queryByLabelText("Remove Cat")).toBeNull();
+    fireEvent.change(section.getByTestId("beta-testers-search"), { target: { value: "am" } });
+    expect(section.queryByText("Cat")).toBeNull();
+    // (+): one picked is added at once.
+    fireEvent.click(section.getByTestId("beta-testers-add"));
+    const find = section.getByTestId("beta-testers-find");
+    fireEvent.focus(find);
+    fireEvent.mouseDown(find);
+    fireEvent.click(await screen.findByText("Bob"));
+    await waitFor(() => expect(beta.setBeta).toHaveBeenCalledWith("testers", "u-bob", true));
+    await waitFor(() => expect(section.getByText("Nobody")).toBeTruthy());
+    const organizers = within(screen.getByTestId("beta-organizers"));
+    expect(organizers.queryByText("Cat")).toBeNull();
+  });
+
+  it("takes a player off the beta", async () => {
+    show(<AdminDialog open={true} onClose={vi.fn()} />);
+    const section = within(screen.getByTestId("beta-testers"));
+    await waitFor(() => expect(section.getByText("2")).toBeTruthy());
+    fireEvent.click(section.getByText("Tournament beta"));
+    fireEvent.click(section.getByLabelText("Remove Amy"));
+    await waitFor(() => expect(beta.setBeta).toHaveBeenCalledWith("testers", "u-amy", false));
   });
 });

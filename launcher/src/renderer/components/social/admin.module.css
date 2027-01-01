@@ -51,6 +51,11 @@
   gap: 6px;
 }
 
+/* The Admin box scrolls as one, so an open list does not squeeze the form over it. */
+.scroll {
+  overflow-y: auto;
+}
+
 /* The Admin box's sound row, and the notification as the players will see it. */
 .soundRow {
   all: unset;

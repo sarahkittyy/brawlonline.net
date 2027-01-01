@@ -22,6 +22,7 @@ import {
   ipc_listNetplayNetworks,
   ipc_listSystemFonts,
   ipc_openInNewBrowserWindow,
+  ipc_openTestAccount,
   ipc_playSound,
   ipc_requiredLauncherUpdate,
   ipc_runNetworkDiagnostics,
@@ -70,6 +71,10 @@ export default {
   async installAppUpdate(): Promise<{ success: boolean; error?: string }> {
     const { result } = await ipc_installUpdate.renderer!.trigger({});
     return result;
+  },
+  /** Test mode (staging): another launcher, beside this one, as one of the seeder's accounts. */
+  async openTestAccount(email: string): Promise<void> {
+    await ipc_openTestAccount.renderer!.trigger({ email });
   },
   async clearTempFolder() {
     const { result } = await ipc_clearTempFolder.renderer!.trigger({});

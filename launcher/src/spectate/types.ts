@@ -40,6 +40,8 @@ export type LiveGameEntry = {
   /** The build of the game it is played on, mm's id (`cobalt-1.34`); absent for Project+ (docs/design/every-game.md):
    * the spectator plays it on that build's card. */
   build?: string;
+  /** The tournament's set it is; absent otherwise and from an older server. */
+  tournament?: { code: string; name: string; event: number; eventName: string; set: number };
   game: {
     /** The game number the players see. */
     number: number;

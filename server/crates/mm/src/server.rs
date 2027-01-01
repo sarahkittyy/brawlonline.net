@@ -234,6 +234,8 @@ pub fn start_with_ipv6(
     ));
 
     let status: SharedStatus = Arc::new(RwLock::new(MmStatus::default()));
+    let (tournaments_tx, tournaments_rx) = std_mpsc::channel::<Vec<common::rooms::TournamentRoomSpec>>();
+    let (tournament_mods_tx, tournament_mods_rx) = std_mpsc::channel::<Vec<common::rooms::TournamentModRoomSpec>>();
     let engine = Engine::new(engine_cfg, secret);
     let live = engine.live_store();
     let (status_addr, status_task) = match status_listen {
@@ -243,7 +245,7 @@ pub fn start_with_ipv6(
             let status_addr = listener.local_addr()?;
             let _guard = rt.enter();
             let listener = tokio::net::TcpListener::from_std(listener)?;
-            let task = rt.spawn(serve_status(listener, status.clone(), live, invites_tx, games_json));
+            let task = rt.spawn(serve_status(listener, status.clone(), live, invites_tx, games_json, tournaments_tx, tournament_mods_tx));
             tracing::info!("mm status on http://{status_addr}/status");
             (Some(status_addr), Some(task))
         }
@@ -275,6 +277,8 @@ pub fn start_with_ipv6(
             search_pairs: pairs_rx,
             restored: restored_rx,
             saved_rooms: rooms_rx,
+            tournaments: tournaments_rx,
+            tournament_mods: tournament_mods_rx,
             emissary_release: emissary_rx,
             app_releases: apps_rx,
             room_invites: invites_rx,
@@ -297,17 +301,46 @@ struct RoomInvite {
 /// plays (its file as read), which accounts serves launchers. `GET /live/{stream}`: a live
 /// stream for accounts. `POST /room-invite {code, uid}`: accounts tells mm that `uid` accepted a
 /// launcher invite to the P+ room `code`, which lets them into it while it is invite only
-/// (`docs/design/rooms.md` §1.5); 204 once the loop has it queued. Local only: accounts reads
-/// them and serves launchers.
+/// (`docs/design/rooms.md` §1.5); 204 once the loop has it queued. `PUT /tournament-rooms`: the
+/// rooms accounts wants kept for tournaments' sets, the whole list
+/// ([`common::rooms::TournamentRoomSpec`]); what became of them is in the next snapshots. Local
+/// only: accounts reads them and serves launchers.
 async fn serve_status(
     listener: tokio::net::TcpListener,
     status: SharedStatus,
     live: Arc<LiveStore>,
     invites: std_mpsc::Sender<RoomInvite>,
     games_json: SharedGamesJson,
+    tournaments: std_mpsc::Sender<Vec<common::rooms::TournamentRoomSpec>>,
+    tournament_mods: std_mpsc::Sender<Vec<common::rooms::TournamentModRoomSpec>>,
 ) {
-    use axum::routing::{get, post};
+    use axum::routing::{get, post, put};
     let app = axum::Router::new()
+        // The Other Games rooms tournaments' sets may be played in, the whole list too.
+        .route(
+            "/tournament-mod-rooms",
+            put(move |axum::Json(specs): axum::Json<Vec<common::rooms::TournamentModRoomSpec>>| {
+                let sent = tournament_mods.send(specs);
+                async move {
+                    match sent {
+                        Ok(()) => axum::http::StatusCode::NO_CONTENT,
+                        Err(_) => axum::http::StatusCode::SERVICE_UNAVAILABLE,
+                    }
+                }
+            }),
+        )
+        .route(
+            "/tournament-rooms",
+            put(move |axum::Json(specs): axum::Json<Vec<common::rooms::TournamentRoomSpec>>| {
+                let sent = tournaments.send(specs);
+                async move {
+                    match sent {
+                        Ok(()) => axum::http::StatusCode::NO_CONTENT,
+                        Err(_) => axum::http::StatusCode::SERVICE_UNAVAILABLE,
+                    }
+                }
+            }),
+        )
         .route(
             "/games",
             get(move || {
@@ -909,7 +942,7 @@ impl Loop {
                 });
             }
             Output::RecordMatch(m) => {
-                self.db.rt.spawn(record_match(self.db.pool.clone(), m));
+                self.db.rt.spawn(record_match(self.db.pool.clone(), *m));
             }
             Output::RecordChatKey { uid, key } => {
                 self.db.rt.spawn(record_chat_key(self.db.pool.clone(), uid, key));
@@ -1037,6 +1070,8 @@ struct LoopInputs {
     search_pairs: std_mpsc::Receiver<Vec<db::SearchPair>>,
     restored: std_mpsc::Receiver<Vec<db::RecentMatch>>,
     saved_rooms: std_mpsc::Receiver<Option<serde_json::Value>>,
+    tournaments: std_mpsc::Receiver<Vec<common::rooms::TournamentRoomSpec>>,
+    tournament_mods: std_mpsc::Receiver<Vec<common::rooms::TournamentModRoomSpec>>,
     emissary_release: std_mpsc::Receiver<crate::versions::EmissaryRelease>,
     app_releases: std_mpsc::Receiver<(&'static str, String)>,
     room_invites: std_mpsc::Receiver<RoomInvite>,
@@ -1203,6 +1238,8 @@ fn event_loop(
         app_releases,
         room_invites,
         games,
+        tournaments,
+        tournament_mods,
     } = inputs;
     // The last mm's rooms first: their members' games join them again as soon as they connect.
     match saved_rooms.recv_timeout(SAVED_ROOMS_WAIT) {
@@ -1283,6 +1320,14 @@ fn event_loop(
         while let Ok(users) = accounts.try_recv() {
             busy = true;
             lp.feed(Input::AccountsChanged(users));
+        }
+        while let Ok(specs) = tournaments.try_recv() {
+            busy = true;
+            lp.feed(Input::TournamentRooms(specs));
+        }
+        while let Ok(specs) = tournament_mods.try_recv() {
+            busy = true;
+            lp.feed(Input::TournamentModRooms(specs));
         }
         while let Ok(pairs) = search_pairs.try_recv() {
             busy = true;

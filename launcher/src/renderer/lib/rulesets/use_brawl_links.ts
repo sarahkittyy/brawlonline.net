@@ -12,6 +12,7 @@ import { useLoginModal } from "@/lib/hooks/use_login_modal";
 import { useToasts } from "@/lib/hooks/use_toasts";
 import { joinRoomByCode } from "@/lib/social/join_room";
 import { useCreateRoom } from "@/lib/social/use_create_room";
+import { useOpenTournament } from "@/lib/tournaments/open_tournament";
 import { SpectateMessages } from "@/pages/home/spectate/spectate.messages";
 import { useSkinsView } from "@/pages/skins/skins_store";
 import { useServices } from "@/services";
@@ -21,7 +22,8 @@ import { RulesetLinkMessages as Messages } from "./use_brawl_links.messages";
 import { rememberedRulesetChanged, rulesetTitle } from "./use_remembered_ruleset";
 
 /**
- * Acts on `brawlonline://` links (src/common/brawl_link.ts) while the main page is up:
+ * Acts on `brawlonline://` links (src/common/brawl_link.ts) while the main page is up: `tournament/<code>` opens
+ * that tournament's page;
  * `room/create?ruleset=<code>` makes the code the account's remembered ruleset (Home's box shows
  * it from then on) and creates a room with it, as Create room does; `&private=1`: a private room. `ruleset/use?code=`
  * (the website's Enable This Ruleset) only remembers it, and shows it on the Rulesets page. `room/join?code=` joins
@@ -37,9 +39,20 @@ export const useBrawlLinks = () => {
   const { showError, showInfo, showWarning } = useToasts();
   const { create } = useCreateRoom();
   const openRuleset = useOpenRuleset();
+  const openTournament = useOpenTournament();
 
   const handle = useCallback(
     async (link: BrawlLink) => {
+      if (link.kind === "tournament") {
+        // The website's tournament page: that tournament, on that event, with that set open (and watched,
+        // which the page itself does once it has the tournament: tournament_view.tsx).
+        const { event, set, watch } = link;
+        await openTournament(link.code, {
+          ...(event != null && { event }),
+          ...(set != null && { set, ...(watch && { watch: 1 }) }),
+        });
+        return;
+      }
       const uid = useAccount.getState().user?.uid;
       if (link.kind === "play") {
         navigate("/main/play");
@@ -116,7 +129,18 @@ export const useBrawlLinks = () => {
       }
       await create(code, link.isPrivate ? "private" : undefined);
     },
-    [backendService, create, navigate, openLogin, openRuleset, queryClient, showError, showInfo, showWarning],
+    [
+      backendService,
+      create,
+      navigate,
+      openLogin,
+      openRuleset,
+      openTournament,
+      queryClient,
+      showError,
+      showInfo,
+      showWarning,
+    ],
   );
 
   useEffect(() => {

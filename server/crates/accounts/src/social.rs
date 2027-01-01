@@ -310,6 +310,9 @@ struct Client {
     rooms_feed: Feed,
     /// The live games feed.
     live_feed: Feed,
+    /// The tournament whose page it has open, and whether it has their list open (`crate::tournaments::changes`).
+    tournament: Option<String>,
+    tournaments: bool,
     /// The `check` sent for another launcher's resume: its id and when.
     check: Option<(u64, Instant)>,
     /// When it last answered a `check`.
@@ -542,6 +545,8 @@ impl SocialHub {
                 wii,
                 rooms_feed: Feed::default(),
                 live_feed: Feed::default(),
+                tournament: None,
+                tournaments: false,
                 check: None,
                 alive_at: None,
             },
@@ -1002,6 +1007,50 @@ impl SocialHub {
             }
         }
         Ok(())
+    }
+
+    /// What of tournaments the launcher has open (`crate::tournaments::changes`), in place of what it said before.
+    pub fn watch_tournaments(&self, uid: &str, code: Option<String>, list: bool) -> Result<(), SocialError> {
+        let mut hub = self.hub.lock().unwrap();
+        let c = hub.clients.get_mut(uid).ok_or(SocialError::NotConnected)?;
+        c.tournament = code;
+        c.tournaments = list;
+        Ok(())
+    }
+
+    /// Tells the launchers with this tournament's page open, or for an empty `code` the ones with the list open, to
+    /// read it again.
+    pub fn tournament_changed(&self, code: &str) {
+        let change = if code.is_empty() { "list" } else { "changed" };
+        let event = json!({"type": "tournament", "code": code, "event": 0, "change": change}).to_string();
+        self.send_where(&event, |_, c| if code.is_empty() { c.tournaments } else { c.tournament.as_deref() == Some(code) });
+    }
+
+    /// The accounts whose launchers have this tournament's page open.
+    pub fn tournament_watchers(&self, code: &str) -> Vec<uuid::Uuid> {
+        let hub = self.hub.lock().unwrap();
+        let watching = hub.clients.iter().filter(|(_, c)| c.tournament.as_deref() == Some(code));
+        watching.filter_map(|(uid, _)| uid.parse().ok()).collect()
+    }
+
+    /// Tells accounts (all of them without `uids`) that whether tournaments are there for them may have changed.
+    /// What they had open is forgotten: a launcher that still sees them says so again.
+    pub fn tournament_access(&self, uids: Option<&HashSet<uuid::Uuid>>) {
+        let uids: Option<HashSet<String>> = uids.map(|uids| uids.iter().map(ToString::to_string).collect());
+        let whose = |uid: &str| uids.as_ref().is_none_or(|uids| uids.contains(uid));
+        for (_, client) in self.hub.lock().unwrap().clients.iter_mut().filter(|(uid, _)| whose(uid)) {
+            (client.tournament, client.tournaments) = (None, false);
+        }
+        let event = json!({"type": "tournament", "code": "", "event": 0, "change": "access"}).to_string();
+        self.send_where(&event, |uid, _| whose(uid));
+    }
+
+    fn send_where(&self, event: &str, to: impl Fn(&str, &Client) -> bool) {
+        let mut hub = self.hub.lock().unwrap();
+        let uids: Vec<String> = hub.clients.iter().filter(|(uid, c)| to(uid, c)).map(|(uid, _)| uid.clone()).collect();
+        for uid in uids {
+            Self::send_to(&mut hub, &uid, event.to_string());
+        }
     }
 
     /// Whether any launcher has the room list feed and the live games feed on.

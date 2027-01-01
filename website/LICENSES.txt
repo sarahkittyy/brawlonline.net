@@ -23,6 +23,11 @@ Brawl Online website (brawlonline.net): third-party material and credits
    inline SVG with its unmodified path, the same icon as the launcher's bug report button.
    Licensed under the Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
 
+   Tournament pages (/t/<code>, t/tournament.js): Material Icons by Google too, the icons the
+   launcher's tournament pages use, their unmodified paths: "person_outline", "people_alt",
+   "link", "check", "pause", "campaign", "emoji_events", "play_arrow", "star", "person_add_alt_1",
+   "how_to_reg", "cancel" (the rounded or outlined shapes). Apache License, Version 2.0.
+
    Profile pages (/profile/<code>): the social media logos are Simple Icons 16.37.0
    (https://simpleicons.org), CC0 1.0, inline SVG with their unmodified paths (X's for
    Twitter); the marks belong to their owners (Discord, X, Twitch, Google/YouTube, TikTok,

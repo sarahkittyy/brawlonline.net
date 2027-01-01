@@ -1,0 +1,353 @@
+/* Finding a player of a tournament (find_player.tsx) and the panel a pick opens (player_panel.tsx). The panel's
+   frame and the words shared with the bracket are in tournaments.module.css. */
+
+/* ---- the list under the search icon ---- */
+
+/* (Twice: over MUI's own paper, whichever file loads last.) */
+.menu.menu {
+  --called: 217 164 65;
+  --problem: #e0786e;
+  --fine: #74c27a;
+
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 400px;
+  max-height: min(440px, 70vh);
+  margin-top: 4px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--page);
+  box-shadow: var(--overlay-shadow);
+  font-variant-numeric: tabular-nums;
+}
+
+/* As the launcher's other player searches (player_search.module.css): one outlined control, no fill. */
+.box {
+  flex: none;
+}
+
+.box.box > div {
+  min-height: 34px;
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  background-color: var(--shell);
+  font-size: 15px;
+}
+
+.box.box > div:focus-within {
+  border-color: var(--accent-primary);
+}
+
+.box.box > div::before,
+.box.box > div::after {
+  display: none;
+}
+
+.box fieldset {
+  border: none;
+}
+
+.box.box input {
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+.list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.option {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 15px;
+  cursor: pointer;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 32px;
+}
+
+.optionOn {
+  background-color: var(--raised-hover);
+}
+
+.name {
+  flex: 0 1 auto;
+  min-width: 48px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.where {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.whereEvent {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-dim);
+}
+
+.whereRound {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- a player's panel ---- */
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.whoName {
+  all: unset;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+span.whoName {
+  cursor: default;
+}
+
+button.whoName:hover,
+button.whoName:focus-visible,
+.partner:hover,
+.partner:focus-visible {
+  text-decoration: underline;
+}
+
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.part + .part {
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+
+/* The event, then how they stand in it: their placing the one large thing. */
+.standing {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+  color: var(--text-dim);
+}
+
+.standing > :last-child {
+  margin-left: auto;
+}
+
+.eventName {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 15px;
+  color: var(--text-primary);
+}
+
+.fact {
+  flex: none;
+  white-space: nowrap;
+}
+
+.placing {
+  flex: none;
+  font-size: 18px;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.placing[data-place="1"] {
+  color: rgb(var(--called));
+}
+
+.placing small {
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.partnerLine {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text-dim);
+}
+
+.partner {
+  all: unset;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+/* The set they are in or play next: a card, edged as its set is in the bracket. */
+.nowRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.now {
+  all: unset;
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background-color: var(--raised);
+  cursor: pointer;
+}
+
+.now[data-look="called"] {
+  border-color: rgb(var(--called) / 80%);
+}
+
+.now[data-look="playing"] {
+  border-color: var(--accent-primary);
+}
+
+.now[data-look="held"] {
+  border-style: dashed;
+  border-color: var(--line);
+}
+
+.now[data-look="problem"] {
+  border-color: var(--problem);
+}
+
+.now:hover,
+.played:hover {
+  background-color: var(--raised-hover);
+}
+
+.now:focus-visible,
+.played:focus-visible {
+  outline: 2px solid var(--accent-primary-dark);
+  outline-offset: -2px;
+}
+
+.round {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.roundText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.state {
+  font-size: 12px;
+  color: var(--text-secondary);
+  text-align: right;
+}
+
+.foe {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 15px;
+}
+
+.foe > :last-child {
+  min-width: 0;
+}
+
+.versus {
+  flex: none;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.score {
+  font-size: 15px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.run {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 -6px;
+  padding: 0;
+  list-style: none;
+}
+
+/* A finished set: won or lost, its round over who it was against, and their score first. */
+.played {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 8px;
+  padding: 5px 8px 5px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.mark {
+  grid-row: span 2;
+  display: inline-flex;
+  color: var(--text-dim);
+}
+
+.played .score {
+  grid-row: 1 / span 2;
+  grid-column: 3;
+}
+
+.played[data-won] .mark {
+  color: var(--fine);
+}
+
+.played:not([data-won]) .score {
+  color: var(--text-dim);
+}

@@ -121,6 +121,9 @@ struct Slot
   bool open = false;
   bool host = false;
   std::optional<Player> player;
+  // An empty slot of a doubles tournament set's room (room-state slot `team`): the team of the
+  // side it is kept for, shown on its panel before that player is in. 0xFF: none.
+  u8 team = 0xFF;
 };
 
 // room-state's `ruleset`: what the room plays (docs/design/room-rules.md).
@@ -213,6 +216,10 @@ struct View
   // A 2v2 party (room-state `kind: "twos"`, docs/design/2v2.md): two slots, no settings; its
   // players search the 2v2 queue (mode 5 tickets naming its code) once all are ready.
   bool twos = false;
+  // A tournament set's room (room-state `kind: "tournament"`, docs/design/tournaments.md §10.1):
+  // a room like any other to play in (the server refuses what the tournament decides); its games
+  // are always offered to spectators.
+  bool tournament = false;
   // A 2v2 party whose two players both search now and whose games both play the pair room
   // (room-state `pairRoom`, docs/design/2v2.md "The pair room"): each game sends its party ticket
   // (mode 3 naming the party's code) and the two connect to each other.

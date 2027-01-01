@@ -325,6 +325,10 @@ export type ModsState = {
   hashing: Record<string, number | null>;
   /** The game the running room plays (absent from an older launcher's state). */
   runningBuildId?: string | null;
+  /** The tournament set the running room was opened for, by its key (`ModsHostOptions.tournament`); null for any
+   * other room. While that set is being played the room is the set's: its host has no slot, remove, public or
+   * move controls (mm answers "Disabled in a set."). */
+  tournament?: string | null;
   /** The build hash of each of the player's discs played alone (`matchRoom`'s `discAlone`), by
    * the disc's part. */
   discAlone?: Record<string, string>;
@@ -376,7 +380,24 @@ export type ModsHostOptions = {
   uid?: string;
   /** Play's own room (a search): a room for two, its other slots closed once it is open. */
   search?: boolean;
+  /** The room is a tournament set's (docs/design/tournaments.md §19.5): mm opens it under the set's key
+   * (`<tournament's code>/<event>/<set>`), private, for the set's players and the tournament's staff, and it runs
+   * the event's codes, whatever the game's own are. */
+  tournament?: { key: string; codes: ModEventCode[] };
+  /** The room plays `buildId`'s disc alone, no launcher and no SD card (an event of the plain disc, hosted by a
+   * player who has that disc only in a mod: room_match.rs `disc_only`, as a join). */
+  discOnly?: boolean;
 };
+
+/** `key`: the set's (`<tournament's code>/<event>/<set>`); `game`: the event's. */
+export type ModsHostSetOptions = { uid?: string; key: string; game: ModEventGame };
+export type ModsHostSetResult = { outcome: "hosting" } | Extract<ModsJoinByCodeResult, { outcome: "no-game" }>;
+
+/** A code an event's rooms run, as the tournament keeps it. */
+export type ModEventCode = { name: string; kind: "gecko" | "ar"; lines: string[] };
+/** What an Other Games event plays (an event's `settings.game`): one of the TO's games as rooms name it, and the
+ * codes its sets' rooms run. */
+export type ModEventGame = { build: ModRoomBuild; codes: ModEventCode[] };
 
 /** What a joiner would download of a room's SD card, asked in the launcher before Dolphin starts
  * (docs/design/brawl-mods.md §6.5; the user's, 2026-10-19). */
@@ -457,6 +478,15 @@ export interface ModsService {
   /** Hashes the build's parts (when they changed since): progress comes as events. */
   hashBuild(id: string): Promise<ModBuild>;
   host(options: ModsHostOptions): Promise<void>;
+  /** Opens a tournament set's room (docs/design/tournaments.md §19.5) with the player's own game of the event's
+   * disc, checked first, and the event's codes; `no-game` when they have none that plays it. */
+  hostSet(options: ModsHostSetOptions): Promise<ModsHostSetResult>;
+  /** Checks (hashes) the player's games that could play this game, so they can be matched with it: an event's
+   * game, before the launcher says where the player stands. Their parts come with the state. */
+  checkGames(build: ModRoomBuild): Promise<void>;
+  /** One of the player's games as an Other Games event names it: checked (hashed) first, with the codes it has
+   * on. Throws for a game whose parts are not known. */
+  eventGame(buildId: string): Promise<ModEventGame>;
   /** Plays the game offline: no room, its rooms' save. */
   playOffline(buildId: string): Promise<void>;
   /** The supported mod of Project+ the game is (mm's id and its name; dolphin_mods' plus_family.rs), or null:

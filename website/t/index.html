@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#2c9d34">
+<title>Tournament · Brawl Online</title>
+<!-- Share links only: every /t/<anything> is this page, so keep them out of search results. -->
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="/assets/icon-512.png" type="image/png" sizes="512x512">
+<link rel="preload" href="/assets/fonts/barlow-condensed-900-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/t/tournament.css">
+<script src="/t/tournament.js" defer></script>
+<!--
+  A tournament: brawlonline.net/t/<code> (docs/design/tournaments-ui.md §8). nginx serves this file for
+  every /t/<code>; the script reads the code from the address and the tournament from the accounts API
+  (GET /v1/tournaments/<code>). Link previews (Discord, ...) get accounts' own small page instead
+  (GET /v1/tournaments/<code>/preview). Credits as on the landing page (LICENSES.txt).
+-->
+</head>
+<body class="a">
+
+<header class="site">
+  <a class="home" href="/" aria-label="Brawl Online home"><span class="w1">Brawl</span> <span class="w2">Online</span></a>
+</header>
+
+<!-- Filled by tournament.js. Without JavaScript only this shows. -->
+<main id="page" aria-live="polite">
+  <p class="status" id="status">Loading the tournament...</p>
+  <noscript><p class="status">This page needs JavaScript to show the tournament.</p></noscript>
+</main>
+
+</body>
+</html>

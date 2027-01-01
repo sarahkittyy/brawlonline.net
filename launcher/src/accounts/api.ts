@@ -49,6 +49,7 @@ import {
   ipc_accountsSetRulesetHidden,
   ipc_accountsSignUp,
   ipc_accountsStartSearch,
+  ipc_accountsTournament,
   ipc_accountsTwitchConnect,
   ipc_accountsTwitchDisconnect,
   ipc_accountsTwitchLink,
@@ -188,6 +189,10 @@ const accountsApi: AccountsApi = {
   async adminRenameRoom(uid, code, name) {
     return unwrap(await ipc_accountsAdminRenameRoom.renderer!.trigger({ uid, code, name }));
   },
+  async tournament<T>(uid: string | null, method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown) {
+    return unwrap(await ipc_accountsTournament.renderer!.trigger({ uid, method, path, body })) as T;
+  },
+
   async modRoom(uid, code) {
     return unwrap(await ipc_accountsModRoom.renderer!.trigger({ uid, code }));
   },

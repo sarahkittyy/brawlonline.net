@@ -125,7 +125,10 @@ pub enum Controller {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ModsRequest {
     /// A new room, the sender its host in slot 1. `lobby`: its game waits for the host's Start.
-    Create { build: Build, public: bool, controller: Controller, lobby: bool },
+    /// `tournament`: the room of a tournament's set (`mods-create {tournament: "<code>/<event>/<set>"}`,
+    /// `docs/design/tournaments.md` §19): one of the set's players opens it, private, for the set's
+    /// players and the tournament's staff.
+    Create { build: Build, public: bool, controller: Controller, lobby: bool, tournament: Option<String> },
     /// The lowest open, empty slot of the room with this code, if the build is the same; `slot`
     /// first if it is open and empty (a member back after its connection to mm dropped, whose
     /// session still plays in that slot). `starter`: in a lobby, this member boots with the others
@@ -265,6 +268,18 @@ impl ModsRequest {
                     build: Build { hash: hash.to_string(), name: clean_name(name), disc, disc_label, sd, codes, code_keys, save },
                     public: flag("public", Some(true))?,
                     controller: controller()?,
+                    tournament: match v.get("tournament") {
+                        None | Some(serde_json::Value::Null) => None,
+                        Some(key) => Some(
+                            key.as_str()
+                                .filter(|k| {
+                                    (1..=40).contains(&k.len())
+                                        && k.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'/')
+                                })
+                                .ok_or_else(|| format!("{kind}: `tournament` is not a set's key"))?
+                                .to_string(),
+                        ),
+                    },
                     lobby: flag("lobby", Some(false))?,
                 }
             }
@@ -563,9 +578,16 @@ mod tests {
                 build: Build { hash: HASH.into(), name: "Brawl Minus 5.1".into(), ..Default::default() },
                 public: true,
                 controller: Controller::Gc,
+                tournament: None,
                 lobby: false,
             }
         );
+        // A tournament set's room names its set.
+        let set = json!({"build": {"hash": HASH}, "tournament": "BCDFGH/1/12"});
+        let ModsRequest::Create { tournament, .. } = ModsRequest::parse(MODS_CREATE, &set).unwrap() else { panic!() };
+        assert_eq!(tournament.as_deref(), Some("BCDFGH/1/12"));
+        let bad = json!({"build": {"hash": HASH}, "tournament": "../etc"});
+        assert!(ModsRequest::parse(MODS_CREATE, &bad).is_err());
         let r = ModsRequest::parse(MODS_JOIN, &json!({"code": "KFQB", "build": {"hash": HASH}, "controller": "wiimote"}))
             .unwrap();
         assert_eq!(

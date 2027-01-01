@@ -49,7 +49,9 @@ import { useNotificationSounds, usePlayProjectPlusWith } from "@/lib/hooks/use_s
 import { useSettingsModal } from "@/lib/hooks/use_settings_modal";
 import { useToasts } from "@/lib/hooks/use_toasts";
 import { useTournamentsUrl } from "@/lib/hooks/use_tournaments_url";
+import { useTournamentsShown } from "@/lib/tournaments/use_tournaments";
 import { AddonsSettingsMessages } from "@/pages/settings/addons_settings/addons_settings.messages";
+import { CalledSets } from "@/pages/tournaments/called_box";
 import { useServices } from "@/services";
 
 import logo from "./images/logo.png";
@@ -57,6 +59,7 @@ import { QueueBox } from "./queue_box";
 import { type EdgeSizes, clampWidth, ResizeEdge } from "./resize_edge";
 import { ShellMessages as Messages } from "./shell.messages";
 import styles from "./sidebar.module.css";
+import { TestAccounts } from "./test_accounts";
 import { LauncherUpdateRing, SetupRing } from "./update_ring";
 import { useFoldMotion } from "./use_fold_motion";
 import { WindowDragStrip } from "./window_drag_strip";
@@ -81,6 +84,10 @@ export type NavItem = {
   Icon: React.ComponentType<{ className?: string }>;
   /** After the label: a count (Other Games' public rooms, Spectate's live games; null hides it) or the beta mark. */
   Badge?: React.ComponentType;
+  /** The icon in the trophy's gold (Tournaments, as the header's trophy was). */
+  gold?: boolean;
+  /** Shown only while the server shows this player tournaments (`useTournamentsShown`). */
+  tournaments?: boolean;
 };
 
 /**
@@ -112,6 +119,7 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
   const fit = useFoldedFit(folded);
   useFoldMotion(fit.asideRef, folded, { open: width, folded: SIDEBAR_SIZES.folded });
   const { navRef, indicatorRef } = useNavIndicator(folded);
+  const pages = useShownPages(items);
 
   return (
     <>
@@ -136,7 +144,7 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
             <SetupStatus folded={folded} />
             <nav ref={navRef} className={styles.nav} data-indicator="">
               <span ref={indicatorRef} className={styles.indicator} aria-hidden="true" />
-              {items.map((item) => (
+              {pages.map((item) => (
                 <NavLink key={item.subpath} item={item} folded={folded} />
               ))}
               <TournamentsLink folded={folded} />
@@ -148,6 +156,8 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
         <div ref={fit.bottomRef} className={styles.group}>
           {/* The fold arrows: at the bottom, over the search and the player's card (Sarah's board). */}
           <div className={styles.foldRow}>
+            {/* Test mode with a seeder's accounts (staging): one click to be another player. */}
+            {!folded && <TestAccounts />}
             {/* A new tooltip on each fold: the button moves out from under the cursor, so the old one never heard the
               mouse leave and stayed on the screen with the new label (Sarah's board). */}
             <Tooltip
@@ -172,6 +182,8 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
               </IconButton>
             </Tooltip>
           </div>
+          {/* The player's called tournament sets, on every page (docs/design/tournaments-ui.md §2). */}
+          <CalledSets folded={folded} />
           <QueueBox folded={folded} />
           {currentUser ? (
             <UserMenu user={currentUser} handleError={showError} variant={folded ? "folded" : "sidebar"} />
@@ -383,7 +395,7 @@ export const NavLink = ({ item, folded, inBar = false }: { item: NavItem; folded
       <Link
         to={item.subpath}
         onClick={onClick}
-        className={clsx(styles.navItem, match != null && styles.on)}
+        className={clsx(styles.navItem, match != null && styles.on, item.gold && styles.trophy)}
         aria-current={match != null ? "page" : undefined}
         aria-label={iconOnly ? item.title() : undefined}
         data-testid={`nav-${item.subpath}`}
@@ -396,11 +408,21 @@ export const NavLink = ({ item, folded, inBar = false }: { item: NavItem; folded
   );
 };
 
-/** The tournaments trophy, while the server names a page for it (it opens in the browser). */
+/** The pages this player is shown: Tournaments only while the server shows them tournaments. */
+export function useShownPages(items: readonly NavItem[]): readonly NavItem[] {
+  const tournamentsShown = useTournamentsShown();
+  return useMemo(() => items.filter((item) => tournamentsShown || !item.tournaments), [items, tournamentsShown]);
+}
+
+/**
+ * The server's trophy link (docs/trophy-button.md; it opens in the browser), while the server names a page for it and
+ * the launcher's own Tournaments page is not shown.
+ */
 export const TournamentsLink = ({ folded, inBar = false }: { folded: boolean; inBar?: boolean }) => {
   const url = useTournamentsUrl();
+  const tournamentsShown = useTournamentsShown();
   const name = HeaderMessages.tournaments();
-  if (!url) {
+  if (!url || tournamentsShown) {
     return null;
   }
   return (

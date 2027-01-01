@@ -145,6 +145,11 @@
   cursor: pointer;
 }
 
+/* A tournament's set: its line (tournament_line.tsx) on top of the row. */
+.tournamentRow {
+  row-gap: 4px;
+}
+
 .setRow:hover {
   background: var(--tile-hover);
 }
@@ -569,6 +574,11 @@
   .tiles {
     grid-column: 1 / -1;
     grid-row: 2;
+  }
+
+  /* (Under the row, which the tournament's line is over.) */
+  .tournamentRow .tiles {
+    grid-row: 3;
   }
 
   /* (A game's length would be a line of its own under the row.) */

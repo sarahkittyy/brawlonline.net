@@ -4,6 +4,10 @@ export const MatchHistoryPageMessages = {
   ranked: () => "Ranked",
   unranked: () => "Unranked",
   rooms: () => "Rooms",
+  /** Tournaments' sets (docs/design/tournaments.md §10.2). */
+  tournaments: () => "Tournaments",
+  /** A tournament's set whose tournament was deleted. */
+  tournament: () => "Tournament",
   twos: () => "2v2",
   /** The spectated games kept here (bug report #855; the folder's name, <Root Replay Folder>/Spectated). */
   spectated: () => "Spectated",

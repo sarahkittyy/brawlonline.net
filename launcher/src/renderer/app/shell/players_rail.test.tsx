@@ -1,6 +1,7 @@
 import type { SocialState } from "@social/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { useAccount } from "@/lib/hooks/use_account";
@@ -39,7 +40,10 @@ function renderFolded(tab: "online" | "friends") {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <ServiceProvider>
-        <PlayersRail />
+        {/* The rail asks the router whether a tournament's page shows (then it is the tournament's). */}
+        <MemoryRouter initialEntries={["/main/play"]}>
+          <PlayersRail />
+        </MemoryRouter>
       </ServiceProvider>
     </QueryClientProvider>,
   );

@@ -35,6 +35,7 @@ mod single_instance;
 mod skin_cards;
 mod song_player;
 mod stages_tab;
+mod test_accounts;
 #[cfg(windows)]
 mod taskbar_pins;
 #[cfg(windows)]
@@ -118,7 +119,8 @@ fn main() {
     // Only allow a single app instance in production
     let (second_tx, second_rx) = tokio::sync::mpsc::unbounded_channel();
     let mut lock_obtained = true;
-    let _lock = if packaged {
+    // (Test mode with a seeder's accounts takes it too: one launcher per account's profile, test_accounts.rs.)
+    let _lock = if packaged || test_accounts::wants_single_instance(prepared.test_mode.active) {
         let this_start = single_instance::SecondInstance {
             argv: links::chromium_argv(&argv, cfg!(windows)),
             working_directory: prepared.app.paths.cwd.to_string_lossy().into_owned(),

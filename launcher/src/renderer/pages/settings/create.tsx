@@ -19,6 +19,7 @@ import { BrawlbackGroup, EmissaryGroup } from "./addons_settings/addons_settings
 import { AdvancedGroup } from "./advanced_app_settings/advanced_app_settings";
 import { AppearanceGroup } from "./appearance_settings/appearance_settings";
 import { ClipsGroup } from "./clips_settings/clips_settings";
+import { ConnectionsGroup } from "./connections_settings/connections_settings";
 import { SettingsCreateMessages as Messages } from "./create.messages";
 import { CreditsPage } from "./credits_page/credits_page";
 import { DolphinAdvancedGroup, PlaybackDolphinGroup } from "./dolphin_settings/dolphin_settings";
@@ -87,6 +88,8 @@ export function createSettingsPage(): { Page: React.ComponentType } {
           ),
         },
         { full: <QuickChatGroup /> },
+        // The account's links to start.gg and parry.gg (docs/design/tournaments.md §21).
+        { full: <ConnectionsGroup /> },
       ],
     },
     {

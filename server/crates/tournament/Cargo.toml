@@ -1,0 +1,15 @@
+[package]
+name = "tournament"
+description = "Tournament brackets: the structure of a single or double elimination bracket, its results, disqualifications, resets and placings. Pure logic, no I/O (docs/design/tournaments.md)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

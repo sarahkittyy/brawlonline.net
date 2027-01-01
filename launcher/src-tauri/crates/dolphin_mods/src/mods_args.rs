@@ -42,6 +42,9 @@ pub struct ModsHostArg {
     /// what it writes in it, with other players too (bug report #725).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start_save_is_store: Option<bool>,
+    /// A tournament set's key: the room is opened for that set (docs/design/tournaments.md §19.5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tournament: Option<String>,
 }
 
 /// A joiner: `{ join, build, controller, sd_sync?, sd_listing?, starter?, codes?, start_save? }`.

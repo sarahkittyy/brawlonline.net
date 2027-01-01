@@ -350,6 +350,180 @@ friends, requests, searches, rulesets), takes the fake sets' changes back out of
 ratings and 2v2 ratings (as they were, if they played nothing since), recomputes ranks and Unranked
 ratings, and deletes the state file, which turns the live fakes off at once.
 
+## Tournaments: a second staging, and being many players alone
+
+Playing a tournament alone takes many accounts and a server of its own to fill and empty, so it has **a
+second staging** beside the first: `--stage tournaments` before any command (or `STAGING_STAGE=tournaments`).
+Everything of it is in `run/staging-tournaments/` (database, server binaries, worktree, client build,
+profiles), on its own ports (accounts 18180, mm 43313, Postgres 54439: the first's + 100), so both
+servers run at once and neither touches the other. For the first one, leave `--stage` out.
+`--stage tournaments destroy --yes` removes it.
+
+These lines work in PowerShell and in cmd as they are:
+
+```
+python tools\staging\staging.py --stage tournaments win build --reuse-dolphin
+python tools\staging\staging.py --stage tournaments server up
+python tools\staging\staging.py --stage tournaments server seed-tournaments
+python tools\staging\staging.py --stage tournaments win run --profile a
+python tools\staging\staging.py --stage tournaments server seed-tournaments --remove
+```
+
+`win build` makes the server and the launcher (with `--reuse-dolphin`: Dolphin and the plugin are the first
+staging's); `server up` starts the server when it is not running (a board run's server ends with the run);
+`server seed-tournaments` makes 40 accounts and 14 tournaments in every state, and again any time for a fresh
+set (clocks start over); `win run --profile a` is a launcher (log in as me@staging.test / staging-pass). The same lines are
+scripts in `run\tournaments-test\` (not in git): `start.bat` (server, fresh seed, one launcher),
+`seed.bat`, `stop.bat`, `build.bat`, `build-dolphin.bat`, and `stage.bat <any staging.py command>`.
+
+`--reuse-dolphin` takes the first staging's built Dolphin, game plugin and node_modules instead of half an
+hour of compiling, and says so when `dolphin/` or `game-code/` differ between the two commits. They do
+since `tournaments` made the game always offer a set's games to spectators and open an Other Games
+room for a set: with the reused Dolphin a set can be watched only when its players show their games, as
+before, and an Other Games set's Play opens an ordinary room instead of the set's (mm is not told which
+set it is for). Leave the flag out (when nothing else is using the PC) for a Dolphin built from the
+branch.
+
+**Being someone else.** In a staging launcher the sidebar has one more button, bottom left beside the fold
+arrow (test mode only, never in a release): the seeder's accounts, searchable, one click each. A click
+opens **another launcher** as that account, beside the one clicked in, so every player has a window
+(`launcher/src-tauri/app/src/test_accounts.rs`). Each account has a profile of its own next to the first
+(`run/staging-tournaments/win/profiles/acct-<name>`), made on the first click from the clicked
+launcher's settings (the disc, the interface; not its logins), its extracted game assets and disc check,
+and the Project+ that launcher has installed (`share_project_plus` there: the 2 GB card as a hard
+link, the launcher DOLs, the save template and the install's marker), so the new launcher downloads,
+verifies and extracts nothing. It still makes its own patched SD card on its first start (2 GB, a few
+seconds: the copy games write to). Its replays go to its own `Replays` folder in the profile (with the
+default, Documents, two players on one PC wrote the same file name into one folder and the second game said
+"Your replay folder refused the replay"). The new launcher logs in by itself. A second click on an account whose launcher is open brings
+that one to the front (the one opened by `win run` itself stays where it is). `win stop` closes them all; `win reset --profile acct-<name>` deletes one.
+
+**The accounts** (`tools/staging/seed_tournaments.py`), all with the password `staging-pass`:
+
+| Account | Is |
+|---|---|
+| `me@staging.test` (sarah, SARA#001) | The one that plays every part. `--me <email>` uses an account of yours instead |
+| `t-ash@staging.test`, `t-birch@staging.test` | TOs: Ash owns Catfight 3, Midnight Brawl, Check-in Cup; Birch owns Doubles Night, Sunday Doubles |
+| `t-cedar@staging.test` | The banned TO of No TOs Left (cannot log in) |
+| `t-admin@staging.test` | An admin account: Featured, every tournament's staff threads, changes any tournament's TOs |
+| `t-<name>@staging.test`, 36 of them | Players: io, vex, nyx, pip, juno, wren, rook, onyx, quill, ember, sable, lumen, kestrel, ... (names of 2 to 15 characters, each with a main and a flag) |
+
+**The tournaments**, by what `me` is in each:
+
+| me is | Tournament | State | Try |
+|---|---|---|---|
+| owner | Kitty Weekly 12 | Registration: Singles (12), Doubles (3 teams, players without a partner; Sable and Lumen ask me, I ask Ember) | Accept a partner, pair players as staff, seed, open check-in, start |
+| owner | Start Me Up | Check-in, 6 of 8 checked in | Start: the two who did not check in are dropped |
+| owner | Auto Forfeit Mini | Check-in, all 4 in; 60 s clocks that forfeit | Start it and answer nothing: it plays itself out in a few minutes |
+| owner | Draft Bracket | Draft, link only | Settings, add an event, publish, delete |
+| admin | Catfight 3 | Featured, running, 16 players, several rounds | Every staff act. Sets: G answered by one player, H held, I has an objection, J 1-0 with stopped clocks, K disputed, P a DQ, Q an absent player, R a reported game waiting. Chat with pins, four staff threads |
+| mod | Doubles Night | Running doubles, 8 teams | A mod's acts (no Details editing): finished sets with games, one held |
+| entrant | Midnight Brawl | Running, my set is called against Ember | Play; on a second launcher be Ember and Play too |
+| entrant | Sunday Doubles | Check-in: my partner Juno checked in, I have not | Check in |
+| entrant | Check-in Cup | Check-in open | Check in, leave |
+| entrant | Vanilla Night | Running; an Other Games event (vanilla Brawl on the disc alone, two codes that do nothing); my set is called against Ember | Play: the Other Games page opens the set's room with my own game of that disc; as Ember on a second launcher, Play joins it; report the score; as Ash, Join the room from the set. Needs a Dolphin built from the branch (below) |
+| nobody | Winter Arcadian | Featured, registration, 20 entered | Enter |
+| nobody | Ladder Finals | Featured, complete | Placings, every set's games |
+| nobody | Rainy Day Bracket | Cancelled | Only by its link: a cancelled tournament is in no list |
+| nobody | No TOs Left | Registration; its only TO is banned | No TOs in People; as `t-admin` the staff threads of Zephyr and Harbor |
+
+Clocks are the API's longest (an hour for each thing a player owes, staff decide, a reported game
+waits for its answer, an hour to object), except in Auto Forfeit Mini. An hour after seeding every
+called player reads as absent: seed again. Three things no API call reaches are written into the stored
+bracket by the seeder: the absent player's clock (moved back an hour) and the stage and characters of
+finished games (staff-entered games have none; a set played in its room records them).
+
+A set played for real needs two launchers with a game each: profiles `a` and `b`, each on its own
+account, both pressing Play on the same set. A tournament set's room takes only its own players.
+
+**Seeing it as someone outside the closed beta** (docs/design/tournaments.md section 12.1): the seeder opens
+tournaments to everyone, and an admin account always sees them, which every account here is. So close them again
+(`server admin tournament who-sees testers`, `server admin tournament who-creates admins`), make the account a plain
+player in the stage's database (`UPDATE users SET role = 'user' WHERE email = 't-juno@staging.test';`, until the next
+`server up`), and restart its launcher.
+
+## Connections: start.gg and parry.gg without anyone's real account
+
+A staging server never talks to start.gg or parry.gg. `server up` starts a stand-in for both beside it
+(`tools/staging/fake_platforms.py`, the stage's `fake_platforms_port`: 18090, a named stage's 18190) and
+points accounts at it (`PARRY_URL`, `PARRY_API_KEY`, `STARTGG_*`). What the stand-in answers is one file,
+`<stage>/fake-platforms.json`, read again on every request: who signed up for a tournament there and what
+they typed, whether the Brawl Online bot is a manager of it, its sign-up's questions, start.gg's users.
+Edit it to play the platform's side; the launcher's button that reads the platform now (the round arrow on
+a linked tournament's page) shows the change at once.
+
+```
+python tools\staging\staging.py --stage tournaments server seed-connections
+python tools\staging\staging.py --stage tournaments server seed-connections --remove
+```
+
+`server seed-connections` (`tools/staging/seed_connections.py`; docs/design/tournaments.md section 21) makes
+eight accounts (`c-<name>@staging.test`, password `staging-pass`, added to the launcher's account list) and
+four tournaments, and gives `me@staging.test` a part in each:
+
+| Tournament | What it shows |
+|---|---|
+| Parry Weekly 7 | parry.gg, run by Marlo (`c-marlo`). Nine signed up: me (a request waits: the corner card, "Is this you?"), Ember (linked), Rook (typed a name), Vexa (said No), Juno (typed Ember's code), Pip (matched by hand), Moss (no answer), Quill (their own request waits), and one added by name. As Marlo: what each typed, whom it asked, Match |
+| Parry Setup Night | parry.gg, run by me. Hidden there and the bot not in it: the Staff tab's alert. Set `"bot": 2` (and `"hidden": false`) for it in the file: the next alert is the missing question, and Add adds it |
+| Start.gg Open | start.gg, run by Marlo, who linked as an organizer. Me, Ember (linked), Rook, Vexa and one added by name |
+| Start.gg Setup | start.gg, run by me, who has not linked as an organizer: the alert, and the words for the sign-up with the address players link at |
+
+Linking start.gg, from the launcher (Settings > Connections, or a start.gg tournament's page) or from the
+website's page (`<accounts address>/link/`), opens the stand-in's consent page in the browser: a list of
+its users, one click to be one of them (me is the user called like the account). `"auto": "<key>"` in the
+file picks one with no page at all, for scripts.
+
+To add a sign-up on the stand-in's parry.gg by hand: one more entry in a tournament's `signups`
+(`{"user": "p-new", "tag": "someone", "typed": "SARA#001"}`), then the round arrow.
+
+Linked events on the stand-in (docs/design/tournaments.md section 7.3): "Start.gg Open" has one event there,
+`tournament/startgg-open/event/singles`, which its event here follows; Ember, rook, Vexa and the guest are
+entered, me is not (Enter asks me to link start.gg first, as the real server does). To start its bracket as
+its TO would on start.gg, set `"started": true` on that event in the file, then the round arrow: the stand-in
+makes a single elimination of the entrants in their order, takes every write (called, in progress, results,
+corrections, taken back) and keeps the bracket in the file (`"sets"`); edit a set's `winner` there to play
+start.gg's staff. parry.gg's brackets are not stood in for: use the real test tournament (next section).
+
+## Linked brackets on the real test tournaments
+
+To play a linked bracket from several staging launchers while start.gg and parry.gg show it: the stage's server
+talks to the real platforms, with an admin's personal start.gg token and the Brawl Online parry.gg key from
+`run/secrets` (read by `server up`, never printed), and writes to two tournaments only: start.gg's
+`tournament/test-9197` and parry.gg's hidden `test-01a1f586` (`PLATFORM_WRITES_ONLY`; the server refuses any
+other). Linking a start.gg account is off in this mode (start.gg's OAuth app sends people back to prod only),
+so everyone there is matched to a staging account by hand.
+
+After `run\tournaments-test\build.bat`: double-click `run\tournaments-test\larp-platforms.bat`.
+It does, on the `tournaments` stage:
+
+```
+python tools\staging\staging.py --stage tournaments server platforms real
+python tools\staging\staging.py --stage tournaments server restart
+python tools\staging\staging.py --stage tournaments server seed-linked --reset
+python tools\staging\staging.py --stage tournaments win run --profile a
+```
+
+`server seed-linked` (`tools/staging/seed_linked.py`) makes eight accounts, `l-alder` ... `l-hazel@staging.test`
+(password `staging-pass`, added to the launcher's account list), and two tournaments run by `me@staging.test`:
+
+| Tournament | Played from | Who is who |
+|---|---|---|
+| test-9197 (start.gg) | start.gg `tournament/test-9197`, event `project-singles`: nine entrants, the bracket started there | the admin's own start.gg entrant is me; gamer1 ... gamer8 are Alder ... Hazel |
+| test (parry.gg) | parry.gg `test-01a1f586`, event `p-singles`: eight added by name, not started | Alder is me; Birch ... Hazel are the accounts of their names |
+
+`--reset` first takes both brackets there back to the start (start.gg: `tools/startgg/testbed.py reset --go`,
+every result taken back, the bracket still started; parry.gg: its `ResetBracket`, not started), so the two can
+be played again and again. The parry.gg bracket is started from the launcher: the event's Details tab, Start.
+
+Then play: the sidebar's account button opens another launcher as any of them; a called set's Play takes both
+into its room; staff report and correct in the set's panel. Watch it happen on
+`https://www.start.gg/admin/tournament/test-9197/brackets` and `https://parry.gg/test-01a1f586/p-singles` (logged
+in: neither page shows to anyone logged out). A result entered or taken back there shows in the launcher within
+ten seconds (the round arrow reads it at once).
+
+Back to the stand-in: `run\tournaments-test\larp-platforms-off.bat` (the seeded tournaments and accounts go, both
+brackets there are taken back to the start, `server platforms fake`, `server restart`).
+`server platforms` with no value says which the stage is on.
 ## Brawlback
 
 Brawlback crossplay (docs/design/brawlback-crossplay.md) needs Brawlback's server and a second
@@ -467,3 +641,80 @@ once for every profile of every stage, here and on the Mac:
 - `destroy --yes [--mac]`: everything but the shared games. It unlinks the worktree's and the
   profiles' junctions before removing them, then deletes `run/staging`, and with `--mac` also
   `~/code/brawlonline.net/brawl-staging` on the Mac.
+
+## start.gg OAuth on staging (a "dev" app of its own)
+
+Brawl Online's start.gg OAuth app sends the browser back only to prod
+(`https://brawlonline.net/v1/link/startgg/callback`), and start.gg checks the address it is sent
+back to against what the app registered, so linking a real start.gg account on staging needs a
+second app that names a staging address. Nothing here is reachable from outside: the address is
+`localhost` (or a Tailscale one, below), and only the browser on that machine goes there.
+
+**What start.gg takes** (its documentation does not say; checked 2026-11-19): the developer docs
+(developer.start.gg/docs/oauth/oauth-overview) only show `http://exampleurl.com/oauth`, with no
+rule on the scheme, host or port, and other people's start.gg apps register
+`http://localhost:3000/...` and even a custom scheme (`startgg-ss23://login-callback`), so plain
+`http` and `localhost` with a port are accepted. Not known: a raw IP address (a Tailscale
+`100.x.y.z`), and whether one app takes several redirect URIs. Try the IP in the form; if start.gg
+refuses it, see "Other machines" below.
+
+**1. Make the app** on start.gg: Developer Settings (`https://start.gg/admin/profile/developer`),
+OAuth applications, create one:
+
+- Name: `Brawl Online (dev)`
+- Application URL: `https://brawlonline.net`
+- Redirect URI: `http://localhost:18180/v1/link/startgg/callback` for the `--stage tournaments`
+  staging (its accounts port is 18180); the first staging's is
+  `http://localhost:18080/v1/link/startgg/callback`. Exactly as typed here: no `/` at the end,
+  `localhost`, not `127.0.0.1`.
+
+**2. Put its id and secret** in `run\secrets\startgg-dev.env` (next to the real app's
+`startgg.env`; `run/` is not in git):
+
+```
+STARTGG_CLIENT_ID=<the app's client id>
+STARTGG_CLIENT_SECRET=<the app's client secret>
+# Optional: the part of the redirect URI before /v1/link/startgg/callback
+# (default http://localhost:<the stage's accounts port>), and the stage it is for
+# (its folder in run/: staging, staging-tournaments; default every stage).
+STARTGG_CALLBACK_BASE=http://localhost:18180
+STARTGG_STAGE=staging-tournaments
+```
+
+**3. Restart the stage's server** (PowerShell, from `D:\code\pm_rollback`):
+
+```
+python tools\staging\staging.py --stage tournaments server down
+python tools\staging\staging.py --stage tournaments server up
+```
+
+`server up` then says `start.gg: the app in run\secrets\startgg-dev.env, redirect URI
+http://localhost:18180/v1/link/startgg/callback`: accounts talks to start.gg itself (parry.gg stays
+the stand-in). It sends the browser to start.gg with that redirect URI, and the link's first page
+(`/v1/link/startgg/start`) is on the same address, so the browser's cookie comes back with
+start.gg's answer whatever address the launcher reaches the server by (its LAN IP). Take the file
+away (or rename it) and restart to go back to the stand-in. The stored links are sealed under the
+app's secret, so links made under the stand-in read as gone with the real app, and the other way
+round (link again).
+
+**4. Try it**: start the stage's launcher on the same PC (`run\tournaments-test\start.bat`, or
+`win run --profile a`), Settings > Connections, start.gg's Link. The browser opens
+`http://localhost:18180/v1/link/startgg/start?t=...`, then start.gg's consent page (log in there
+with a real start.gg account); Allow brings it back to the callback, which says "start.gg linked",
+and the Connections page shows the start.gg account. The website's way in is the same:
+`http://<the stage's address>/link/` while logged in, Approve. The accounts log
+(`run\staging-tournaments\logs\accounts.log`) has `start.gg linked` with the start.gg user's id, or
+`start.gg link: ...` with what went wrong (a redirect URI start.gg does not know shows as an error
+page on start.gg itself, before coming back).
+
+**Other machines** (a laptop or the Mac on the tailnet): their browser's `localhost` is not this PC.
+Put this PC's Tailscale address in the app instead (`tailscale ip -4` prints it):
+`http://<that address>:18180/v1/link/startgg/callback`, and the same as `STARTGG_CALLBACK_BASE`
+(`http://<that address>:18180`). This PC's own browser reaches that address too. Accounts listens
+on every interface, and the tailnet is only the tailnet's. If start.gg refuses an IP address (or
+wants `https`), use the machine's Tailscale name over HTTPS from `tailscale serve`, which stays
+inside the tailnet (never `tailscale funnel`, which puts it on the internet):
+`tailscale serve --bg --https=8443 http://127.0.0.1:18180`, then
+`https://<this PC's MagicDNS name>:8443` is the base (`tailscale status` shows the name; HTTPS
+certificates must be on for the tailnet). One app has one redirect URI as far as is known: a
+second address is a second app (and a second env file swapped in).

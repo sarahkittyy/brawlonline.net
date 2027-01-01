@@ -340,9 +340,51 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
         async move {
             let p = js::of(&raw);
             let build_id = js::id_arg(&js::read(&p, "buildId")?);
-            let options = ModsHostOptions { build_id, public: false, uid: uid_arg(&js::prop(&p, "uid")), search: flag_arg(&js::prop(&p, "search")) };
+            // A tournament set's room (`tournament: { key, codes }`, tournaments.md §19.5): its key is checked by host.
+            let tournament = match js::prop(&p, "tournament") {
+                t if js::falsy(&t) => None,
+                t => Some(ModsHostSet { key: js::string_of(&js::prop(&t, "key")), codes: js::prop(&t, "codes").to_wire() }),
+            };
+            let options = ModsHostOptions {
+                build_id,
+                public: false,
+                uid: uid_arg(&js::prop(&p, "uid")),
+                search: flag_arg(&js::prop(&p, "search")),
+                tournament,
+                disc_only: flag_arg(&js::prop(&p, "discOnly")),
+            };
             m.host_js(options, &js::prop(&p, "public")).await?;
             Ok(js::hashed(&p, Success::OK)?)
+        }
+    });
+    let m = mods.clone();
+    registry.handle_wire(MODS_HOST_SET, move |raw: Value| {
+        let m = m.clone();
+        async move {
+            let p = js::of(&raw);
+            let key = js::string_of(&js::read(&p, "key")?);
+            let game = js::prop(&p, "game").to_wire();
+            Ok(js::hashed(&p, m.host_set(uid_arg(&js::prop(&p, "uid")), key, &game).await?)?)
+        }
+    });
+    let m = mods.clone();
+    registry.handle_wire(MODS_CHECK_GAMES, move |raw: Value| {
+        let m = m.clone();
+        async move {
+            let p = js::of(&raw);
+            let build: ModRoomBuild = serde_json::from_value(ppo_ipc::js::plain(js::read(&p, "build")?.to_wire()))
+                .map_err(|_| ModsError::new("That is not a game of Other Games."))?;
+            m.check_games(&build).await;
+            Ok(js::hashed(&p, Success::OK)?)
+        }
+    });
+    let m = mods.clone();
+    registry.handle_wire(MODS_EVENT_GAME, move |raw: Value| {
+        let m = m.clone();
+        async move {
+            let p = js::of(&raw);
+            let id = js::id_arg(&js::destructure(&p, "id")?);
+            Ok(js::hashed(&p, m.event_game(&id).await?)?)
         }
     });
     let m = mods.clone();

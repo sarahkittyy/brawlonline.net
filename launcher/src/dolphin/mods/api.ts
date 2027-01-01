@@ -3,16 +3,19 @@ import {
   ipc_modsAddBuild,
   ipc_modsCardCodesets,
   ipc_modsCheckFiles,
+  ipc_modsCheckGames,
   ipc_modsCheckRoomCards,
   ipc_modsCodeLists,
   ipc_modsConfigureControllers,
   ipc_modsDatabaseCodes,
   ipc_modsDismissError,
   ipc_modsEvent,
+  ipc_modsEventGame,
   ipc_modsGetState,
   ipc_modsHashBuild,
   ipc_modsHasOnlineGame,
   ipc_modsHost,
+  ipc_modsHostSet,
   ipc_modsImportSave,
   ipc_modsInspectFolder,
   ipc_modsJoin,
@@ -58,6 +61,17 @@ const modsApi: ModsService = {
   },
   async host(options) {
     await ipc_modsHost.renderer!.trigger(options);
+  },
+  async hostSet(options) {
+    const { result } = await ipc_modsHostSet.renderer!.trigger(options);
+    return result;
+  },
+  async checkGames(build) {
+    await ipc_modsCheckGames.renderer!.trigger({ build });
+  },
+  async eventGame(id) {
+    const { result } = await ipc_modsEventGame.renderer!.trigger({ id });
+    return result;
   },
   async playOffline(buildId) {
     await ipc_modsPlayOffline.renderer!.trigger({ buildId });

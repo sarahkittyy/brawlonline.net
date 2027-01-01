@@ -13,6 +13,7 @@ import { LoginNotice } from "@/components/login_notice/login_notice";
 import { ProfileDialog } from "@/components/profile/profile_dialog";
 import { RosettaInstallDialog } from "@/components/rosetta_install_dialog/rosetta_install_dialog";
 import { SocialRoot } from "@/components/social/social_root";
+import { BetaPopup } from "@/components/tournament_beta/beta_popup";
 import { ChangelogDialog } from "@/lib/changelog/changelog_dialog";
 import { useControllerMode } from "@/lib/controller/use_controller_mode";
 import { CooldownNoticeDialog } from "@/lib/cooldown/cooldown_notice_dialog";
@@ -109,6 +110,7 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
         {/* Over the pages' top padding, under the chat's windows (after it, they win). */}
         <WindowDragStrip height={16} />
         <SocialRoot />
+        <BetaPopup />
       </div>
       <PlayersRail />
       <ProfileDialog />

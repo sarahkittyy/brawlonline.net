@@ -6,6 +6,7 @@ import Tooltip from "@mui/material/Tooltip";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import type { SocialPlayer } from "@social/types";
 import React, { useMemo, useRef } from "react";
+import { useMatch } from "react-router-dom";
 
 import { MainPicture } from "@/components/main_picture/main_picture";
 import { useMainPictureUrl } from "@/components/profile/character_icon";
@@ -19,6 +20,7 @@ import { useFriendUids } from "@/lib/social/use_friends";
 import { useSocial } from "@/lib/social/use_social";
 import { useTwitchStreams } from "@/lib/twitch/use_twitch";
 import { type PanelTab, OnlinePlayers, TAB_KEY } from "@/pages/home/overview/online_players/online_players";
+import { TournamentRail } from "@/pages/tournaments/tournament_rail";
 
 import styles from "./players_rail.module.css";
 import { type EdgeSizes, clampWidth, ResizeEdge } from "./resize_edge";
@@ -79,6 +81,8 @@ export const PlayersRail = React.memo(function PlayersRail() {
     }
     setChoice("open");
   };
+  // On a tournament's page the rail is the tournament's: its feed and its people (tournaments.md decision 32).
+  const tournament = useMatch("/main/tournaments/:code/*")?.params.code;
   if (folded) {
     return (
       <>
@@ -88,7 +92,7 @@ export const PlayersRail = React.memo(function PlayersRail() {
           onOpen={() => setChoice("open")}
           onOpenFriends={() => openOn("friends")}
           onOpenChat={
-            chatOn
+            chatOn && !tournament
               ? () => {
                   try {
                     localStorage.setItem(GLOBAL_CHAT_FOLDED_KEY, JSON.stringify(false));
@@ -103,27 +107,30 @@ export const PlayersRail = React.memo(function PlayersRail() {
       </>
     );
   }
+  const fold = (
+    <Tooltip title={Messages.hidePlayers()} placement="top" disableInteractive={true}>
+      <IconButton
+        size="small"
+        className={styles.foldButton}
+        aria-label={Messages.hidePlayers()}
+        data-testid="rail-fold"
+        onClick={() => setChoice("folded")}
+      >
+        <KeyboardDoubleArrowRightRoundedIcon fontSize="small" />
+      </IconButton>
+    </Tooltip>
+  );
   return (
     <>
       {edge}
       <aside ref={asideRef} className={styles.rail} style={{ width }} data-testid="players-rail">
-        <OnlinePlayers
-          className={styles.block}
-          trailing={
-            <Tooltip title={Messages.hidePlayers()} placement="top" disableInteractive={true}>
-              <IconButton
-                size="small"
-                className={styles.foldButton}
-                aria-label={Messages.hidePlayers()}
-                data-testid="rail-fold"
-                onClick={() => setChoice("folded")}
-              >
-                <KeyboardDoubleArrowRightRoundedIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-          }
-        />
-        {chatOn && <GlobalChat />}
+        {tournament ? (
+          <TournamentRail code={tournament.toUpperCase()} className={styles.block} trailing={fold} />
+        ) : (
+          <OnlinePlayers className={styles.block} trailing={fold} />
+        )}
+        {/* (Not beside a tournament's own chats, which are in the chat bar.) */}
+        {chatOn && !tournament && <GlobalChat />}
         {/* Over the top of the tabs, above their names; the icons start lower. */}
         <WindowDragStrip height={12} />
       </aside>

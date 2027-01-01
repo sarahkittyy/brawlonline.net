@@ -9,8 +9,11 @@
 //! game on the Spectate tab). `brawlonline://play` starts the game as the Play button does, with P+ booted (Theatre's
 //! Brawl Online button on a TV PC). `brawlonline://mod?id=<id>` opens that GameBanana mod's page on the Skins page
 //! (the copied link `/?mod=<id>` goes through the website to it). `brawlonline://ruleset/use?code=<code>` (the website's
-//! ENABLE THIS RULESET) makes the code the remembered ruleset and opens it on the Rulesets page. `brawlonline://wii` (the website's
-//! /wii) opens the Wii page. Nothing else is acted on; anything else in the scheme is logged and dropped.
+//! ENABLE THIS RULESET) makes the code the remembered ruleset and opens it on the Rulesets page. `brawlonline://wii` (the
+//! website's /wii) opens the Wii page. The website's `/t/<code>` page (docs/design/tournaments-ui.md §8) opens
+//! `brawlonline://tournament/<code>?event=<n>`: the launcher shows that tournament on that event; with `&set=<id>` the
+//! set's panel is open, and with `&watch=1` too the launcher watches the set's game (or waits for it to start). Nothing
+//! else is acted on; anything else in the scheme is logged and dropped.
 
 use crate::product::URL_SCHEME;
 use crate::rulesets::parse_ruleset_code;
@@ -35,6 +38,16 @@ pub enum BrawlLink {
     Watch {
         /// A /v1/live stream id (12 hex digits).
         stream: String,
+    },
+    Tournament {
+        /// The tournament's code, normalized (the alphabet of a ruleset's).
+        code: String,
+        /// The event shown (its number, from 1); None: the tournament's first.
+        event: Option<u32>,
+        /// A set (its id) whose panel is open; None: none.
+        set: Option<u32>,
+        /// `watch=1` with a set: its game is watched, or waited for.
+        watch: bool,
     },
     /// A mod's page on the Skins page.
     Mod {
@@ -74,6 +87,20 @@ pub fn parse_brawl_link(link: &str) -> Option<BrawlLink> {
     // `brawlonline://room/create`: host "room", path "/create" (a trailing slash is fine).
     let target = format!("{}{}", url.host_str().unwrap_or(""), url.path());
     let target = target.trim_end_matches('/').to_lowercase();
+    // `brawlonline://tournament/<code>`: host "tournament", the code its only path part.
+    if let Some(raw) = target.strip_prefix("tournament/").filter(|rest| !rest.is_empty() && !rest.contains('/')) {
+        let code = parse_ruleset_code(raw)?;
+        // A small whole number, or nothing: an event's number (from 1), a set's id (from 0).
+        let whole = |name: &str, least: u32| -> Option<u32> {
+            let raw = search_param(&url, name).unwrap_or_default();
+            let n = ((1..=6).contains(&raw.len()) && raw.bytes().all(|b| b.is_ascii_digit())).then(|| raw.parse::<u32>().ok()).flatten()?;
+            (n >= least).then_some(n)
+        };
+        let set = whole("set", 0);
+        let watching = search_param(&url, "watch").unwrap_or_default().to_lowercase();
+        let watch = set.is_some() && (watching == "1" || watching == "true");
+        return Some(BrawlLink::Tournament { code, event: whole("event", 1), set, watch });
+    }
     match target.as_str() {
         "room/join" => {
             let code = search_param(&url, "code").unwrap_or_default().to_uppercase();
@@ -157,6 +184,24 @@ mod tests {
         assert_eq!(parse_brawl_link("brawlonline://room/join?code=KFQB"), Some(BrawlLink::JoinRoom { code: "KFQB".into() }));
         assert_eq!(parse_brawl_link("brawlonline://room/join/?code=kfqb"), Some(BrawlLink::JoinRoom { code: "KFQB".into() }));
         assert_eq!(parse_brawl_link("brawlonline://watch?stream=0123456789AB"), Some(BrawlLink::Watch { stream: "0123456789ab".into() }));
+    }
+
+    #[test]
+    fn reads_the_websites_tournament_page_links() {
+        let tournament = |code: &str, event: Option<u32>, set: Option<u32>, watch: bool| Some(BrawlLink::Tournament { code: code.into(), event, set, watch });
+        assert_eq!(parse_brawl_link("brawlonline://tournament/KFQBTR"), tournament("KFQBTR", None, None, false));
+        assert_eq!(parse_brawl_link("brawlonline://tournament/kfqbtr/?event=2"), tournament("KFQBTR", Some(2), None, false));
+        assert_eq!(parse_brawl_link("brawlonline://tournament/KFQBTR?event=1&set=0&watch=1"), tournament("KFQBTR", Some(1), Some(0), true));
+        assert_eq!(parse_brawl_link("brawlonline://tournament/KFQBTR?set=12&watch=true"), tournament("KFQBTR", None, Some(12), true));
+        // Watch needs a set; numbers out of range, or not numbers, are none.
+        assert_eq!(parse_brawl_link("brawlonline://tournament/KFQBTR?watch=1"), tournament("KFQBTR", None, None, false));
+        assert_eq!(parse_brawl_link("brawlonline://tournament/KFQBTR?event=0&set=-1"), tournament("KFQBTR", None, None, false));
+        assert_eq!(parse_brawl_link("brawlonline://tournament/KFQBTR?event=1234567&set=x"), tournament("KFQBTR", None, None, false));
+        for bad in ["brawlonline://tournament/KFQB", "brawlonline://tournament/", "brawlonline://tournament/KFQBTR/1", "brawlonline://tournament"] {
+            assert_eq!(parse_brawl_link(bad), None, "{bad}");
+        }
+        let value = serde_json::to_value(tournament("KFQBTR", Some(1), None, false).unwrap()).unwrap();
+        assert_eq!(value, json!({ "kind": "tournament", "code": "KFQBTR", "event": 1, "set": null, "watch": false }));
     }
 
     #[test]

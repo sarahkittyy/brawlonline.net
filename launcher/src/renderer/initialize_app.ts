@@ -48,6 +48,11 @@ export async function initializeApp(services: Services) {
       try {
         // Waits at most RESTORE_WAIT_MS (multi_account.service.ts) for the server.
         user = await authService.init();
+        // Test mode: a launcher opened as one of a seeder's accounts logs in as it by itself.
+        const auto = window.launcher.bootstrap.testLogin;
+        if (auto && user?.email !== auto.email) {
+          user = (await authService.login(auto)) ?? user;
+        }
         // useAccount.getState().setUser(user);
       } catch (err) {
         log.warn(err);

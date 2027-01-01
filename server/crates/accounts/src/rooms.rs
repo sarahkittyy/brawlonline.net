@@ -77,6 +77,25 @@ impl MmStatusSource {
         Ok(tokio::time::timeout(FETCH_TIMEOUT, self.live_http.get(url).send()).await??)
     }
 
+    /// Tells mm the rooms to keep for tournaments' sets, all of them (`PUT /tournament-rooms`
+    /// beside `/status`).
+    pub async fn put_tournament_rooms(&self, specs: &[common::rooms::TournamentRoomSpec]) -> anyhow::Result<()> {
+        let base = self.url.strip_suffix("/status").unwrap_or(&self.url);
+        self.http.put(format!("{base}/tournament-rooms")).json(specs).send().await?.error_for_status()?;
+        Ok(())
+    }
+
+    /// Tells mm the Other Games rooms tournaments' sets may be played in, all of them
+    /// (`PUT /tournament-mod-rooms`).
+    pub async fn put_tournament_mod_rooms(
+        &self,
+        specs: &[common::rooms::TournamentModRoomSpec],
+    ) -> anyhow::Result<()> {
+        let base = self.url.strip_suffix("/status").unwrap_or(&self.url);
+        self.http.put(format!("{base}/tournament-mod-rooms")).json(specs).send().await?.error_for_status()?;
+        Ok(())
+    }
+
     /// Tells mm that `uid` accepted a launcher invite to the P+ room `code` (`POST /room-invite`
     /// on its status listener): they may join it while it is invite only (`docs/design/rooms.md`
     /// §1.5).
@@ -272,6 +291,8 @@ fn public_view(
         on_wii: Vec::new(),
         live: Vec::new(),
         ranked_band: None,
+        tournament_rooms: Vec::new(),
+        tournament_mod_rooms: Vec::new(),
         your_room,
         queue_eta,
         ..s
