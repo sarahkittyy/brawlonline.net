@@ -436,6 +436,7 @@ export const AllHighlightsPage = React.memo(() => {
                   text={search}
                   onTextChange={setSearch}
                   placeholder={Messages.search()}
+                  className={styles.search}
                 />
                 <div className={styles.fighter}>
                   <FighterPicker value={character} onChange={setCharacter} />

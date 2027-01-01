@@ -95,20 +95,22 @@
   color: var(--text-dim);
 }
 
-/* A narrow toolbar (the smallest window with the players' rail open): the category is its icon, its name in the
-   menu, so the search and the sort keep their room. */
-@container (max-width: 700px) {
-  .viewSelect {
-    width: auto;
-  }
-
-  /* The fighter: its stock icon alone. */
+/* No room for all of it (772px with filters set), or the sort was cut off: the fighter is its stock icon alone. */
+@container (max-width: 780px) {
   .fighter > div > button:first-child {
     width: 66px;
   }
 
   .fighter > div > button:first-child > span {
     display: none;
+  }
+}
+
+/* A narrow toolbar (the smallest window with the players' rail open): the category is its icon, its name in the
+   menu, so the search and the sort keep their room. */
+@container (max-width: 700px) {
+  .viewSelect {
+    width: auto;
   }
 
   .viewName {
@@ -121,3 +123,9 @@
   }
 }
 
+/* The narrowest: the search gives up some of its room too. */
+@container (max-width: 520px) {
+  .content .search {
+    min-width: 100px;
+  }
+}
