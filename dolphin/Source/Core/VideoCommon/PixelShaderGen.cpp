@@ -1101,6 +1101,15 @@ ShaderCode GeneratePixelShaderCode(APIType api_type, const ShaderHostConfig& hos
 
   WriteFog(out, uid_data);
 
+  if (uid_data->clip_outline)
+  {
+    // Dark, warm ink from the model colour. Preserve the game's alpha test and coverage.
+    out.Write("float3 ink = float3(prev.rgb) / 255.0;\n"
+              "float lum = dot(ink, float3(0.299, 0.587, 0.114));\n"
+              "ink = clamp(ink * 1.4 - lum * 0.4, 0.0, 1.0);\n"
+              "prev.rgb = int3((ink * ink * 0.7 + float3(0.62, 0.36, 0.28) * 0.3) * 76.5);\n");
+  }
+
   if (uid_data->logic_op_enable)
     WriteLogicOp(out, uid_data);
   else if (uid_data->emulate_logic_op_with_blend)

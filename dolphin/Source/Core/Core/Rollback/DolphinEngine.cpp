@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "Core/Rollback/DolphinEngine.h"
+#include "VideoCommon/ClipOutlines.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -15,6 +16,7 @@
 #include "Core/Core.h"
 #include "Core/CoreTiming.h"
 #include "Core/HW/CPU.h"
+#include "Core/HW/Memmap.h"
 #include "Core/HW/SystemTimers.h"
 #include "Core/HW/VideoInterface.h"
 #include "Core/Host.h"
@@ -46,6 +48,9 @@ public:
 
   void ContinueFrame() override
   {
+    ClipOutlines::g_state.Refresh([](u32 address) {
+      return Core::System::GetInstance().GetMemory().Read_U32(address);
+    });
     auto& ppc = Ppc();
     ppc.gpr[25] = 1;  // the replaced li r25,1
     ppc.npc = BrawlOnline::LOOP_TOP + 4;

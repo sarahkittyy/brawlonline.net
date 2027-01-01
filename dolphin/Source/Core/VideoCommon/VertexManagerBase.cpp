@@ -23,6 +23,8 @@
 #include "VideoCommon/BPMemory.h"
 #include "VideoCommon/BPStructs.h"
 #include "VideoCommon/BoundingBox.h"
+#include "VideoCommon/CPMemory.h"
+#include "VideoCommon/ClipOutlines.h"
 #include "VideoCommon/DataReader.h"
 #include "VideoCommon/FramebufferManager.h"
 #include "VideoCommon/GeometryShaderManager.h"
@@ -154,6 +156,16 @@ DataReader VertexManagerBase::PrepareForAdditionalData(OpcodeDecoder::Primitive 
 {
   // Flush all EFB pokes. Since the buffer is shared, we can't draw pokes+primitives concurrently.
   g_framebuffer_manager->FlushEFBPokes();
+
+  // Array bases can change without a GX state flush. Keep the shell with its own vertices.
+  const u8 outline = IsIndexed(g_main_cp_state.vtx_desc.low.Position) ?
+                         ClipOutlines::g_state.ForArray(g_main_cp_state.array_bases[CPArray::Position]) :
+                         0;
+  if (outline != m_clip_outline)
+  {
+    Flush();
+    m_clip_outline = outline;
+  }
 
   // The SSE vertex loader can write up to 4 bytes past the end
   u32 const needed_vertex_bytes = count * stride + 4;
@@ -1089,7 +1101,32 @@ void VertexManagerBase::RenderDrawCall(
   pixel_shader_manager.custom_constants = custom_pixel_shader_uniforms;
   UploadUniforms();
 
-  g_gfx->SetPipeline(current_pipeline);
+  // Like Emissary, draw an expanded back shell behind opaque skinned fighter geometry.
+  // Use a specialized variant even when the normal pass uses an ubershader.
+  const AbstractPipeline* shell = nullptr;
+  if (m_clip_outline && xfmem.projection.type == ProjectionType::Perspective &&
+      (primitive_type == PrimitiveType::Triangles || primitive_type == PrimitiveType::TriangleStrip))
+  {
+    auto uid = m_current_pipeline_config;
+    const auto components = uid.vs_uid.GetUidData()->components;
+    const auto cull = uid.rasterization_state.cull_mode.Value();
+    if ((components & VB_HAS_POSMTXIDX) && (components & VB_HAS_NORMAL) &&
+        cull != CullMode::All && bpmem.ztex2.op == ZTexOp::Disabled &&
+        uid.depth_state.test_enable && uid.depth_state.update_enable &&
+        uid.blending_state.color_update && !uid.blending_state.blend_enable &&
+        !uid.blending_state.logic_op_enable)
+    {
+      uid.rasterization_state.cull_mode = cull == CullMode::Front ? CullMode::Back : CullMode::Front;
+      uid.vs_uid.GetUidData()->clip_outline = m_clip_outline;
+      uid.ps_uid.GetUidData()->clip_outline = 1;
+      const auto mode = g_ActiveConfig.iShaderCompilationMode;
+      shell = (mode == ShaderCompilationMode::AsynchronousUberShaders ||
+               mode == ShaderCompilationMode::AsynchronousSkipRendering) ?
+                  g_shader_cache->WaitForPipelineForUid(uid) :
+                  g_shader_cache->GetPipelineForUid(uid);
+    }
+  }
+  g_gfx->SetPipeline(shell ? shell : current_pipeline);
 
   u32 base_vertex, base_index;
   CommitBuffer(m_index_generator.GetNumVerts(),
@@ -1108,6 +1145,11 @@ void VertexManagerBase::RenderDrawCall(
   if (PerfQueryBase::ShouldEmulate())
     g_perf_query->EnableQuery(bpmem.zcontrol.early_ztest ? PQG_ZCOMP_ZCOMPLOC : PQG_ZCOMP);
 
+  if (shell)
+  {
+    DrawCurrentBatch(base_index, m_index_generator.GetIndexLen(), base_vertex);
+    g_gfx->SetPipeline(current_pipeline);
+  }
   DrawCurrentBatch(base_index, m_index_generator.GetIndexLen(), base_vertex);
 
   // Track the total emulated state draws
