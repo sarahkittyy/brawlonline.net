@@ -999,7 +999,7 @@ void stop() {
         volatile U* v=(volatile U*)0x80000300u;
         level=irqOff();
         v[0]=keep; DCFlushRange((const void*)v,4); ICInvalidateRange((const void*)v,32);
-        hook(0x801d7974,lcCode[0],LcStub,0); hook(0x80212050,ipcCode[0],IpcStub,0); patch(false); quietStores(false); fastReverb(false); fastDrawing(0); spareViews(false); fpuSwitch(false);
+        hook(0x801d7974,lcCode[0],LcStub,0); hook(0x80212050,ipcCode[0],IpcStub,0); patch(false); quietStores(false); fastReverb(false); fastLogic(0); fastDrawing(0); spareViews(false); fpuSwitch(false);
         irqBack(level);
     }
     for(U i=Arenas;i--;) if(s.arena[i]) { giveBlock(s.arena[i]); s.arena[i]=nullptr; }
@@ -1046,7 +1046,7 @@ bool start() {
     hook(0x801d7974,lcCode[0],LcStub,U(&boRbLcStore));
     hook(0x80212050,ipcCode[0],IpcStub,U(&ipcEntry));
     patch(true);
-    quietStores(true); fastReverb(true); fastDrawing(~0u); spareViews(true);
+    quietStores(true); fastReverb(true); fastLogic(~0u); fastDrawing(~0u); spareViews(true);
     irqBack(level);
     measure();
     level=irqOff();
@@ -1285,6 +1285,9 @@ bool begin(unsigned frame) {
     if(!s.on || s.lost) return false;
     U t=now(),kept=0;
     U level=irqOff();
+#if defined(WII_RB_TEST) || defined(WII_BENCH)
+    fastTurn();
+#endif
 #if defined(WII_RB_TEST) || defined(WII_BENCH)
     drawTurn(frame);
 #endif

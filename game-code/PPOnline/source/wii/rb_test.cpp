@@ -24,7 +24,7 @@ struct Mail {
     U copies,copy[24];
 } mail={{'R','B','T','E','S','T','0','1'}};
 U live,left,depth,period,target,begun;
-bool snaps,automatic,rerunning,holding;
+bool snaps,automatic,rerunning,holding,again; // again: frames played one by one as if they were played again
 unsigned char fresh[Slots],held[Slots];
 unsigned char logPads[Log][Slots];
 rb::Fields first[Log];
@@ -143,7 +143,7 @@ bool rbTestTick() {
     U game=live?++count:*(volatile U*)0x901812a4;
     U t=now();
     if(live && top) {
-        if(rerunning) { mail.ticksRerun+=t-top; ++mail.reruns; } else { mail.ticksNormal+=t-top; ++mail.runs; }
+        if(rerunning || again) { mail.ticksRerun+=t-top; ++mail.reruns; } else { mail.ticksNormal+=t-top; ++mail.runs; }
     }
     if(live) { mail.frame=game; boDriveGame=1; }
     if(live) { rb::api->waitForLoads(); rb::api->soundsEnd(); rb::api->hideScene(false); *rb::api->rerun=false; }
@@ -182,11 +182,11 @@ bool rbTestTick() {
         mail.fail=0;
         if(c==1 && !rb::load()) mail.fail=rb::loadError;
         else if(c==1) { hookCopies(); mail.copies=0; mail.stats=rb::api->stats; for(U i=0;i<Log;++i) padFrame[i]=0; boDriveGame=1; live=1; snaps=false; left=0; holding=false; if(!rb::api->start()) mail.fail=(*rb::api->stats).error?(*rb::api->stats).error:99; else if(U bad=rb::api->selfTest()) mail.fail=400+bad; }
-        else if(c==3) { snaps=true; left=a; }
-        else if(c==4) { snaps=false; left=a; }
+        else if(c==3 || c==14) { snaps=true; left=a; again=c==14; }
+        else if(c==4) { snaps=again=false; left=a; }
         else if(c==5) { if(!rb::api->restore(a)) mail.fail=5; game=a; mail.frame=game; }
         else if(c==6) { rb::api->stop(); rb::unload(); live=0; boDriveGame=0; automatic=rerunning=holding=false; mail.done=mail.done+1; mail.command=0; top=0; return false; }
-        else if(c==7) { automatic=true; snaps=true; target=0; rerunning=false; depth=a&255; period=a>>8; begun=game; left=0;
+        else if(c==7) { automatic=true; snaps=true; again=false; target=0; rerunning=false; depth=a&255; period=a>>8; begun=game; left=0;
             for(U i=0;i<Log;++i) digest[i]=logFrame[i]=0; }
         else if(c==8) { automatic=rerunning=false; }
         else if(c==9) { exactErrors=0; exact(a); mail.mismatch=exactErrors; words(mail.lastA,exactFirst,16); }
@@ -212,10 +212,10 @@ bool rbTestTick() {
         (void)traps;
     }
     // As a match against an opponent runs it (rb_match.inc): only the last frame played again is drawn.
-    *rb::api->rerun=automatic && rerunning;
+    *rb::api->rerun=(automatic && rerunning) || again;
     count=game;
     if(live) rb::api->soundsBegin(game);
-    if(*rb::api->rerun && game+1<target) rb::api->hideScene(true);
+    if(*rb::api->rerun && (again || game+1<target)) rb::api->hideScene(true);
     top=now();
     return true;
 }
