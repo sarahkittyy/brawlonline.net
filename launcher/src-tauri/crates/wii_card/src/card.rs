@@ -9,7 +9,7 @@ use crate::{lag_codes, profile};
 use ppo_brawl_assets::fat32::FatImage;
 use ppo_common::disk_space::format_bytes;
 use ppo_core::{Platform, Scope};
-use ppo_dolphin_install::disk_space::{disk_place, disk_space_error, free_disk_bytes, DISK_SPACE_MARGIN};
+use ppo_dolphin_install::disk_space::{disk_place, disk_space_error, free_disk_bytes, FreeBytes};
 use ppo_dolphin_install::fetch::{throw_if_aborted, AbortSignal, Fetch};
 use ppo_dolphin_install::remote_zip::{extract_remote_entries, open_remote_zip, ExtractItem, ExtractRemoteEntries, OpenRemoteZip, RemoteZip, ZipEntry};
 use ppo_dolphin_install::{InstallError, InstallResult};
@@ -33,6 +33,14 @@ pub fn official() -> Release {
     Release {
         url: "https://github.com/Project-Plus-Development-Team/PPlusReleases/releases/download/v3.2.1/Project+.v3.2.1.Wii.zip".into(),
         files: "e3796cc9274fd3f2a18e19494789dc4f5049e8f17c10948286f690764f745ec2".into(),
+    }
+}
+
+/// Project+'s "Wii Lite", for SD cards of 2 GB: the same files, its songs at 24 kHz for 32 (1.80 GB for 2.04).
+pub fn official_lite() -> Release {
+    Release {
+        url: "https://github.com/Project-Plus-Development-Team/PPlusReleases/releases/download/v3.2.1/Project+.v3.2.1.Wii.Lite.zip".into(),
+        files: "a6ad9dfc84164df3a53a63e28914ca0ae252b2a4c8f5f026bac8b34e755cb9fa".into(),
     }
 }
 
@@ -68,6 +76,8 @@ fn ours(website: &str, less_lag: bool) -> String {
 
 pub struct Make<'a> {
     pub release: &'a Release,
+    /// What goes on a card without the room for `release`.
+    pub lite: &'a Release,
     /// The website's address, for [`ours`].
     pub website: &'a str,
     pub fetch: &'a dyn Fetch,
@@ -80,6 +90,8 @@ pub struct Make<'a> {
     /// The card's root.
     pub to: &'a Path,
     pub signal: Option<&'a AbortSignal>,
+    /// The card's free bytes, in a test.
+    pub free_bytes: Option<&'a FreeBytes<'a>>,
     /// How much is done, 0 to 1.
     pub progress: &'a (dyn Fn(f64) + Send + Sync),
 }
@@ -91,6 +103,8 @@ pub struct Made {
     /// Files of the release that were downloaded.
     pub downloaded: usize,
     pub signed_in: bool,
+    /// The card had room for Wii Lite only.
+    pub lite: bool,
 }
 
 fn io(path: &Path) -> impl Fn(std::io::Error) -> InstallError + '_ {
@@ -226,11 +240,7 @@ fn kept(to: &Path, path: &str) -> bool {
 
 /// Makes the card. Every file of the release ends up right, but for the [`KEPT`] ones, or this fails.
 pub async fn make(m: Make<'_>) -> InstallResult<Made> {
-    let zip = open_remote_zip(&m.release.url, OpenRemoteZip { fetch: Some(m.fetch), signal: m.signal }).await?;
-    if list_hash(&zip.entries) != m.release.files {
-        return Err(InstallError::new("Project+'s download for the Wii has changed. A launcher update is needed."));
-    }
-    let release = entries_of(&zip, true)?;
+    let (mut zip, mut release) = open_release(m.release, m.fetch, m.signal).await?;
     let plugins: Vec<PathBuf> = release.iter().map(|(p, _)| p.as_str()).filter(|p| p.starts_with(PLUGINS)).chain([PLUGIN]).map(|p| on(m.to, p)).collect();
     let ours = match m.kind.online {
         true => {
@@ -241,21 +251,35 @@ pub async fn make(m: Make<'_>) -> InstallResult<Made> {
         false => None,
     };
     let own = players(m.player, &release);
-    let release: Vec<(String, ZipEntry)> = release.into_iter().filter(|(p, _)| !own.contains_key(&p.to_lowercase())).collect();
+    release.retain(|(p, _)| !own.contains_key(&p.to_lowercase()));
+    let own_paths: std::collections::BTreeSet<String> = own.keys().cloned().collect();
     let own: Vec<(String, u64, Source)> = own.into_values().map(|(path, source)| (path, source.size(), source)).collect();
-    let needed: u64 = {
+    // (What a card's files take, not what is in them.)
+    let taken = |size: u64| size.next_multiple_of(CLUSTER);
+    let needed = |release: &[(String, ZipEntry)]| -> u64 {
         let here = |path: &str| ppo_common::fs_stat::metadata(on(m.to, path)).map_or(0, |m| m.len());
-        let files = release.iter().map(|(p, e)| (p, e.size));
-        files.chain(own.iter().map(|(p, size, _)| (p, *size))).map(|(p, n)| n.saturating_sub(here(p))).sum()
+        let ours = ours.iter().flat_map(|(_, files)| files);
+        let files = release.iter().chain(ours).map(|(p, e)| (p, e.size));
+        files.chain(own.iter().map(|(p, size, _)| (p, *size))).map(|(p, n)| taken(n).saturating_sub(taken(here(p)))).sum()
     };
     ppo_common::fs_stat::create_dir_all(m.to).map_err(io(m.to))?;
-    ensure_room(m.to, needed as f64, free_disk_bytes(&m.to.to_string_lossy()).await)?;
+    let to = m.to.to_string_lossy();
+    let free = match m.free_bytes {
+        Some(free_bytes) => free_bytes(&to).await,
+        None => free_disk_bytes(&to).await,
+    };
+    let mut made = Made::default();
+    if ensure_room(m.to, needed(&release), free).is_err() {
+        (zip, release) = open_release(m.lite, m.fetch, m.signal).await?;
+        release.retain(|(p, _)| !own_paths.contains(&p.to_lowercase()));
+        ensure_room(m.to, needed(&release), free)?;
+        made.lite = true;
+    }
 
     // (All that goes on the card: the release's files, the player's own and Brawl Online's.)
     let ours_size: u64 = ours.iter().flat_map(|(_, files)| files).map(|(_, e)| e.size).sum();
     let total = (release.iter().map(|(_, e)| e.size).sum::<u64>() + own.iter().map(|(_, size, _)| size).sum::<u64>() + ours_size).max(1) as f64;
     let mut done = 0u64;
-    let mut made = Made::default();
     let mut missing: Vec<ExtractItem> = Vec::new();
     // (The player's card is read by one thread at a time; each file off the async threads.)
     let card = m.card.to_owned();
@@ -298,7 +322,7 @@ pub async fn make(m: Make<'_>) -> InstallResult<Made> {
     made.written += missing.len();
     let left: u64 = missing.iter().map(|i| i.entry.size).sum();
     let mut tell = |now: u64, of: u64| (m.progress)((done as f64 + left as f64 * now as f64 / of.max(1) as f64) / total);
-    extract_remote_entries(&zip, &missing, ExtractRemoteEntries { fetch: Some(m.fetch), signal: m.signal, on_progress: Some(&mut tell) }).await?;
+    download(&zip, &missing, m.fetch, m.signal, &mut tell).await?;
 
     done += left;
 
@@ -327,7 +351,7 @@ pub async fn make(m: Make<'_>) -> InstallResult<Made> {
             move_other_plugins(m.to, &plugins)?;
             let items: Vec<ExtractItem> = files.into_iter().map(|(p, entry)| ExtractItem { entry, file: on(m.to, &p).to_string_lossy().into_owned() }).collect();
             let mut tell = |now: u64, of: u64| (m.progress)((done as f64 + ours_size as f64 * now as f64 / of.max(1) as f64) / total);
-            extract_remote_entries(&zip, &items, ExtractRemoteEntries { fetch: Some(m.fetch), signal: m.signal, on_progress: Some(&mut tell) }).await?;
+            download(&zip, &items, m.fetch, m.signal, &mut tell).await?;
             let game = profile::game_key(m.to).map_err(InstallError::new)?;
             if let Some(account) = m.user.as_ref().and_then(|u| profile::encode(u, &game)) {
                 write(&on(m.to, PROFILE), &account)?;
@@ -353,12 +377,54 @@ pub async fn make(m: Make<'_>) -> InstallResult<Made> {
     Ok(made)
 }
 
-/// Project+ alone is 2.04 GB: a card sold as 2 GB never has the room. (Not [`ppo_common::disk_space::disk_space_message`]:
-/// its "move your Brawl Online folder" makes no room on a card.)
-fn ensure_room(to: &Path, needed: f64, free: Option<f64>) -> InstallResult<()> {
-    let need = needed + DISK_SPACE_MARGIN;
+/// What FAT gives a file on a 2 GB card is a multiple of this.
+const CLUSTER: u64 = 32 * 1024;
+
+/// Left free: for the folders, a file being replaced (it is there twice for a moment), saves and the first replays.
+const MARGIN: u64 = 16 << 20;
+
+async fn open_release(release: &Release, fetch: &dyn Fetch, signal: Option<&AbortSignal>) -> InstallResult<(RemoteZip, Vec<(String, ZipEntry)>)> {
+    let zip = open_remote_zip(&release.url, OpenRemoteZip { fetch: Some(fetch), signal }).await?;
+    if list_hash(&zip.entries) != release.files {
+        return Err(InstallError::new("Project+'s download for the Wii has changed. A launcher update is needed."));
+    }
+    let files = entries_of(&zip, true)?;
+    Ok((zip, files))
+}
+
+/// Tries in a row that got no further before a download is given up.
+const TRIES: u32 = 4;
+const WAIT: std::time::Duration = std::time::Duration::from_millis(if cfg!(test) { 1 } else { 1000 });
+
+/// [`extract_remote_entries`], which continues after the files that are there, until all are: GitHub ends a connection
+/// now and then, and Wii Lite's songs are 0.7 GB.
+async fn download(zip: &RemoteZip, items: &[ExtractItem], fetch: &dyn Fetch, signal: Option<&AbortSignal>, tell: &mut (dyn FnMut(u64, u64) + Send)) -> InstallResult<()> {
+    let (mut best, mut tries) = (0, 0);
+    loop {
+        let before = best;
+        let mut on_progress = |now: u64, of: u64| {
+            if now > best {
+                best = now;
+                tell(now, of);
+            }
+        };
+        let result = extract_remote_entries(zip, items, ExtractRemoteEntries { fetch: Some(fetch), signal, on_progress: Some(&mut on_progress) }).await;
+        let Err(err) = result else { return Ok(()) };
+        throw_if_aborted(signal)?;
+        tries = if best > before { 1 } else { tries + 1 };
+        if tries >= TRIES || err.is_disk_space_error() {
+            return Err(err);
+        }
+        LOG.warn(format!("{}: {}; going on", zip.url, err.message));
+        tokio::time::sleep(WAIT * tries).await;
+    }
+}
+
+/// (Not [`ppo_common::disk_space::disk_space_message`]: its "move your Brawl Online folder" makes no room on a card.)
+fn ensure_room(to: &Path, needed: u64, free: Option<f64>) -> InstallResult<()> {
+    let need = (needed + MARGIN) as f64;
     match free {
-        Some(free) if needed > 0.0 && free < need => Err(disk_space_error(format!(
+        Some(free) if needed > 0 && free < need => Err(disk_space_error(format!(
             "Not enough disk space on {} for the Wii SD card: {} needed, {} free.",
             disk_place(&to.to_string_lossy(), Platform::current()),
             format_bytes(need),

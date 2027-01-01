@@ -1,4 +1,5 @@
 use super::*;
+use ppo_common::fetch_error::JsError;
 use ppo_brawl_assets::fat32_writer::Fat32Volume;
 use ppo_brawl_assets::testing::fat_image::{make_empty_fat32_image, EmptyFat32};
 use ppo_dolphin_install::fetch::{AbortController, NodeFetch, WithLocalFiles};
@@ -24,9 +25,13 @@ fn gct(n: u8) -> Vec<u8> {
     [&[0x00, 0xd0, 0xc0, 0xde, 0x00, 0xd0, 0xc0, 0xde][..], &[0x04, 0, 0, n, 0, 0, 0, 0], &[0xf0, 0, 0, 0, 0, 0, 0, 0]].concat()
 }
 
+/// Two clusters of a card; Lite's is one.
+const SONG: [u8; 40_000] = [7; 40_000];
+
 struct Set {
     dir: PathBuf,
     release: Release,
+    lite: Release,
     site: String,
 }
 
@@ -34,24 +39,32 @@ fn url(file: &Path) -> String {
     format!("file:///{}", file.to_string_lossy().replace('\\', "/").trim_start_matches('/'))
 }
 
-/// A release of nine files, and a PC card with two of them, one changed.
+async fn release_of(file: &Path, files: &[(&str, &[u8])]) -> Release {
+    std::fs::write(file, zip_of(files)).unwrap();
+    let list = open_remote_zip(&url(file), OpenRemoteZip { fetch: Some(&WithLocalFiles(&NodeFetch)), signal: None }).await.unwrap();
+    Release { url: url(file), files: list_hash(&list.entries) }
+}
+
+/// A release of eight files, its Lite with a shorter song, and a PC card with two of them, one changed.
 async fn set_up(name: &str) -> Set {
     let dir = std::env::temp_dir().join(format!("wii-card-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("downloads")).unwrap();
     let codes = gct(1);
-    let files: [(&str, &[u8]); 9] = [
+    let mut files: [(&str, &[u8]); 9] = [
         ("P (Wii)/Project+/", b""),
         ("P (Wii)/Project+/RSBE01.GCT", &codes),
         ("P (Wii)/Project+/pf/fighter/mario/FitMario00.pac", b"mario"),
-        ("P (Wii)/Project+/pf/sound/strm/Song.brstm", b"a song"),
+        ("P (Wii)/Project+/pf/sound/strm/Song.brstm", &SONG),
         ("P (Wii)/Project+/pf/menu/Changed.pac", b"stock!"),
         ("P (Wii)/Project+/saves/adventure/AdvEx00.sav", b"blank"),
         ("P (Wii)/Project+/launcher/loader.cfg", b"default"),
         ("P (Wii)/apps/project+/boot.dol", b"loader"),
         ("P (Wii)/Project+/pf/plugins/AsyncRSP.rel", b"AsyncRSP.rel"),
     ];
-    std::fs::write(dir.join("release.zip"), zip_of(&files)).unwrap();
+    let release = release_of(&dir.join("release.zip"), &files).await;
+    files[3].1 = b"lite";
+    let lite = release_of(&dir.join("lite.zip"), &files).await;
     for (stock, lag) in [("", b"ON 1"), ("-Stock-Lag", b"OFF1")] {
         let zip = zip_of(&[(PLUGIN, b"plugin"), ("apps/brawl-wii-check/lag.bin", lag)]);
         std::fs::write(dir.join(format!("downloads/BrawlOnline-Wii{stock}.zip")), zip).unwrap();
@@ -59,19 +72,25 @@ async fn set_up(name: &str) -> Set {
     let card = dir.join("sd.raw");
     make_empty_fat32_image(&card, EmptyFat32::default()).unwrap();
     let mut vol = Fat32Volume::open_with(&card, true).unwrap();
-    for (path, data) in [("/Project+/pf/fighter/mario/FitMario00.pac", &b"mario"[..]), ("/Project+/pf/sound/strm/Song.brstm", b"a song"), ("/Project+/pf/menu/Changed.pac", b"mine!!"), ("/Project+/NETPLAY.GCT", b"pc")] {
+    for (path, data) in [("/Project+/pf/fighter/mario/FitMario00.pac", &b"mario"[..]), ("/Project+/pf/sound/strm/Song.brstm", &SONG), ("/Project+/pf/menu/Changed.pac", b"mine!!"), ("/Project+/NETPLAY.GCT", b"pc")] {
         vol.write_file(path, data).unwrap();
     }
     vol.close().unwrap();
-    let release = url(&dir.join("release.zip"));
-    let list = open_remote_zip(&release, OpenRemoteZip { fetch: Some(&WithLocalFiles(&NodeFetch)), signal: None }).await.unwrap();
-    Set { release: Release { url: release, files: list_hash(&list.entries) }, site: url(&dir), dir }
+    Set { release, lite, site: url(&dir), dir }
 }
 
 impl Set {
     async fn make(&self, kind: Kind, player: PlayerFiles, user: Option<Value>, signal: Option<&AbortSignal>) -> InstallResult<Made> {
+        self.make_with(None, kind, player, user, signal).await
+    }
+
+    /// On a card with room for so many files of a cluster.
+    async fn make_with(&self, room: Option<u64>, kind: Kind, player: PlayerFiles, user: Option<Value>, signal: Option<&AbortSignal>) -> InstallResult<Made> {
+        let free = room.map(|n| (n * CLUSTER + MARGIN) as f64);
+        let free_bytes = move |_: &str| -> ppo_dolphin_install::BoxFuture<'static, Option<f64>> { Box::pin(async move { free }) };
         make(Make {
             release: &self.release,
+            lite: &self.lite,
             website: &self.site,
             fetch: &WithLocalFiles(&NodeFetch),
             card: &self.dir.join("sd.raw"),
@@ -80,6 +99,7 @@ impl Set {
             user,
             to: &self.dir.join("to"),
             signal,
+            free_bytes: room.is_some().then_some(&free_bytes),
             progress: &|_| {},
         })
         .await
@@ -109,7 +129,7 @@ async fn the_release_comes_from_the_pc_card_and_the_rest_is_downloaded() {
     let set = set_up("plain").await;
     let made = set.make(PLAIN, PlayerFiles::default(), None, None).await.unwrap();
     // The codes, the loader, the save, the settings and the file the player's card has otherwise.
-    assert_eq!(made, Made { written: 8, downloaded: 6, signed_in: false });
+    assert_eq!(made, Made { written: 8, downloaded: 6, signed_in: false, lite: false });
     assert_eq!((set.read(SAVE), set.read(SETTINGS)), (b"blank".to_vec(), b"default".to_vec()));
     assert_eq!((set.read(CODES), set.read("Project+/pf/menu/Changed.pac"), set.read("apps/project+/boot.dol")), (gct(1), b"stock!".to_vec(), b"loader".to_vec()));
     assert!(!set.has("Project+/NETPLAY.GCT") && !set.has(PLUGIN));
@@ -217,6 +237,7 @@ async fn the_players_files_and_brawl_onlines_are_part_of_the_progress() {
     let progress = |now: f64| told.lock().unwrap().push((now, mine.iter().filter(|f| f.exists()).count(), plugin.exists()));
     make(Make {
         release: &set.release,
+        lite: &set.lite,
         website: &set.site,
         fetch: &WithLocalFiles(&NodeFetch),
         card: &set.dir.join("sd.raw"),
@@ -225,6 +246,7 @@ async fn the_players_files_and_brawl_onlines_are_part_of_the_progress() {
         user: None,
         to: &set.dir.join("to"),
         signal: None,
+        free_bytes: None,
         progress: &progress,
     })
     .await
@@ -296,13 +318,82 @@ fn a_card_goes_in_a_folder_of_its_own_or_on_the_drive() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+#[tokio::test]
+async fn a_card_without_the_room_gets_wii_lite() {
+    let set = set_up("lite").await;
+    let online = Kind { online: true, less_lag: true };
+    let on_a_card = |room| set.make_with(Some(room), online, PlayerFiles::default(), None, None);
+    let song = "Project+/pf/sound/strm/Song.brstm";
+    // Eight files, one of two clusters, and ours, which are two.
+    assert!(on_a_card(9).await.is_err());
+    assert!(!set.has(song));
+    assert!(on_a_card(10).await.unwrap().lite);
+    assert_eq!((set.read(song), set.read(CODES), set.read(PLUGIN)), (b"lite".to_vec(), gct(1), b"plugin".to_vec()));
+    // Made again with nothing left, it stays Lite; with room it gets the release's song.
+    assert!(on_a_card(0).await.unwrap().lite);
+    assert!(!on_a_card(1).await.unwrap().lite);
+    assert_eq!(set.read(song), SONG);
+}
+
+/// Answers that break off after `gives` bytes, but for those of the lists.
+struct Breaks {
+    gives: usize,
+    asked: std::sync::atomic::AtomicU32,
+}
+
+struct Broken(Option<Vec<u8>>);
+
+impl ppo_dolphin_install::fetch::Body for Broken {
+    fn chunk(&mut self) -> ppo_dolphin_install::BoxFuture<'_, Result<Option<Vec<u8>>, JsError>> {
+        Box::pin(async move { self.0.take().map(Some).ok_or_else(|| JsError::error("terminated")) })
+    }
+}
+
+impl Fetch for Breaks {
+    fn fetch<'a>(&'a self, request: ppo_dolphin_install::fetch::Request<'a>) -> ppo_dolphin_install::BoxFuture<'a, InstallResult<ppo_dolphin_install::fetch::Response>> {
+        Box::pin(async move {
+            self.asked.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let mut answer = WithLocalFiles(&NodeFetch).fetch(request).await?;
+            let mut body = answer.body.take().unwrap();
+            let mut data = Vec::new();
+            while let Some(piece) = body.chunk().await.unwrap() {
+                data.extend(piece);
+            }
+            data.truncate(self.gives);
+            answer.body = Some(Box::new(Broken(Some(data))));
+            Ok(answer)
+        })
+    }
+}
+
+#[tokio::test]
+async fn a_download_goes_on_where_it_broke_off() {
+    let set = set_up("breaks").await;
+    let zip = open_remote_zip(&set.release.url, OpenRemoteZip { fetch: Some(&WithLocalFiles(&NodeFetch)), signal: None }).await.unwrap();
+    let to = set.dir.join("to");
+    let items: Vec<ExtractItem> = entries_of(&zip, true).unwrap().into_iter().map(|(p, entry)| ExtractItem { entry, file: on(&to, &p).to_string_lossy().into_owned() }).collect();
+    let fetch = |gives| Breaks { gives, asked: Default::default() };
+    // Never the whole song: given up after a few tries.
+    let short = fetch(20_000);
+    let err = download(&zip, &items, &short, None, &mut |_, _| {}).await.unwrap_err();
+    assert_eq!((err.message.as_str(), short.asked.into_inner() > 1), ("terminated", true));
+    assert!(set.has("Project+/pf/fighter/mario/FitMario00.pac") && !set.has("Project+/pf/sound/strm/Song.brstm"));
+    // The song and no more, then the rest.
+    let long = fetch(40_200);
+    let mut told = Vec::new();
+    download(&zip, &items, &long, None, &mut |now, of| told.push((now, of))).await.unwrap();
+    assert_eq!(set.read("Project+/pf/sound/strm/Song.brstm"), SONG);
+    assert!(long.asked.into_inner() > 1 && told.windows(2).all(|w| w[0].0 < w[1].0), "{told:?}");
+    assert!(told.last().is_some_and(|(now, of)| now == of));
+}
+
 #[test]
-fn a_2_gb_card_is_told_how_much_is_needed() {
+fn a_card_too_small_is_told_how_much_is_needed() {
     let to = std::env::temp_dir();
-    let told = ensure_room(&to, 2.04e9, Some(1.97e9)).unwrap_err().message;
-    assert!(told.starts_with("Not enough disk space on ") && told.ends_with(" for the Wii SD card: 2.2 GB needed, 2.0 GB free."), "{told}");
-    // A card that has it all already, one of 4 GB, and one that can't be asked.
-    assert_eq!(ensure_room(&to, 0.0, Some(1e6)), Ok(()));
-    assert_eq!(ensure_room(&to, 2.04e9, Some(3.9e9)), Ok(()));
-    assert_eq!(ensure_room(&to, 2.04e9, None), Ok(()));
+    let told = ensure_room(&to, 1_900_000_000, Some(9.7e8)).unwrap_err().message;
+    assert!(told.starts_with("Not enough disk space on ") && told.ends_with(" for the Wii SD card: 1.9 GB needed, 970 MB free."), "{told}");
+    // A card that has it all already, one of 2 GB, and one that can't be asked.
+    assert_eq!(ensure_room(&to, 0, Some(1e6)), Ok(()));
+    assert_eq!(ensure_room(&to, 1_900_000_000, Some(1.97e9)), Ok(()));
+    assert_eq!(ensure_room(&to, 1_900_000_000, None), Ok(()));
 }

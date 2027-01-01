@@ -54,6 +54,7 @@ beforeEach(() => {
     skins: 2,
     leftOut: [],
     signedIn: true,
+    lite: false,
   });
   format.mockResolvedValue(null);
   showOpenDialog.mockResolvedValue({ canceled: false, filePaths: ["F:/"] });
@@ -299,10 +300,12 @@ describe("the Wii page", () => {
       skins: 1,
       leftOut: ["Gold Fox"],
       signedIn: false,
+      lite: true,
     });
     await open();
     fireEvent.click(makeButton());
     await screen.findByText("The SD card is ready, with 1 skin.");
+    screen.getByText(/Wii Lite/);
     screen.getByText("Not on the card: Gold Fox");
     fireEvent.click(screen.getByRole("button", { name: "Open folder" }));
     expect(openPath).toHaveBeenCalledWith("F:/");

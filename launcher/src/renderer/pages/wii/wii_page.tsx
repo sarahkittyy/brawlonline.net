@@ -205,6 +205,7 @@ export const WiiPage = () => {
         >
           <div>{Messages.made(made.skins)}</div>
           <div>{Messages.openInChannel(made.online ? Messages.brawlOnline() : "Project+")}</div>
+          {made.lite && <div>{Messages.lite()}</div>}
           {made.leftOut.length > 0 && <div>{Messages.leftOut(made.leftOut)}</div>}
           <div className={styles.folder}>{made.folder}</div>
         </Alert>

@@ -27,5 +27,7 @@ export const WiiPageMessages = {
     skins > 0 ? `The SD card is ready, with ${skins} ${skins === 1 ? "skin" : "skins"}.` : "The SD card is ready.",
   wrongFormat: (format: string) => `This SD card is ${format}. A Wii needs FAT32.`,
   makeAnyway: () => "Make anyway",
+  // Project+'s own words, on its download page.
+  lite: () => "Wii Lite only changes music compression to fit on a 2 GB SD card.",
   leftOut: (names: string[]) => `Not on the card: ${names.join(", ")}`,
 };

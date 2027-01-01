@@ -17,6 +17,8 @@ export type WiiCardMade = {
   /** The names of the skins that are on here and found no costume to replace there, or are too large. */
   leftOut: string[];
   signedIn: boolean;
+  /** The card had no room for Project+'s full release and has its Wii Lite. */
+  lite: boolean;
 };
 
 export type WiiCardApi = {

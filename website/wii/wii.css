@@ -189,7 +189,8 @@
   text-wrap: balance;
 }
 
-.do a {
+.do a,
+.step .note a {
   color: var(--pm-hi);
   text-underline-offset: 3px;
 }

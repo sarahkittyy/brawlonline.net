@@ -17,7 +17,7 @@ const LOG: Scope = Scope::new("wii-card");
 pub const WII_CARD_ABOUT: &str = "wiiCard_about";
 /// `{ folder }` → `{ format: string | null }`: how the card picked is formatted, when a Wii can't read that.
 pub const WII_CARD_FORMAT: &str = "wiiCard_format";
-/// `{ online, lessLag, custom, profile, folder, account }` → `{ folder, skins, leftOut: string[], signedIn }`
+/// `{ online, lessLag, custom, profile, folder, account }` → `{ folder, skins, leftOut: string[], signedIn, lite }`
 pub const WII_CARD_MAKE: &str = "wiiCard_make";
 /// `{}` → `{ success: true }`: the one being made stops.
 pub const WII_CARD_CANCEL: &str = "wiiCard_cancel";
@@ -133,6 +133,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: WiiCardSetup) {
                 let Player { files, skins, left_out } = if custom { (d.player)(online, profile).await? } else { Player::default() };
                 let made = card::make(Make {
                     release: &card::official(),
+                    lite: &card::official_lite(),
                     website: &d.website,
                     // (file: zips, for a test set-up.)
                     fetch: &WithLocalFiles(&NodeFetch),
@@ -142,15 +143,16 @@ pub fn setup(registry: &mut Registry, events: Events, deps: WiiCardSetup) {
                     user: if online { account.or_stored((d.user)().await) } else { None },
                     to: &to,
                     signal: Some(&signal),
+                    free_bytes: None,
                     progress: &progress,
                 })
                 .await
                 .map_err(|e| e.message)?;
                 LOG.warn(format!(
-                    "Wii SD card (online {online}, less lag {less_lag}, customization {custom}): {} files written, {} downloaded; {skins} skins; left out: {left_out:?}",
-                    made.written, made.downloaded
+                    "Wii SD card (online {online}, less lag {less_lag}, customization {custom}, Wii Lite {}): {} files written, {} downloaded; {skins} skins; left out: {left_out:?}",
+                    made.lite, made.written, made.downloaded
                 ));
-                Ok(json!({ "folder": to, "skins": skins, "leftOut": left_out, "signedIn": made.signed_in }))
+                Ok(json!({ "folder": to, "skins": skins, "leftOut": left_out, "signedIn": made.signed_in, "lite": made.lite }))
             };
             let result: Result<Value, String> = work.await;
             *m.lock().unwrap() = None;
