@@ -6,7 +6,7 @@ dolphin.log, Wii/sd.raw with the plugin the test put there), the same harness pr
 answers the commands its online tests use, brawl_online_harness.cpp), so a test drives it as it
 drives Dolphin, and a test can pair one with a Dolphin instance (crossplay).
 
-The recomp build (PPHARNESS_RECOMP: its native build folder, with WiiCompiled.exe and UserData/)
+The recomp build (PPHARNESS_RECOMP: the folder with WiiCompiled, WiiCompiled.exe or Emissary.app and UserData/)
 is used through hard links in ``<user dir>/recomp`` (a portable layout of its own per instance);
 the card is linked read-only (BRAWL_SD_VOLATILE_WRITES).
 
@@ -30,12 +30,13 @@ import subprocess
 from pathlib import Path, PureWindowsPath
 from typing import Any
 
-from . import paths
+from . import _platform, paths
 from .instance import DolphinInstance, InstanceError
 
 LINKED_FILES = ("WiiCompiled.exe", "WiiCompiled", "cacert.pem", "dsp_coef.bin", "initial_pipeline_cache.db",
                 "portable.txt")
 COPIED_DIRS = ("Sys", "wii_bootstrap")
+MAC_PROGRAM = Path("Emissary.app/Contents/MacOS/Emissary")
 
 
 def recomp_build() -> Path | None:
@@ -177,8 +178,16 @@ class RecompInstance(DolphinInstance):
         for name in LINKED_FILES:
             if (self.build / name).exists():
                 _link(self.build / name, d / name)
-        for dll in self.build.glob("*.dll"):
-            _link(dll, d / dll.name)
+        # Linux releases find bundled libraries (e.g. libpng16.so.16) beside WiiCompiled.
+        for pattern in ("*.dll", "*.so", "*.so.*"):
+            for lib in self.build.glob(pattern):
+                if lib.is_file():
+                    _link(lib.resolve(), d / lib.name)
+        if _platform.IS_MACOS and (self.build / MAC_PROGRAM).is_file() and not (d / "Emissary.app").exists():
+            shutil.copytree(self.build / "Emissary.app", d / "Emissary.app", symlinks=True)
+        # A release without the build's portable marker must still use this instance's UserData.
+        if not (d / "portable.txt").exists():
+            (d / "portable.txt").touch()
         for sub in COPIED_DIRS:
             if (self.build / sub).is_dir() and not (d / sub).exists():
                 shutil.copytree(self.build / sub, d / sub)
@@ -369,7 +378,9 @@ class RecompInstance(DolphinInstance):
         if self.wsl is not None:
             return ["wsl.exe", "-d", self.wsl[0], "-u", "root", "--", "bash",
                     wsl_path(self.recomp_dir / "launch.sh")]
-        exe = self.recomp_dir / ("WiiCompiled.exe" if os.name == "nt" else "WiiCompiled")
+        exe = self.recomp_dir / _platform.exe_name("WiiCompiled")
+        if _platform.IS_MACOS and (self.recomp_dir / MAC_PROGRAM).is_file():
+            exe = self.recomp_dir / MAC_PROGRAM
         # PPHARNESS_RECOMP_LLDB: run it under lldb, which prints every thread's stack when it stops
         # on an exception (a crash that leaves no trace otherwise).
         lldb = os.environ.get("PPHARNESS_RECOMP_LLDB")

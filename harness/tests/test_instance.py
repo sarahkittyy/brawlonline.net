@@ -89,6 +89,31 @@ def test_recomp_copy_across_filesystems(tmp_path, monkeypatch):
     assert dst.read_bytes() == src.read_bytes() and dst.stat().st_mode & 0o100
 
 
+@pytest.mark.parametrize("program,library", [
+    ("WiiCompiled.exe", "engine.dll"),
+    ("WiiCompiled", "libpng16.so.16"),
+    ("Emissary.app/Contents/MacOS/Emissary", "Emissary.app/Contents/Frameworks/libpng.dylib"),
+])
+def test_recomp_release_layout(tmp_path, monkeypatch, program, library):
+    from ppharness import recomp
+
+    build = tmp_path / "build"
+    for name in (program, library, "UserData/Config.toml"):
+        (build / name).parent.mkdir(parents=True, exist_ok=True)
+        (build / name).write_text("test")
+    monkeypatch.setenv("PPHARNESS_RECOMP", str(build))
+    monkeypatch.delenv("PPHARNESS_RECOMP_WSL", raising=False)
+    monkeypatch.delenv("PPHARNESS_RECOMP_LLDB", raising=False)
+    monkeypatch.setattr(_platform, "IS_MACOS", program.startswith("Emissary.app"))
+    monkeypatch.setattr(_platform, "IS_WINDOWS", program.endswith(".exe"))
+    inst = recomp.RecompInstance("test")
+    inst.user_dir = tmp_path
+    folder = inst._prepare_recomp()
+    assert inst.build_args() == [str(folder / program)]
+    assert (folder / library).read_text() == "test"
+    assert (folder / "portable.txt").exists() and not (build / "portable.txt").exists()
+
+
 def test_fast_copy_file_large(tmp_path):
     src = tmp_path / "big.bin"
     data = os.urandom(1 << 20) * 8
