@@ -27,6 +27,23 @@ const Site sites[]={{0x80001a40,0x908c0000,0x4bffeb60},{0x80001a5c,0x7ca961ae,0x
     {0x80001a28,0x7c89632e,0x4bffeba0},{0x80001a1c,0x7c8961ae,0x4bffebc4},{0x801f2f0c,0x91830000,0x4be0d794},
     {0x80001f64,0x90ac0000,0x4bffea9c},{0x80001f7c,0x90ab0000,0x4bffea98},
     {0x80001c08,0x7ccc212e,0x4bffee20},{0x801f30a4,0x909e0000,0x4be0d998}};
+// The handler's time is missing from every refresh. Of its 0.5 ms, a third went into comparing the long codes (06)
+// byte by byte, and as much into waiting for the next place a code is for. So, whatever the list holds: words are
+// compared first and bytes only from where one differs, and while a code is looked at (04, C2) the cache fetches the
+// next one's place. A wrong one only fetches for nothing. Vector 0xe00 is none of this processor's either.
+//   04: the next one's place, if it is in the first memory; the store as in `gecko`
+//   C2: the same; the store as in `linked`
+//   06: while(left>=4 && the last words are the same) left-=4; then the handler's own loop
+const U ahead[]={0x80af0000,0x54a501fe,0x3d400180,0x7c055040,0x4080000c,0x64a58000,0x7c002a2c,0x814c0000,0x7c0a2000,0x41820008,
+    0x908c0000,0x48000c18,0x7d2f202e,0x552901fe,0x3d400180,0x7c095040,0x4080000c,0x65298000,0x7c004a2c,0x814c0000,
+    0x7c0a2800,0x41820008,0x90ac0000,0x4800110c,0x3529fffc,0x41800014,0x7d49602e,0x7ca9782e,0x7c0a2800,0x4182ffec,
+    0x39290004,0x3529ffff,0x48000bd4};
+const Site quick[]={{0x80001a40,0x4bffeb60,0x4bfff3c0},{0x80001f64,0x4bffea9c,0x4bffeecc},{0x80001a50,0x3529ffff,0x4bfff410}}; // was: what `sites` put there
+bool fetching;
+#if defined(WII_RB_TEST) || defined(WII_BENCH)
+// For the bench and the tests: 1 is the old way again, to compare the two in turns in one match.
+volatile struct { char name[8]; U codes; } slow={{'B','O','S','L','O','W','E','R'}};
+#endif
 const U taskWas[4]={0x38000008,0x7c661b78,0x38e00000,0x7c0903a6};
 bool on;
 void put(U at,const U* w,U n) {
@@ -34,6 +51,13 @@ void put(U at,const U* w,U n) {
     DCFlushRange((const void*)at,4*n); ICInvalidateRange((const void*)at,4*n);
 }
 inline U word(U a) { return *(const volatile U*)a; }
+// Interrupts off: the handler runs in one.
+void fetchAhead(bool wanted) {
+    if(wanted==fetching) return;
+    if(wanted) { for(auto& q:quick) if(word(q.at)!=q.was) return; put(0x80000e00,ahead,sizeof ahead/4); }
+    for(auto& q:quick) put(q.at,wanted?&q.now:&q.was,1);
+    fetching=wanted;
+}
 inline void flag(U task) {
     unsigned char was=*(volatile unsigned char*)(task+0x2c);
     unsigned char now=(was&~0x20)|(*(volatile unsigned short*)(task+0x34)?0x20:0);
@@ -41,6 +65,13 @@ inline void flag(U task) {
 }
 // fn_8002E44C whole: bit 0x20 of every task's flags says whether its halfword at +0x34 is not zero.
 void tasks(U scheduler) {
+#if defined(WII_RB_TEST) || defined(WII_BENCH)
+    if(fetching==bool(slow.codes)) {
+        U level; asm volatile("mfmsr %0":"=r"(level)); asm volatile("mtmsr %0"::"r"(level&~0x8000u):"memory");
+        fetchAhead(!slow.codes);
+        asm volatile("mtmsr %0"::"r"(level):"memory");
+    }
+#endif
     for(U i=0;i<8;++i) for(U list=0x58;list<=0x68;list+=4)
         for(U t=word(scheduler+i*0x14+list);t;t=word(t+0x10)) flag(t);
     for(U t=word(scheduler+0x130);t;t=word(t+8)) flag(t);
@@ -54,7 +85,9 @@ void quietStores(bool wanted) {
         for(U i=0;i<4;++i) if(word(0x8002e44c+4*i)!=taskWas[i]) return;
         for(auto& h:holes) put(h.at,h.code,h.count); // they stay for the session (rb_mem.cpp, hook)
     }
+    if(!wanted) fetchAhead(false);
     for(auto& s:sites) put(s.at,wanted?&s.now:&s.was,1);
+    if(wanted) fetchAhead(true);
     hook(0x8002e44c,taskWas[0],TaskStub,wanted?U(&tasks):0);
     on=wanted;
 }
