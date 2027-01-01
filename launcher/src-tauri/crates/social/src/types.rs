@@ -135,7 +135,7 @@ pub struct GlobalChatState {
 }
 
 /// A notification an admin sent to every launcher (docs/social-protocol.md §11): the page shows it until the player
-/// closes it.
+/// closes it or the server says it is gone (withdrawn, or a day old).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Notice {
     pub id: i64,
@@ -144,9 +144,6 @@ pub struct Notice {
     /// Unix ms.
     #[serde(serialize_with = "js_number")]
     pub at: f64,
-    /// Unix ms: from then on the server's `welcome` no longer has it, which before then means it was withdrawn.
-    #[serde(skip)]
-    pub until: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]

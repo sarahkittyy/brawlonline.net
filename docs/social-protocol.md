@@ -52,7 +52,7 @@ The answer is server-sent events: one JSON object per `data:` line, a `: ping` c
 | `chat` | `line`: a global chat line (§9), to everyone, its author too |
 | `chat-delete` | `id`: a global chat line is gone (an admin deleted it, or the name filter flagged it late) |
 | `notice` | `notice`: an admin's notification to every launcher (§11) |
-| `notice-gone` | `id`: a notification was withdrawn |
+| `notice-gone` | `id`: a notification was withdrawn, or its time is over (§11) |
 | `rooms` | `full` or `patch`: the room list feed (§3.5), only after the launcher asked for it |
 | `live` | `full` or `patch`: the live games feed (§3.5), only after the launcher asked for it |
 
@@ -155,7 +155,7 @@ _2026-12-04: players report global chat lines and DMs (where admins have the tra
 
 _2026-12-31, from bug report #1202's card: an admin tells every player something (a tournament and its ruleset, say). Server: `accounts/src/notices.rs`, `migrations/0077_notices.sql`, `0078_notices_to.sql`. Launcher: `social_client.rs` (`send_notice`), `components/social/notice_card.tsx`, `admin_dialog.tsx`, `lib/social/notices.ts`._
 
-A notice is `{id, text, sound, at, until}` (`text` up to 1000 characters, line breaks kept). It goes to every connected launcher at once (`notice`), the sender's own too, and in `welcome` to those that connect in the next 12 hours (`until`). One for a single player (`to_uid`) goes only to that player's launcher, for 7 days. It shows in the bottom right, where invites do, until the player closes it; closed ones are remembered on that PC (localStorage `closed-notices`). Links are clickable, and a ruleset's link shows as its name.
+A notice is `{id, text, sound, at, until}` (`text` up to 1000 characters, line breaks kept). It goes to every connected launcher at once (`notice`), the sender's own too, and in `welcome` to those that connect in the next 24 hours (`until`), except accounts made after it was sent. One for a single player (`to_uid`) goes only to that player's launcher, for 7 days. At `until` it goes from open launchers too (`notice-gone`). It shows in the bottom right, where invites do, until then or until the player closes it; closed ones are remembered on that PC (localStorage `closed-notices`). Links are clickable, and a ruleset's link shows as its name.
 
 - **Images**: a link to an image (its path ends in .png, .jpg, .jpeg, .gif, .webp or .avif) shows as the image, which opens the link; one that doesn't load stays a link. Only in notifications, never in chats: loading an image tells its server the player's address.
 

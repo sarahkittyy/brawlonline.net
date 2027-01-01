@@ -395,11 +395,10 @@ async fn global_chat_deletes_a_line_for_an_admin() {
 }
 
 #[tokio::test]
-async fn notices_come_with_the_welcome_and_live_and_go_when_withdrawn() {
-    let notice = |id: i64, text: &str, until: &str, sound: bool| {
-        json!({ "id": id, "text": text, "sound": sound, "at": "2020-01-01T00:00:00Z", "until": until })
+async fn notices_come_with_the_welcome_and_live_and_go_when_withdrawn_or_over() {
+    let notice = |id: i64, text: &str, sound: bool| {
+        json!({ "id": id, "text": text, "sound": sound, "at": "2020-01-01T00:00:00Z", "until": "2020-01-02T00:00:00Z" })
     };
-    let (old, later) = ("2020-01-01T12:00:00Z", "2999-01-01T00:00:00Z");
     let hello = |notices: Value| {
         json!({
             "type": "welcome", "you": ME, "online": [], "room": null, "chat": [],
@@ -414,11 +413,11 @@ async fn notices_come_with_the_welcome_and_live_and_go_when_withdrawn() {
     assert_eq!(ids(&fx), None);
 
     // Live, with its sound told; the same one again is not a new one.
-    let first = notice(1, "Bracket at 6!\nhttps://brawlonline.net/r/KFQBTR", old, true);
+    let first = notice(1, "Bracket at 6!\nhttps://brawlonline.net/r/KFQBTR", true);
     fx.server.send(json!({ "type": "notice", "notice": first })).await;
     fx.server.send(json!({ "type": "notice", "notice": first })).await;
-    fx.server.send(json!({ "type": "notice", "notice": notice(2, "Second", later, false) })).await;
-    fx.server.send(json!({ "type": "notice", "notice": notice(3, "  ", later, true) })).await;
+    fx.server.send(json!({ "type": "notice", "notice": notice(2, "Second", false) })).await;
+    fx.server.send(json!({ "type": "notice", "notice": notice(3, "  ", true) })).await;
     until(|| ids(&fx) == Some(vec![1, 2])).await;
     ppo_common::assert_json_eq!(
         fx.events_of("notice"),
@@ -429,12 +428,12 @@ async fn notices_come_with_the_welcome_and_live_and_go_when_withdrawn() {
         json!({ "id": 1, "text": "Bracket at 6!\nhttps://brawlonline.net/r/KFQBTR", "at": 1577836800000_i64 })
     );
 
-    // A new welcome: 1 was only past its time (it stays), 2 was withdrawn while the stream was away.
-    fx.server.welcome(hello(json!([notice(4, "Fourth", later, true)]))).await;
-    until(|| ids(&fx) == Some(vec![1, 4])).await;
+    // A new welcome: 1 was withdrawn, or its time was over, while the stream was away.
+    fx.server.welcome(hello(json!([notice(2, "Second", false), notice(4, "Fourth", true)]))).await;
+    until(|| ids(&fx) == Some(vec![2, 4])).await;
     assert_eq!(fx.events_of("notice").len(), 2);
 
-    fx.server.send(json!({ "type": "notice-gone", "id": 1 })).await;
+    fx.server.send(json!({ "type": "notice-gone", "id": 2 })).await;
     until(|| ids(&fx) == Some(vec![4])).await;
     fx.finish().await;
 }

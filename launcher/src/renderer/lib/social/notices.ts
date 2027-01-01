@@ -5,7 +5,7 @@ import { persist } from "zustand/middleware";
 
 import { useSocial } from "./use_social";
 
-/** More than the server shows at once by far (each for 12 hours). */
+/** More than the server shows at once by far (each for a day, one player's for a week). */
 const MAX_CLOSED = 100;
 
 /** The notifications closed on this PC, by id, so that a restart of the launcher doesn't show them again. */

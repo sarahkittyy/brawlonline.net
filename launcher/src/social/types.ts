@@ -186,7 +186,7 @@ export type SocialStatus =
   /** Lost; retrying. */
   | "reconnecting";
 
-/** An admin's notification to every launcher (docs/social-protocol.md §11), shown until the player closes it. */
+/** An admin's notification (docs/social-protocol.md §11), shown until the player closes it or its time is over. */
 export type SocialNotice = {
   id: number;
   text: string;

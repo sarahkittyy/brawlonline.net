@@ -159,6 +159,7 @@ fn member(p: &FakePlayer) -> Member {
         id_key: hex::encode(common::chat::identity_public(&id_seed)),
         kx: hex::encode(kx),
         kx_sig: hex::encode(sig),
+        created: Default::default(),
         tag: p.tag.clone(),
     }
 }

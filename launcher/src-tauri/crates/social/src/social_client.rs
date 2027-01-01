@@ -280,9 +280,9 @@ fn parse_notice(v: &Value) -> Option<(Notice, bool)> {
     let text: String =
         get_str(v, "text")?.chars().filter(|c| *c == '\n' || !c.is_control()).take(MAX_NOTICE_CODE_POINTS).collect();
     let text = text.trim();
-    let (at, until) = (time_of(get(v, "at"))?.1, time_of(get(v, "until"))?.1);
+    let at = time_of(get(v, "at"))?.1;
     let sound = get(v, "sound") == Some(&Value::Bool(true));
-    (!text.is_empty()).then(|| (Notice { id, text: text.to_owned(), at, until }, sound))
+    (!text.is_empty()).then(|| (Notice { id, text: text.to_owned(), at }, sound))
 }
 
 fn parse_friend(v: Option<&Value>) -> Option<Friend> {
@@ -2048,15 +2048,10 @@ impl Section<'_> {
         if let Some(chat) = &self.state.global_chat {
             lines.extend(chat.lines.iter().filter(|l| l.is_pending()).cloned());
         }
-        // The server's current notifications (absent from an older one), after those that only got too old for its
-        // list (they stay until the player closes them); one missing before its time was withdrawn meanwhile.
+        // The server's current notifications (absent from an older one): one it no longer lists was withdrawn or
+        // is over.
         let notices = get(ev, "notices").and_then(Value::as_array).map(|list| {
-            let current: Vec<Notice> = list.iter().filter_map(parse_notice).map(|(n, _)| n).collect();
-            let now = now_of(self.shared);
-            let had = self.state.notices.iter().flatten();
-            let mut all: Vec<Notice> =
-                had.filter(|n| n.until <= now && !current.iter().any(|c| c.id == n.id)).cloned().collect();
-            all.extend(current);
+            let mut all: Vec<Notice> = list.iter().filter_map(parse_notice).map(|(n, _)| n).collect();
             all.drain(..all.len().saturating_sub(MAX_NOTICES));
             all
         });

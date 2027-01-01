@@ -113,6 +113,9 @@ pub struct Member {
     /// This launcher session's X25519 key (hex), signed by `id_key` under [`session_group`].
     pub kx: String,
     pub kx_sig: String,
+    /// When the account was made (not told to launchers): it gets no notification sent before.
+    #[serde(skip)]
+    pub created: chrono::DateTime<chrono::Utc>,
     /// Their flag and primary main, when they show them beside their name (`profile::NameTag`).
     #[serde(flatten)]
     pub tag: crate::profile::NameTag,
@@ -513,7 +516,7 @@ impl SocialHub {
         let mut online: Vec<&Member> = hub.clients.values().map(|c| &c.member).collect();
         online.extend(fakes.iter().filter(|m| m.uid != member.uid && !hub.clients.contains_key(&m.uid)));
         online.sort_by(|a, b| a.display_name.to_lowercase().cmp(&b.display_name.to_lowercase()));
-        let notices: Vec<&Notice> = hub.notices.iter().filter(|n| n.is_for(&member.uid)).collect();
+        let notices: Vec<&Notice> = hub.notices.iter().filter(|n| n.is_for(&member.uid, member.created)).collect();
         let welcome = json!({
             "type": "welcome", "you": member.uid, "online": online, "room": room, "modsRoom": mods_room,
             "queue": queue, "wii": wii, "chat": hub.chat, "notices": notices,
@@ -683,8 +686,8 @@ impl SocialHub {
     }
 
     /// The notifications as the database has them now (`crate::notices::watcher`): the new ones go to the launchers
-    /// they are for as `notice`, one gone before its `until` was withdrawn (`notice-gone`), one past it only leaves the `welcome`.
-    pub fn update_notices(&self, now_current: Vec<Notice>, now: chrono::DateTime<chrono::Utc>) {
+    /// they are for as `notice`, those withdrawn or past their `until` go from them (`notice-gone`).
+    pub fn update_notices(&self, now_current: Vec<Notice>) {
         let mut hub = self.hub.lock().unwrap();
         if hub.notices == now_current {
             return;
@@ -694,20 +697,18 @@ impl SocialHub {
             Self::send_notice(&mut hub, n, json!({"type": "notice", "notice": n}).to_string());
         }
         for b in before.iter().filter(|b| !now_current.iter().any(|n| n.id == b.id)) {
-            let over = chrono::DateTime::parse_from_rfc3339(&b.until).is_ok_and(|until| until <= now);
-            if !over {
-                Self::send_notice(&mut hub, b, json!({"type": "notice-gone", "id": b.id}).to_string());
-            }
+            Self::send_notice(&mut hub, b, json!({"type": "notice-gone", "id": b.id}).to_string());
         }
     }
 
-    /// `event` about `notice` to the launchers the notice is for: its player's, or everyone's.
+    /// `event` about `notice` to the launchers the notice is for ([`Notice::is_for`]).
     fn send_notice(hub: &mut Hub, notice: &Notice, event: String) {
-        match notice.to {
-            Some(to) => {
-                Self::send_to(hub, &to.to_string(), event);
-            }
-            None => Self::broadcast(hub, "", &event),
+        let to: Vec<String> = (hub.clients.iter())
+            .filter(|(uid, c)| notice.is_for(uid, c.member.created))
+            .map(|(uid, _)| uid.clone())
+            .collect();
+        for uid in to {
+            Self::send_to(hub, &uid, event.clone());
         }
     }
 
@@ -1156,6 +1157,7 @@ pub async fn stream(State(state): State<AppState>, headers: HeaderMap) -> ApiRes
         id_key: hex_lower(&id_key),
         kx: hex_lower(&kx),
         kx_sig: hex_lower(&kx_sig),
+        created: user.created_at,
         tag: crate::profile::name_tags(&state.pool, &[user.uid]).await?.remove(&user.uid).unwrap_or_default(),
     };
     let resume = header(&headers, HEADER_SOCIAL_RESUME) == Some("1");
@@ -1483,6 +1485,7 @@ mod tests {
             id_key: "00".repeat(32),
             kx: format!("{n:02x}").repeat(32),
             kx_sig: "00".repeat(64),
+            created: Default::default(),
             tag: Default::default(),
         }
     }

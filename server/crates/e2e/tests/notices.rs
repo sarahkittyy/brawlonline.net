@@ -1,6 +1,6 @@
 //! End-to-end: notifications to every launcher (`docs/social-protocol.md` §11): an admin's `POST /v1/admin/notices`
 //! and pp-admin's write to the table reach open launchers, a launcher that opens later gets them in its `welcome`, and
-//! a withdrawn one goes from both.
+//! a withdrawn one goes from both, as one whose time is over does. Accounts made after one don't get it.
 
 use std::time::{Duration, Instant};
 
@@ -89,7 +89,7 @@ async fn a_notification_reaches_every_launcher_until_it_is_withdrawn() {
     let second = notices::send(&stack.pool, "admin-cli:test", "Second", false, None).await.unwrap();
     assert_eq!(a.next("notice").await["notice"], json!(second));
 
-    // A launcher opened later has both; one past its time is only gone from the welcome.
+    // A launcher opened later has both.
     let mut b = connect(&stack, &sb, &bob).await;
     assert_eq!(b.next("welcome").await["notices"], json!([first, second]));
 
@@ -102,12 +102,36 @@ async fn a_notification_reaches_every_launcher_until_it_is_withdrawn() {
     let mut again = connect(&stack, &sb, &bob).await;
     assert_eq!(again.next("welcome").await["notices"], json!([second]));
 
+    // An account made after it was sent doesn't get it, only what comes next.
+    let (sc, carol) = stack.create_player("carol@example.test", "carol", "caro").await;
+    let mut c = connect(&stack, &sc, &carol).await;
+    assert_eq!(c.next("welcome").await["notices"], json!([]));
+    let third = notices::send(&stack.pool, "admin-cli:test", "Third", false, None).await.unwrap();
+    assert_eq!(c.next("notice").await["notice"], json!(third));
+
+    // A day after it was sent it goes from open launchers too.
+    let day: bool =
+        sqlx::query_scalar("SELECT show_until = created_at + interval '24 hours' FROM notices WHERE id = $1")
+            .bind(second.id)
+            .fetch_one(&stack.pool)
+            .await
+            .unwrap();
+    assert!(day);
+    sqlx::query("UPDATE notices SET show_until = now() WHERE id = $1")
+        .bind(second.id)
+        .execute(&stack.pool)
+        .await
+        .unwrap();
+    for l in [&mut a, &mut again] {
+        assert_eq!(l.next("notice-gone").await["id"], json!(second.id));
+    }
+
     let audits: Vec<String> =
         sqlx::query_scalar("SELECT action FROM audit_log WHERE action LIKE 'notice.%' ORDER BY id")
             .fetch_all(&stack.pool)
             .await
             .unwrap();
-    assert_eq!(audits, ["notice.send", "notice.send", "notice.withdraw"]);
+    assert_eq!(audits, ["notice.send", "notice.send", "notice.withdraw", "notice.send"]);
     stack.shutdown().await;
 }
 

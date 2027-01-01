@@ -272,10 +272,11 @@ enum ChatCmd {
 
 #[derive(Subcommand)]
 enum NotifyCmd {
-    /// Send TEXT to every launcher open now, and to the ones opened in the next 12 hours. A
-    /// ruleset link in it (brawlonline.net/r/CODE) shows as the ruleset's name and opens it in the
-    /// launcher, a link to an image as the image. With --to only that player's launcher gets it (also
-    /// when opened in the next 7 days). Without --yes it only prints what would be sent.
+    /// Send TEXT to every launcher open now, and to the ones opened in the next 24 hours by accounts
+    /// that exist now; then it disappears from all of them. A ruleset link in it
+    /// (brawlonline.net/r/CODE) shows as the ruleset's name and opens it in the launcher, a link to
+    /// an image as the image. With --to only that player's launcher gets it, for 7 days. Without
+    /// --yes it only prints what would be sent.
     Send {
         text: String,
         /// Play the invite sound in the launchers that are open.

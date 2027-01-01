@@ -2,8 +2,9 @@
 //! notify` and the launcher's Admin window (`POST /v1/admin/notices`) write one to `notices`; [`watcher`] reads the
 //! table every [`POLL`] and the social hub sends what is new as `notice {notice}` and what was withdrawn as
 //! `notice-gone {id}`. A launcher that connects within [`SHOW_FOR_HOURS`] of one ([`PLAYER_SHOW_FOR_HOURS`] of its
-//! player's own) gets it in its `welcome`, so players who open the launcher later see it too. The launcher shows each
-//! until its player closes it, and remembers which were closed.
+//! player's own) gets it in its `welcome`, so players who open the launcher later see it too, but not accounts made
+//! after it was sent. The launcher shows each until its player closes it (and remembers which were closed) or its time
+//! is over (`notice-gone` too).
 
 use std::time::Duration;
 
@@ -22,8 +23,8 @@ use crate::AppState;
 
 /// Longest text, in code points.
 pub const MAX_CHARS: usize = 1000;
-/// Launchers that open this long after one was sent still get it.
-pub const SHOW_FOR_HOURS: i32 = 12;
+/// How long after it was sent launchers show one, and those that open get it.
+pub const SHOW_FOR_HOURS: i32 = 24;
 /// The same for a notification to one player, who may not be on every day.
 pub const PLAYER_SHOW_FOR_HOURS: i32 = 7 * 24;
 /// How often [`watcher`] reads the table.
@@ -37,17 +38,23 @@ pub struct Notice {
     pub sound: bool,
     /// RFC 3339.
     pub at: String,
-    /// RFC 3339: a `welcome` after this no longer lists it. One missing from a `welcome` before this was withdrawn.
+    /// RFC 3339: when it goes from every launcher.
     pub until: String,
+    /// `at`, to compare with when an account was made.
+    #[serde(skip)]
+    pub sent: DateTime<Utc>,
     /// The one player whose launcher gets it (not told to launchers); `None`: everyone's.
     #[serde(skip)]
     pub to: Option<Uuid>,
 }
 
 impl Notice {
-    /// Whether `uid`'s launcher gets it.
-    pub fn is_for(&self, uid: &str) -> bool {
-        self.to.is_none_or(|to| to.to_string() == uid)
+    /// Whether the launcher of `uid`, an account made at `created`, gets it.
+    pub fn is_for(&self, uid: &str, created: DateTime<Utc>) -> bool {
+        match self.to {
+            Some(to) => to.to_string() == uid,
+            None => created <= self.sent,
+        }
     }
 }
 
@@ -57,7 +64,7 @@ const COLUMNS: &str = "id, text, sound, created_at, show_until, to_uid";
 
 fn notice((id, text, sound, at, until, to): Row) -> Notice {
     let time = |t: DateTime<Utc>| t.to_rfc3339_opts(SecondsFormat::Millis, true);
-    Notice { id, text, sound, at: time(at), until: time(until), to }
+    Notice { id, text, sound, at: time(at), until: time(until), sent: at, to }
 }
 
 /// The text as it is sent: no spaces around it, no control characters but line breaks, none that turn the text's
@@ -176,7 +183,7 @@ pub async fn watcher(state: AppState) {
     loop {
         tokio::time::sleep(POLL).await;
         match tokio::time::timeout(Duration::from_secs(10), current(&state.pool)).await {
-            Ok(Ok(notices)) => state.social.update_notices(notices, Utc::now()),
+            Ok(Ok(notices)) => state.social.update_notices(notices),
             Ok(Err(e)) => tracing::warn!("reading the notifications failed: {e}"),
             Err(_) => tracing::warn!("reading the notifications timed out"),
         }
