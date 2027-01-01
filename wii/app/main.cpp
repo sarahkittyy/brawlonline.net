@@ -303,13 +303,12 @@ static void findMedia() {
     ui::savedMethod=modeLine;
     sdHint=nullptr;
     media::sdState=media::None;
-    int sdBudget=512,usbBudget=512;
     sdInfo=media::Scan{};
     usbInfo=media::Scan{};
     sdInfo.unavailable=usbAsSd && !cardMoved;
-    auto card=sdInfo.unavailable?media::Missing:media::scan(cardMoved?"card:/":"sd:/",sdBudget,sdInfo);
+    auto card=sdInfo.unavailable?media::Missing:media::find(cardMoved?"card:/":"sd:/",sdInfo);
     ui::draw("Reading USB headers and part sizes...");
-    auto drive=media::scan(usbAsSd?"sd:/":"usb:/",usbBudget,usbInfo);
+    auto drive=media::find(usbAsSd?"sd:/":"usb:/",usbInfo);
     ui::usbAutoMiss=false;
     ui::sdInfo=sdInfo.summary(card);
     ui::usbInfo=usbInfo.summary(drive);

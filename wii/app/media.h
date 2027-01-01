@@ -34,6 +34,19 @@ static inline AutoHint autoHint(const char *folder) {
     closedir(d);
     return hint;
 }
+// USB loaders name a game's folder or file after its disc ID: "Title [RMCE01]", "RMCE01_Title" or "RMCE01". One that
+// names another game than a Brawl needn't be opened: a drive can hold hundreds.
+static bool otherGame(const char *name) {
+    auto id=[](const char *p) {
+        for(int i=0;i<6;i++) if(!(p[i]>='A' && p[i]<='Z') && !(p[i]>='0' && p[i]<='9')) return false;
+        return strncmp(p,"RSB",3)!=0;
+    };
+    const char *dot=strrchr(name,'.');
+    size_t n=strlen(name);
+    if(dot && (!strcasecmp(dot,".wbfs") || !strcasecmp(dot,".iso"))) n=dot-name;
+    if(n>=8 && name[n-8]=='[' && name[n-1]==']') return id(name+n-7);
+    return (n==6 || (n>6 && name[6]=='_')) && id(name);
+}
 static Result image(const char *path, bool wbfs) {
     FILE *fp=fopen(path,"rb");
     if(!fp) return Unknown;
@@ -143,6 +156,8 @@ struct Scan {
                (selectedWbfs?complete(selected):rawComplete(selected));
     }
     bool partial=false, limited=false, unavailable=false;
+    bool every=false;            // also what is named after another game
+    unsigned others=0,read=0;    // entries passed over for their name; all entries, against a broken folder without an end
     // The launcher selects USB on any name match. Track the relation to a
     // valid US image separately so an unrelated entry never verifies a game.
     bool anyName=false, autoName=false;
@@ -169,8 +184,7 @@ static Result scan(const char *base,int &budget,Scan &info,int depth=0,bool name
         errno=0;
         dirent *e=readdir(dir);
         if(!e) { if(errno) info.partial=true; break; }
-        if(budget<=0) { info.partial=info.limited=true; break; }
-        --budget;
+        if(++info.read>32768) { info.partial=info.limited=true; break; }
         const char *name=e->d_name;
         if(!strcmp(name,".") || !strcmp(name,"..")) continue;
         const char *ext=strrchr(name,'.');
@@ -178,6 +192,10 @@ static Result scan(const char *base,int &budget,Scan &info,int depth=0,bool name
         bool candidate=wbfs || (ext && !strcasecmp(ext,".iso"));
         bool folder=depth==1 || (!depth && (!strcasecmp(name,"wbfs") || !strcasecmp(name,"games")));
         if(!folder && !candidate) continue;
+        if(!info.every && depth && otherGame(name)) { ++info.others; continue; }
+        // Each of the rest is looked up on the drive, which takes its time.
+        if(budget<=0) { info.partial=info.limited=true; break; }
+        --budget;
         char path[512];
         const char *sep=*base && base[strlen(base)-1]=='/'?"":"/";
         int n=snprintf(path,sizeof path,"%s%s%s",base,sep,name);
@@ -213,8 +231,15 @@ static Result scan(const char *base,int &budget,Scan &info,int depth=0,bool name
     closedir(dir);
     return info.partial && result!=US?Unknown:result;
 }
-static inline Result scan(const char *base,int &budget) {
-    Scan info;
+// The drive's Brawl. Without one, what is named after other games is opened too: a name can be wrong.
+static Result find(const char *base,Scan &info) {
+    int budget=2048;
+    info=Scan{};
+    const Result result=scan(base,budget,info);
+    if(info.copies || !info.others) return result;
+    info=Scan{};
+    info.every=true;
+    budget=512;
     return scan(base,budget,info);
 }
 }

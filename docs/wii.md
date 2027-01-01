@@ -405,6 +405,11 @@ that loader and the USB reader's codes, but no download of ours has that loader,
 USB alone that worked on a real Wii. Everything unpacked onto a USB drive (bug report #1224) gets "Copy apps and Project+
 from the USB drive to an SD card." on the home screen.
 
+Brawl on a USB drive is looked for in the drive's first folder, `wbfs` and `games` (`media.h`): .wbfs or .iso, whole or
+split, on FAT32. What is named after another game's disc ID, as USB loaders name them, is passed over unopened; with no
+Brawl among the rest, that is opened too. Until app 4 the search ended after 512 entries of the drive, and a game's
+folder takes about 5: with some 125 games before it, Brawl was not found and the app asked for the disc.
+
 ## Brawl's Wi-Fi code without a login
 
 Nobody logs in to Nintendo's servers, so two objects of Brawl's Wi-Fi code are never made: the player data
