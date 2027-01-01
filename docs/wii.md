@@ -31,6 +31,11 @@ A PC runs the game several times faster than the screen and saves its whole stat
   cost. After a correction the first guess always has one: the next correction goes there most.
 - **Frames played again are cheap.** Their scene is not drawn, no sound starts twice, no picture is made and nothing
   waits for the screen (`rb_replay.cpp`). What is left is the game's logic.
+- **A new frame is drawn with less work** (`rb_draw.cpp`). The chip gets the same commands; left out is what nothing
+  reads. The scene is drawn in some seven passes, and each worked out the matrices of 32 cameras and 32 fogs and went
+  through 128 lights, where one or two cameras, a fog and a few lights are in use: now a camera or fog is worked out when
+  something asks for it. A material asked for each of eight textures, mostly empty ones. And parts that always missed the
+  caches are fetched ahead.
 - **The depth follows the console.** Each match measures what a frame, a frame played again, a save and a restore cost,
   and allows only as many guessed frames as can be made up for within about two refreshes: at most seven with two
   players, one with four. Past that the game waits for the input.
