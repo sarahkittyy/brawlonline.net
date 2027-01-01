@@ -21,7 +21,7 @@ enum : U { Arena=0x540000u }; // of each heap's 0x553400; this module's own bloc
 // file is unpacked from a block of its size (unpack.cpp). The biggest in Project+ is 1,096,170 bytes.
 enum : U { Costume=0x10d000u };
 enum { Pages=0x8000, MaxRanges=448, MaxOpen=0x3000 };
-enum : unsigned char { InSet=1, Partial=2, Locked=4, HasRaw=0x40 };
+enum : unsigned char { InSet=1, Partial=2, Locked=4, View=8, HasRaw=0x40 };
 struct Range { U lo,hi; };
 // Entry code below uses the first fields by offset.
 struct Entry { U r0,r1,r5[8],lr,ctr,xer,srr0,srr1,dar; };
@@ -127,6 +127,11 @@ inline void dmaWait() {
 }
 void readBats();
 inline U frameAt(U slot) { return s.frames[slot]&~U(Cached); }
+#if defined(WII_BENCH) || defined(WII_RB_TEST)
+// For the bench and the tests: each 1 is the old way again, to compare them in turns in one match (noneOpen: every
+// snapshot then has just the pages its frame wrote).
+volatile struct { char name[8]; U anyOrder,keepViews,noneOpen; } old={{'B','O','R','B','O','L','D','1'}};
+#endif
 // The page (alias) kept in this slot's image.
 void savePage(U slot,U from) {
     if(!byDma) { s.frames[slot]|=Cached; copyPage(frameAt(slot),from); return; }
@@ -338,14 +343,11 @@ void putPage(U p,U from) {
 // next time too (9 of 10 pages, before 1 or 2).
 // Slots [from,to) have just become free. Interrupts off.
 inline bool inFirst(U slot) { return s.frames[slot]<Alias+0x01800000u; }
-#if defined(WII_BENCH) || defined(WII_RB_TEST)
-volatile U anyOrder;       // tests: 1, the slots in turn whatever memory they are in, to compare
-#endif
 void gather(U from,U to) {
     if(s.packed) return;
     if(int(s.quick-s.head)<0) s.quick=s.head;
 #if defined(WII_BENCH) || defined(WII_RB_TEST)
-    if(anyOrder) return;
+    if(old.anyOrder) return;
 #endif
     if(int(from-s.quick)<0) from=s.quick;
     if(from==to || int(to-from)<0) return;
@@ -382,7 +384,7 @@ bool claim(U p,U& slot) {
 }
 // A locked page is about to be written. Interrupts off.
 inline void unlock(U p) {
-    s.flag[p]&=~Locked;
+    s.flag[p]&=~(Locked|View);
     if(s.opened<MaxOpen) s.open[s.opened++]=(unsigned short)p;
     if(s.recording) {
         U slot;
@@ -439,6 +441,9 @@ void l2Features() {
 // in pages that are never locked (start() checks that).
 extern "C" __attribute__((used,noinline)) void boRbTrap(U address) {
     U p=pageOf(address);
+#ifdef WII_RB_TEST
+    if((s.flag[p]&(Locked|View))==(Locked|View)) { stats.viewPc[stats.viewTraps++&3]=s.entry.srr0; stats.viewAt=address; }
+#endif
     if(s.flag[p]&Locked) { unlock(p); ++stats.traps; }
     else ++stats.spurious; // an old TLB entry
     asm volatile("tlbie %0\n\tsync"::"r"(address):"memory");
@@ -526,10 +531,69 @@ void writeVector() {
 // the caches, and the processor then went on with them: about one write in 17 in a test match, a console's rollback
 // only. So out with them once more, right before the DMA. IOS's answers need nothing: the game drops those lines when
 // the answer is there. Dolphin shows none of it unless AccurateCPUCache is on.
+//
+// What that DMA writes are view matrices, and nothing else (every call is in the three functions of CalcView below; the
+// other user of the locked cache, GameSpy's, doesn't run in a match): bones as the camera sees them, for the GPU only,
+// worked out again for every picture from the world matrices, which are kept. So a page with nothing else in it stays as
+// it is when the game goes back, and no snapshot copies it: 9 pages a fighter, which were written whole in every frame.
+// But the memory may have been something else's at a snapshot, and be something else's again: a model goes away, a
+// fighter changes into another. So what was there before the first matrices is kept as ever, and only then is the page a
+// View. It is read only all the time, and a View no more as soon as anything else writes to it or the game goes back to
+// before (restore).
+// CalcView's nine calls of DCInvalidateRange come here: it drops the matrices' old lines before it works them out.
+// Through the alias nothing traps.
+extern "C" __attribute__((used)) void boRbViews(U a,U n) {
+    U lo=(a+Page-1)&~(Page-1),hi=(a+n)&~(Page-1);
+    if(lo>=hi || !s.on || s.packed || !gameMemory(a,n)) lo=hi=a+n;
+#if defined(WII_BENCH) || defined(WII_RB_TEST)
+    if(old.keepViews) lo=hi=a+n;
+#endif
+    auto drop=(void(*)(U,U))0x801d76bc;
+    if(lo>a) drop(a,lo-a);
+    if(a+n>hi) drop(hi,a+n-hi);
+    for(U at=lo;at<hi;at+=Page) {
+        const U p=pageOf(at);
+        if((s.flag[p]&InSet) && (s.flag[p]&(Locked|View))!=(Locked|View)) {
+            const U level=irqOff();
+            if(s.flag[p]&Locked) unlock(p);        // its image; else it has one of this frame
+            s.flag[p]=(s.flag[p]&~0x10)|Locked|View;  // not copied with the next snapshot either
+            setPte(p,true);
+            asm volatile("sync\n\ttlbie %0\n\tsync"::"r"(at):"memory");
+            irqBack(level);
+        }
+        dropLines(at-Alias);
+    }
+}
+inline bool isView(U a) {
+#if defined(WII_BENCH) || defined(WII_RB_TEST)
+    if(old.keepViews) return false;
+#endif
+    return s.on && (s.flag[pageOf(a)]&(Locked|View))==(Locked|View);
+}
+const U viewCalls[][2]={{0x801a3de8,0x480338d5},{0x801a3e1c,0x480338a1},{0x801a3e38,0x48033885},
+    {0x801a429c,0x48033421},{0x801a42d0,0x480333ed},{0x801a42ec,0x480333d1},
+    {0x801a4a84,0x48032c39},{0x801a4ab8,0x48032c05},{0x801a4ad4,0x48032be9}};
+bool sparing;
+void spareViews(bool on) {
+    if(on==sparing) return;
+    if(on) for(auto& c:viewCalls) if(*(const volatile U*)c[0]!=c[1]) return; // another game's code: all kept as before
+    sparing=on;
+    if(on) {
+        const U to=U(&boRbViews),code[4]={0x3d800000|(to>>16),0x618c0000|(to&65535),0x7d8903a6,0x4e800420};
+        for(U i=0;i<4;++i) ((volatile U*)ViewStub)[i]=code[i];
+        DCFlushRange((const void*)ViewStub,16); ICInvalidateRange((const void*)ViewStub,16);
+    }
+    for(auto& c:viewCalls) {
+        *(volatile U*)c[0]=on?0x48000001u|((ViewStub-c[0])&0x3fffffcu):c[1];
+        DCFlushRange((const void*)c[0],4); ICInvalidateRange((const void*)c[0],4);
+    }
+}
 extern "C" __attribute__((used)) void boRbLcStore(U to,U from,U blocks) {
     const U bytes=(blocks?blocks:128)*32;
-    touch(to,bytes);
-    for(U a=0;a<bytes;a+=32) asm volatile("dcbf 0,%0"::"r"(to+a):"memory");
+    for(U a=to;a<to+bytes;a=(a&~(Page-1))+Page) if(!isView(a)) touch(a,1);
+    // (Through the alias, where a read only page is none: Dolphin takes this for a store when it emulates the caches.)
+    const U lines=s.on && gameMemory(to,bytes)?to-Alias:to;
+    for(U a=0;a<bytes;a+=32) asm volatile("dcbf 0,%0"::"r"(lines+a):"memory");
     asm volatile("sync":::"memory");
     // LCStoreBlocks, 0x801d7974, as the game has it.
     U up=((blocks>>2)&31)|(to&0x1fffffffu),low=((blocks<<2)&12)|from|2;
@@ -910,7 +974,7 @@ void stop() {
         volatile U* v=(volatile U*)0x80000300u;
         level=irqOff();
         v[0]=keep; DCFlushRange((const void*)v,4); ICInvalidateRange((const void*)v,32);
-        hook(0x801d7974,lcCode[0],LcStub,0); hook(0x80212050,ipcCode[0],IpcStub,0); patch(false); quietStores(false); fastReverb(false); fastDrawing(0); fpuSwitch(false);
+        hook(0x801d7974,lcCode[0],LcStub,0); hook(0x80212050,ipcCode[0],IpcStub,0); patch(false); quietStores(false); fastReverb(false); fastDrawing(0); spareViews(false); fpuSwitch(false);
         irqBack(level);
     }
     for(U i=Arenas;i--;) if(s.arena[i]) { giveBlock(s.arena[i]); s.arena[i]=nullptr; }
@@ -957,7 +1021,7 @@ bool start() {
     hook(0x801d7974,lcCode[0],LcStub,U(&boRbLcStore));
     hook(0x80212050,ipcCode[0],IpcStub,U(&ipcEntry));
     patch(true);
-    quietStores(true); fastReverb(true); fastDrawing(~0u);
+    quietStores(true); fastReverb(true); fastDrawing(~0u); spareViews(true);
     irqBack(level);
     measure();
     level=irqOff();
@@ -1209,11 +1273,17 @@ bool begin(unsigned frame) {
     }
     ++s.count;
     // A page written in every frame stays open and is copied below. One in sixteen times it is locked
-    // anyway, to find the pages that went quiet. The rest is locked.
+    // anyway, to find the pages that went quiet. The rest is locked. (Over 3,400 frames of two matches written down, 7 of
+    // 215 copies a frame are for a page that had gone quiet; no other rule tried, 2 to 128 frames, fixed or growing with
+    // how long a page has been busy, would save 0.02 ms.)
     U locks=0;
     for(U i=0;i<s.opened;++i) {
         U p=s.open[i];
-        if((s.flag[p]&0x10) && ((s.count+p)&15)) s.open[kept++]=(unsigned short)p;
+        if((s.flag[p]&0x10) && ((s.count+p)&15)
+#if defined(WII_BENCH) || defined(WII_RB_TEST)
+            && !old.noneOpen
+#endif
+            ) s.open[kept++]=(unsigned short)p;
         else s.lock[locks++]=(unsigned short)p;
     }
     s.opened=kept;
@@ -1257,6 +1327,33 @@ void confirm(unsigned frame) {
     else freeTo(s.at[s.oldest&15].first);
     irqBack(level);
 }
+#ifdef WII_RB_TEST
+// After a way back: is every page again as its first image has it, in all that is in the set? Then junk into the pages of
+// view matrices that no snapshot keeps: should the game's logic ever read one, the frames played again come out otherwise.
+static void checkRestored(U first,U end) {
+    for(U i=first;i!=end;++i) {
+        const U slot=i%s.capacity,p=s.image[slot],at=addressOf(p); bool again=at==0x805b5000u;   // the refresh's interrupt counts in there
+        for(U k=first;k!=i && !again;++k) again=s.image[k%s.capacity]==p;
+        if(again) continue;
+        const U from=frameAt(slot);
+        if(!(s.frames[slot]&Cached)) dropLines(from);
+        for(U k=rangeAt(at);k<s.ranges && s.range[k].lo<at+Page;++k) {
+            const U a=s.range[k].lo>at?s.range[k].lo:at,b=s.range[k].hi<at+Page?s.range[k].hi:at+Page;
+            for(U w=a;w<b;w+=4) if(*(const U*)(w-Alias)!=*(const U*)(from+w-at)) {
+                if(!stats.wrong++) { stats.wrongAt=w; stats.wrongIs=*(const U*)(w-Alias); stats.wrongWas=*(const U*)(from+w-at); stats.wrongNow=now(); }
+                break;
+            }
+        }
+        if(!(s.frames[slot]&Cached)) dropLines(from);
+        ++stats.proven;
+    }
+    for(U p=0;p<Pages;++p) if((s.flag[p]&(Locked|View))==(Locked|View)) {
+        const U at=addressOf(p)-Alias;
+        for(U w=0;w<Page;w+=4) *(U*)(at+w)=0x7fc00000u+w;
+        storeLines(at); ++stats.junked;
+    }
+}
+#endif
 bool restore(unsigned frame) {
     if(s.packed) return restorePacked(frame);
     if(!s.on || s.lost) return false;
@@ -1293,8 +1390,11 @@ bool restore(unsigned frame) {
     asm volatile("sync":::"memory");
     for(U i=first;i!=s.head;++i) {
         U p=s.image[i%s.capacity];
-        level=irqOff(); s.flag[p]&=~0x20; irqBack(level);
+        level=irqOff(); s.flag[p]&=~(0x20|View); irqBack(level);
     }
+#ifdef WII_RB_TEST
+    { const U from=now(); checkRestored(first,s.head); t+=now()-from; }
+#endif
     level=irqOff();
     const U used=s.head,quick=s.quick;
     s.head=s.quick=first; s.newest=k;

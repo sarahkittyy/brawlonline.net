@@ -58,7 +58,15 @@ A PC runs the game several times faster than the screen and saves its whole stat
   times as long.
   The copies lie in what is free of both memories, and MEM1, which has room for some 300 pages (about one frame), is
   read three times as fast. `gather` hands those out first: 9 of 10 pages a rollback puts back come from there, and it
-  takes a quarter less time on the cost-model stand-in (3.8 ms to 2.8; not yet measured on a console).
+  takes a quarter less time on the cost-model stand-in (3.8 ms to 2.8; not yet measured on a console). That share goes up
+  and down with how many snapshots are held: of two, one lies mostly there and the next hardly.
+- **What only the picture needs is not saved.** A fighter's bones as the camera sees them fill six to nine pages. The game
+  works them out again for every picture, writes them whole through the locked cache, and only the graphics chip reads
+  them. `boRbViews` keeps what was there before the first ones, and from then on no snapshot copies these pages and a
+  rollback leaves them as they are, until anything else writes to them: a model goes away, or Zelda changes into Sheik and
+  the memory is another's. The PC saves them still, which changes nothing: the checksum is over other things. 12 to 16
+  pages fewer a save with two fighters. On the cost-model stand-in 0.2 ms less a save, and as much less going back (not
+  yet measured on a console). Test builds fill these pages with junk after every rollback: nothing came out differently.
 - **It checks itself.** A self-test looks at every kind of store once a session. If one doesn't trap as it should, or
   memory is short, the match is played without rollback, waiting for both inputs. The checksum of every eighth
   confirmed frame is compared with the other side's.
