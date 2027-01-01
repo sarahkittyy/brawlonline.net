@@ -57,6 +57,8 @@ target_sources(PowerPCTest PRIVATE
   StubJit.h
 )
 
+add_dolphin_test(InputEquivalenceTest Rollback/InputEquivalenceTest.cpp)
+
 # What the other player's machine sends to the gameplay session (Core/Rollback/PeerData) and
 # GekkoNet's packet handling against malformed and hostile packets.
 add_dolphin_test(OnlineSecurityTest
