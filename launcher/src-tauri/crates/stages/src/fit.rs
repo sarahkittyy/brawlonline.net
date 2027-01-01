@@ -293,7 +293,7 @@ pub struct Match {
     folded: Vec<(i16, Vec<String>)>,
     /// The stock stage's scenes stay ([`Place::by_hour`], [`Place::by_number`]).
     own_scenes: bool,
-    /// Something of the skin's is where the stage's code hides it ([`Place::hides`]).
+    /// Something of the skin's is where the stage's code hides it ([`Place::hides`]), or shows it lying ([`Models::askew`]).
     pub unseen: bool,
     /// The skin's textures that are halved, and how often, so that there is room for it: by its entries.
     smaller: Smaller,
@@ -387,8 +387,16 @@ pub fn compare(skin: &Outline, stock: &Outline, place: Place) -> Match {
     free.extend(stock.seen.iter().filter(|s| trainer(s)).map(|s| s.index));
     free.sort_unstable_by_key(|&i| (!hides(i), std::cmp::Reverse(i)));
     let hidden: Vec<i16> = skin.seen.iter().filter(|s| s.models.draws && !out.contains(&s.index) && (stock.at(s.index).is_none() || aside.contains(&s.index)) && !moved.iter().any(|(from, _)| *from == s.index)).map(|s| s.index).collect();
+    // (A file whose first model stands by its root bone is only seen as it was made in the trainer's place: the stage's code
+    // gives the others a place of their own, and that bone with it. An Umamusume hall lay around the camera, all blue.)
+    let is_askew = |i: i16| !place.blind && skin.at(i).is_some_and(|s| s.models.askew);
+    let mut hidden = hidden;
+    hidden.sort_by_key(|i| !is_askew(*i));
+    let mut lies = false;
     for from in hidden {
-        match free.pop() {
+        let his = free.iter().position(|i| *i == place.trainer).filter(|_| is_askew(from));
+        lies |= is_askew(from) && his.is_none();
+        match his.map(|at| free.remove(at)).or_else(|| free.pop()) {
             Some(to) => moved.push((from, to)),
             None => {
                 findings.push(Finding::HiddenModels);
@@ -396,7 +404,7 @@ pub fn compare(skin: &Outline, stock: &Outline, place: Place) -> Match {
             }
         }
     }
-    let unseen = moved.iter().any(|(_, to)| hides(*to));
+    let unseen = lies || moved.iter().any(|(_, to)| hides(*to));
     let scenes_of = |o: &Outline| o.parts.iter().filter(|p| p.kind == SCENE).map(|p| p.scenes.clone()).collect::<Vec<_>>();
     // (The game takes the first file of an index.)
     let scenes_in = |o: &Outline, i: i16| o.parts.iter().find(|p| p.kind == SCENE && p.index == i).map_or(0, |p| p.scenes.len());
@@ -1178,6 +1186,36 @@ mod tests {
             let (out, _) = on(&with("Mine", vec![sky(), his(true)]), &other, MAX_STAGE.into());
             assert_eq!((data(&out, MODEL, TRAINER), data(&out, MODEL, STADIUMS_TRAINER)), (sky().data, theirs.data));
         }
+    }
+
+    #[test]
+    fn a_model_that_stands_by_its_root_bone_goes_in_the_trainers_place() {
+        // (Everywhere else the stage's code puts a place of its own in that bone: bug reports #1253 and #1255.)
+        let turned = |i: i16, by: f32| {
+            let mut file = model(&format!("StgHall{i}"), "Hall", (0.0, 0.0), true);
+            let size = [1f32; 3].map(f32::to_be_bytes).concat();
+            // (Behind its size: how far it is turned about X.)
+            let at = file.windows(24).position(|w| w[..12] == size[..] && w[12..] == [0; 12]).unwrap() + 12;
+            file[at..at + 4].copy_from_slice(&by.to_be_bytes());
+            entry(MODEL, i, file)
+        };
+        let back = |i: i16| entry(MODEL, i, model(&format!("StgBack{i}"), "TopN", (0.0, 0.0), true));
+        let his = || entry(MODEL, TRAINER, model("PokeTrainer00", "PokeTrainer00", (0.0, 0.0), false));
+        let stock = read([simple(60.0, 20.0, 2, "Stock"), vec![back(20), back(30), his()]].concat());
+        let on = |more: Vec<Entry>, blind| {
+            let skin = read([simple(60.0, 20.0, 2, "Mine"), more].concat());
+            let m = compare(&skin.outline, &stock.outline, Place { blind, ..MAX_STAGE.into() });
+            assert_eq!(m.findings, []);
+            (m.moved, m.unseen)
+        };
+        assert_eq!(on(vec![turned(7, 0.0)], false), (vec![(7, 20)], false));
+        assert_eq!(on(vec![turned(7, 360.0)], false), (vec![(7, 20)], false));
+        assert_eq!(on(vec![turned(7, 90.0)], false), (vec![(7, TRAINER)], false));
+        // What needs no such place leaves it to the one that does, and there is only one.
+        assert_eq!(on(vec![turned(7, 0.0), turned(8, 90.0)], false), (vec![(8, TRAINER), (7, 20)], false));
+        assert_eq!(on(vec![turned(7, 90.0), turned(8, 90.0)], false), (vec![(7, TRAINER), (8, 20)], true));
+        // The code most stages run with shows all of them as they are.
+        assert_eq!(on(vec![turned(7, 90.0)], true), (vec![(7, 20)], false));
     }
 
     #[test]

@@ -121,6 +121,9 @@ pub struct Models {
     pub built: usize,
     /// Something of it is drawn (stages have empty models where another version shows something).
     pub draws: bool,
+    /// Its first model's root bone is what stands it up: turned, in another size or far off. (Code that gives a model file a
+    /// place of its own puts that in the root bone's.)
+    pub askew: bool,
     /// The names of the textures and palettes it is drawn with, those its animations change them for too, when that is known.
     pub textures: Option<BTreeSet<String>>,
 }
@@ -264,6 +267,17 @@ struct Track {
     curves: Vec<(usize, [f32; LOOKS])>,
     /// Where the file has its bone's name.
     named: [NameAt; 2],
+}
+
+/// What a root bone may turn its model (degrees), resize it and move it without it counting as [`Models::askew`]: a background
+/// half a stage further down is hardly noticed.
+const UPRIGHT: [f32; 3] = [5.0, 0.1, 100.0];
+
+/// Whether a bone at `rest` (scale, turn, place) puts what hangs on it elsewhere. (One with no size hides it.)
+fn is_askew(rest: &[f32; 9]) -> bool {
+    let [turn, size, far] = UPRIGHT;
+    let is_turned = rest[3..6].iter().any(|d| ((d + 180.0).rem_euclid(360.0) - 180.0).abs() > turn);
+    rest[..3].iter().all(|s| *s != 0.0) && (is_turned || rest[..3].iter().any(|s| (s - 1.0).abs() > size) || rest[6..].iter().any(|d| d.abs() > far))
 }
 
 /// How often a movement is looked at.
@@ -427,7 +441,9 @@ impl Models {
                             all.extend(own);
                             all
                         });
-                        out.models.insert(name, bones(b, file)?);
+                        let bones = bones(b, file)?;
+                        out.askew |= n == 0 && draws(b, file).unwrap_or(true) && bones.values().any(|b| b.parent.is_none() && is_askew(&b.rest));
+                        out.models.insert(name, bones);
                     }
                     FACES => {
                         out.faces += 1;

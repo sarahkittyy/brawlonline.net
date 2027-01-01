@@ -169,6 +169,15 @@ The skins with their sky in model 101 (Floats Stadium, Poké Amie, Club DTP, Bla
 itself (bug report #1168): 101 is positions there, and only the signs were left. Its trainer's place, 110, is drawn like
 101 is elsewhere, and is where the sky goes now.
 
+**Models that stand by their root bone** (bug reports #1253 and #1255). Most of a stage's own code makes its model files as
+`grMadein`, which have a place, a turn and a size of their own, and the game puts those in the root bone of the file's first model
+(`grMadein::create`, `setCalcuCallbackRoot` with 7). Most models have nothing in that bone. The hall of Umamusume: Tracen
+Anniversary is turned upright and moved back by it: in the place of Stadium 2's search light (model 4) it lay around the camera, and
+all that was seen was blue. Galar Stadium, Black City, Piranha Heights and Bell Tower have such models too. The trainer's place
+isn't made that way, and shows a model as it is, so the first file like this (`Models::askew`) goes there, before any other that
+needs a place. There is one such place: with two of them, another layout comes first (`unseen`). The code most stages run with
+(`Place::blind`) shows all files as they are, which is why the same skin was right on Stadium 2's Z layout.
+
 **Ground on nothing.** Some stock ground hangs on a bone that no model of its stage has, and lies where it is written. A
 skin with such a bone would take it along, a third of a unit down on Metal Cavern, so it isn't for that layout. Ground
 marked as having points of its own (the object's flag 2) still goes along when an animation moves its bone, as Subspace's
