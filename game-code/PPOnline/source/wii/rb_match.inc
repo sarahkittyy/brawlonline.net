@@ -368,9 +368,8 @@ static bool rollbackFrame(unsigned f,unsigned port,unsigned start) {
             if(!stream.consume(c,own,other) || gameplayPrediction.confirm(int(c),other.data)==-2)
                 return rollbackFail(Fail::InputOrder,c);
             rollbackInput(other,1-port,c);
-            bool same=true;
-            for(unsigned i=0;i<64;++i) if(other.data[i]!=d.used[c%Drive::Kept][1-port].data[i]) same=false;
-            if(!same && wrong==~0u) wrong=c;
+            // The input is another, but the game reads it as the guess: nothing to correct (rb_same.h).
+            if(!rb::api->same(d.used[c%Drive::Kept][1-port].data,other.data,1-port) && wrong==~0u) wrong=c;
             Link::Pad both[2];
             both[port]=d.used[c%Drive::Kept][port]; both[1-port]=other;
             replayPads(c,both);

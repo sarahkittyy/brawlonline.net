@@ -6,6 +6,7 @@
 #include "wii/rb_check.h"
 #include "wii/rb_game.h"
 #include "wii/rb_replay.h"
+#include "wii/rb_same.h"
 namespace wii { namespace rb {
 unsigned heapsEnd;
 void (*atRender)();
@@ -24,14 +25,19 @@ bool prepare(unsigned players) {
     heapsEnd=end;
     return setPlayers(players);
 }
-const Api api={Api::Version,&stats,&rerun,&atRender,start,stop,begin,has,confirm,restore,room,store,
+bool begins() {
+    if(!start()) return false;
+    readPadCode();
+    return true;
+}
+const Api api={Api::Version,&stats,&rerun,&atRender,begins,stop,begin,has,confirm,restore,room,store,
     soundsBegin,soundsEnd,hideScene,waitForLoads,checksum,report,selfTest,
 #ifdef WII_RB_TEST
     &testDelay,
 #else
     nullptr,
 #endif
-    prepare,idle,lessLag,&speed,base
+    prepare,idle,lessLag,&speed,base,samePads
 };
 }
 } }

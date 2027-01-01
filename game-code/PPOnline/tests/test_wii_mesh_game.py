@@ -33,7 +33,14 @@ static bool capture() { StartData& s=lobby[turn].startData; s.flags=15; s.haveHo
 static unsigned serial[4];
 static bool apply() { const StartData& s=lobby[turn].startData; serial[turn]=s.serial; return s.flags==15; }
 static unsigned held() { return 0x100u<<turn|(turn==2?0x1000u:0); }
-static void sample(Link::Pad& p) { for(unsigned i=0;i<48;++i) p.data[i]=(unsigned char)rnd(97); p.data[0x38]=0; p.data[63]=turn==2?1:0; p.data[40]=me().frames>=plan.when && turn==plan.quitter?0xAA:0; }
+// Three frames in four only the trigger's light press moves, which this game reads as nothing (seen): a late one is no
+// mistake (rb_same.h). fSame says so to the rollback as the module does, and every state below has to stay equal.
+static Link::Pad last[4];
+static unsigned char seen(const unsigned char* d,unsigned i) { return i==0x34 && d[i]<45?0:d[i]; }
+static void sample(Link::Pad& p) {
+    p=last[turn];
+    if(!rnd(4)) for(unsigned i=0;i<48;++i) p.data[i]=(unsigned char)rnd(97);
+    p.data[0x34]=(unsigned char)(rnd(20)?rnd(45):45+rnd(99)); last[turn]=p; p.data[0x38]=0; p.data[63]=turn==2?1:0; p.data[40]=me().frames>=plan.when && turn==plan.quitter?0xAA:0; }
 static void hold(unsigned char* pad,unsigned port,unsigned frame) { const StartData& s=lobby[turn].startData; const unsigned type=s.holds[port]>>12&3; if(type && pad[63]!=type) { pad[60]=pad[61]=pad[62]=0; pad[63]=(unsigned char)type; } if(frame<120 || frame<s.holdsUntil) pad[2]|=(unsigned char)(s.holds[port]>>8&15); }
 static unsigned char countdown_[4];
 static void countdown(Link::Pad* four) { countdown_[turn]=1; for(unsigned p=0;p<4;++p) { const bool in=plan.ports>>p&1; if(!in && four[p].data[0x38]!=255) { me().why="absent port"; me().ok=false; } if(in && !lobby[turn].startData.holds[p] && g[turn].s.here()>>p&1) { me().why="no held buttons"; me().ok=false; } } }
@@ -42,7 +49,7 @@ static bool play(Link::Pad* four) {                                   // the gam
     Console& c=me(); const unsigned match=g[turn].ports();
     for(unsigned p=0;p<4;++p) {
         if(!(match>>p&1)) { if(four[p].data[0x38]!=255) { c.why="absent port plays"; c.ok=false; } continue; }
-        for(unsigned i=0;i<64;++i) mix(c.state,four[p].data[i]);
+        for(unsigned i=0;i<64;++i) mix(c.state,seen(four[p].data,i));
         if(c.gone[p]) { if(c.goneAt[p]<0) c.goneAt[p]=int(c.frames); c.alive&=~(1u<<p); }
         if(four[p].data[40]==0xAA && !c.quitPorts && (c.alive>>p&1)) { c.quitPorts|=1u<<p; c.alive&=~(1u<<p); if(!(c.alive&(c.alive-1))) c.quitStays|=1u<<p; }
     }
@@ -66,6 +73,7 @@ static bool fBegin(unsigned f) { auto& k=kept[turn]; if(k.n && k.at[k.n-1]>=f) _
 static bool fRestore(unsigned f) { auto& k=kept[turn]; unsigned i=0; while(i<k.n && k.at[i]!=f) ++i; if(i==k.n || savedFrame[turn][f%64]!=f) return false; k.n=i; const Toy& x=saved[turn][f%64]; Console& c=me(); c.state=x.state; c.alive=x.alive; c.frames=x.frames; c.set=x.set; for(int i=0;i<4;++i) c.gone[i]=x.gone[i]; c.quitPorts=x.quitPorts; c.quitStays=x.quitStays; ++restores[turn]; rstats[turn].restoreTicks=100; return true; }
 static bool fTrue() { return true; } static bool fStart() { kept[turn].n=0; return true; } static bool fFalse() { return false; } static void fNone() {} static bool fHas(unsigned) { return true; } static void fConfirm(unsigned f) { auto& k=kept[turn]; while(k.n && k.at[0]<=f) k.drop(); }
 static unsigned fBase(unsigned f) { unsigned b=~0u; for(unsigned i=0;i<kept[turn].n;++i) if(kept[turn].at[i]<=f) b=kept[turn].at[i]; return b; }
+ static bool fSame(const unsigned char* a,const unsigned char* b,unsigned) { bool differs=false; for(unsigned i=0;i<64;++i) { if(seen(a,i)!=seen(b,i)) return false; differs|=a[i]!=b[i]; } rstats[turn].spared+=differs; return true; }
  static unsigned fRoom() { return plan.ports==15?512:100000; }
 static unsigned fIdle(unsigned) {
     // Any return of nonzero would previously starve the network worker.
@@ -150,6 +158,7 @@ EXPORT void rollback(int on) { useRb=on!=0; }
 EXPORT unsigned audited(unsigned p) { return auditTotal[p]; }
 EXPORT unsigned rolled(unsigned p) { return rmatch[p].rollbacks; }
 EXPORT unsigned rbPlayed(unsigned p) { return rbFrames[p]; }
+EXPORT unsigned spared(unsigned p) { return rstats[p].spared; }
 EXPORT unsigned deepest(unsigned p) { return rmatch[p].deepest; }
 EXPORT unsigned traceAt(unsigned p,unsigned n,unsigned f) { return k[p].trace[n][f]; }
 EXPORT unsigned padsAt(unsigned p,unsigned n,unsigned f) { return k[p].pads[n][f]; }
@@ -168,7 +177,7 @@ EXPORT int session(unsigned seed,unsigned mask,unsigned host,unsigned games,unsi
     for(unsigned p=0;p<4;++p) if(mask>>p&1) {
         turn=int(p); Console& c=k[p]; t[p]=Transport{}; t[p].phase=Playing; q.localPort=(unsigned char)p; Endpoint to[3]; unsigned n=0; for(unsigned o=0;o<4;++o) if(o!=p && (mask>>o&1)) to[n++]=q.player[o].address;
         t[p].peer=to[0]; t[p].otherCount=n-1; for(unsigned o=1;o<n;++o) t[p].others[o-1]=to[o];
-        fake[p]=rb::Api{rb::Api::Version,&rstats[p],&rerun[p],&render[p],fStart,fNone,fBegin,fHas,fConfirm,fRestore,fRoom,fStore,fSounds,fNone,fHide,fLoads,fSum,fReport,fZero,nullptr,fPlayers,fIdle,p&1?fTrue:fFalse,nullptr,fBase}; kept[p].n=0;   // every other console has the less-lag codes
+        fake[p]=rb::Api{rb::Api::Version,&rstats[p],&rerun[p],&render[p],fStart,fNone,fBegin,fHas,fConfirm,fRestore,fRoom,fStore,fSounds,fNone,fHide,fLoads,fSum,fReport,fZero,nullptr,fPlayers,fIdle,p&1?fTrue:fFalse,nullptr,fBase,fSame}; kept[p].n=0;   // every other console has the less-lag codes
         rstats[p]=rb::Stats{}; rstats[p].images=100000; fakeApi[p]=&fake[p]; rmatch[p]=rb::Match{}; rstats[p].packed=0; rmatch[p].force=mask==15?2:8; heldR[p]=RbPort::Held{}; auditTotal[p]=rbFrames[p]=restores[p]=0;
         rbport[p]=RbPort{&fakeApi[p],rbLoad,rbUnload,rbBack,play,&heldR[p],rbDeliver,&rmatch[p],audit};
         ports[p]={ms,sleep_,capture,apply,held,sample,hold,countdown,play,checksum,lead,setSeen,&c.finished,c.counts,c.gone,&c.quitLeft,&c.desynced,&c.quitPorts,&c.quitStays,&rbport[p]};
@@ -251,7 +260,7 @@ for mask,cut in ((7,(0,1)),(7,(1,2)),(15,(1,3)),(15,(0,2))):
     ends,a=go(mask,0,cut=cut); n+=1
     assert set(ends.values())=={LostIt},(a,ends,L.say())
 print("PASS",n,"sessions where two could not reach each other: nobody plays (not two against nobody)")
-L.rollback(1); n=0; rolls=0; deep=0
+L.rollback(1); n=0; rolls=0; deep=0; spared=0
 for mask,host in ((15,0),(15,2),(7,0),(7,2),(0b1101,2),(0b1011,3),(0b0101,0),(0b1010,3)):
     for rtt,jitter,loss in ((16,2,0),(60,8,1),(150,20,3)):
         ends,a=go(mask,host,2,rtt=rtt,jitter=jitter,loss=loss); n+=1
@@ -262,9 +271,10 @@ for mask,host in ((15,0),(15,2),(7,0),(7,2),(0b1101,2),(0b1011,3),(0b0101,0),(0b
         assert all(L.audited(p)>=490 for p in ends),[L.audited(p) for p in ends]
         assert all(L.rbPlayed(p)>=500 for p in ends),[L.rbPlayed(p) for p in ends]
         print('   ',bin(mask),rtt,loss,'guessed',[L.guessed(p) for p in ends],'rollbacks',[L.rolled(p) for p in ends],'deepest',[L.deepest(p) for p in ends],'limit',[L.limitOf(p) for p in ends],'waits',[L.waitsOf(p) for p in ends],flush=True)
-        rolls+=sum(L.rolled(p) for p in ends); deep=max([deep]+[L.deepest(p) for p in ends])
+        spared+=sum(L.spared(p) for p in ends); rolls+=sum(L.rolled(p) for p in ends); deep=max([deep]+[L.deepest(p) for p in ends])
 assert rolls>0,"no rollback happened"
-print("PASS",n,"sessions of 2 to 4 consoles WITH ROLLBACK: the same final state on every frame,",rolls,"rollbacks, deepest",deep)
+assert spared>rolls,("wrong guesses that change nothing were corrected",spared,rolls)
+print("PASS",n,"sessions of 2 to 4 consoles WITH ROLLBACK: the same final state on every frame,",rolls,"rollbacks, deepest",deep,"and",spared,"wrong guesses left as they were")
 n=0
 for mask in (7,0b1101,15):
     for q in [p for p in range(4) if mask>>p&1]:

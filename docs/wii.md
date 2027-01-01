@@ -36,6 +36,12 @@ A PC runs the game several times faster than the screen and saves its whole stat
   players, one with four. Past that the game waits for the input.
 - **The module is loaded at the first main menu.** The file needs 0.9 MB for a moment, and once four fighters are there
   no heap has that: a session that began with doubles had no rollback at all.
+- **A wrong guess the game reads the same is no mistake.** A stick that moved inside its dead zone or past its full tilt,
+  a resting C-stick, a trigger that isn't Shield: the frame stays as it was played (`rb_same.cpp`, in 1v1, rooms and
+  doubles). Who has it doesn't matter to the other side. It counts for GameCube controllers only, the other player's
+  as they reach the game, and only while Project+'s own input code is the one that was checked; any other input code
+  rolls back as before. The rules and their limits are the PC's (`docs/gameplay-rollback-status.md`, "Corrections the
+  game cannot see") and `tests/test_wii_same_pads.py` compares the two: change them together.
 - **It isn't free.** A rollback deeper than the time left in a refresh shows the last picture once more. Input delay
   makes them rarer, below.
 - **Memory decides the cost.** The CPU reads the second memory (MEM2) at some 140 MB/s, and saving a frame copies

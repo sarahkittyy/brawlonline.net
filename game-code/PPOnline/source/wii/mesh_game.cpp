@@ -448,7 +448,7 @@ int MeshRb::frame(MeshGame& g,unsigned f) {
     if(entered!=f+1) began(g,f);
     if(!f) sums[0]={0,a.checksum(nullptr)};
 #if defined(WII_LOCAL) && !defined(WII_HOST_TEST)
-    if(!(f%60)) ((void(*)(const char*,...))0x801d8600)("[BO-MeshRb] tick %u confirmed %u rollbacks %u traps %u room %u\n",f,confirmed,m.rollbacks,a.stats->traps,a.room());
+    if(!(f%60)) ((void(*)(const char*,...))0x801d8600)("[BO-MeshRb] tick %u confirmed %u rollbacks %u spared %u traps %u room %u\n",f,confirmed,m.rollbacks,a.stats->spared,a.stats->traps,a.room());
 #endif
     for(;;) {
         while(in.sent()<=f+lead && in.room(in.sent())) {
@@ -473,7 +473,7 @@ int MeshRb::frame(MeshGame& g,unsigned f) {
             Link::Pad now[4]; unsigned char ng;
             if(!build(g,*this,c,now,ng)) return -1;
             bool same=ng==gone[c%MeshRb::Kept];
-            for(unsigned p=0;same && p<4;++p) for(unsigned i=0;i<64;++i) if(now[p].data[i]!=pads[c%MeshRb::Kept][p].data[i]) { same=false; break; }
+            for(unsigned p=0;same && p<4;++p) same=a.same(pads[c%MeshRb::Kept][p].data,now[p].data,p); // rb_match.inc
             if(!same && wrong==~0u) wrong=c;
             replayPads(c,now,ng);
         }
