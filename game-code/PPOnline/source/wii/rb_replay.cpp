@@ -154,6 +154,7 @@ enum : U { Screen=0x805b5030u, ClearNext=0x75, Order=0x76, Ours=0x77 };
 bool less,undrawn;
 struct Cleared { unsigned char* at; unsigned char was,now; } cleared[19];
 U clearedCount;
+U skinAt; // setUpSkinningMtx in sora_melee, 0: not as we know it, and it always runs
 }
 static void clearOnly(U buffer);
 extern "C" __attribute__((used)) U boRbRenderStart(U buffer) {
@@ -191,7 +192,18 @@ static void clearOnly(U buffer) {
 }
 // The `end` code asks: 1, this frame was played again, no picture and no wait.
 extern "C" __attribute__((used)) U boRbEnd() { return rerun?1:0; }
+// ---- skins ----
+// From a model's finished bones renderPre works out the matrices its skin is drawn with (setUpSkinningMtx, each fighter,
+// item and weapon). Only the drawing reads them, so a frame nobody sees does without. The bones themselves stay, also the
+// pass over all of them at the end of a turn: a fighter that comes back into play gets a new pose between that pass and
+// its next turn, and its hurtboxes still have to find the old one. Left out, that was a desync. docs/wii.md.
+extern "C" __attribute__((used)) U boRbSkin() { return rerun && hide?0:skinAt+4; }
 namespace {
+// In place of setUpSkinningMtx: asks above, and on with the game's own, whose first instruction is the last but one.
+__attribute__((naked)) void skins() { asm volatile(
+    "stwu 1,-32(1)\n\tmflr 0\n\tstw 0,36(1)\n\tstw 3,8(1)\n\tbl boRbSkin\n\t"
+    "mr. 12,3\n\tlwz 3,8(1)\n\tlwz 0,36(1)\n\tmtlr 0\n\taddi 1,1,32\n\tbeqlr\n\t"
+    "mtctr 12\n\tlwz 3,12(3)\n\tbctr\n\t"); }
 __attribute__((naked)) void renderStart() { asm volatile(
     "stwu 1,-32(1)\n\tmflr 0\n\tstw 0,36(1)\n\tstw 3,8(1)\n\tbl boRbRenderStart\n\t"
     "cmpwi 3,0\n\tlwz 3,8(1)\n\tlwz 0,36(1)\n\tmtlr 0\n\taddi 1,1,32\n\tbnelr\n\t"
@@ -222,6 +234,15 @@ bool lessLagCodes() {
            codeAt(0x80023ae4,0x89830077,0x280c00a5) && codeAt(0x80023c98,0x806dbbdc,0x89830077);
 }
 enum : U { Hole=0x800004a0u, CallCount=sizeof(calls)/sizeof(*calls) };
+// Where the match's module has it. Another build of the game's may have it elsewhere: then nothing is left out.
+void findSkin() {
+    skinAt=0;
+    for(U m=word(0x800030c8),i=0;m && i<64;m=word(m+4),++i) if(word(m)==27) {
+        const U at=(word(word(m+16)+8)&~3u)+0x9de8;
+        if(word(at)==0x8063000c && word(at+4)==0x2c030000 && word(at+8)==0x4d820020) skinAt=at;
+    }
+}
+enum : U { SkinStub=0x800009b0u };
 bool patched; // the holes' words stay for the session (rb_mem.cpp, hook)
 void put(U at,const U* w,U n) {
     for(U i=0;i<n;++i) ((volatile U*)at)[i]=w[i];
@@ -249,6 +270,9 @@ void patch(bool on) {
         put(calls[i].at,&code,1);
     }
     hook(entries[0].at,entries[0].was[0],StopStub,on?entries[0].to:0);
+    if(on) findSkin();
+    // The module goes with the match, maybe before this is switched off: only where our jump still is.
+    if(skinAt && (on || word(skinAt)==(0x48000000u|((SkinStub-skinAt)&0x3fffffcu)))) hook(skinAt,0x8063000c,SkinStub,on?U(&skins):0);
     if(!less) { hook(entries[1].at,entries[1].was[0],RenderStub,on?entries[1].to:0); return; }
     if(on) { jumpTo(RenderStub,entries[1].to); jumpTo(EndStub,U(&boRbEnd)); }
     undrawn=false;

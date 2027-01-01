@@ -41,6 +41,7 @@ extern "C" {
 #ifdef WII_PLAYER
 #include "wii/chat_api.h"
 #include "wii/replay.h"
+#include "wii/rb_api.h"
 #include "wii/rooms_api.h"
 #endif
 namespace MatchHud {
@@ -928,11 +929,20 @@ namespace MatchHud {
     static void onFrameDrawn()
     {
         OnlineMatch::onFrameDrawn();
-        draw();
-        drawPingPopup();
-#ifdef WII_PLAYER
-        wii::chat::draw();
+#if defined(WII_PLAYER) && defined(WII_ROLLBACK)
+        // A frame played again shows no picture at all with the less-lag codes, so no text either: 1.6 to 3 % of such a
+        // frame on a console. Without those codes the last one's picture is shown, and it needs them.
+        const bool unseen = wii::rb::api && *wii::rb::api->rerun && wii::rb::api->lessLag();
+#else
+        const bool unseen = false;
 #endif
+        if (!unseen) {
+            draw();
+            drawPingPopup();
+#ifdef WII_PLAYER
+            wii::chat::draw();
+#endif
+        }
         drawFade();
         LocalAspect::frame();
     }

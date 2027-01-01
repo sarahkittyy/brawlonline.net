@@ -30,7 +30,16 @@ A PC runs the game several times faster than the screen and saves its whole stat
   (`Gap`). A wrong guess goes back to the last snapshot before it, which plays up to two frames more and saves the others'
   cost. After a correction the first guess always has one: the next correction goes there most.
 - **Frames played again are cheap.** Their scene is not drawn, no sound starts twice, no picture is made and nothing
-  waits for the screen (`rb_replay.cpp`). What is left is the game's logic.
+  waits for the screen (`rb_replay.cpp`). Also left out: the matrices a fighter's, item's or weapon's skin is drawn with,
+  and the plugin's own text (names, ping, chat). What is left is the game's logic, and three things that look like
+  drawing but aren't only that:
+  - The pass over all of a model's bones at the end of its turn, 8.6 % of such a frame. The logic asks for its bones one by
+    one, so the pass looks spare, and without it every bone asked for was the same, except when a fighter comes back into
+    play after a KO. It gets a new pose outside its own turn, and its hurtboxes have to find the old one until then. Tried
+    2027-01-01: a few values differed each time, and one run desynced.
+  - The walk through the scene, 2.5 %: effects are freed while they are drawn (`docs/gameplay-rollback-status.md`,
+    Phase 28, the same on the PC).
+  - The colour blends of renderPre, 1.3 %: they count time.
 - **A new frame is drawn with less work** (`rb_draw.cpp`). The chip gets the same commands; left out is what nothing
   reads. The scene is drawn in some seven passes, and each worked out the matrices of 32 cameras and 32 fogs and went
   through 128 lights, where one or two cameras, a fog and a few lights are in use: now a camera or fog is worked out when
