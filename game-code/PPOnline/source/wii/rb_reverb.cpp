@@ -1,8 +1,8 @@
 // The game's echo and reverb, in a third of the time. The sound interrupt runs both five or six times a frame, new or
 // played again: AX's reverb (fn_80202A58) goes through all of its delay lines one sample at a time and reads every
 // position again for each. With the delay (fn_80203A10) that was about 1 ms of every frame. The same arithmetic here
-// line by line, two samples per instruction where they do not depend on each other. Same sound to the bit, left in the
-// same places: the game's own code can go on at any call, and does for a setting the game never uses (0 returned).
+// line by line, two samples per instruction where they do not depend on each other. Same sound to the bit (but for
+// an echo that has died out, below), left in the same places: the game's own code can go on at any call, and does for a setting the game never uses (0 returned).
 #ifdef WII_ROLLBACK_MODULE
 #include "wii/rb_replay.h"
 #include "wii/rb_game.h"
@@ -57,21 +57,36 @@ NAKED boRvMix(const float* l,const float* r,const float* s,int* ol,int* outr,int
     "1: " PLOAD(4,0,3,0) PLOAD(5,0,4,0) PLOAD(6,0,5,0) PMUL(4,4,1) PMUL(5,5,1) PMUL(6,6,1) "addi 3,3,8\n\taddi 4,4,8\n\taddi 5,5,8\n\t"
     PADD(7,5,6) PADD(8,4,6) PADD(9,4,5) PMUL(7,7,2) PMUL(8,8,2) PMUL(9,9,2) PADD(7,4,7) PADD(8,5,8) PADD(9,6,9)
     PMUL(7,7,3) PMUL(8,8,3) PMUL(9,9,3) OUT(7,6) OUT(8,7) OUT(9,8) "bdnz 1b\n\tblr"); }
+// The echo: each sample of the line comes out at `loud`/128 and stays at `keep`/128 with the new one on top. n is not 0.
+#define ECHO1 "lwz 8,0(3)\n\tlwz 10,0(4)\n\tmullw 12,8,6\n\tmullw 8,8,7\n\tsrawi 12,12,7\n\tadd 10,10,12\n\t" \
+    "srawi 8,8,7\n\tstw 10,0(3)\n\tstw 8,0(4)\n\taddi 3,3,4\n\taddi 4,4,4\n\t"
+#define ECHO2(p,q) "lwz 8," #p "(3)\n\tlwz 9," #q "(3)\n\tlwz 10," #p "(4)\n\tmullw 12,8,6\n\tlwz 11," #q "(4)\n\t" \
+    "mullw 8,8,7\n\tsrawi 12,12,7\n\tmullw 0,9,6\n\tadd 10,10,12\n\tsrawi 8,8,7\n\tmullw 9,9,7\n\tstw 10," #p "(3)\n\t" \
+    "srawi 0,0,7\n\tstw 8," #p "(4)\n\tadd 11,11,0\n\tsrawi 9,9,7\n\tstw 11," #q "(3)\n\tstw 9," #q "(4)\n\t"
+extern "C" __attribute__((naked,noinline,used)) void boRvEcho(U* line,U* x,U n,U keep,U loud) { asm(
+    "andi. 0,5,7\n\tbeq 2f\n\tmtctr 0\n\t1: " ECHO1 "bdnz 1b\n\t"
+    "2: srwi. 0,5,3\n\tbeq 4f\n\tmtctr 0\n\t"
+    "3: li 0,64\n\tdcbt 3,0\n\t" ECHO2(0,4) ECHO2(8,12) ECHO2(16,20) ECHO2(24,28) "addi 3,3,32\n\taddi 4,4,32\n\tbdnz 3b\n\t"
+    "4: blr"); }
 
 float mixed[3][Count];
 bool used;                              // mixed[2] is not all zero
 // A channel nobody uses (the third one: the console plays in stereo) is left alone once every sample of its lines
 // has been read as zero, one time around the longest of them, until something comes in.
-struct Quiet { U effect,samples; } quiet[4];
+// The echo's channels too, and there "nothing" is a sample of 0 or -1: -1 * 38 >> 7 is -1 again, so an echo that was
+// used once goes round with those for good, and never louder. Left out, the sound is at most 1 of 32,768 off. (Of the two
+// echoes one is idle like that on the stage measured, with a line of 51 KB to read and write again and again.)
+struct Quiet { U effect,samples[3]; } quiet[4];
 Quiet& of(U effect) {
     for(auto& q:quiet) if(q.effect==effect) return q;
     for(auto& q:quiet) if(!q.effect) { q.effect=effect; return q; }
-    quiet[0]={effect,0}; return quiet[0];
+    quiet[0]={effect,{0,0,0}}; return quiet[0];
 }
 inline U& at(U a) { return *(U*)a; }
 inline float& real(U a) { return *(float*)a; }
 inline U least(U a,U b) { return a<b?a:b; }
 inline U after(U i,U n) { for(i+=Count;i>=n;) i-=n; return i; }
+bool faint(const int* p) { int any=0; for(U i=0;i<Count;++i) any|=p[i]^p[i]>>31; return !any; } // only 0 and -1
 bool silent(const void* p) { const U* w=(const U*)p; U any=0; for(U i=0;i<Count;i+=4) any|=w[i]|w[i+1]|w[i+2]|w[i+3]; return !(any<<1); }
 void pass(float* x,U line,U i,U n,U fx) {
     for(U done=0;done<Count;) { const U now=least(Count-done,n-i); boRvPass(x+done,(float*)line+i,now,real(fx+0xf8)); done+=now; i=0; }
@@ -88,8 +103,8 @@ extern "C" __attribute__((used)) U boRvReverb(int* const* bus,U fx) {
         float* x=mixed[c]; const U o=4*c;
         const bool none=c==2 && silent(bus[c]);
         if(c==2) {
-            if(!none) q.samples=0;
-            else if(q.samples>=longest) { if(used) for(U i=0;i<Count;++i) x[i]=0; used=false; continue; }
+            if(!none) q.samples[2]=0;
+            else if(q.samples[2]>=longest) { if(used) for(U i=0;i<Count;++i) x[i]=0; used=false; continue; }
             used=true;
         }
         boRvFloats(bus[c],x,Count/2,two);
@@ -105,7 +120,7 @@ extern "C" __attribute__((used)) U boRvReverb(int* const* bus,U fx) {
         pass(x,at(fx+0x9c+2*o),at(fx+0xb4),at(fx+0xbc),fx);
         boRvLow(x,&real(fx+0xfc+o),Count,real(fx+0x108));
         pass(x,at(fx+0xc8+o),at(fx+0xd4+o),at(fx+0xe0+o),fx);
-        if(c==2) q.samples=still && silent(x) && !(at(fx+0xfc+o)<<1)?q.samples+Count:0;
+        if(c==2) q.samples[2]=still && silent(x) && !(at(fx+0xfc+o)<<1)?q.samples[2]+Count:0;
     }
     float wet,cross; asm("lfs %0,-0x59fc(2)\n\tlfs %1,-0x59f8(2)":"=f"(wet),"=f"(cross));
     boRvMix(mixed[0],mixed[1],mixed[2],bus[0],bus[1],bus[2],Count/2,wet*real(fx+0x134),cross*real(fx+0x12c),real(fx+0x140));
@@ -125,17 +140,13 @@ extern "C" __attribute__((used)) U boRvDelay(int* const* bus,U fx) {
         const U o=4*c,n=at(fx+0x18+o),keep=at(fx+0x24+o),loud=at(fx+0x30+o); U i=at(fx+0xc+o);
         at(fx+0xc+o)=after(i,n);
         U* x=(U*)bus[c];
-        const bool none=c==2 && silent(x);
-        if(none && q.samples>=n) continue;   // zero comes out, and is there already
-        U any=0;
+        const bool none=silent(x);
+        if(none && q.samples[c]>=n) continue;   // zero comes out, and is there already
         for(U done=0;done<Count;) {
-            U now=least(Count-done,n-i); done+=now; U* p=(U*)at(fx+o)+i; i=0;
-            while(now--) {
-                if(!(U(p)&31)) asm volatile("dcbt 0,%0"::"r"(p+16));
-                const U v=*p; any|=v; *p++=*x+U(int(v*keep)>>7); *x++=U(int(v*loud)>>7);
-            }
+            const U now=least(Count-done,n-i); done+=now;
+            boRvEcho((U*)at(fx+o)+i,x+done-now,now,keep,loud); i=0;
         }
-        if(c==2) q.samples=none && !any?q.samples+Count:0;
+        q.samples[c]=none && keep<=128 && faint((int*)x)?q.samples[c]+Count:0;
     }
     return 1;
 }
