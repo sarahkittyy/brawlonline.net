@@ -189,8 +189,7 @@
   text-wrap: balance;
 }
 
-.do a,
-.step .note a {
+.do a {
   color: var(--pm-hi);
   text-underline-offset: 3px;
 }
@@ -451,6 +450,24 @@
   filter: drop-shadow(0 0 1px var(--pm-rim)) drop-shadow(0 2px 0 var(--pm-rim));
 }
 
+/* One button in two halves. */
+.split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.split .btn svg {
+  height: 1.45em;
+}
+
+.split .btn text {
+  font: 900 200px "Barlow Condensed", system-ui, sans-serif;
+  fill: #0d3a12;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+}
+
 .btn[aria-disabled="true"] {
   cursor: default;
   opacity: 1;
@@ -488,7 +505,8 @@
     gap: 14px 16px;
   }
 
-  .step .btn {
+  .step > .btn,
+  .split {
     grid-column: 1 / -1;
   }
 
