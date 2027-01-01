@@ -677,6 +677,8 @@ def play_match_n(insts, clients, ports: List[int], sims, args, preset: str, cpu:
                         addr = int(s.get("gone_flag_addr") or 0)
                         flags = list(clients[j].read_mem(addr, 4)) if addr else s.get("gone_flags")
                         g = gone_seen.setdefault(ports[j], {"flags_max": [0, 0, 0, 0]})
+                        if any(flags or []) and "resimulations_skipped" in s:
+                            g.setdefault("skipped_at_leave", s["resimulations_skipped"])
                         g["flags_max"] = [max(a, b) for a, b in zip(g["flags_max"], flags)]
                         g["gone_frames"] = {p["slot"]: p["gone_frame"] for p in s["peers"]}
             if time.monotonic() - last > 30:
@@ -779,8 +781,14 @@ def run_session_n(preset: str, cpu: str, args: argparse.Namespace, run: int) -> 
     orig = G.make_instance
 
     def mk(name, rtc=None, **kw):
+        second = name == specs[1][0]
+        config = args.config + (args.config_b if second else [])
+        if config:
+            kw["config"] = config
         inst = orig(name, **kw) if rtc is None else orig(name, rtc=rtc, **kw)
-        if args.plugin:
+        if second:
+            inst.env.update(dict(e.split("=", 1) for e in args.env_b))
+        if args.plugin and args.plugin != "card":
             # Our game plugin on the SD card: its PPOM block holds SESSION, where the session writes
             # the gone flags and the plugin removes a gone player's fighter (docs/nplayer/setup.md).
             sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "sdcard"))
@@ -806,11 +814,16 @@ def run_session_n(preset: str, cpu: str, args: argparse.Namespace, run: int) -> 
                         B.step(c, 60)
                         B.tap(c, port, ["B"], hold=3, release=60)
                         B.tap(c, port, ["DUP"], hold=4, release=40)
+                        if os.environ.get("PPHARNESS_MOD_FOLDER") == "ComboMode+/rsbe":
+                            # Versus is two more tiles to the left on Combo Mode's main menu.
+                            for _ in range(2):
+                                B.tap(c, port, ["DLEFT"], hold=4, release=60)
                         B.boot_to_css(c, port)
                     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "gamecode"))
                     import ppom
                     # The plugin removes a gone player's fighter in a local Versus match too.
-                    ppom.set_cfg_bits(c, ppom.CFG_TEST_GONE, True)
+                    if args.drop or args.plugin != "card":
+                        ppom.set_cfg_bits(c, ppom.CFG_TEST_GONE, True)
                     if own_port in potato_ports:
                         # Potato mode on this machine (docs/game-code.md, Potato mode). GameBridge is off
                         # here, so nothing rewrites LOCAL; on an install Dolphin writes the byte from
@@ -828,20 +841,23 @@ def run_session_n(preset: str, cpu: str, args: argparse.Namespace, run: int) -> 
                             c.write_mem(block.local + ppom.L_STANDARD, b"\x01")
                 G.par([lambda c=c, p=p: to_css(c, ports[0], p) for c, p in zip(clients, ports)])
             G.par([lambda c=c: B.wait_scene(c, [B.Scene.CSS], 60 * 120) for c in clients])
-            udp = [free_udp_port() for _ in ports]
-            # One proxy per port that has a higher port in the match: everyone above sends through it.
+            # Let each instance bind first. A "free" port can be taken by another concurrent
+            # session or its proxy before gprb_connect. Higher ports connect through the proxy.
             proxy: Dict[int, NetSim] = {}
-            for k, p in enumerate(ports[:-1]):
-                proxy[p] = NetSim(("127.0.0.1", udp[k]), ("127.0.0.1", 0), preset, seed=f"gprb-{run}-{p}").start()
-                sims.append(proxy[p])
             host = min(ports)
-            for k, p in enumerate(ports):
+            for p in sorted(ports):
+                k = ports.index(p)
                 peers = [{"slot": q, "host": "127.0.0.1", "port": proxy[q].listen_port} if q < p else
                          {"slot": q, "host": "", "port": 0} for q in ports if q != p]
-                clients[k].call("gprb_connect", role="host" if p == host else "join", port=udp[k], slot=p,
+                clients[k].call("gprb_connect", role="host" if p == host else "join", port=0, slot=p,
                                 peers=peers, host_slot=host, local_pad=p, region_set=args.region_set, **delay_opts(args),
                                 name=f"P{p + 1}", hash_regions=False, start_frame=args.start_frame,
                                 **sound_opts(args))
+                if p != max(ports):
+                    bound = int(clients[k].call("gprb_status")["local_port"])
+                    proxy[p] = NetSim(("127.0.0.1", bound), ("127.0.0.1", 0), preset,
+                                      seed=f"gprb-{run}-{p}").start()
+                    sims.append(proxy[p])
             deadline = time.monotonic() + 60
             while not all(c.call("gprb_status")["phase"] == "connected" for c in clients):
                 _alive(insts)
@@ -948,7 +964,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     help="extra Dolphin -C override for the joiner only, e.g. Dolphin.Core.EmulationSpeed=0.62 "
                          "(a peer that cannot keep full speed)")
     ap.add_argument("--env-b", action="append", default=[], metavar="NAME=VALUE",
-                    help="environment variable for the joiner only, e.g. PPR_GPRB_TEST_FRAME_COST_US=14000 "
+                    help="environment variable for the joiner (second player with --ports), e.g. "
+                         "PPR_GPRB_TEST_FRAME_COST_US=14000 "
                          "(every pass costs that much more CPU time: a PC that cannot keep full speed)")
     ap.add_argument("--modes", default=MODES_DEFAULT,
                     help="fight modes of P1,P2, or with --ports one per port in that order (flows.fight: random, "
@@ -996,8 +1013,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     help="with --plugin: potato mode on these players' machines (1-based ports, e.g. 1); the JSON's "
                          "potato_state says what each machine drew (docs/game-code.md, Potato mode)")
     ap.add_argument("--plugin", default="",
-                    help="with --ports: our game plugin (PPOnline.rel) on every SD card; the session writes the "
-                         "gone flags into its SESSION block and the plugin removes the gone player's fighter")
+                    help="with --ports: install PPOnline.rel, or use card for the plugin already on the SD card; "
+                         "the plugin uses SESSION to remove departed players")
     ap.add_argument("--drop", default="",
                     help="with --ports: PORT:SECONDS[:stop|kill], that player leaves the match after SECONDS "
                          "(stop = it leaves the session, kill = its Dolphin is killed)")

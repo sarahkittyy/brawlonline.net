@@ -5316,8 +5316,9 @@ void ResetRunStats()
   const bool test = s.mode == Mode::SyncTest && s.st_opts.inject_input &&
                     s.st_opts.mispredict_ports && !s.st_opts.no_rollback &&
                     !s.st_opts.hash_regions && s.st_opts.replay_path.empty();
-  s.check_inputs = check && std::string_view(check) == "1" && s.num_players == 2 &&
-                   (test || (s.mode == Mode::Network && !s.net_opts.hash_regions)) &&
+  s.check_inputs = check && std::string_view(check) == "1" &&
+                   ((test && s.num_players == 2) ||
+                    (s.mode == Mode::Network && !s.net_opts.hash_regions)) &&
                    !std::getenv("PPR_GPRB_DUMP_FRAMES") && !std::getenv("PPR_GPRB_PASS_LOG");
   s.frames_skipped = 0;
   s.played.fill({});
@@ -7386,7 +7387,7 @@ void LogRngCalls(s64 frame, std::string_view why)
 void ShortenRollback(GekkoGameEvent** events, int count, int& advances, int& load_frame,
                      int& load_before)
 {
-  if (s.phase != Phase::Running || s.gone_enabled || s.sample_every || s.newest_snapshot_skipped ||
+  if (s.phase != Phase::Running || s.sample_every || s.newest_snapshot_skipped ||
       load_before != 0 || load_frame < 0 || advances < 2 || advances > MAX_ROLLBACK_FRAMES + 1 ||
       count != 1 + 2 * advances || events[0]->type != GekkoLoadEvent ||
       s.ops.adv_frame[advances - 1] != s.current_frame + 1)
@@ -9405,6 +9406,9 @@ void WriteGoneFlags(Core::System& system, PadSlots* slots, s64 frame)
     PeerView& p = s.peers[port];
     if (gone[port] && (p.gone_frame < 0 || frame < p.gone_frame))
     {
+      // TakeGoneMarker turns the pad neutral and writes a separate flag into the game.
+      // From here on the pads alone cannot tell us what a correction would change.
+      s.check_inputs = false;
       p.gone_frame = frame;
       INFO_LOG_FMT(BRAWLBACK, "gprb: P{} gone from session frame {} (game frame {})", port + 1,
                    frame, frame + StartFrame());

@@ -3,6 +3,7 @@ Check every confirmed frame against A, which still rolls back as before."""
 
 from __future__ import annotations
 
+import os
 from typing import Callable
 
 import pytest
@@ -36,7 +37,11 @@ def _play(backend, dolphin: Callable[..., DolphinInstance], gpu_backend: str, na
         control, checked = (online_set.gstatus(g.c) for g in (a, b))
         compared = _confirmed_checksums(a, b)
         assert control["resimulations_skipped"] == 0
-        assert checked["resimulations_skipped"] > 0, checked
+        if os.environ.get("PPHARNESS_MOD_FOLDER") == "vBrawl":
+            # vBrawl has its own pad reader. Even small corrections must run.
+            assert checked["resimulations_skipped"] == 0, checked
+        else:
+            assert checked["resimulations_skipped"] > 0, checked
         assert checked["frames_resimulated"] > 0, checked
         assert compared["compared"] > 800 and compared["mismatches"] == 0, compared
         for g in (a, b):
