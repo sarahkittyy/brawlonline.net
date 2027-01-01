@@ -710,6 +710,8 @@ var StartMenuShortcutCheckbox
 ; it blank; saving the pin's shortcut again (the same bytes) with SHCNE_UPDATEITEM + SHCNF_FLUSH on
 ; it brought the icon back at once. Uses $0-$7 and the error flag.
 !define TASKBAR_PINS "Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"
+; The launcher does it again once it is up (src-tauri/app/src/taskbar_pins.rs): right after an
+; install the taskbar can keep the blank page through this.
 !macro refreshTaskbarPins
   ; $APPDATA is the all-users folder in an install for all users; the pins are the user's.
   ReadEnvStr $5 APPDATA

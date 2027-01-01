@@ -36,6 +36,8 @@ mod skin_cards;
 mod song_player;
 mod stages_tab;
 #[cfg(windows)]
+mod taskbar_pins;
+#[cfg(windows)]
 mod webview2_setup;
 #[cfg(windows)]
 mod webview_windows;
