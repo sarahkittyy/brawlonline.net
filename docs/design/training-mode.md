@@ -99,7 +99,7 @@ Takeover as the player set it. The Vault empties the file as it takes the reques
 ## Play from here
 
 The replay viewer's seek bar has **Play from here**, left of Clip, for Project+ replays. Under the mouse it opens into
-one part per player ("name (Character)"; the characters alone when that is too wide). A click pauses the viewer and
+one part per player, their character ("Fox P1" when two play the same one; only "P1" when the window is too narrow). A click pauses the viewer and
 starts Training Mode, which plays that replay, skims to the frame shown and stops there, paused, with that player
 armed: A plays on as them, D-Left comes back to the same moment. The controls can be changed there as always (Start,
 Takeover Controls).

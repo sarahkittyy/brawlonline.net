@@ -471,9 +471,9 @@ float RenderSplit(float right, float top, float h, float scale, const std::funct
 }
 
 // Play from here: Training Mode, at the frame shown. Under the mouse the button opens into one part
-// for each player, "sarahkitty (Falco) | DEEW (Kirby)": a click plays as them. Its right edge at
-// `right`; it opens to the left, over the title, never past `min_left` (then the characters alone).
-// Returns its left edge.
+// for each player, "Falco | Kirby" (the same character twice: "Fox P1 | Fox P2"): a click plays as
+// them. Its right edge at `right`; it opens to the left, over the title, never past `min_left` (then
+// "P1 | P2"). Returns its left edge.
 float PlayFromHere(float right, float min_left, float top, float h, float scale,
                    const Gprb::Session::PlaybackInfo& info, const std::function<void(int)>& play)
 {
@@ -481,8 +481,12 @@ float PlayFromHere(float right, float min_left, float top, float h, float scale,
   constexpr float OPEN_SECONDS = 0.12f;
   static float s_open = 0;
   const float pad = 12.0f * scale;
-  const float icon_w = 30.0f * scale;
-  const float closed_w = TextButtonWidth(LABEL, true, scale);
+  // (The triangle is narrower than the other buttons' icons: its own place for it, as far from the
+  // button's left edge as from what follows it.)
+  const float tri_w = 9.0f * scale;
+  const float icon_w = pad + tri_w + pad;
+  const float label_x = pad + tri_w + 9.0f * scale;
+  const float closed_w = label_x + ImGui::CalcTextSize(LABEL).x + pad;
 
   struct Part
   {
@@ -491,15 +495,19 @@ float PlayFromHere(float right, float min_left, float top, float h, float scale,
     float w;
   };
   std::vector<Part> parts;
-  const auto lay_out = [&](bool names) {
+  const auto lay_out = [&](bool characters) {
     parts.clear();
     float w = icon_w;
     for (size_t i = 0; i < info.names.size(); ++i)
     {
       if (info.names[i].empty())
         continue;
-      const std::string character = Online::GameSetup::CharacterName(info.chars[i]);
-      std::string label = names ? fmt::format("{} ({})", info.names[i], character) : character;
+      bool twice = false;
+      for (size_t k = 0; k < info.names.size(); ++k)
+        twice |= k != i && !info.names[k].empty() && info.chars[k] == info.chars[i];
+      std::string label = characters ? Online::GameSetup::CharacterName(info.chars[i]) : std::string();
+      if (!characters || twice)
+        label += fmt::format("{}P{}", characters ? " " : "", i + 1);
       const float pw = ImGui::CalcTextSize(label.c_str()).x + pad * 2.0f;
       parts.push_back({static_cast<int>(i) + 1, std::move(label), pw});
       w += pw;
@@ -548,10 +556,11 @@ float PlayFromHere(float right, float min_left, float top, float h, float scale,
   ImDrawList* dl = ImGui::GetWindowDrawList();
   dl->AddRectFilled(a, z, GHOST_BG, 7.0f * scale);
   dl->PushClipRect(a, z, true);
-  IconPlay(dl, ImVec2(a.x + 20.0f * scale, top + h * 0.5f), 17.0f * scale, TEXT);
+  // (IconPlay's triangle starts 0.4 of its width left of the point it is given.)
+  IconPlay(dl, ImVec2(a.x + pad + tri_w * 0.4f, top + h * 0.5f), 17.0f * scale, TEXT);
   const float text_y = top + (h - ImGui::GetTextLineHeight()) * 0.5f;
   if (t < 1.0f)
-    dl->AddText(ImVec2(a.x + pad + 24.0f * scale, text_y), WithAlpha(TEXT, static_cast<int>(255 * (1.0f - t))), LABEL);
+    dl->AddText(ImVec2(a.x + label_x, text_y), WithAlpha(TEXT, static_cast<int>(255 * (1.0f - t))), LABEL);
   if (t > 0.0f)
   {
     float x = right - open_w + icon_w;
