@@ -134,6 +134,22 @@ describe("the Skins page's profiles", () => {
     await isOn("Red", false);
   });
 
+  it("renames one from its menu, whose closing takes the focus back first", async () => {
+    await open();
+    const more = screen.getByRole("button", { name: "More: Retro", hidden: true });
+    more.focus();
+    fireEvent.click(more);
+    fireEvent.click(await screen.findByText("Rename"));
+    await waitFor(() => expect(screen.queryByRole("menu", { hidden: true })).toBeNull());
+    const name = (await screen.findByRole("textbox", { name: "Profile name" })) as HTMLInputElement;
+    expect(name.value).toBe("Retro");
+    expect(document.activeElement).toBe(name);
+    fireEvent.change(name, { target: { value: "Old" } });
+    fireEvent.keyDown(name, { key: "Enter" });
+    await screen.findByRole("button", { name: "More: Old", hidden: true });
+    expect(api.rename).toHaveBeenCalledWith("two", "Old");
+  });
+
   it("deletes one after asking, but never the last", async () => {
     await open();
     const menu = async (name: string) =>

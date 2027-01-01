@@ -80,6 +80,8 @@ export const ProfileSwitcher = ({ have, pictures, want, onSwitch, onExport, onIm
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [menu, setMenu] = useState<{ at: HTMLElement; profile: Profile } | null>(null);
   const [naming, setNaming] = useState<string | null>(null);
+  /** The one to name once the menu is gone: it gives the focus back as it closes, which would end the naming. */
+  const toName = useRef<string | null>(null);
   const [deleting, setDeleting] = useState<Profile | null>(null);
   const open = anchor !== null;
 
@@ -219,11 +221,21 @@ export const ProfileSwitcher = ({ have, pictures, want, onSwitch, onExport, onIm
         open={menu !== null}
         anchorEl={menu?.at}
         onClose={() => setMenu(null)}
+        TransitionProps={{
+          onExited: () => {
+            if (toName.current) {
+              setNaming(toName.current);
+              toName.current = null;
+            }
+          },
+        }}
         items={[
           {
             label: Messages.rename(),
             icon: <EditOutlinedIcon fontSize="small" />,
-            onClick: pick((p) => setNaming(p.id)),
+            onClick: pick((p) => {
+              toName.current = p.id;
+            }),
           },
           {
             label: Messages.duplicate(),
