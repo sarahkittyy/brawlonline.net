@@ -8,12 +8,14 @@ legend, for the plugin to draw on a stage select that strikes as P+'s does but h
 P+ v3.2's stage select shows "(X) STRIKE  (Y) MUSIC  (Z) HAZARD" in its top right corner from two
 textures of menu2/sc_selmap.pac (the brres of MenSelmapBack): CornerButtons (IA8 150x50: the X, Y
 and Z buttons) and CornerInfo (I4 245x53: each word with its icon under it). Three pieces are cut
-out (the X button, the strike icon and the word) and written as GX textures of the same formats,
-each padded to its format's tiles.
+out (the X button, the strike icon and the word) and written as GX textures, each padded to its
+format's tiles: the icon and the word as they are (I4), the button as C4, 16 of its shades in a
+palette (928 bytes for IA8's 3,328, hardly to be told apart).
 """
 from __future__ import annotations
 
 import argparse
+import random
 import struct
 import sys
 from pathlib import Path
@@ -25,14 +27,14 @@ import fat32  # noqa: E402
 from brawlarc import parse_arc  # noqa: E402
 
 OUT = ROOT / "game-code" / "PPOnline" / "include" / "strike_hint_art.h"
-IA8, I4 = 3, 0
-# (name, texture, format, x, y, w, h): the pieces, in texels of P+ v3.2's textures
+IA8, I4, C4 = 3, 0, 8
+# (name, texture, format written, x, y, w, h): the pieces, in texels of P+ v3.2's textures
 PIECES = [
-    ("BUTTON", "CornerButtons", IA8, 2, 0, 32, 50),   # the X button
+    ("BUTTON", "CornerButtons", C4, 2, 0, 32, 50),   # the X button
     ("MARK", "CornerInfo", I4, 5, 23, 31, 30),        # the strike icon (under the word in P+'s)
     ("WORD", "CornerInfo", I4, 0, 0, 68, 23),         # STRIKE
 ]
-TILE = {IA8: (4, 4), I4: (8, 8)}
+TILE = {IA8: (4, 4), I4: (8, 8), C4: (8, 8)}
 
 
 def cstr(b: bytes, o: int) -> str:
@@ -79,23 +81,53 @@ def decode(b: bytes, at: int) -> tuple[int, int, int, list[list[tuple[int, int]]
     return w, h, fmt, px
 
 
-def encode(px, fmt: int, x0: int, y0: int, w: int, h: int) -> tuple[int, int, bytes]:
+def shown(p) -> tuple[float, int]:
+    """What a texel puts on the screen: its light, and how much it covers."""
+    return p[0] * p[1] / 255, p[1]
+
+
+def nearest(p, palette: list) -> tuple[float, int]:
+    """(squared error, index) of the palette's entry closest to `p`."""
+    i, a = shown(p)
+    return min(((shown(c)[0] - i) ** 2 + (shown(c)[1] - a) ** 2, k) for k, c in enumerate(palette))
+
+
+def sixteen(texels: list) -> list[tuple[int, int]]:
+    """16 (intensity, alpha) for these texels, clear first (k-means; the same every time)."""
+    best = None
+    for seed in range(6):
+        palette = [(0, 0), *random.Random(seed).sample(sorted(set(texels) - {(0, 0)}), 15)]
+        for _ in range(40):
+            groups: list[list] = [[] for _ in palette]
+            for p in texels:
+                groups[nearest(p, palette)[1]].append(p)
+            means = [(0, 0)]
+            for old, g in zip(palette[1:], groups[1:]):
+                cover = sum(a for _, a in g)
+                means.append((round(sum(i * a for i, a in g) / cover), round(cover / len(g))) if cover else old)
+            if means == palette:
+                break
+            palette = means
+        error = sum(nearest(p, palette)[0] for p in texels)
+        if best is None or error < best[0]:
+            best = (error, palette)
+    return best[1]
+
+
+def encode(px, fmt: int, x0: int, y0: int, w: int, h: int) -> tuple[int, int, bytes, list]:
+    """(the texture's width, height, its texels, its palette: C4's)."""
     tw, th = TILE[fmt]
     W, H = -(-w // tw) * tw, -(-h // th) * th
     get = lambda x, y: px[y0 + y][x0 + x] if x < w and y < h else (0, 0)
+    palette = sixteen([get(x, y) for y in range(h) for x in range(w)]) if fmt == C4 else []
+    value = lambda x, y: nearest(get(x, y), palette)[1] if palette else get(x, y)[0] >> 4
     out = bytearray()
     for by in range(0, H, th):
         for bx in range(0, W, tw):
-            if fmt == IA8:
-                for y in range(th):
-                    for x in range(tw):
-                        i, a = get(bx + x, by + y)
-                        out += bytes((a, i))
-            else:
-                for y in range(th):
-                    for x in range(0, tw, 2):
-                        out.append((get(bx + x, by + y)[0] >> 4) << 4 | get(bx + x + 1, by + y)[0] >> 4)
-    return W, H, bytes(out)
+            for y in range(th):
+                for x in range(0, tw, 2):
+                    out.append(value(bx + x, by + y) << 4 | value(bx + x + 1, by + y))
+    return W, H, bytes(out), palette
 
 
 def main() -> None:
@@ -118,13 +150,17 @@ def main() -> None:
         "    // Each piece: its picture's size (texels), the texture's (whole tiles) and GX format.",
     ]
     for name, src, fmt, x, y, w, h in PIECES:
-        W, H, data = encode(decoded[src][3], fmt, x, y, w, h)
+        W, H, data, palette = encode(decoded[src][3], fmt, x, y, w, h)
         lines.append(f"    enum {{ {name}_W = {w}, {name}_H = {h}, {name}_TW = {W}, {name}_TH = {H}, "
                      f"{name}_FMT = {fmt} }};   // {src} ({x}, {y})")
         lines.append(f"    static const unsigned char {name}[{len(data)}] __attribute__((aligned(32))) = {{")
         for k in range(0, len(data), 24):
             lines.append("        " + " ".join(f"0x{v:02X}," for v in data[k:k + 24]))
         lines.append("    };")
+        if palette:   # GX_TL_IA8: alpha, intensity
+            lines.append(f"    static const unsigned short {name}_PALETTE[16] __attribute__((aligned(32))) = {{")
+            lines.append("        " + " ".join(f"0x{a << 8 | i:04X}," for i, a in palette))
+            lines.append("    };")
     lines += ["}", ""]
     OUT.write_text("\n".join(lines), encoding="utf-8", newline="\n")
     print(f"{OUT.relative_to(ROOT)}: {', '.join(p[0] for p in PIECES)}")

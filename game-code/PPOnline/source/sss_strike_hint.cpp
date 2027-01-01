@@ -57,12 +57,17 @@ namespace SssStrikeHint {
     typedef void (*InitLodFn)(void* obj, u32 minF, u32 magF, float minLod, float maxLod, float bias, u8 clamp,
                               u8 edge, u32 aniso);
     typedef void (*LoadTexFn)(void* obj, u32 map);
+    typedef void (*InitTexCIFn)(void* obj, const void* image, u16 w, u16 h, u32 fmt, u32 s, u32 t, u8 mip, u32 tlut);
+    typedef void (*InitTlutFn)(void* obj, const void* lut, u32 fmt, u16 entries);
     typedef void (*BeginFn)(u32 prim, u32 fmt, u16 n);
     static const VoidFn SETUP_2D_TEX = (VoidFn)0x8001A7AC;   // gfDrawSetVtxPosColorTexPrimEnvironment
     static const LoadMtxFn LOAD_POS_MTX = (LoadMtxFn)0x801F51DC;   // GXLoadPosMtxImm
     static const U32Fn SET_CURRENT_MTX = (U32Fn)0x801F52E4;        // GXSetCurrentMtx
     static const U32Fn SET_CULL = (U32Fn)0x801F136C;               // GXSetCullMode
     static const InitTexFn INIT_TEX = (InitTexFn)0x801F28F0;       // GXInitTexObj
+    static const InitTexCIFn INIT_TEX_CI = (InitTexCIFn)0x801F2AFC;   // GXInitTexObjCI
+    static const InitTlutFn INIT_TLUT = (InitTlutFn)0x801F3004;    // GXInitTlutObj
+    static const LoadTexFn LOAD_TLUT = (LoadTexFn)0x801F302C;      // GXLoadTlut
     static const InitLodFn INIT_LOD = (InitLodFn)0x801F2B44;       // GXInitTexObjLOD
     static const LoadTexFn LOAD_TEX = (LoadTexFn)0x801F2FB0;       // GXLoadTexObj
     static const BeginFn GX_BEGIN = (BeginFn)0x801F1088;           // GXBegin
@@ -195,7 +200,14 @@ namespace SssStrikeHint {
     {
         const Piece& P = PIECES[k];
         u32 obj[8];
-        INIT_TEX(obj, P.data, P.tw, P.th, P.fmt, 0, 0, 0);
+        if (P.fmt == 8 /* GX_TF_C4: the button */) {
+            u32 tlut[3];
+            INIT_TLUT(tlut, StrikeHintArt::BUTTON_PALETTE, 0 /* GX_TL_IA8 */, 16);
+            LOAD_TLUT(tlut, 0 /* GX_TLUT0 */);
+            INIT_TEX_CI(obj, P.data, P.tw, P.th, P.fmt, 0, 0, 0, 0);
+        } else {
+            INIT_TEX(obj, P.data, P.tw, P.th, P.fmt, 0, 0, 0);
+        }
         INIT_LOD(obj, 1, 1, 0.0f, 0.0f, 0.0f, 0, 0, 0);
         LOAD_TEX(obj, 0);
         float u1 = (float)P.w / P.tw, v1 = (float)P.h / P.th;
@@ -219,6 +231,7 @@ namespace SssStrikeHint {
         if (!iconsBox(s.task, &left, &right, &top) && !ownPlace()) return;
         if (!s.flushed) {   // (GX reads the pictures from memory)
             for (int k = 0; k < 3; k++) DCFlushRange((void*)PIECES[k].data, PIECES[k].bytes);
+            DCFlushRange((void*)StrikeHintArt::BUTTON_PALETTE, sizeof(StrikeHintArt::BUTTON_PALETTE));
             s.flushed = true;
         }
         // The button's height, and the line over the icons, centred on them.
