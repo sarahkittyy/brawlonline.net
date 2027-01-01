@@ -282,8 +282,8 @@ static void resolve(bool usbAsSd,bool cardMoved,bool imageOk,bool disc,Method me
 #endif
 // Libogc's __argv layout (gctypes/ogc/system.h): magic, commandLine, length, argc, argv, endARGV.
 // boot(): run Project+'s loader.dol for Start. boot(self): restart this app's own boot.dol after
-// a self-update (argv[0] only), so the player never has to exit and reopen it.
-static void boot(const char *self=nullptr) {
+// a self-update, so the player never has to exit and reopen it; `ask`: for what (channel.h).
+static void boot(const char *self=nullptr,const char *ask=nullptr) {
     // Media can change while Start is on screen. Fail before touching IOS.
     if(!self && plan.issue) return;
     if(!self) plan.issue=readIssue(plan.loader,plan.gct,plan.pac);
@@ -352,7 +352,7 @@ static void boot(const char *self=nullptr) {
     int length=0,argc=0;
     for(unsigned arg=0;arg<5;arg++) {
         const char *s=argument(plan,arg);
-        if(self) s=argc?nullptr:(usbAsSd?"usb:/apps/brawl-wii-check/boot.dol":self);
+        if(self) s=!argc?(usbAsSd?"usb:/apps/brawl-wii-check/boot.dol":self):argc==1?ask:nullptr;
         if(!s) break;
         size_t n=strlen(s);
         memcpy(cmd+length,s,n+1);

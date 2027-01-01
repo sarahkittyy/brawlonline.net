@@ -84,6 +84,7 @@ static bool writeExact(const char* path,const Byte* data,unsigned n) {
 static const char *spaceIssue(unsigned bytes,unsigned files);
 #include "homebrew.h"
 #include "install.h"
+#include "channel.h"
 static const char *updateIssue=nullptr;          // why the app's update is not on the card; never a reason not to play
 // The package in `reply` as the card's boot.dol.
 static bool apply(unsigned n,const Byte* key,unsigned floor=Build) {
@@ -495,6 +496,7 @@ static bool checkScreen(bool sd,bool first) {
         ui::nav.enabled[ui::Account]=canReport && signin::drive && !ui::restart && !attemptedWrite;
         ui::nav.enabled[ui::Retry]=ui::refresh;
         ui::nav.enabled[ui::LessLag]=ui::nav.enabled[ui::Report]=ui::nav.enabled[ui::Bug]=canReport;
+        ui::nav.enabled[ui::Channel]=canReport && wiichannel::offered;
         ui::nav.enabled[ui::SaveReplays]=ui::nav.enabled[ui::ShowPing]=canReport && access("sd:/Project+/pf/plugins",F_OK)==0;
         ui::nav.visible=!attemptedWrite && !ui::restart && canReport;
         // Not signed in: the home screen opens on Sign in (owner 2026-12-20), once per screen.
@@ -757,6 +759,20 @@ static bool checkScreen(bool sd,bool first) {
                     VIDEO_WaitVSync();
                     continue;
                 }
+                if(ui::nav.focus==ui::Channel) {
+                    ui::nav.visible=false;
+                    if(wiichannel::confirm()) {
+                        const bool interrupted=updates::cancel();
+                        ui::draw("Restarting Brawl Online for Wii...");
+                        start::boot("sd:/apps/brawl-wii-check/boot.dol",wiichannel::Ask);
+                        // Only returns if boot.dol could not be read.
+                        snprintf(ui::report,sizeof ui::report,"Could not restart. Check the SD card.");
+                        if(interrupted) updates::begin();
+                    }
+                    finish();
+                    VIDEO_WaitVSync();
+                    continue;
+                }
                 if(ui::nav.focus==ui::Exit) return false;
                 static const unsigned keys[]={WPAD_BUTTON_1,WPAD_BUTTON_MINUS,WPAD_BUTTON_A};
                 static_assert(ui::SdTest-ui::Summary==2 && ui::UsbTest==ui::SdTest+1,"option shortcuts");
@@ -845,6 +861,7 @@ static bool checkScreen(bool sd,bool first) {
 struct Startup {
     int argc=0;
     char **argv=nullptr;
+    bool addChannel=false;
     bool mounted=false,sd=false;
     volatile bool over=false;
     void drives();
@@ -877,6 +894,9 @@ void Startup::drives() {
 }
 void Startup::run() {
     drives();
+    // Before the Wii Remote and, in a start for it, the network (channel.h).
+    if(sd) { wiichannel::run(addChannel); wiichannel::look(); }
+    if(addChannel) online::begin(direct::host);
     WPAD_Init();
     bo_gca_start();   // GameCube controllers on a Wii U adapter (after the drives and the Wii Remote: libogc has USB up)
     trace::mark("controllers");
@@ -906,12 +926,14 @@ void Startup::run() {
     }
     inspect(sd,true);
     if(report::crashed && !ui::report[0]) snprintf(ui::report,sizeof ui::report,"The game crashed last time. Please use Report a problem.");
+    if(wiichannel::said[0]) snprintf(ui::report,sizeof ui::report,"%s",wiichannel::said);
     over=true;
 }
 int main(int argc,char **argv) {
     trace::began=gettime();
     // First of all: on Wi-Fi a console takes seconds to get an address, and nothing here waits for it.
-    online::begin(direct::host);
+    const bool addChannel=argc>1 && argv && argv[1] && !strcmp(argv[1],wiichannel::Ask);
+    if(!addChannel) online::begin(direct::host);
     VIDEO_Init();
     GXRModeObj* mode=VIDEO_GetPreferredMode(nullptr);
     void* fb=SYS_AllocateFramebuffer(mode);
@@ -928,10 +950,11 @@ int main(int argc,char **argv) {
     if(mode->viTVMode&VI_NON_INTERLACE) VIDEO_WaitVSync();
     PAD_Init();
     static Startup startup;
-    startup.argc=argc; startup.argv=argv;
+    startup.argc=argc; startup.argv=argv; startup.addChannel=addChannel;
     lwp_t worker=LWP_THREAD_NULL;
     ui::muted=true;
-    if(LWP_CreateThread(&worker,Startup::entry,&startup,nullptr,128*1024,60)>=0) {
+    // (Without the opening in a start for the channel: it says what it does.)
+    if(!addChannel && LWP_CreateThread(&worker,Startup::entry,&startup,nullptr,128*1024,60)>=0) {
         // Drawing the opening takes all the time it can get, so it only gets what the work and the network leave.
         LWP_SetThreadPriority(LWP_GetSelf(),30);
         opening::play(mode,fb,[]{ return bool(startup.over); });

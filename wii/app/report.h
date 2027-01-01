@@ -105,6 +105,7 @@ static unsigned gather() {
     snprintf(path,sizeof path,"%s:/Project+/pf/plugins/bo-net.txt",drive());
     add(zip,"bo-net.txt",path,LogMax);
     add(zip,"start.txt","start.txt",LogMax);
+    add(zip,"channel.txt","channel.txt",LogMax);
     addReplay(zip);
     return zip.finish();
 }

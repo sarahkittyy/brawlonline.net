@@ -188,6 +188,8 @@ static void refreshBadge() {
     badge();
     present(BadgeY,BadgeY+BadgeH);
 }
+// Started from Homebrew Channel, which leaves a way back to itself; libogc takes the Wii Menu without it.
+static bool homebrewChannel() { const volatile u32 *at=(volatile u32*)0x80001804; return at[0]==0x53545542 && at[1]==0x48415858; }
 static void show(const char* action,bool done=false) {
     initPalette();
     memset(gray,Page,sizeof gray);
@@ -281,12 +283,13 @@ static void show(const char* action,bool done=false) {
         footer="Up / Down   Move       A   Select       HOME / START   Exit";
     } else if(nav.visible) {
         const char *const titles[]={"Game info","Updates","SD test","USB Play","Sources",lessLag?"Less input lag: On":"Less input lag: Off",saveReplays?"Save replays: On":"Save replays: Off",
-            showPing?"Show ping: On":"Show ping: Off","Report a problem","Account","Exit"};
+            showPing?"Show ping: On":"Show ping: Off","Add to Wii Menu","Report a problem","Account","Exit"};
         static_assert(sizeof titles/sizeof *titles==PageCount-Summary,"one title per option");
-        centre(98,"Options",248,true);
-        int y=134,shownRows=0;
+        int shownRows=0;
         for(int i=Summary;i<PageCount;++i) shownRows+=nav.enabled[i];
-        const int step=shownRows>7?29:shownRows>6?32:shownRows>5?36:39;   // nine leave room for the hint; ten still end above the footer
+        centre(shownRows>9?92:98,"Options",248,true);
+        int y=shownRows>9?126:134;
+        const int step=shownRows>9?27:shownRows>7?29:shownRows>6?32:shownRows>5?36:39;   // ten leave room for the hint
         for(int i=Summary;i<PageCount;++i) if(nav.enabled[i]) {
             bool focus=nav.focus==i;
             rounded(58,y,524,step-4,focus?Mint:Panel);
@@ -300,10 +303,11 @@ static void show(const char* action,bool done=false) {
             nav.focus==LessLag?"Project+ on SD only. Turn it off if the picture misbehaves.":
             nav.focus==SaveReplays?"Online games go to Brawl Online Replays on the SD card":
             nav.focus==ShowPing?"At the top left during an online match":
+            nav.focus==Channel?"Start Brawl Online without opening Homebrew Channel":
             nav.focus==Report?"Tell us about a bug. Your logs are sent with it.":
             nav.focus==Account?(linked[0]?"Sign out of Brawl Online on this Wii":"Sign in to Brawl Online on this Wii"):
-            nav.focus==Exit?"Return to Homebrew Channel":"Review test setup";
-        if(y<=395) centre(y<=366?375:402,report[0]?report:hint,222);
+            nav.focus==Exit?(homebrewChannel()?"Return to Homebrew Channel":"Return to the Wii Menu"):"Review test setup";
+        if(y<=396) centre(y<=366?375:y<=395?402:405,report[0]?report:hint,222);
         footer="Up / Down   Move       A   Select       B   Back";
     } else if(details) {
         centre(101,savedMethod,242,true);

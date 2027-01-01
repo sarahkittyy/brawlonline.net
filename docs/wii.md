@@ -7,6 +7,7 @@ taken in from `d6d8672` and kept up to date with the plugin here.
 | Part | Where |
 | --- | --- |
 | The app (Homebrew Channel): sign in, updates, starts the game | `wii/app` |
+| The Wii Menu channel that the app can add | `wii/channel`, `wii/app/channel.h` |
 | The game plugin, built with `WII_NATIVE=1` | `game-code/PPOnline/source/wii`, `PPOnlineRollback`, `PPOnlineChat`, `PPOnlineRooms` |
 | Less input lag, alone and for online play | `tools/wii/low_lag_card.py`, `tools/wii/lag_codes.py` |
 | Builds, signs and lays out what a Wii downloads | `tools/wii/release.py`, `.github/workflows/wii.yml` |
@@ -401,6 +402,7 @@ zip. By hand: the same files on the card.
 | `game.txt` | `Project+/pf/plugins/bo-log.txt` | the run since the app started, if there is one |
 | `bo-net.txt` | `Project+/pf/plugins/bo-net.txt` | the steps to the server and the last two matches (above) |
 | `start.txt` | the app's folder | the app's own start |
+| `channel.txt` | - | how adding the Wii Menu channel went |
 | `card.txt` | - | console, IOS, versions, options, free space, the plugin folder |
 | `last-game.brep` | `Brawl Online Replays` | the newest replay, up to 1 MB |
 
@@ -595,6 +597,31 @@ address from the router, one start takes 10 seconds and `if_config` makes 32 of 
 (`SO_RCVTIMEO`) can't be relied on. So everything else asks `online::address` (at most 15 seconds) and uses connections that never block
 (`online::open`, `online::patient`).
 
+## The Wii Menu channel
+
+Options > Add to Wii Menu puts a Brawl Online channel in the Wii's own memory. It is a shortcut: it starts
+`apps/brawl-wii-check/boot.dol` from the SD card, else from the USB drive, the way the Homebrew Channel does, and without one
+it goes back to the Wii Menu. So the app's updates need nothing from it. The row is there while the Wii has no channel or an
+older one; a channel that the player deleted is offered again, never added by itself.
+
+`wii/channel/channel.wad` is built into the app (871 KB) and committed, because it hardly ever changes. After a change in
+`wii/channel`, or to the opening's pictures (`wii/art/opening.bin`, the channel's too): raise `VERSION` in `build.py`, run
+`build.sh`, copy its `channel.wad` there (`tools/wii/test_channel.py` fails without that). The title is Seimy's, `BOWI`, whose app adds theirs
+(version 2) by itself: ours replaces it and there is only ever one.
+
+- **It is added before the Wii Remote and the network are up.** The app restarts for it (`-add-channel`). Seimy's Wii
+  stopped twice in the Wii Remote's code after it was added with that running.
+- **Its signature isn't Nintendo's.** IOS's check is switched off in memory, until IOS starts anew (`ios_access.h`). That needs
+  the hardware access the Homebrew Channel gives. Should a restart lose it, `channel.add` on the card has the next start do it.
+- **It needs IOS 58**, which came with Wii Menu 4.3: without it the Wii Menu would show a channel it can't start.
+- **A broken banner would stop the Wii Menu**, on every start. The test reads each part back as the Wii Menu does. After a
+  change, look at it in the real one: Dolphin runs it from a NAND with the Wii Menu and IOS 58 in it. Dolphin also checks signatures
+  and can't have that switched off, so there adding it ends with `ticket -2011`.
+- `channel.txt` in the app's folder says how the last try went, and is in a problem report.
+
+Tried on 2027-01-01 in Dolphin with Wii Menu 4.3, its signature check off: adding it, over Seimy's too, the channel's page, Start, Play up
+to Project+, and leaving. Not yet on a console.
+
 ## Updates
 
 The app looks at `https://brawlonline.net/updates/launcher/latest-wii.yml` once, behind the home screen:
@@ -728,6 +755,8 @@ No file of Brawl's is published. Of Project+'s, the app has the code list built 
 which a game on USB needs with the USB reader's codes added. The zips on the site are unpacked over Project+'s official Wii SD card,
 and the one for less input lag alone has Project+'s `RSBE01.GCT` with our codes added. The app checks the files of Project+ it depends on
 by hash (`RSBE01.GCT`, `gc.txt`, the loader and four menu files); costumes, music and stages may be anyone's.
+The Wii Menu channel's certificates, ticket and headers are from the Open Shop Channel's forwarder (`wii/channel/base.bin`). Its
+sound is silence: Seimy's has the one of Brawl's own channel.
 
 ## Tests
 
