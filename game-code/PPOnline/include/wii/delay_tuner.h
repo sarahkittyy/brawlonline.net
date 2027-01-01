@@ -46,12 +46,19 @@ struct DelayTuner {
     }
     // What the last frames cost, time base ticks. A frame's worth: the correction, the frames again, the new frame and
     // the snapshot it may need. `most`: how many may be guessed at all.
+    // A twentieth of a refresh stays free. Not for the first frame again, which may take that much more than one: a finished
+    // picture is always waiting for the screen, and the frames after it make up for that, even when inputs are wrong
+    // several times in a row. For two they don't.
     void cost(unsigned field,unsigned cpu,unsigned again,unsigned snapshot,unsigned restore,unsigned most) {
         if(!cpu) return;
         if(cpu>field-field/32) slow=true; else if(cpu<field-field/8) slow=false;
         if(!again) again=cpu*3/4;                       // nothing was played again yet
-        const unsigned used=cpu+snapshot+restore+field/20;
-        auto fit=[&](unsigned spare) { const unsigned n=used+spare>=field?0:(field-used-spare)/again; return n<most?n:most; };
+        const unsigned used=cpu+snapshot+restore;
+        auto fit=[&](unsigned spare) {
+            unsigned n=used+field/20+spare>=field?0:(field-field/20-used-spare)/again;
+            if(!n && used+again+spare<=field+field/20) n=1;
+            return n<most?n:most;
+        };
         const unsigned n=fit(0)>unsigned(Most)?unsigned(Most):fit(0),sure=fit(field/32)>unsigned(Most)?unsigned(Most):fit(field/32);
         short_=n<fits?short_+1:0; slack=sure>fits?slack+1:0;
         if(short_>=60) { --fits; short_=slack=0; }

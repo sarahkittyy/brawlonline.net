@@ -82,6 +82,7 @@ struct MeshRb {
     unsigned char (*plugin)[64];
     unsigned early;                            // one more than the new frame whose snapshot was taken while it waited
     unsigned entered,before;       // the frame that began last
+    unsigned woke,lag; bool cause,late;       // rb_match.inc latePicture
     unsigned checked;                                        // every how many frames a checksum: 1 with an audit, else 8
     unsigned begun,rendered,cpu,again,snap,back,newAt,audited;     // rendered: the new frame's render began (time base)
     bool open(MeshGame& g,unsigned players);   // at the first frame

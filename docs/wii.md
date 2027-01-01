@@ -118,14 +118,18 @@ A player's own delay only smooths their own screen, so a Wii may use more than t
 nothing. Smooth (the default) on a console takes the least delay with which 99 of 100 frames need no more played again
 than the console can do (`include/wii/delay_tuner.h`). A player's own number stays what they chose.
 
-Two things decide it, and both are measured in the match:
+Three things decide it, all measured in the match:
 
 - **What the connection asks for**: with how many frames of delay 99 of 100 inputs would have been there. The longest hole
   in the connection, up to half a second, is left out: no delay covers that, and a single bad moment changes nothing.
   How far the two games' clocks still are apart, at a match's start or after a stall, is taken off: that passes by itself.
 - **How many frames this console can play again within a refresh** (`fits`): the correction, the frames again, the new
-  frame and its snapshot have to fit in 16.7 ms. The cost is that of these fighters on this stage, so nothing has to be
-  known about either: two Foxes on Final Destination leave time for one, four fighters for none.
+  frame and its snapshot have to fit in 16.7 ms, with a twentieth to spare. For one frame it may be a twentieth more
+  than 16.7 ms instead: the picture that is always waiting covers it, also when inputs are wrong several times in a row.
+  For two frames it doesn't. The cost is that of these fighters on this stage, so nothing has to be known about either:
+  two Foxes on Final Destination leave time for one, four fighters for none.
+- **Pictures that came late because of an input**, which ask for a frame more. They are counted by the screen's own
+  refreshes (`latePicture`), not by the time between two frames: a frame that begins late is usually shown in time.
 
 The delay is the first less the second. **It settles once and then stays**: players feel a delay that changes while they
 play, and until 2026-12-31 it followed the connection all match long (one went from 2 to 6 frames). A game starts from the

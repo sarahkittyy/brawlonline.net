@@ -239,9 +239,11 @@ namespace {
 #ifdef WII_HOST_TEST
 inline unsigned tb() { return hostTicks(); }
 inline unsigned woken() { return hostTicks()/1013513*1013513; }
+inline unsigned refreshes() { return hostTicks()/1013513; }
 #else
 inline unsigned tb() { unsigned t; asm volatile("mftb %0":"=r"(t)::"memory"); return t; }
 inline unsigned woken() { return *(volatile unsigned*)0x805b5094; }      // the last refresh's start (fn_80023AE4)
+inline unsigned refreshes() { return *(volatile unsigned*)0x805a084c; }   // VIGetRetraceCount's
 #endif
 enum : unsigned { Field=1013513 };            // time base ticks of one refresh
 inline void average(unsigned& a,unsigned v) { if(v>Field) v=Field; a=a?a+(int(v-a)>>3):v; }
@@ -388,7 +390,7 @@ bool MeshRb::open(MeshGame& g,unsigned players) {
     for(Prediction& p:h.guesses) p.reset();
     sums=h.checksums;
     for(Sum& s:h.checksums) s.frame=~0u;
-    cur=sim=confirmed=audited=entered=early=0; before=r->match->rollbacks+r->match->waits; passing=false; cpu=again=snap=back=0; newAt=tb();
+    cur=sim=confirmed=audited=entered=early=woke=lag=0; cause=late=false; before=r->match->rollbacks+r->match->waits; passing=false; cpu=again=snap=back=0; newAt=tb();
     r->match->on=1; r->match->reason=0;
     checked=r->audit?1:8; // as rb_match.inc: a quarter of a millisecond each
     (void)players;
@@ -485,7 +487,14 @@ bool MeshRb::top(MeshGame& g,unsigned game) {
     return true;
 }
 // The delay from here on, and how many of the last player's inputs are missing as frame f is played (delay_tuner.h).
-void MeshRb::began(MeshGame& g,unsigned f) { entered=f+1; lead=g.tuner.now; }
+void MeshRb::began(MeshGame& g,unsigned f) {
+    entered=f+1; lead=g.tuner.now;
+    const unsigned all=g.port->rb->match->rollbacks+g.port->rb->match->waits,at=woken(),behind=refreshes()-f;   // rb_match.inc latePicture
+    cause|=all!=before; before=all; late=false;
+    if(at==woke) return;
+    late=cause && int(behind-lag)>0;
+    woke=at; lag=behind; cause=false;
+}
 static int behind(const MeshGame& g,unsigned f) {
     int most=-99;
     for(const Mesh::Peer& o:g.s.inputs.peer) if(o.present && !o.left) { const int n=int(f)-int(o.link->received)+1; if(n>most) most=n; }
@@ -577,9 +586,8 @@ int MeshRb::frame(MeshGame& g,unsigned f) {
         if(!known) ++m.guessed;
         // Four fighters' snapshots hold one guessed frame (depth above).
         g.tuner.cost(Field,cpu,again,snap,back,g.ports()&8 || a.stats->packed?1:Ahead);
-        g.tuner.step(f,m.rollbacks+m.waits!=before && t-newAt>=Field*3/2,behind(g,f));
+        g.tuner.step(f,late,behind(g,f));
         m.delay=g.tuner.now; m.shift=g.tuner.shift; m.fits=g.tuner.fits; m.wants=unsigned(g.tuner.wanted()); m.ups=g.tuner.ups; m.downs=g.tuner.downs; m.lates=g.tuner.lates; g.s.behind=g.tuner.slow;
-        before=m.rollbacks+m.waits;
         cur=f+1; newAt=t;
         return play(g,*this,f,false)?1:-1;
     }

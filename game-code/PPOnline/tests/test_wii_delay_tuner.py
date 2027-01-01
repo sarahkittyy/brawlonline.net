@@ -75,6 +75,14 @@ int main() {
     for(int i=0;i<2000;++i) t.cost(Field,58*Ms/10,35*Ms/10,18*Ms/10,28*Ms/10,7); assert(t.fits==1);
     for(int i=0;i<400;++i) t.cost(Field,11*Ms,8*Ms,3*Ms,4*Ms,1); assert(t.fits==0);
     t=begun(3,1); for(int i=0;i<4000;++i) t.cost(Field,2*Ms,Ms,Ms/4,Ms/4,1); assert(t.fits==1); // no more than may be guessed
+    // One frame again may take a twentieth more than a refresh, all together: 17.4 ms do, 17.8 don't. Two need the twentieth
+    // free: 15.7 ms do, 16.3 don't.
+    t=begun(3,0); for(int i=0;i<400;++i) t.cost(Field,64*Ms/10,42*Ms/10,24*Ms/10,42*Ms/10,7); assert(t.fits==0);
+    t=begun(3,0); for(int i=0;i<400;++i) t.cost(Field,64*Ms/10,42*Ms/10,24*Ms/10,37*Ms/10,7); assert(t.fits==1);
+    t=begun(3,1); for(int i=0;i<400;++i) t.cost(Field,64*Ms/10,42*Ms/10,24*Ms/10,44*Ms/10,7); assert(t.fits==1);
+    for(int i=0;i<400;++i) t.cost(Field,64*Ms/10,42*Ms/10,24*Ms/10,48*Ms/10,7); assert(t.fits==0);
+    t=begun(3,2); for(int i=0;i<400;++i) t.cost(Field,51*Ms/10,35*Ms/10,16*Ms/10,20*Ms/10,7); assert(t.fits==2);
+    for(int i=0;i<400;++i) t.cost(Field,51*Ms/10,35*Ms/10,16*Ms/10,26*Ms/10,7); assert(t.fits==1);
     // A cost at the edge doesn't go back and forth.
     t=begun(3,1); unsigned changes=0; for(int i=0;i<20000;++i) { const unsigned was=t.fits; t.cost(Field,(62+i/50%2*2)*Ms/10,36*Ms/10,18*Ms/10,29*Ms/10,7); changes+=t.fits!=was; } assert(changes<=1);
 }

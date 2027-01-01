@@ -17,6 +17,7 @@ static struct Drive {
     Sum* sums;                   // the last frames' checksums
     unsigned char (*plugin)[PluginBytes]; // the plugin's own rolled-back variables before each guessed frame
     unsigned sent,compared,summed;   // summed: the checksums the replay has
+    unsigned woke,lag; bool cause,given,late;   // latePicture
     unsigned early;              // one more than the new frame whose snapshot was taken while its input was waited for
 #ifdef WII_LOCAL
     unsigned audited;            // frame_audit.h: the next frame to record
@@ -32,6 +33,7 @@ namespace rb { struct Trial {
     volatile unsigned depth,every,sure;  // sure: the first frame taken for a guess
     unsigned last,from,open;
     struct Cost { unsigned n,all,worst,restore,pages,agains,again,keeps,keep; } cost;
+    volatile unsigned after;             // 1: what comes during a correction counts only after it, as until 2027-01-01
 } trial={{'B','O','R','T','R','I','A','L'}}; }
 #endif
 static inline unsigned ticks() { unsigned t; asm volatile("mftb %0":"=r"(t)::"memory"); return t; }
@@ -358,7 +360,11 @@ static bool rollbackTop(unsigned game,unsigned port) {
     room.step(clockNow());    // no tick of the plugin's reads the packets in between (online.cpp hkPadUpdate)
     // A correction takes long enough for the next input to come, and when the stick moves that one is another too. It counts
     // from here on. Left for the next new frame, it began a second correction there, and the picture came late.
+#ifdef WII_BENCH
+    const unsigned wrong=rb::trial.after?~0u:rollbackTake(d.sim,port);
+#else
     const unsigned wrong=rollbackTake(d.sim,port);
+#endif
     if(simulationFailed) return true;
     if(wrong!=~0u) { ++m.rollbacks; if(!rollbackCorrect(wrong,port)) return true; }
     rollbackAgain(d.sim,port);
@@ -388,6 +394,19 @@ static void noteHitch(unsigned f,bool waited) {
     }
     d.newAt=t; d.loadsAt=m.loads; d.longest=d.passes=0;
 }
+// Whether a refresh passed without a new picture because of their input, seen as a new frame is first looked at: the delay
+// learns from it. Not by the time between two frames: a finished picture is always waiting for the screen, so one that
+// starts late is usually shown in time. After a wait for the screen the refreshes counted less the frames are exact.
+static void latePicture(unsigned f) {
+    auto& d=drive;
+    d.cause|=rb::match.rollbacks+rb::match.waits!=d.before; d.before=rb::match.rollbacks+rb::match.waits;
+    d.given|=d.slipped; d.slipped=false;
+    d.late=false;
+    const unsigned woke=*(volatile unsigned*)0x805b5094,lag=*(volatile unsigned*)0x805a084c-f;    // VIGetRetraceCount's
+    if(woke==d.woke) return;
+    d.late=d.cause && !d.given && int(lag-d.lag)>0;
+    d.woke=woke; d.lag=lag; d.cause=d.given=false;
+}
 // A frame's real pads, once each and in order: known now, or guessed when it was played.
 static void replayPads(unsigned f,const Link::Pad* both) {
 #ifdef WII_PLAYER
@@ -397,7 +416,7 @@ static void replayPads(unsigned f,const Link::Pad* both) {
 // The new frame `f`, its local input already on its way. True: it runs. False: an earlier one does.
 static bool rollbackFrame(unsigned f,unsigned port,unsigned start) {
     auto& d=drive; auto& stream=link1v1; auto& m=rb::match;
-    if(d.syncAt!=f) { d.syncAt=f; timeSync(f); } // once for each new frame, also when it comes back after a correction
+    if(d.syncAt!=f) { d.syncAt=f; latePicture(f); timeSync(f); } // once for each new frame, also when it comes back after a correction
     d.cur=f;
     if(!f) d.sums[0]={0,rb::api->checksum(nullptr)};
     bool counted=false;
@@ -501,11 +520,9 @@ static bool rollbackFrame(unsigned f,unsigned port,unsigned start) {
         rollbackInput(d.used[f%Drive::Kept][1],1,f);
         if(known) replayPads(f,d.used[f%Drive::Kept]);
         d.cur=f+1;
-        // A refresh without a new picture because of their input, not one given away: the delay learns from it.
         tuner.cost(fieldTicks,m.cpu,m.again,m.snapshot,m.restore,Prediction::Window);
-        tuner.step(f,!d.slipped && (counted || m.rollbacks!=d.before) && ticks()-d.newAt>=fieldTicks*3/2,int(f)-int(stream.received)+1,(d.ours-d.theirs)/2);
+        tuner.step(f,d.late,int(f)-int(stream.received)+1,(d.ours-d.theirs)/2);
         m.delay=tuner.now; m.shift=tuner.shift; m.fits=tuner.fits; m.wants=unsigned(tuner.wanted()); m.ups=tuner.ups; m.downs=tuner.downs; m.lates=tuner.lates; room.behind=tuner.slow;
-        d.slipped=false; d.before=m.rollbacks;
         noteHitch(f,counted);
         return rollbackPlay(f,false);
     }
