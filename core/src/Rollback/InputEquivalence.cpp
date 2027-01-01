@@ -131,6 +131,9 @@ bool SamePad(const Reader& reader, size_t port, const u8* a, const u8* b)
 }
 }  // namespace
 
+// RSBE01 with the Project+ 3.2.1 pad hooks. CRCs cover guest instruction bytes in
+// memory order. Check each path independently so a changed hook only rules out
+// differences that depend on it. Never infer the active code from a mod folder name.
 Reader Read(const Guest& g)
 {
   Reader reader;

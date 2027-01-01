@@ -62,7 +62,7 @@ def _play(backend, dolphin: Callable[..., DolphinInstance], gpu_backend: str, na
     a, b, _, _ = _connected_direct(backend, dolphin, gpu_backend, name, ("exact", "trim"),
                                    inst_names=(f"{name}-a", f"{name}-b"), stocks=99,
                                    dolphin_ini=(ini, ini),
-                                   env=({key: "0", "PPR_GPRB_TEST_HITCH": "61:120"}, {key: "1"}))
+                                   env=({key: "0", "PPR_GPRB_TEST_HITCH": "61:120"}, {}))
     try:
         online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running" for g in (a, b)),
                         240, "both players in the match")
@@ -73,6 +73,7 @@ def _play(backend, dolphin: Callable[..., DolphinInstance], gpu_backend: str, na
 
 
 def test_equivalent_inputs(backend, dolphin, gpu_backend, monkeypatch) -> None:
+    monkeypatch.delenv("PPR_GPRB_INPUT_EQUIVALENCE", raising=False)
     # A configured recomp otherwise replaces both players, even in the Dolphin control.
     monkeypatch.setenv("PPHARNESS_RECOMP_NAMES", "(?!)")
     _play(backend, dolphin, gpu_backend, "equivalent")
@@ -80,6 +81,7 @@ def test_equivalent_inputs(backend, dolphin, gpu_backend, monkeypatch) -> None:
 
 @pytest.mark.parametrize("recomp", ["a", "b", "both"])
 def test_equivalent_inputs_crossplay(recomp, backend, dolphin, gpu_backend, monkeypatch) -> None:
+    monkeypatch.delenv("PPR_GPRB_INPUT_EQUIVALENCE", raising=False)
     if not (recomp_build() or wsl_build()):
         pytest.skip("set PPHARNESS_RECOMP or PPHARNESS_RECOMP_WSL")
     variant = "vs_recomp" if recomp == "both" else "vs_dolphin"

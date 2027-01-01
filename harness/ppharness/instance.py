@@ -388,8 +388,6 @@ class DolphinInstance:
         t0 = time.monotonic()
         try:
             self.linked_dirs = copy_template(self.template, d, link_dirs=self.link_dirs)
-            # A fresh template may have no Logs directory yet. Direct waits on dolphin.log.
-            self.log_path.parent.mkdir(exist_ok=True)
             self._write_config()
         except BaseException:
             with contextlib.suppress(Exception):

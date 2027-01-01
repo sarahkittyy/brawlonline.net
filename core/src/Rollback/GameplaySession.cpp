@@ -678,11 +678,10 @@ struct State
 
   // Per-frame CPU-thread state.
   PendingOps ops;
-  // Input actually passed to the game, including a sync test's deliberately wrong prediction.
+  // Pads and controller code seen by the game on each unconfirmed frame.
   struct PlayedInput
   {
     s64 frame = -1;
-    u32 game_frame = 0;
     PadSlots slots{};
     InputEquivalence::Reader reader;
   };
@@ -5311,14 +5310,9 @@ std::optional<std::string> PrepareRegionSet(Core::System& system, const std::str
 
 void ResetRunStats()
 {
-  // Opt in per match. Leave playback, whole-memory comparisons and the ordinary sync test alone.
   const char* check = std::getenv("PPR_GPRB_INPUT_EQUIVALENCE");
-  const bool test = s.mode == Mode::SyncTest && s.st_opts.inject_input &&
-                    s.st_opts.mispredict_ports && !s.st_opts.no_rollback &&
-                    !s.st_opts.hash_regions && s.st_opts.replay_path.empty();
-  s.check_inputs = check && std::string_view(check) == "1" &&
-                   ((test && s.num_players == 2) ||
-                    (s.mode == Mode::Network && !s.net_opts.hash_regions)) &&
+  s.check_inputs = s.mode == Mode::Network && !s.net_opts.hash_regions &&
+                   (!check || std::string_view(check) != "0") &&
                    !std::getenv("PPR_GPRB_DUMP_FRAMES") && !std::getenv("PPR_GPRB_PASS_LOG");
   s.frames_skipped = 0;
   s.played.fill({});
@@ -7416,17 +7410,6 @@ void ShortenRollback(GekkoGameEvent** events, int count, int& advances, int& loa
       break;
     PadSlots actual = s.ops.slots[i];
     CountdownInputAfter(&actual, frame);
-    if (s.mode == Mode::SyncTest)
-    {
-      const auto injected = PadsInjectedFor(played.game_frame);
-      if (!injected)
-        break;
-      for (u32 p = 0; p < 4; ++p)
-      {
-        if (s.st_opts.ports & (1u << p))
-          std::memcpy(actual.data() + p * INPUT_SIZE, injected->data() + p * INPUT_SIZE, INPUT_SIZE);
-      }
-    }
     if (!InputEquivalence::Same(played.reader, played.slots, actual))
       break;
     if (frame == s.current_frame || BrawlOnline::GetEngine().SlotsBackForTag(frame) >= 1)
@@ -10652,13 +10635,14 @@ bool RunFrame(const Core::CPUThreadGuard& guard)
       ++s.mispredicted_passes;
     }
   }
-  if (s.check_inputs)
+  // A confirmed frame cannot need correction. Avoid checking the pad code on those passes.
+  if (s.check_inputs && s.trace_last_pass_frame > s.trace_confirmed)
   {
     const int frame = s.ops.adv_frame[i];
-    auto& played = s.played[static_cast<size_t>(frame) % s.played.size()];
+    auto& played = s.played[frame % s.played.size()];
     played.frame = -1;
-    if (const auto gf = g.U32(Addr::GAME_FRAME + 4); gf && s.ops.save_after[i])
-      played = {frame, *gf + 1, slots, InputEquivalence::Read(g)};
+    if (s.ops.save_after[i])
+      played = {frame, slots, InputEquivalence::Read(g)};
   }
   PadsSetCurrent(0xF, slots);
   PadsOnLoopTop(system);
