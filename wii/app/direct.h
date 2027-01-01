@@ -23,7 +23,7 @@ static int receive(void* ctx,unsigned char* p,size_t n) {
     return online::patient(24000,[=]{ return net_read(*(int*)ctx,p,n); });
 }
 static int send(void* ctx,const unsigned char* p,size_t n) {
-    return online::patient(24000,[=]{ return net_write(*(int*)ctx,p,n); });
+    return online::give(*(int*)ctx,p,n,24000);
 }
 static int stage=0;
 // GET folder/name: at most `max` bytes to `out`. `item`: the progress bar's label.
