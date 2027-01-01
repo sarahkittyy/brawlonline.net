@@ -240,7 +240,7 @@ static const char *checkSelection(bool usb) {
         if(activeVerified) return nullptr;
         if(menuIssue) {
             static char reason[96];
-            snprintf(reason,sizeof reason,"%s file missing or changed.",menuIssue);
+            snprintf(reason,sizeof reason,"Project+ is missing or not v3.2.1 (%s).",menuIssue);
             return reason;
         }
         return "Check Project+ files on the app drive.";
@@ -343,11 +343,16 @@ static void findMedia() {
     } else if(game!=sources::Disc && scan.copies>1) start::plan.issue="Multiple copies on selected Brawl drive.";
     else if(game==sources::SD && ok && !media::layout(scan.selected,scan.selectedWbfs))
         start::plan.issue="Use SD wbfs/RSBE01/RSBE01.iso or .wbfs";
+    if(!scan.copies) {
+        if(start::plan.issue==start::badSd) start::plan.issue="No Brawl on the SD card.";
+        if(start::plan.issue==start::badUsb) start::plan.issue="No Brawl on the USB drive.";
+    }
+    if(start::plan.issue==start::noPack) ui::game[0]=0;   // which of its files are missing says nothing more
     play=usingActive && !usbAsSd && !bundled()?playcheck::inspect():playcheck::Result{};
     ui::boot=usb?"Project+ on USB":"Project+ on SD";
     ui::loader=ui::verified?"Loader and plugin verified":"Check Project+ installation";
     ui::guardHint=usbAppsHint();
-    ui::autoInfo=start::plan.issue?start::plan.issue:"Choose Sources to change either drive.";
+    ui::autoInfo=start::plan.issue?start::plan.issue:"Options > Sources changes either drive.";
     if(start::plan.issue) snprintf(ui::startInfo,sizeof ui::startInfo,"%s",start::plan.issue);
     else snprintf(ui::startInfo,sizeof ui::startInfo,"Brawl on %s   /   P+ on %s",sources::name(game),usb?"USB":"SD");
 }
@@ -407,7 +412,7 @@ static void inspect(bool sd,bool first) {
     // A network status string is not evidence of a working installation.
     // Recheck the signed receipt against the live SD file after all transfers.
     if(sd && !ui::restart && menuIssue) {
-        snprintf(ui::game,sizeof ui::game,"%s file missing or changed. Kept.",menuIssue);
+        snprintf(ui::game,sizeof ui::game,"Project+ is missing or not v3.2.1 (%s).",menuIssue);
     } else if(sd && !ui::restart && compatible()) {
         unsigned installed=haveGame=gameVersion();
         if(installed && installed!=~0u) {
@@ -498,7 +503,7 @@ static bool checkScreen(bool sd,bool first) {
         if(ui::nav.visible && !ui::nav.selectable(ui::nav.focus)) ui::nav.move(1);
         ui::draw(ui::restart?"Exit and open Brawl Online for Wii again.":
             playFinished?"Reopen Brawl Online for Wii before Play.":
-            start::plan.issue==start::noPack && play.action==playcheck::None?start::noPack:
+            (play.issue || start::plan.issue==start::noPack) && play.action==playcheck::None?start::noPack:
             play.issue && ui::allowDetails?"Check Project+ before Play. Open Game info.":
             ui::verified && sdHint && !offerSd?sdHint:
             launcherMissing && usingActive && !start::plan.loader[0]?"Check Project+ in Game info.":
@@ -619,7 +624,7 @@ static bool checkScreen(bool sd,bool first) {
                 else {
                     ui::choosing=false;
                     findMedia();
-                    ui::nav.focus=ui::verified && !start::plan.issue?ui::Play:ui::Sources;
+                    if(ui::verified && !start::plan.issue) { ui::nav.advanced=false; ui::nav.focus=ui::Play; }
                     finish();
                 }
             }
@@ -814,7 +819,7 @@ static bool checkScreen(bool sd,bool first) {
             ui::details=true;
             ui::draw(play.action==playcheck::RestoreLoader?"A: Review loader restore":
                 play.action==playcheck::RestoreOriginal?"A: Review original launcher restore":
-                play.issue && start::plan.issue!=start::noPack?"Check Project+ on the active drive.":ui::autoInfo,true);
+                play.issue?start::noPack:ui::autoInfo,true);
             VIDEO_WaitVSync();
             continue;
         }

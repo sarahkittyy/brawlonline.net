@@ -257,12 +257,11 @@ static void show(const char* action,bool done=false) {
         rounded(54,121,532,94,focus?Mint:Panel);
         centre(134,ready && !linked[0]?"Play offline":"Play",ready?252:156,true);
         centre(175,ready?(linked[0]?linked:nav.enabled[SignIn]?"Sign in to play online":"Multiplayer needs a linked PC account"):action,236);
-        // Not signed in: Sign in first (signin.h), above Sources and Options.
+        // Not signed in: Sign in first (signin.h), above Options.
         const bool signRow=nav.enabled[SignIn];
         const int step=signRow?44:48;
         int y=signRow?223:229;
         if(signRow) { row(y,"Sign in","On this Wii, a phone or a PC",nav.focus==SignIn,true); y+=step; }
-        if(nav.enabled[Sources]) { row(y,"Sources",savedMethod,nav.focus==Sources,true); y+=step; }
         row(y,"Options","Game info, updates and more",nav.focus==More,true); y+=step;
         if(nav.enabled[Bug]) {
             row(y,"Report a problem","Tell us about a bug",nav.focus==Bug,true);
@@ -273,7 +272,7 @@ static void show(const char* action,bool done=false) {
             centre(note,"Use this Wii, your phone or a PC.",228);
         } else if(ready && !linked[0] && !report[0]) {
             centre(371,"Sign in to Brawl Online on PC first.",248);
-            centre(398,"In the launcher: Skins, then Wii SD card.",228);
+            centre(398,"In the launcher: Wii, then Make SD card.",228);
         } else if(report[0]) centre(note,report,240);
         else if(homebrewWarning) centre(note,"Check free space for the Homebrew label.",232);
         else if(!ready && game[0]) centre(note,game,205);
@@ -281,13 +280,13 @@ static void show(const char* action,bool done=false) {
         else if(pc[0]) centre(note,pc,205);
         footer="Up / Down   Move       A   Select       HOME / START   Exit";
     } else if(nav.visible) {
-        const char *const titles[]={"Game info","Updates","SD test","USB Play",lessLag?"Less input lag: On":"Less input lag: Off",saveReplays?"Save replays: On":"Save replays: Off",
+        const char *const titles[]={"Game info","Updates","SD test","USB Play","Sources",lessLag?"Less input lag: On":"Less input lag: Off",saveReplays?"Save replays: On":"Save replays: Off",
             showPing?"Show ping: On":"Show ping: Off","Report a problem","Account","Exit"};
         static_assert(sizeof titles/sizeof *titles==PageCount-Summary,"one title per option");
         centre(98,"Options",248,true);
         int y=134,shownRows=0;
         for(int i=Summary;i<PageCount;++i) shownRows+=nav.enabled[i];
-        const int step=shownRows>7?29:shownRows>6?32:shownRows>5?36:39;   // eight leave room for the hint; ten still end above the footer
+        const int step=shownRows>7?29:shownRows>6?32:shownRows>5?36:39;   // nine leave room for the hint; ten still end above the footer
         for(int i=Summary;i<PageCount;++i) if(nav.enabled[i]) {
             bool focus=nav.focus==i;
             rounded(58,y,524,step-4,focus?Mint:Panel);
@@ -297,13 +296,14 @@ static void show(const char* action,bool done=false) {
         }
         const char *hint=nav.focus==Summary?"View drives and launcher details":
             nav.focus==Retry?"Check for updates":
+            nav.focus==Sources?savedMethod:
             nav.focus==LessLag?"Project+ on SD only. Turn it off if the picture misbehaves.":
             nav.focus==SaveReplays?"Online games go to Brawl Online Replays on the SD card":
             nav.focus==ShowPing?"At the top left during an online match":
             nav.focus==Report?"Tell us about a bug. Your logs are sent with it.":
             nav.focus==Account?(linked[0]?"Sign out of Brawl Online on this Wii":"Sign in to Brawl Online on this Wii"):
             nav.focus==Exit?"Return to Homebrew Channel":"Review test setup";
-        if(y<=366) centre(375,report[0]?report:hint,222);
+        if(y<=395) centre(y<=366?375:402,report[0]?report:hint,222);
         footer="Up / Down   Move       A   Select       B   Back";
     } else if(details) {
         centre(101,savedMethod,242,true);

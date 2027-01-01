@@ -86,6 +86,9 @@ static const Byte usbLoaderSha[]={0x3f,0x14,0xeb,0x50,0x7e,0x0b,0x23,0x65,0x47,0
 static constexpr const char *needsCard="Copy apps and Project+ from the USB drive to an SD card.";
 // A card with this app alone: without Project+, or with it in a folder of its own ("Project+ Wii SD").
 static constexpr const char *noPack="Copy apps and Project+ to the SD card.";
+// Picked in Sources, and its Brawl has parts missing (main.cpp says so when there is none at all).
+static constexpr const char *badSd="Brawl on the SD card is incomplete. Copy it again.";
+static constexpr const char *badUsb="Brawl on the USB drive is incomplete. Copy it again.";
 // This app mounts the physical SD as "sd:" (or "card:" when USB holds the app), and the
 // physical USB as "usb:" (or "sd:" on a USB-only setup).
 static const char *mountFor(bool usb,bool usbAsSd,bool cardMoved) {
@@ -244,10 +247,10 @@ static void resolve(bool usbAsSd,bool cardMoved,bool imageOk,bool disc,Method me
         snprintf(plan.codes,sizeof plan.codes,"-codespath=%s",codes);
         snprintf(plan.where,sizeof plan.where,"%s",usb?"Project+ on USB":"Project+ on SD");
         plan.imageSD=method==SdImage;
-        if(plan.imageSD && !imageOk) {plan.issue="SD selected. Check WBFS or ISO parts.";return;}
-        if(method==Usb && !imageOk) {plan.issue="USB selected. Check WBFS and split files.";return;}
+        if(plan.imageSD && !imageOk) {plan.issue=badSd;return;}
+        if(method==Usb && !imageOk) {plan.issue=badUsb;return;}
         if(!fromImage && !disc) {
-            plan.issue=method==Disc?"Disc selected. Insert the Brawl disc.":"Connect the USB drive with Brawl or insert the disc.";
+            plan.issue=method==Disc?"Disc selected. Insert the Brawl disc.":"Put in your Brawl disc or USB drive.";
             return;
         }
         snprintf(plan.game,sizeof plan.game,"%s",fromImage?region:"-sdmode=1");
