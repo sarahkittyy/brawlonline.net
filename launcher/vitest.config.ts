@@ -12,6 +12,9 @@ export default defineConfig({
         test: {
           name: "renderer",
           environment: "jsdom",
+          // The longest page tests take 3 to 5 seconds beside the others: Vitest's own limit of 5 stopped them
+          // on a busy PC. Only one that hangs takes 30.
+          testTimeout: 30_000,
           setupFiles: ["./.erb/scripts/check-build-exists.ts", "./.erb/scripts/setup-tests.ts"],
           include: ["src/renderer/**/*.{test,spec}.{ts,tsx,js,jsx}"],
           exclude: ["release/app/dist", "dist", "node_modules"],

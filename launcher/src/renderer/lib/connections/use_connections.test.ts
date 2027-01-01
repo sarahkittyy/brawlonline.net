@@ -5,6 +5,10 @@ import { useAccount } from "@/lib/hooks/use_account";
 
 import { onLinksChanged, platformName, shownRequests, useConnections } from "./use_connections";
 
+// A new request plays a sound, loaded when first needed: on a busy PC it was still loading when the tests had ended,
+// which fails the whole run.
+vi.mock("@/lib/social/sounds", () => ({ playSound: vi.fn() }));
+
 const request = (id: number, name: string): LinkRequest => ({
   id,
   platform: "parry",
