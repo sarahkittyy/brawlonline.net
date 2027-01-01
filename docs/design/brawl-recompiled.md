@@ -2278,3 +2278,32 @@ On a fixed-rate 165 Hz screen, 60 frames are shown for 2 or 3 refreshes each (12
 **Fix:** a save writes only the settings the game itself changed since it last read or wrote the files. If a file is gone, empty or unreadable, everything is written as before. Dolphin itself is unaffected: there the Controllers window is part of the game's own program.
 
 **Checked:** `brawl_online_core_smoke --configtest <scratch folder>` (core/standalone) goes through the report: port 1 set to the adapter by another program, then a save of the chat box's place. It fails on the code before (`SIDevice0 = 6`) and passes now. Not checked: the whole recomp in a match, a real adapter.
+
+## 103. Shaders built again at every start (bug reports #1257 and #1248, 2027-01-01)
+
+**#1257:** LZRD#891 (launcher 0.2.83, v0.7.42, Linux, RTX 2070, 3DS Outlines on): over 30,000 shaders to compile at each launch, since the outlines and Shading came.
+
+- **The list was queued for the wrong depth format first.** 3DS Outlines draw with a depth + stencil target, other pictures with depth only. The saved outlines were only applied at the first frame, after the boot prewarm had queued every pipeline for depth only (10,500 here). The change then queued the list again (about 22,000) behind them. What was queued for the old format or anti-aliasing was never dropped: changing MSAA in the menu took the queue to 69,000.
+- **Every look ever tried was built**, on or off: each Shading mode, and the outlines' shells.
+- **Closing early lost everything.** The driver's data was saved only once the queue was empty, and a close ends the process without a shutdown. The player's 14:57 start built 21,000 pipelines, was closed after a minute and saved none.
+
+**#1248:** JAM#302 (launcher 0.2.83, Ubuntu, a laptop with an Intel GPU and an RTX A5000). One `vulkan_pipeline_cache.bin` served both GPUs, so a start on the other one began empty and then wrote over the first one's. Intel's driver needs over 70 KB a pipeline, 542 MiB for 7,400: written, then refused at the next start for being over 512 MiB. (The NVIDIA driver was updated between those starts too; one slow start after that is normal.)
+
+**Fix (aurora `gfx/pipeline_cache.cpp`, `gpu/gpu.cpp`, `AuroraSDL3Patches.cmake`):**
+
+- The saved outlines and Shading are set before the device is made, so the prewarm builds for the right target once.
+- A change of target or Shading drops what is queued and not asked for yet, then queues the list again.
+- Only the looks that are on are built. The others stay in the file, and turning one on queues its pipelines. Their SPIR-V is not trimmed (§93).
+- The driver's data is also saved when the window closes, and every 60 s during a long queue. A close waits for a save under way.
+- The file is `vulkan_pipeline_cache_<vendor>_<device>.bin`, one for each GPU, up to 1.5 GiB (512 MiB on Android). The old file is renamed if it is this GPU's, else left alone.
+
+**Checked** on a Ryzen 7 9800X3D + RTX 4070, Vulkan, 3DS Outlines on, a list of 3,000 real pipelines plus 3,000 outline bodies and 3,000 of another look, NVIDIA's own disk cache empty at each start:
+
+| | Before | Now |
+|---|---|---|
+| Pipelines built at a start | 11,200 | 4,600 |
+| First start closed after 14 s: saved | nothing | 14.9 MiB |
+| The start after that | 26.4 s | 17.5 s |
+| A start with everything saved | 3.0 s | 2.4-2.5 s |
+
+Also: the old file renamed and read, another GPU's old file left alone, a look that is on (Polygonal) built at the start, `mkw_spirv_cache_tests`. Not checked: Linux, an Intel or AMD GPU, changing Shading while the game runs. Not explained: #1257's 14:57 start took 26-40 ms a pipeline although it had read a 194 MiB file, against 7 ms the evening before with the same driver.
