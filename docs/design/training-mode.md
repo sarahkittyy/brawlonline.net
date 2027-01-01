@@ -126,6 +126,12 @@ Takeover Controls).
 - **Ports**: a takeover saves its moment (D-Left) in the memory of the ports nobody plays on. Until then that was
   always port 4's, so a replay with a player on port 4, and one with three players, said "Save failed: out of memory"
   and had no moment to come back to (fork `bank_plan_core.h` `bankSparePort`).
+- **The opponent after a takeover** ("Original Inputs", the default): they play the replay's inputs for 5 seconds at
+  most. A hit or a blocked one ends that earlier, as their inputs no longer fit; then the game's own CPU (Match AI)
+  plays them, and D-Left brings their inputs back. It was Training CPU, which stands still until its options are set.
+  The replay's own hits don't count: the one they were in when taken over, and one in the first 20 frames, from a move
+  already out (fork `replay_takeover_core.h` `kReplayOppAfterSlice`, `replayHitEndsInputs`). Without a limit they
+  would stand still wherever the replay had them KO'd, or walk off the stage.
 
 ## The replay list
 
