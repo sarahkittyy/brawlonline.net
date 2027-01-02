@@ -16,3 +16,8 @@ Languages and their original Slippi Launcher translators:
 - `pt` - Portuguese
   * @CaioIcy (`caioicy` on Discord)
 
+Added for Brawl Online:
+- `zh` - Chinese, Simplified (简体中文)
+- `it` - Italian (Italiano)
+  * @marinohardin (`Praxis`)
+

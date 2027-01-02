@@ -1,4 +1,4 @@
-export type SupportedLanguage = "en" | "es" | "ja" | "ru" | "pt";
+export type SupportedLanguage = "en" | "es" | "ja" | "ru" | "pt" | "zh" | "it";
 
 export const SUPPORTED_LANGUAGES: { value: SupportedLanguage; label: string }[] = [
   { value: "en", label: "English" },
@@ -6,6 +6,8 @@ export const SUPPORTED_LANGUAGES: { value: SupportedLanguage; label: string }[] 
   { value: "ja", label: "日本語" },
   { value: "ru", label: "Русский" },
   { value: "pt", label: "Português" },
+  { value: "zh", label: "简体中文" },
+  { value: "it", label: "Italiano" },
 ];
 
 export function getSystemLanguage(): string {
