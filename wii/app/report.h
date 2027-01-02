@@ -72,6 +72,7 @@ static void addCard(Zip& zip) {
     char line[120];
     console(line,sizeof line); say("console",line);
     snprintf(line,sizeof line,"app %u, game %u, signed in: %s",Build,haveGame,signin::linked?"yes":"no"); say("Brawl Online",line);
+    if(!usbAsSd) { usbdrive::about(line,sizeof line); say("USB drive",line); }
     say("drives",ui::sources); say("Project+",start::plan.issue?start::plan.issue:ui::startInfo); say("loader",start::plan.loader);
     say("game files",ui::game); say("updates",ui::pc);
     snprintf(line,sizeof line,"less lag %d, replays %d, ping %d",ui::lessLag,ui::saveReplays,ui::showPing); say("options",line);

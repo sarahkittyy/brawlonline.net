@@ -101,6 +101,7 @@ static bool apply(unsigned n,const Byte* key,unsigned floor=Build) {
 }
 static bool usbAsSd=false;
 #include "sources.h"
+#include "usb_drive.h"
 #include "usb_apps.h"
 #include "game.h"
 #include "usb_only.h"
@@ -313,10 +314,13 @@ static void findMedia() {
     sdInfo.unavailable=usbAsSd && !cardMoved;
     auto card=sdInfo.unavailable?media::Missing:media::find(cardMoved?"card:/":"sd:/",sdInfo);
     ui::draw("Reading USB headers and part sizes...");
+    if(!usbAsSd) usbdrive::check();
     auto drive=media::find(usbAsSd?"sd:/":"usb:/",usbInfo);
     ui::usbAutoMiss=false;
     ui::sdInfo=sdInfo.summary(card);
     ui::usbInfo=usbInfo.summary(drive);
+    const char *noDrive=usbAsSd?nullptr:usbdrive::issue();
+    if(noDrive) ui::usbInfo=noDrive;
     const char *disc=discPresence();
     snprintf(ui::sources,sizeof ui::sources,"SD %s    USB %s    Disc %s",
              media::label(card),media::label(drive),disc);
@@ -352,6 +356,9 @@ static void findMedia() {
     } else if(game!=sources::Disc && scan.copies>1) start::plan.issue="Multiple copies on selected Brawl drive.";
     else if(game==sources::SD && ok && !media::layout(scan.selected,scan.selectedWbfs))
         start::plan.issue="Use SD wbfs/RSBE01/RSBE01.iso or .wbfs";
+    // A drive that could not be opened: why, before "No Brawl on the USB drive." (bug #1269).
+    if(noDrive && start::plan.issue && (start::plan.issue==start::badUsb ||
+        (usbdrive::seen && !strcmp(start::plan.issue,"Put in your Brawl disc or USB drive.")))) start::plan.issue=noDrive;
     if(!scan.copies) {
         if(start::plan.issue==start::badSd) start::plan.issue="No Brawl on the SD card.";
         if(start::plan.issue==start::badUsb) start::plan.issue="No Brawl on the USB drive.";
@@ -610,6 +617,7 @@ static bool checkScreen(bool sd,bool first) {
             if(checked()) return true;
             finish();
         }
+        if(home && !usbAsSd && !updates::running() && usbdrive::changed()) { findMedia(); finish(); }
 #ifdef BENCH
         if(home && !updates::running() && bench::due()) updates::begin();
         if(home && !updates::running() && bench::wanted && ui::nav.enabled[ui::Play]) {

@@ -518,6 +518,13 @@ split, on FAT32. What is named after another game's disc ID, as USB loaders name
 Brawl among the rest, that is opened too. Until app 4 the search ended after 512 entries of the drive, and a game's
 folder takes about 5: with some 125 games before it, Brawl was not found and the app asked for the disc.
 
+The drive is mounted at the app's start, and looked for again while the home screen is open and it isn't there
+(`usb_drive.h`): each new set of USB devices gets five looks, two seconds apart. IOS lists its USB devices a moment after it
+is asked and libogc doesn't wait for that, and a hard disk may still be spinning up; up to app 4 a drive missed at the start
+stayed missing (bug #1269). libfat takes FAT behind an MBR only. What else is on the drive is read from its first
+sectors (`usb_format.h`), and the app says it: "The USB drive is NTFS. It has to be FAT32." Windows formats a 1 TB disk
+as NTFS or exFAT. card.txt in a report has a line "USB drive:" with the state, the format and the devices' IDs.
+
 ## Brawl's Wi-Fi code without a login
 
 Nobody logs in to Nintendo's servers, so two objects of Brawl's Wi-Fi code are never made: the player data
