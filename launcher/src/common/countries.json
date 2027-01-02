@@ -776,6 +776,58 @@
   "name": "Portugal"
  },
  {
+  "code": "pride-aro",
+  "name": "Pride (Aromantic)"
+ },
+ {
+  "code": "pride-ace",
+  "name": "Pride (Asexual)"
+ },
+ {
+  "code": "pride-bi",
+  "name": "Pride (Bisexual)"
+ },
+ {
+  "code": "pride-gay",
+  "name": "Pride (Gay Men)"
+ },
+ {
+  "code": "pride-genderfluid",
+  "name": "Pride (Genderfluid)"
+ },
+ {
+  "code": "pride-queer",
+  "name": "Pride (Genderqueer)"
+ },
+ {
+  "code": "pride-intersex",
+  "name": "Pride (Intersex)"
+ },
+ {
+  "code": "pride-lesbian",
+  "name": "Pride (Lesbian)"
+ },
+ {
+  "code": "pride-nb",
+  "name": "Pride (Non-binary)"
+ },
+ {
+  "code": "pride-pan",
+  "name": "Pride (Pansexual)"
+ },
+ {
+  "code": "pride-progress",
+  "name": "Pride (Progress)"
+ },
+ {
+  "code": "pride",
+  "name": "Pride (Rainbow)"
+ },
+ {
+  "code": "pride-trans",
+  "name": "Pride (Transgender)"
+ },
+ {
   "code": "pr",
   "name": "Puerto Rico"
  },

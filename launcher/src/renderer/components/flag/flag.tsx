@@ -11,12 +11,14 @@ const loading = new Map<string, Promise<string>>();
 function loadFlag(code: string): Promise<string> {
   let p = loading.get(code);
   if (!p) {
-    p = import(/* webpackMode: "lazy-once", webpackChunkName: "flags" */ `flag-icons/flags/4x3/${code}.svg`).then(
-      (m: { default: string }) => {
-        urls.set(code, m.default);
-        return m.default;
-      },
-    );
+    const mod =
+      code === "pride" || code.startsWith("pride-")
+        ? import(/* webpackMode: "lazy-once", webpackChunkName: "flags" */ `./pride/${code}.svg`)
+        : import(/* webpackMode: "lazy-once", webpackChunkName: "flags" */ `flag-icons/flags/4x3/${code}.svg`);
+    p = mod.then((m: { default: string }) => {
+      urls.set(code, m.default);
+      return m.default;
+    });
     loading.set(code, p);
   }
   return p;
