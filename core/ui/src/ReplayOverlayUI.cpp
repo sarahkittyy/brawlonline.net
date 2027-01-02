@@ -31,6 +31,7 @@ using Clock = std::chrono::steady_clock;
 
 std::atomic<bool> s_hidden{false};
 ImFont* s_font = nullptr;
+float s_top_right_bottom = 0.0f;  // SetTopRightBoxBottom
 ImVec2 s_last_mouse{-1, -1};
 Clock::time_point s_mouse_moved{};
 // The engine's window had the focus at the last frame drawn (UI::Hooks::window_focused), and the
@@ -687,7 +688,9 @@ void Toasts(const Gprb::Replay::Playback::OverlayView& view, ImU32 accent, float
   const float h = pad * 2.0f + line + 12.0f * scale;
   const float gap = 8.0f * scale;
   const float total = shown.size() * (h + gap);
-  ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - 20.0f * scale - w, 18.0f * scale), ImGuiCond_Always);
+  // Under the FPS box where that corner has it (it covered the folder button).
+  const float top = std::max(18.0f * scale, s_top_right_bottom > 0.0f ? s_top_right_bottom + gap : 0.0f);
+  ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - 20.0f * scale - w, top), ImGuiCond_Always);
   ImGui::SetNextWindowSize(ImVec2(w, total), ImGuiCond_Always);
   if (BeginBare("##ReplayOverlayToasts"))
   {
@@ -865,6 +868,11 @@ void ToggleHidden()
 void SetFont(ImFont* font)
 {
   s_font = font;
+}
+
+void SetTopRightBoxBottom(float bottom)
+{
+  s_top_right_bottom = bottom;
 }
 
 void Display(float scale)

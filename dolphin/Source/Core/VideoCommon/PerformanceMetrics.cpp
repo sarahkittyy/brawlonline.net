@@ -114,7 +114,7 @@ void PerformanceMetrics::SetLatestFrameBufferSize(u32 width, u32 height)
   m_frame_buffer_size.store(FrameBufferSize{width, height}, std::memory_order_relaxed);
 }
 
-PerformanceMetrics::TopLeftBox PerformanceMetrics::DrawImGuiStats(const float backbuffer_scale)
+PerformanceMetrics::CornerBoxes PerformanceMetrics::DrawImGuiStats(const float backbuffer_scale)
 {
   m_vps_counter.UpdateStats();
   m_fps_counter.UpdateStats();
@@ -160,7 +160,7 @@ PerformanceMetrics::TopLeftBox PerformanceMetrics::DrawImGuiStats(const float ba
   float window_y_left = window_padding;
   float window_x = display_size.x - window_padding;
   float window_x_left = window_padding;
-  TopLeftBox top_left;
+  CornerBoxes corners;
 
   const auto clamp_window_position = [&] {
     const ImVec2 position = ImGui::GetWindowPos();
@@ -180,6 +180,15 @@ PerformanceMetrics::TopLeftBox PerformanceMetrics::DrawImGuiStats(const float ba
 
     if (window_needs_clamping)
       ImGui::SetWindowPos(ImVec2(clamped_window_x, clamped_window_y), ImGuiCond_Always);
+  };
+
+  // Boxes the user can drag are not counted.
+  const auto note_top_right = [&] {
+    if (!movable_overlays)
+    {
+      corners.top_right_bottom =
+          std::max(corners.top_right_bottom, ImGui::GetWindowPos().y + ImGui::GetWindowHeight());
+    }
   };
 
   const float min_auto_graph_width = 200.f * backbuffer_scale + 2.f * window_padding;
@@ -229,6 +238,7 @@ PerformanceMetrics::TopLeftBox PerformanceMetrics::DrawImGuiStats(const float ba
                                                                    2000.0};
 
       clamp_window_position();
+      note_top_right();
       window_y += ImGui::GetWindowHeight() + window_padding;
 
       const DT vblank_time = m_vps_counter.GetDtAvg() + 2 * m_vps_counter.GetDtStd();
@@ -290,6 +300,7 @@ PerformanceMetrics::TopLeftBox PerformanceMetrics::DrawImGuiStats(const float ba
       else
         window_x += ImGui::GetWindowWidth() + window_padding;
       clamp_window_position();
+      note_top_right();
       ImGui::TextColored(ImVec4(r, g, b, 1.0f), "Speed:%4.0lf%%", 100.0 * speed);
       ImGui::TextColored(ImVec4(r, g, b, 1.0f), "Max:%6.0lf%%", 100.0 * GetMaxSpeed());
     }
@@ -314,8 +325,8 @@ PerformanceMetrics::TopLeftBox PerformanceMetrics::DrawImGuiStats(const float ba
       const ImVec2 position = ImGui::GetWindowPos();
       if (std::abs(position.x - window_x_left) < 1.f && std::abs(position.y - window_y_left) < 1.f)
       {
-        top_left.right = position.x + ImGui::GetWindowWidth();
-        top_left.bottom = position.y + ImGui::GetWindowHeight();
+        corners.right = position.x + ImGui::GetWindowWidth();
+        corners.bottom = position.y + ImGui::GetWindowHeight();
       }
       if (g_ActiveConfig.bShowFPS)
         ImGui::TextColored(ImVec4(r, g, b, 1.0f), "FPS:%7.2lf", fps);
@@ -348,6 +359,7 @@ PerformanceMetrics::TopLeftBox PerformanceMetrics::DrawImGuiStats(const float ba
       else
         window_x += ImGui::GetWindowWidth() + window_padding;
       clamp_window_position();
+      note_top_right();
       if (g_ActiveConfig.bShowVPS)
         ImGui::TextColored(ImVec4(r, g, b, 1.0f), "VPS:%7.2lf", vps);
       if (g_ActiveConfig.bShowVTimes)
@@ -375,6 +387,7 @@ PerformanceMetrics::TopLeftBox PerformanceMetrics::DrawImGuiStats(const float ba
         window_x -= ImGui::GetWindowWidth() + window_padding;
 
       clamp_window_position();
+      note_top_right();
 
       const FrameBufferSize size = m_frame_buffer_size.load(std::memory_order_relaxed);
       ImGui::TextColored(ImVec4(r, g, b, 1.0f), "XFB res: %ux%u", size.width, size.height);
@@ -383,5 +396,5 @@ PerformanceMetrics::TopLeftBox PerformanceMetrics::DrawImGuiStats(const float ba
   }
 
   ImGui::PopStyleVar(2);
-  return top_left;
+  return corners;
 }

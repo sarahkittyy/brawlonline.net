@@ -528,11 +528,12 @@ void OnScreenUI::Finalize()
   auto lock = GetImGuiLock();
 
   auto& perf_metrics = Core::System::GetInstance().GetPerfMetrics();
-  const auto top_left = perf_metrics.DrawImGuiStats(m_backbuffer_scale);
+  const auto corners = perf_metrics.DrawImGuiStats(m_backbuffer_scale);
   // The folded chat window sits right of the FPS box, or in its corner with the messages under it.
-  OnlineChatUI::SetTopLeftBoxRight(top_left.right);
+  OnlineChatUI::SetTopLeftBoxRight(corners.right);
+  ReplayOverlayUI::SetTopRightBoxBottom(corners.top_right_bottom);
   DrawDebugText();
-  OSD::DrawMessages(std::max(top_left.bottom, OnlineChatUI::CornerBarBottom()));
+  OSD::DrawMessages(std::max(corners.bottom, OnlineChatUI::CornerBarBottom()));
   DrawChallengesAndLeaderboards();
   ImGui::Render();
 

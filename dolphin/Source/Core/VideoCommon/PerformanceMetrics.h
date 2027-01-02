@@ -46,13 +46,15 @@ public:
   void SetLatestFrameBufferSize(u32 width, u32 height);
 
   // ImGui Functions
-  // The FPS box in the top-left corner: its right and bottom edges, both 0 when none is there.
-  struct TopLeftBox
+  // The FPS box in the top-left corner: its right and bottom edges, both 0 when none is there; and
+  // the bottom edge of the boxes in the top-right corner (speed, VPS, graphs), 0 when none is there.
+  struct CornerBoxes
   {
     float right = 0.f;
     float bottom = 0.f;
+    float top_right_bottom = 0.f;
   };
-  TopLeftBox DrawImGuiStats(const float backbuffer_scale);
+  CornerBoxes DrawImGuiStats(const float backbuffer_scale);
 
 private:
   struct FrameBufferSize

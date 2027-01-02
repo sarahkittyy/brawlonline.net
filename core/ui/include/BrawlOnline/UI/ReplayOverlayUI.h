@@ -26,4 +26,8 @@ void Display(float scale);
 void ToggleHidden();
 // The chat's font (names in any script), set with it by OnScreenUI. Under the ImGui lock.
 void SetFont(ImFont* font);
+// The bottom edge of what the program draws in the top-right corner (EmissaryRecomp's FPS box,
+// Dolphin's speed and VPS boxes), 0 when nothing is there: the renders' cards go under it. Under the
+// ImGui lock.
+void SetTopRightBoxBottom(float bottom);
 }  // namespace VideoCommon::ReplayOverlayUI
