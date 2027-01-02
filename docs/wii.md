@@ -523,6 +523,11 @@ split, on FAT32. What is named after another game's disc ID, as USB loaders name
 Brawl among the rest, that is opened too. Until app 4 the search ended after 512 entries of the drive, and a game's
 folder takes about 5: with some 125 games before it, Brawl was not found and the app asked for the disc.
 
+With USB or SD picked in Options > Sources and no Brawl to play there, the home screen says which it is: none in `wbfs`, a
+Brawl of another region, or a file named as Brawl that can't be read (a compressed image, say). Up to app 4 each was "No Brawl
+on the USB drive.", and so was a drive that wasn't mounted (bug #1284). card.txt has the lines "Brawl on SD:" and "Brawl on
+USB:": copies, entries read, games passed over for their name, and the first file that can't be read.
+
 The drive is mounted at the app's start, and looked for again while the home screen is open and it isn't there
 (`usb_drive.h`): each new set of USB devices gets five looks, two seconds apart. IOS lists its USB devices a moment after it
 is asked and libogc doesn't wait for that, and a hard disk may still be spinning up; up to app 4 a drive missed at the start

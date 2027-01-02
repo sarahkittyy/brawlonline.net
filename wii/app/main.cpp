@@ -229,6 +229,7 @@ static bool cardMoved=false;
 static media::Scan usbInfo;
 static sources::Pair chosen;
 static media::Scan sdInfo;
+static char sdAbout[300]="",usbAbout[300]="";       // what the search for Brawl found, for a problem report
 static bool activeVerified,usingActive;
 static bool packOnUsb=false;                     // the chosen Project+: the game can't write there, nor have the lag codes
 static unsigned haveApp=Build,haveGame=~0u;      // what the update check has to beat; ~0: no plugin of ours to replace
@@ -322,6 +323,8 @@ static void findMedia() {
     ui::usbInfo=usbInfo.summary(drive);
     const char *noDrive=usbAsSd?nullptr:usbdrive::issue();
     if(noDrive) ui::usbInfo=noDrive;
+    sdInfo.about(sdAbout,sizeof sdAbout,card);
+    usbInfo.about(usbAbout,sizeof usbAbout,drive);
     const char *disc=discPresence();
     snprintf(ui::sources,sizeof ui::sources,"SD %s    USB %s    Disc %s",
              media::label(card),media::label(drive),disc);
@@ -358,12 +361,12 @@ static void findMedia() {
     } else if(game!=sources::Disc && scan.copies>1) start::plan.issue="Multiple copies on selected Brawl drive.";
     else if(game==sources::SD && ok && !media::layout(scan.selected,scan.selectedWbfs))
         start::plan.issue="Use SD wbfs/RSBE01/RSBE01.iso or .wbfs";
-    // A drive that could not be opened: why, before "No Brawl on the USB drive." (bug #1269).
+    // A drive that could not be opened: why, before what the search says (bug #1269).
     if(noDrive && start::plan.issue && (start::plan.issue==start::badUsb ||
         (usbdrive::seen && !strcmp(start::plan.issue,"Put in your Brawl disc or USB drive.")))) start::plan.issue=noDrive;
     if(!scan.copies) {
-        if(start::plan.issue==start::badSd) start::plan.issue="No Brawl on the SD card.";
-        if(start::plan.issue==start::badUsb) start::plan.issue="No Brawl on the USB drive.";
+        if(start::plan.issue==start::badSd) start::plan.issue=sdInfo.none(true);
+        if(start::plan.issue==start::badUsb) start::plan.issue=usbInfo.none(false);
     }
     iosHint=game==sources::USB && !start::plan.issue && usbios::missing()?usbios::hint:nullptr;
     if(start::plan.issue==start::noPack) ui::game[0]=0;   // which of its files are missing says nothing more

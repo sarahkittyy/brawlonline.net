@@ -75,6 +75,7 @@ static void addCard(Zip& zip) {
     snprintf(line,sizeof line,"app %u, game %u, signed in: %s",Build,haveGame,signin::linked?"yes":"no"); say("Brawl Online",line);
     if(!usbAsSd) { usbdrive::about(line,sizeof line); say("USB drive",line); }
     char slots[300]; usbios::list(slots,sizeof slots); say("IOS for USB",slots);
+    say("Brawl on SD",sdAbout); say("Brawl on USB",usbAbout);
     say("drives",ui::sources); say("Project+",start::plan.issue?start::plan.issue:ui::startInfo); say("loader",start::plan.loader);
     say("game files",ui::game); say("updates",ui::pc);
     say("options",options());
