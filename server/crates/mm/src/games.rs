@@ -450,7 +450,7 @@ mod tests {
         // Cobalt bans its L-loads and hidden fighters (Daisy, Palutena, Dr. Mario, the special
         // Roy/Falco/Wolf, Kirby's Knuckle Joe, ...; Knuckles 0x60's fighter is not on the card), none on its roster.
         assert_eq!(g.get("rex-0.5").banned_characters, vec![0xA1]);
-        assert!(g.get("rplus").banned_characters.is_empty());
+        assert!(g.get("rplus-2027.01.01").banned_characters.is_empty());
         assert_eq!(
             g.get("cobalt-1.35.2").banned_characters,
             vec![0x47, 0x49, 0x4A, 0x4B, 0x4C, 0x54, 0x5A, 0x5C, 0x5E, 0x5F, 0x60, 0x61, 0x6A, 0x71, 0x7A, 0x7B, 0x7C]
@@ -593,7 +593,7 @@ mod tests {
         // card, 2026-12-09); P+ and the other games keep it off.
         for mode in [Mode::Ranked, Mode::Unranked, Mode::Direct, Mode::Twos] {
             assert!(g.rules(cobalt, mode, &shared).rules.auto_l_cancel, "{mode:?}");
-            for other in ["pplus", "pex-1.8", "rex-0.5", "rplus", "vbrawl-v4"] {
+            for other in ["pplus", "pex-1.8", "rex-0.5", "rplus-2027.01.01", "vbrawl-v4"] {
                 assert!(!g.rules(g.get(other), mode, &shared).rules.auto_l_cancel, "{other} {mode:?}");
             }
         }
@@ -607,7 +607,7 @@ mod tests {
         let g = Games::default();
         let shared = Rulesets::parse(crate::ruleset::DEFAULT_RULESETS).unwrap();
         let kind = |id: &str| common::rooms::hazards_of(g.get(id).layout.as_ref());
-        for id in ["rex-0.5", "rplus", "vbrawl-v4"] {
+        for id in ["rex-0.5", "rplus-2027.01.01", "vbrawl-v4"] {
             assert_eq!(kind(id), common::rooms::HAZARDS_NONE, "{id}");
             for mode in [Mode::Ranked, Mode::Unranked, Mode::Direct, Mode::Twos] {
                 let r = g.rules(g.get(id), mode, &shared).rules;
@@ -663,12 +663,12 @@ mod tests {
         let with = |tables: &str| {
             let mut v: serde_json::Value = serde_json::from_str(DEFAULT_GAMES).unwrap();
             let games = v["games"].as_array_mut().unwrap();
-            let at = games.iter().position(|e| e["id"] == "rplus").unwrap();
+            let at = games.iter().position(|e| e["id"] == "rplus-2027.01.01").unwrap();
             games[at]["tables"] = serde_json::json!(tables);
             Games::parse(&v.to_string())
         };
         assert!(with("rex-raturdays-1.2.0").is_ok());
-        for bad in ["rplus", "gone-1.0", "cobalt-1.35.2", "", "pplus"] {
+        for bad in ["rplus-2027.01.01", "gone-1.0", "cobalt-1.35.2", "", "pplus"] {
             let err = with(bad).unwrap_err().to_string();
             assert!(err.contains("tables"), "{bad}: {err}");
         }
@@ -865,7 +865,7 @@ mod tests {
     fn raturdays_plays_its_own_numbers() {
         let g = Games::default();
         let shared = Rulesets::parse(crate::ruleset::DEFAULT_RULESETS).unwrap();
-        let rat = g.get("rplus");
+        let rat = g.get("rplus-2027.01.01");
         let starters = [0x01, 0x5E, 0x4D, 0x0C, 0x2E];
         let counterpicks = [0x23, 0x4F, 0x75, 0x76];
         let casual_more = [0x72, 0x07, 0x2D, 0x2A, 0x77, 0x79];

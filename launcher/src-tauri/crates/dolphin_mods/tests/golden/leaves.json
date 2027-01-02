@@ -31,12 +31,11 @@
    "catalogId": "rex"
   },
   {
-   "id": "rplus",
+   "id": "rplus-2027.01.01",
    "name": "R+",
    "folder": "rex_",
    "codes": [
-    "23a1af0d61ecd591701d437d4bbf65af",
-    "6494c2af95c1fd236b26da1d45682a10"
+    "e16902d16c59f357950d007318f90ffc"
    ],
    "ownLauncher": true,
    "catalogId": "rex-raturdays-te"
@@ -96,6 +95,19 @@
    ],
    "catalogId": "cobalt-x",
    "catalogRelease": "1.34",
+   "retired": true
+  },
+  {
+   "id": "rplus",
+   "name": "R+",
+   "folder": "rex_",
+   "codes": [
+    "23a1af0d61ecd591701d437d4bbf65af",
+    "6494c2af95c1fd236b26da1d45682a10"
+   ],
+   "ownLauncher": true,
+   "catalogId": "rex-raturdays-te",
+   "catalogRelease": "-0½",
    "retired": true
   },
   {
@@ -4166,12 +4178,13 @@
     "pex-1.8": null,
     "cobalt-1.35.2": null,
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -4184,12 +4197,13 @@
     "pex-1.8": null,
     "cobalt-1.35.2": null,
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -4200,10 +4214,11 @@
    "real": null,
    "asIf": {
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -4216,12 +4231,13 @@
     "pex-1.8": null,
     "cobalt-1.35.2": null,
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -4234,12 +4250,13 @@
     "pex-1.8": null,
     "cobalt-1.35.2": null,
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -4250,10 +4267,11 @@
    "real": null,
    "asIf": {
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -4356,7 +4374,7 @@
      "bootFile": "pplus.dol"
     },
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
@@ -4370,6 +4388,7 @@
      "key": "Cobalt:f4f7a186921919bd36090700151f963f",
      "bootFile": "pplus.dol"
     },
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -4386,7 +4405,7 @@
      "bootFile": "other.dol"
     },
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
@@ -4400,6 +4419,7 @@
      "key": "Cobalt:7c88855a1a7f7b79f87b0b96d9a7482f",
      "bootFile": "other.dol"
     },
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -4410,10 +4430,11 @@
    "real": null,
    "asIf": {
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -4430,7 +4451,7 @@
      "bootFile": "pplus.dol"
     },
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
@@ -4444,6 +4465,7 @@
      "key": "Cobalt:f4f7a186921919bd36090700151f963f",
      "bootFile": "pplus.dol"
     },
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -4460,7 +4482,7 @@
      "bootFile": "other.dol"
     },
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
@@ -4474,6 +4496,7 @@
      "key": "Cobalt:7c88855a1a7f7b79f87b0b96d9a7482f",
      "bootFile": "other.dol"
     },
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -4484,10 +4507,11 @@
    "real": null,
    "asIf": {
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -4598,12 +4622,13 @@
     },
     "cobalt-1.35.2": null,
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -4620,12 +4645,13 @@
     },
     "cobalt-1.35.2": null,
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -4636,10 +4662,11 @@
    "real": null,
    "asIf": {
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -4656,12 +4683,13 @@
     },
     "cobalt-1.35.2": null,
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -4678,12 +4706,13 @@
     },
     "cobalt-1.35.2": null,
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -4694,10 +4723,11 @@
    "real": null,
    "asIf": {
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -4784,8 +4814,8 @@
      "key": "rex_:9c0e0f1943bfcbd8cb05ac976fe4e008",
      "bootFile": "rex.elf"
     },
-    "rplus": {
-     "id": "rplus",
+    "rplus-2027.01.01": {
+     "id": "rplus-2027.01.01",
      "key": "rex_:9c0e0f1943bfcbd8cb05ac976fe4e008",
      "bootFile": "rex.elf"
     },
@@ -4794,6 +4824,11 @@
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": {
+     "id": "rplus",
+     "key": "rex_:9c0e0f1943bfcbd8cb05ac976fe4e008",
+     "bootFile": "rex.elf"
+    },
     "rex-raturdays-1.2.0": {
      "id": "rex-raturdays-1.2.0",
      "key": "rex_:9c0e0f1943bfcbd8cb05ac976fe4e008",
@@ -4814,8 +4849,8 @@
      "key": "rex_:9c0e0f1943bfcbd8cb05ac976fe4e008",
      "bootFile": "rex.elf"
     },
-    "rplus": {
-     "id": "rplus",
+    "rplus-2027.01.01": {
+     "id": "rplus-2027.01.01",
      "key": "rex_:9c0e0f1943bfcbd8cb05ac976fe4e008",
      "bootFile": "rex.elf"
     },
@@ -4824,6 +4859,11 @@
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": {
+     "id": "rplus",
+     "key": "rex_:9c0e0f1943bfcbd8cb05ac976fe4e008",
+     "bootFile": "rex.elf"
+    },
     "rex-raturdays-1.2.0": {
      "id": "rex-raturdays-1.2.0",
      "key": "rex_:9c0e0f1943bfcbd8cb05ac976fe4e008",
@@ -4842,14 +4882,19 @@
      "key": "rex_:9c0e0f1943bfcbd8cb05ac976fe4e008",
      "bootFile": "rex.elf"
     },
-    "rplus": {
-     "id": "rplus",
+    "rplus-2027.01.01": {
+     "id": "rplus-2027.01.01",
      "key": "rex_:9c0e0f1943bfcbd8cb05ac976fe4e008",
      "bootFile": "rex.elf"
     },
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
+    "rplus": {
+     "id": "rplus",
+     "key": "rex_:9c0e0f1943bfcbd8cb05ac976fe4e008",
+     "bootFile": "rex.elf"
+    },
     "rex-raturdays-1.2.0": {
      "id": "rex-raturdays-1.2.0",
      "key": "rex_:9c0e0f1943bfcbd8cb05ac976fe4e008",
@@ -4870,8 +4915,8 @@
      "key": "rex_:555484e54a248983ffd5d65d63e5ac55",
      "bootFile": "pplus.dol"
     },
-    "rplus": {
-     "id": "rplus",
+    "rplus-2027.01.01": {
+     "id": "rplus-2027.01.01",
      "key": "rex_:555484e54a248983ffd5d65d63e5ac55",
      "bootFile": "pplus.dol"
     },
@@ -4880,6 +4925,11 @@
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": {
+     "id": "rplus",
+     "key": "rex_:555484e54a248983ffd5d65d63e5ac55",
+     "bootFile": "pplus.dol"
+    },
     "rex-raturdays-1.2.0": {
      "id": "rex-raturdays-1.2.0",
      "key": "rex_:555484e54a248983ffd5d65d63e5ac55",
@@ -4900,8 +4950,8 @@
      "key": "rex_:555484e54a248983ffd5d65d63e5ac55",
      "bootFile": "pplus.dol"
     },
-    "rplus": {
-     "id": "rplus",
+    "rplus-2027.01.01": {
+     "id": "rplus-2027.01.01",
      "key": "rex_:555484e54a248983ffd5d65d63e5ac55",
      "bootFile": "pplus.dol"
     },
@@ -4910,6 +4960,11 @@
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": {
+     "id": "rplus",
+     "key": "rex_:555484e54a248983ffd5d65d63e5ac55",
+     "bootFile": "pplus.dol"
+    },
     "rex-raturdays-1.2.0": {
      "id": "rex-raturdays-1.2.0",
      "key": "rex_:555484e54a248983ffd5d65d63e5ac55",
@@ -4928,14 +4983,19 @@
      "key": "rex_:555484e54a248983ffd5d65d63e5ac55",
      "bootFile": "pplus.dol"
     },
-    "rplus": {
-     "id": "rplus",
+    "rplus-2027.01.01": {
+     "id": "rplus-2027.01.01",
      "key": "rex_:555484e54a248983ffd5d65d63e5ac55",
      "bootFile": "pplus.dol"
     },
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
+    "rplus": {
+     "id": "rplus",
+     "key": "rex_:555484e54a248983ffd5d65d63e5ac55",
+     "bootFile": "pplus.dol"
+    },
     "rex-raturdays-1.2.0": {
      "id": "rex-raturdays-1.2.0",
      "key": "rex_:555484e54a248983ffd5d65d63e5ac55",
@@ -5014,7 +5074,7 @@
     "pex-1.8": null,
     "cobalt-1.35.2": null,
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": {
      "id": "vbrawl-v4",
      "key": "vBrawl:83fd381a0ef297bd5ed6354a0cac5d9c",
@@ -5024,6 +5084,7 @@
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -5036,7 +5097,7 @@
     "pex-1.8": null,
     "cobalt-1.35.2": null,
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": {
      "id": "vbrawl-v4",
      "key": "vBrawl:83fd381a0ef297bd5ed6354a0cac5d9c",
@@ -5046,6 +5107,7 @@
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -5056,7 +5118,7 @@
    "real": null,
    "asIf": {
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": {
      "id": "vbrawl-v4",
      "key": "vBrawl:83fd381a0ef297bd5ed6354a0cac5d9c",
@@ -5064,6 +5126,7 @@
     },
     "combo-1.2.1": null,
     "minus-5.1.5": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -5076,7 +5139,7 @@
     "pex-1.8": null,
     "cobalt-1.35.2": null,
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": {
      "id": "vbrawl-v4",
      "key": "vBrawl:5b12664f59f0bc7b5a42fc75fe529c07",
@@ -5086,6 +5149,7 @@
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -5098,7 +5162,7 @@
     "pex-1.8": null,
     "cobalt-1.35.2": null,
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": {
      "id": "vbrawl-v4",
      "key": "vBrawl:5b12664f59f0bc7b5a42fc75fe529c07",
@@ -5108,6 +5172,7 @@
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -5118,7 +5183,7 @@
    "real": null,
    "asIf": {
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": {
      "id": "vbrawl-v4",
      "key": "vBrawl:5b12664f59f0bc7b5a42fc75fe529c07",
@@ -5126,6 +5191,7 @@
     },
     "combo-1.2.1": null,
     "minus-5.1.5": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -5200,7 +5266,7 @@
     "pex-1.8": null,
     "cobalt-1.35.2": null,
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": {
      "id": "combo-1.2.1",
@@ -5210,6 +5276,7 @@
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -5222,7 +5289,7 @@
     "pex-1.8": null,
     "cobalt-1.35.2": null,
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": {
      "id": "combo-1.2.1",
@@ -5232,6 +5299,7 @@
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -5242,7 +5310,7 @@
    "real": null,
    "asIf": {
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": {
      "id": "combo-1.2.1",
@@ -5250,6 +5318,7 @@
      "bootFile": "rex.elf"
     },
     "minus-5.1.5": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -5262,7 +5331,7 @@
     "pex-1.8": null,
     "cobalt-1.35.2": null,
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": {
      "id": "combo-1.2.1",
@@ -5272,6 +5341,7 @@
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -5284,7 +5354,7 @@
     "pex-1.8": null,
     "cobalt-1.35.2": null,
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": {
      "id": "combo-1.2.1",
@@ -5294,6 +5364,7 @@
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -5304,7 +5375,7 @@
    "real": null,
    "asIf": {
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": {
      "id": "combo-1.2.1",
@@ -5312,6 +5383,7 @@
      "bootFile": "pplus.dol"
     },
     "minus-5.1.5": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -5386,7 +5458,7 @@
     "pex-1.8": null,
     "cobalt-1.35.2": null,
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": {
      "id": "combo-1.2.1",
@@ -5396,6 +5468,7 @@
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -5408,7 +5481,7 @@
     "pex-1.8": null,
     "cobalt-1.35.2": null,
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": {
      "id": "combo-1.2.1",
@@ -5418,6 +5491,7 @@
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -5428,7 +5502,7 @@
    "real": null,
    "asIf": {
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": {
      "id": "combo-1.2.1",
@@ -5436,6 +5510,7 @@
      "bootFile": "rex.elf"
     },
     "minus-5.1.5": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -5448,7 +5523,7 @@
     "pex-1.8": null,
     "cobalt-1.35.2": null,
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": {
      "id": "combo-1.2.1",
@@ -5458,6 +5533,7 @@
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -5470,7 +5546,7 @@
     "pex-1.8": null,
     "cobalt-1.35.2": null,
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": {
      "id": "combo-1.2.1",
@@ -5480,6 +5556,7 @@
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -5490,7 +5567,7 @@
    "real": null,
    "asIf": {
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": {
      "id": "combo-1.2.1",
@@ -5498,6 +5575,7 @@
      "bootFile": "pplus.dol"
     },
     "minus-5.1.5": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -5572,7 +5650,7 @@
     "pex-1.8": null,
     "cobalt-1.35.2": null,
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": {
      "id": "combo-1.2.1",
@@ -5582,6 +5660,7 @@
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -5594,7 +5673,7 @@
     "pex-1.8": null,
     "cobalt-1.35.2": null,
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": {
      "id": "combo-1.2.1",
@@ -5604,6 +5683,7 @@
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -5614,7 +5694,7 @@
    "real": null,
    "asIf": {
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": {
      "id": "combo-1.2.1",
@@ -5622,6 +5702,7 @@
      "bootFile": "rex.elf"
     },
     "minus-5.1.5": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -5634,7 +5715,7 @@
     "pex-1.8": null,
     "cobalt-1.35.2": null,
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": {
      "id": "combo-1.2.1",
@@ -5644,6 +5725,7 @@
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -5656,7 +5738,7 @@
     "pex-1.8": null,
     "cobalt-1.35.2": null,
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": {
      "id": "combo-1.2.1",
@@ -5666,6 +5748,7 @@
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -5676,7 +5759,7 @@
    "real": null,
    "asIf": {
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": {
      "id": "combo-1.2.1",
@@ -5684,6 +5767,7 @@
      "bootFile": "pplus.dol"
     },
     "minus-5.1.5": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -5758,12 +5842,13 @@
     "pex-1.8": null,
     "cobalt-1.35.2": null,
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -5776,12 +5861,13 @@
     "pex-1.8": null,
     "cobalt-1.35.2": null,
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -5792,10 +5878,11 @@
    "real": null,
    "asIf": {
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -5808,12 +5895,13 @@
     "pex-1.8": null,
     "cobalt-1.35.2": null,
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -5826,12 +5914,13 @@
     "pex-1.8": null,
     "cobalt-1.35.2": null,
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
     "cobalt-1.35": null,
     "cobalt-1.34": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -5842,10 +5931,11 @@
    "real": null,
    "asIf": {
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -5964,8 +6054,8 @@
      "key": "rex_:9c0e0f1943bfcbd8cb05ac976fe4e008",
      "bootFile": "rex.elf"
     },
-    "rplus": {
-     "id": "rplus",
+    "rplus-2027.01.01": {
+     "id": "rplus-2027.01.01",
      "key": "rex_:9c0e0f1943bfcbd8cb05ac976fe4e008",
      "bootFile": "rex.elf"
     },
@@ -5990,6 +6080,11 @@
      "key": "Cobalt:f4f7a186921919bd36090700151f963f",
      "bootFile": "pplus.dol"
     },
+    "rplus": {
+     "id": "rplus",
+     "key": "rex_:9c0e0f1943bfcbd8cb05ac976fe4e008",
+     "bootFile": "rex.elf"
+    },
     "rex-raturdays-1.2.0": {
      "id": "rex-raturdays-1.2.0",
      "key": "rex_:9c0e0f1943bfcbd8cb05ac976fe4e008",
@@ -6018,8 +6113,8 @@
      "key": "rex_:9c0e0f1943bfcbd8cb05ac976fe4e008",
      "bootFile": "rex.elf"
     },
-    "rplus": {
-     "id": "rplus",
+    "rplus-2027.01.01": {
+     "id": "rplus-2027.01.01",
      "key": "rex_:9c0e0f1943bfcbd8cb05ac976fe4e008",
      "bootFile": "rex.elf"
     },
@@ -6044,6 +6139,11 @@
      "key": "Cobalt:7c88855a1a7f7b79f87b0b96d9a7482f",
      "bootFile": "other.dol"
     },
+    "rplus": {
+     "id": "rplus",
+     "key": "rex_:9c0e0f1943bfcbd8cb05ac976fe4e008",
+     "bootFile": "rex.elf"
+    },
     "rex-raturdays-1.2.0": {
      "id": "rex-raturdays-1.2.0",
      "key": "rex_:9c0e0f1943bfcbd8cb05ac976fe4e008",
@@ -6058,10 +6158,11 @@
    "real": null,
    "asIf": {
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -6086,8 +6187,8 @@
      "key": "rex_:555484e54a248983ffd5d65d63e5ac55",
      "bootFile": "pplus.dol"
     },
-    "rplus": {
-     "id": "rplus",
+    "rplus-2027.01.01": {
+     "id": "rplus-2027.01.01",
      "key": "rex_:555484e54a248983ffd5d65d63e5ac55",
      "bootFile": "pplus.dol"
     },
@@ -6110,6 +6211,11 @@
     "cobalt-1.34": {
      "id": "cobalt-1.34",
      "key": "Cobalt:f4f7a186921919bd36090700151f963f",
+     "bootFile": "pplus.dol"
+    },
+    "rplus": {
+     "id": "rplus",
+     "key": "rex_:555484e54a248983ffd5d65d63e5ac55",
      "bootFile": "pplus.dol"
     },
     "rex-raturdays-1.2.0": {
@@ -6140,8 +6246,8 @@
      "key": "rex_:555484e54a248983ffd5d65d63e5ac55",
      "bootFile": "pplus.dol"
     },
-    "rplus": {
-     "id": "rplus",
+    "rplus-2027.01.01": {
+     "id": "rplus-2027.01.01",
      "key": "rex_:555484e54a248983ffd5d65d63e5ac55",
      "bootFile": "pplus.dol"
     },
@@ -6166,6 +6272,11 @@
      "key": "Cobalt:7c88855a1a7f7b79f87b0b96d9a7482f",
      "bootFile": "other.dol"
     },
+    "rplus": {
+     "id": "rplus",
+     "key": "rex_:555484e54a248983ffd5d65d63e5ac55",
+     "bootFile": "pplus.dol"
+    },
     "rex-raturdays-1.2.0": {
      "id": "rex-raturdays-1.2.0",
      "key": "rex_:555484e54a248983ffd5d65d63e5ac55",
@@ -6180,10 +6291,11 @@
    "real": null,
    "asIf": {
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -6302,7 +6414,7 @@
      "bootFile": "pplus.dol"
     },
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
@@ -6316,6 +6428,7 @@
      "key": "Cobalt:43b3dda10f9d0ee4691558526a55b27e",
      "bootFile": "pplus.dol"
     },
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -6332,7 +6445,7 @@
      "bootFile": "other.dol"
     },
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
@@ -6346,6 +6459,7 @@
      "key": "Cobalt:60035d9a285d1a117cbfa29a6a65f62c",
      "bootFile": "other.dol"
     },
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -6356,10 +6470,11 @@
    "real": null,
    "asIf": {
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -6376,7 +6491,7 @@
      "bootFile": "pplus.dol"
     },
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
@@ -6390,6 +6505,7 @@
      "key": "Cobalt:43b3dda10f9d0ee4691558526a55b27e",
      "bootFile": "pplus.dol"
     },
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -6406,7 +6522,7 @@
      "bootFile": "other.dol"
     },
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
@@ -6420,6 +6536,7 @@
      "key": "Cobalt:60035d9a285d1a117cbfa29a6a65f62c",
      "bootFile": "other.dol"
     },
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },
@@ -6430,10 +6547,11 @@
    "real": null,
    "asIf": {
     "rex-0.5": null,
-    "rplus": null,
+    "rplus-2027.01.01": null,
     "vbrawl-v4": null,
     "combo-1.2.1": null,
     "minus-5.1.5": null,
+    "rplus": null,
     "rex-raturdays-1.2.0": null
    }
   },

@@ -144,7 +144,7 @@ mod tests {
                 ("pplus", PRODUCT_NAME),
                 ("cobalt-1.35.2", "Cobalt Online"),
                 ("rex-0.5", "REX Online"),
-                ("rplus", "R+ Online"),
+                ("rplus-2027.01.01", "R+ Online"),
                 ("vbrawl-v4", "Brawl Online"),
                 ("combo-1.2.1", "Combo Mode Online"),
                 ("minus-5.1.5", "Brawl Minus Online"),
@@ -166,8 +166,8 @@ mod tests {
         assert_eq!(online_game(Some("cobalt-1.35")).id, "cobalt-1.35.2");
         assert_eq!(ranked_game_param(Some("cobalt-1.35")), Some("cobalt-1.34"));
         // R+ (2026-12-10) is REX Raturdays TE renamed: its Ranked is Raturdays'.
-        assert_eq!(ranked_game_param(Some("rplus")), Some("rex-raturdays-1.2.0"));
-        assert_eq!(online_game(Some("rex-raturdays-1.2.0")).id, "rplus");
+        assert_eq!(ranked_game_param(Some("rplus-2027.01.01")), Some("rex-raturdays-1.2.0"));
+        assert_eq!(online_game(Some("rex-raturdays-1.2.0")).id, "rplus-2027.01.01");
         // P+ Ex is in the table but in no catalog: Project+.
         assert_eq!(online_game(Some("pex-1.8")).id, "pplus");
     }
@@ -182,7 +182,7 @@ mod tests {
                 ["pplus", null, null, true, true],
                 ["cobalt-1.35.2", "#058eaf", "cobalt-x", true, true],
                 ["rex-0.5", "#7b55bc", "rex", true, true],
-                ["rplus", "#00b0a0", "rex-raturdays-te", true, true],
+                ["rplus-2027.01.01", "#00b0a0", "rex-raturdays-te", true, true],
                 ["vbrawl-v4", "#b8343a", "vbrawl", true, true],
                 ["combo-1.2.1", "#00b471", "combo-mode", true, true],
                 ["minus-5.1.5", "#8a3ffc", "brawl-minus", true, true],
