@@ -11,6 +11,7 @@ import { CharacterIcon, useAllStockIcons, useHasStockIcons } from "@/components/
 import profileStyles from "@/components/profile/profile.module.css";
 
 import { SettingButton, SettingRow, SettingSegmented, SettingSlider } from "../settings_kit";
+import kit from "../settings_kit.module.css";
 import { GameSettingsMessages as Messages } from "./game_settings.messages";
 
 /** Every Project+ character's first kind, in the profile picker's order. */
@@ -63,7 +64,7 @@ const CharacterPicker = ({ current, onPick }: { current: number; onPick: (charac
   );
 };
 
-/** "Waiting Room": the Sandbag or a CPU, and under it the CPU's level and character. */
+/** "Waiting Room": the Sandbag or a CPU, and under it, in one row, the CPU's level and character. */
 export const WaitingRoomSettingView = ({
   value,
   onChange,
@@ -85,44 +86,39 @@ export const WaitingRoomSettingView = ({
       testId="waiting-room"
       below={
         value.cpu && (
-          <>
-            <SettingRow sub={true} label={Messages.waitingRoomLevel()}>
-              <SettingSlider
-                aria-label={Messages.waitingRoomLevel()}
-                min={0}
-                max={9}
-                step={1}
-                value={level}
-                text={String(level)}
-                onChange={(_, next) => setDragged(next as number)}
-                onChangeCommitted={(_, next) => {
-                  setDragged(null);
-                  onChange({ ...value, level: next as number });
+          <SettingRow sub={true} label={Messages.waitingRoomCpu()}>
+            <SettingSlider
+              left={<span className={kit.value}>{Messages.waitingRoomLevel()}</span>}
+              aria-label={Messages.waitingRoomLevel()}
+              min={0}
+              max={9}
+              step={1}
+              value={level}
+              text={String(level)}
+              onChange={(_, next) => setDragged(next as number)}
+              onChangeCommitted={(_, next) => {
+                setDragged(null);
+                onChange({ ...value, level: next as number });
+              }}
+            />
+            {key && icons && <CharacterIcon character={key} size={24} />}
+            <SettingButton onClick={(event) => setAnchor(event.currentTarget)}>{nameOf(value.character)}</SettingButton>
+            <Popover
+              open={anchor !== null}
+              anchorEl={anchor}
+              onClose={() => setAnchor(null)}
+              anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+              transformOrigin={{ vertical: "top", horizontal: "right" }}
+            >
+              <CharacterPicker
+                current={value.character}
+                onPick={(character) => {
+                  setAnchor(null);
+                  onChange({ ...value, character });
                 }}
               />
-            </SettingRow>
-            <SettingRow sub={true} label={Messages.waitingRoomCharacter()}>
-              {key && icons && <CharacterIcon character={key} size={24} />}
-              <SettingButton onClick={(event) => setAnchor(event.currentTarget)}>
-                {nameOf(value.character)}
-              </SettingButton>
-              <Popover
-                open={anchor !== null}
-                anchorEl={anchor}
-                onClose={() => setAnchor(null)}
-                anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-                transformOrigin={{ vertical: "top", horizontal: "right" }}
-              >
-                <CharacterPicker
-                  current={value.character}
-                  onPick={(character) => {
-                    setAnchor(null);
-                    onChange({ ...value, character });
-                  }}
-                />
-              </Popover>
-            </SettingRow>
-          </>
+            </Popover>
+          </SettingRow>
         )
       }
     >

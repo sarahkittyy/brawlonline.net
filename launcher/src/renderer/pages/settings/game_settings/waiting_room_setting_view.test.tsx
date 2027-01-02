@@ -22,7 +22,7 @@ describe("WaitingRoomSettingView", () => {
 
   it("takes levels 0 to 9", () => {
     const onChange = view({ cpu: true, level: 5, character: -1 });
-    const slider = screen.getByRole("slider");
+    const slider = screen.getByRole("slider", { name: "Level" });
     expect([slider.getAttribute("min"), slider.getAttribute("max")]).toEqual(["0", "9"]);
     fireEvent.change(slider, { target: { value: 0 } });
     expect(onChange).toHaveBeenCalledWith({ cpu: true, level: 0, character: -1 });
