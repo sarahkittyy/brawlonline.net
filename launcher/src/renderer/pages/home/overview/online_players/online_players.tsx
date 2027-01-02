@@ -129,7 +129,7 @@ function useOfflinePlayers(
  * Friends: FriendsList. Its person+ button opens a box for a friend's code under the header.
  *
  * The magnifier opens a search box under the header that filters the tab's list by name or code
- * as you type, and a flag beside it that filters it by country too (Esc or the X closes both).
+ * as you type, and a flag inside it that filters it by country too (Esc or the X closes both).
  */
 export const OnlinePlayers = React.memo(function OnlinePlayers({
   trailing,
@@ -145,7 +145,6 @@ export const OnlinePlayers = React.memo(function OnlinePlayers({
   const message = useSocial((s) => s.state.message);
   const online = useSocial((s) => s.state.online);
   const ignored = useSocial((s) => s.state.ignored);
-  const friends = useSocial((s) => s.state.friends.friends);
   const incoming = useSocial((s) => s.state.friends.incoming.filter((p) => !s.state.ignored.includes(p.uid)).length);
   const openTab = useSocial((s) => s.openTab);
   const friendUids = useFriendUids();
@@ -156,7 +155,7 @@ export const OnlinePlayers = React.memo(function OnlinePlayers({
   const [searching, setSearching] = useState(false);
   const [adding, setAdding] = useState(false);
   const [query, setQuery] = useState("");
-  // The flag picked beside the search box: only the players with it (bug report #1285).
+  // The flag picked in the search box: only the players with it (bug report #1285).
   const [country, setCountry] = useState<string | null>(null);
   const [countriesOpen, setCountriesOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -175,11 +174,6 @@ export const OnlinePlayers = React.memo(function OnlinePlayers({
     return [...list.filter((p) => friendUids.has(p.uid)), ...list.filter((p) => !friendUids.has(p.uid))];
   }, [online, needle, country, friendUids]);
   const offline = useOfflinePlayers(ready && !friendsTab, needle, country, online, user?.uid);
-  const friendsListed = useMemo(() => {
-    // An online friend as the online list has them, as the Friends tab shows them.
-    const now = new Map(online.map((p) => [p.uid, p]));
-    return friends.map((f): SocialPlayer => now.get(f.uid) ?? f);
-  }, [friends, online]);
   const friendsOnline = online.filter((p) => friendUids.has(p.uid)).length;
   // The rows drawn: a step at a time as the list is scrolled down (with hundreds online, every row was drawn on every
   // page), from the top again for another search or tab.
@@ -293,37 +287,33 @@ export const OnlinePlayers = React.memo(function OnlinePlayers({
 
   const toolbar = !ready ? undefined : searching ? (
     <div className={styles.boxLine} style={{ width: "100%" }}>
-      <input
-        ref={inputRef}
-        className={styles.box}
-        type="text"
-        value={query}
-        placeholder={friendsTab ? Messages.searchFriends() : Messages.searchOnline()}
-        aria-label={friendsTab ? Messages.searchFriends() : Messages.searchOnline()}
-        spellCheck={false}
-        data-testid="online-search"
-        onChange={(e) => setQuery(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") {
-            e.preventDefault();
-            closeSearch();
-          }
-        }}
-        onBlur={(e) => {
-          // (Not for the flag beside it, nor its menu.)
-          const toFlag = countriesOpen || e.currentTarget.parentElement?.contains(e.relatedTarget);
-          if (query.trim() === "" && !country && !toFlag) {
-            setSearching(false);
-          }
-        }}
-      />
-      <CountryFilter
-        players={friendsTab ? friendsListed : online}
-        picked={country}
-        onPick={setCountry}
-        open={countriesOpen}
-        onOpenChange={setCountriesOpen}
-      />
+      <div className={styles.boxWithFlag}>
+        <input
+          ref={inputRef}
+          className={styles.box}
+          type="text"
+          value={query}
+          placeholder={friendsTab ? Messages.searchFriends() : Messages.searchOnline()}
+          aria-label={friendsTab ? Messages.searchFriends() : Messages.searchOnline()}
+          spellCheck={false}
+          data-testid="online-search"
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.preventDefault();
+              closeSearch();
+            }
+          }}
+          onBlur={(e) => {
+            // (Not for the flag inside the box, nor its picker.)
+            const toFlag = countriesOpen || e.currentTarget.parentElement?.contains(e.relatedTarget);
+            if (query.trim() === "" && !country && !toFlag) {
+              setSearching(false);
+            }
+          }}
+        />
+        <CountryFilter picked={country} onPick={setCountry} open={countriesOpen} onOpenChange={setCountriesOpen} />
+      </div>
     </div>
   ) : friendsTab && adding ? (
     <AddFriendBox onClose={() => setAdding(false)} />

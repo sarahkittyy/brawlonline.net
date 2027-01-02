@@ -119,19 +119,20 @@ describe("OnlinePlayers country filter (bug report #1285)", () => {
     { uid: "k", displayName: "Kenji", connectCode: "KENJ#2", country: "jp" },
   ];
   const names = () => ["Lucas", "Ness", "Hana", "Kenji", "Aki", "Zed"].filter((n) => screen.queryByText(n));
-  const openMenu = () => {
+  const openPicker = () => {
     if (!screen.queryByTestId("online-search")) {
       fireEvent.click(screen.getByTestId("online-search-toggle"));
     }
     fireEvent.click(screen.getByTestId("country-filter"));
   };
-  const rows = () => screen.getAllByRole("menuitemradio").map((r) => r.textContent);
 
-  it("lists the countries online by name with their players, and shows only the picked one's", () => {
+  it("opens the profile editor's country picker, and shows only the picked one's players", () => {
     renderList(false, [], online);
-    openMenu();
-    expect(rows()).toEqual(["Japan2", "Sweden1"]);
-    fireEvent.click(screen.getByTestId("country-filter-jp"));
+    openPicker();
+    // (Found by name, as in the editor.)
+    fireEvent.change(screen.getByLabelText("Search countries"), { target: { value: "japan" } });
+    expect(screen.queryByTestId("pick-country-se")).toBeNull();
+    fireEvent.click(screen.getByTestId("pick-country-jp"));
     expect(names()).toEqual(["Hana", "Kenji"]);
     // On top of the typed name.
     fireEvent.change(screen.getByTestId("online-search"), { target: { value: "ken" } });
@@ -140,28 +141,27 @@ describe("OnlinePlayers country filter (bug report #1285)", () => {
     expect(screen.getByText('Nobody online matches "lucas, Japan".')).toBeTruthy();
   });
 
-  it("lists everyone again after Reset, the same country again, or closing the search", () => {
+  it("lists everyone again after the dashed flag, or closing the search", () => {
     renderList(false, [], online);
     for (const undo of [
-      () => (openMenu(), fireEvent.click(screen.getByTestId("country-reset"))),
-      () => (openMenu(), fireEvent.click(screen.getByTestId("country-filter-se"))),
+      () => (openPicker(), fireEvent.click(screen.getByTestId("pick-no-country"))),
       () => fireEvent.click(screen.getByTestId("online-search-toggle")),
     ]) {
-      openMenu();
-      fireEvent.click(screen.getByTestId("country-filter-se"));
+      openPicker();
+      fireEvent.click(screen.getByTestId("pick-country-se"));
       expect(names()).toEqual(["Lucas"]);
       undo();
       expect(names()).toEqual(["Lucas", "Ness", "Hana", "Kenji"]);
     }
   });
 
-  it("keeps the search open with no name typed while the flag or its menu has the focus", () => {
+  it("keeps the search open with no name typed while the flag or its picker has the focus", () => {
     renderList(false, [], online);
     fireEvent.click(screen.getByTestId("online-search-toggle"));
     fireEvent.blur(screen.getByTestId("online-search"), { relatedTarget: screen.getByTestId("country-filter") });
-    openMenu();
-    fireEvent.blur(screen.getByTestId("online-search"), { relatedTarget: screen.getByTestId("country-filter-jp") });
-    fireEvent.click(screen.getByTestId("country-filter-jp"));
+    openPicker();
+    fireEvent.blur(screen.getByTestId("online-search"), { relatedTarget: screen.getByTestId("pick-country-jp") });
+    fireEvent.click(screen.getByTestId("pick-country-jp"));
     fireEvent.blur(screen.getByTestId("online-search"));
     expect(screen.getByTestId("online-search")).toBeTruthy();
     expect(names()).toEqual(["Hana", "Kenji"]);
@@ -179,9 +179,8 @@ describe("OnlinePlayers country filter (bug report #1285)", () => {
       online,
     );
     fireEvent.click(screen.getByRole("tab", { name: /friends/i }));
-    openMenu();
-    expect(rows()).toEqual(["Japan2", "Sweden1"]);
-    fireEvent.click(screen.getByTestId("country-filter-jp"));
+    openPicker();
+    fireEvent.click(screen.getByTestId("pick-country-jp"));
     expect(names()).toEqual(["Hana", "Aki"]);
     // A friend's code the flag leaves out: no friend request is offered for it.
     fireEvent.change(screen.getByTestId("online-search"), { target: { value: "zed#9" } });

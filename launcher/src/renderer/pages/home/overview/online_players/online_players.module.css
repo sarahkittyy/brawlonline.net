@@ -146,6 +146,18 @@
   font-size: 13px;
 }
 
+/* The search box, with the country's flag inside its right end (country_filter.tsx). */
+.boxWithFlag {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.boxWithFlag .box {
+  padding-right: 38px;
+}
+
 .box:focus {
   border-color: var(--accent-primary-dark);
 }

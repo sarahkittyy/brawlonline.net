@@ -68,13 +68,15 @@ export const MainsPicker = ({ initial, onDone }: { initial: string[]; onDone: (m
 
 /**
  * Picks a country: a search box over a grid of every flag (its name on hover and in the search), the dashed "no
- * country" first. A click picks one and closes.
+ * country" first (`noneLabel` names it where it means something else). A click picks one and closes.
  */
 export const CountryPicker = ({
   current,
+  noneLabel = Messages.noCountry(),
   onPick,
 }: {
   current: string | null;
+  noneLabel?: string;
   onPick: (code: string | null) => void;
 }) => {
   const [query, setQuery] = useState("");
@@ -102,8 +104,8 @@ export const CountryPicker = ({
         <button
           type="button"
           className={clsx(styles.choice, current == null && styles.selected)}
-          title={Messages.noCountry()}
-          aria-label={Messages.noCountry()}
+          title={noneLabel}
+          aria-label={noneLabel}
           onClick={() => onPick(null)}
           data-testid="pick-no-country"
         >

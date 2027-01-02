@@ -68,7 +68,7 @@ export const FriendsList = ({
   onMenu,
 }: {
   needle: string;
-  /** The country picked beside the search box: only the friends with its flag. */
+  /** The country picked in the search box: only the friends with its flag. */
   country: string | null;
   rawQuery: string;
   hasStockIcons: boolean;

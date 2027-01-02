@@ -4,7 +4,7 @@ export const SocialMessages = {
   nobodyOnline: () => "Nobody else is online right now.",
   searchOnline: () => "Search players online",
   closeSearch: () => "Close search",
-  // The flag beside the search (bug report #1285): the leaderboard's and Spectate's words.
+  // The flag in the search box (bug report #1285): the leaderboard's and Spectate's words.
   country: () => "Country",
   resetCountry: () => "Reset",
   noOnlineMatch: (q: string) => `Nobody online matches "${q}".`,
