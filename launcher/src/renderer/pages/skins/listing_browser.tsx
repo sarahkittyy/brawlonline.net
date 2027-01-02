@@ -1,11 +1,9 @@
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 import VerifiedIcon from "@mui/icons-material/Verified";
 import Button from "@mui/material/Button";
-import type { ListingItem, ListingPage, ListingQuery, ListingSort } from "@skins/types";
-import { clsx } from "clsx";
+import type { ListingItem, ListingPage, ListingQuery, ListingSort, ListingSource } from "@skins/types";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { OwnMark } from "@/components/own_mods/own_mark";
 import { useSearchText } from "@/lib/hooks/use_search_text";
 
 import { CoverShots } from "./cover_shots";
@@ -19,6 +17,7 @@ import styles from "./skins_page.module.css";
 import type { ListingAge, ListingFilters } from "./skins_store";
 import { NO_FILTERS } from "./skins_store";
 import { sourceKey } from "./source_key";
+import { SourcePicker } from "./source_picker";
 import { VirtualGrid } from "./virtual_grid";
 
 const CARD = { minWidth: 200, gap: 14, text: 96 };
@@ -32,8 +31,8 @@ export type ListingView = ListingFilters & {
   search: string;
   sort: ListingSort;
   verifiedOnly: boolean;
-  /** Only our own server's; absent: the list has none of them. */
-  ownOnly?: boolean;
+  /** Only this site's, null: every one's; absent: the list is of one site. */
+  source?: ListingSource | null;
 };
 
 type Props = {
@@ -68,7 +67,7 @@ export const ListingBrowser = ({
   renderCard,
   onError,
 }: Props) => {
-  const { search, sort, verifiedOnly, ownOnly, age, featured, hideInstalled, hideMature } = view;
+  const { search, sort, verifiedOnly, source, age, featured, hideInstalled, hideMature } = view;
   const filters = { age, featured, hideInstalled, hideMature };
   const query = useSearchText(search);
   const {
@@ -77,7 +76,7 @@ export const ListingBrowser = ({
     checked,
     loading,
     next,
-  } = useListing({ list, search: query, sort, featured, age, own: ownOnly === true, onError });
+  } = useListing({ list, search: query, sort, featured, age, source: source ?? undefined, onError });
 
   /** Installed from this list: they stay in it, with their switch. */
   const [came, setCame] = useState<ReadonlySet<string>>(new Set());
@@ -120,6 +119,7 @@ export const ListingBrowser = ({
     <>
       <div className={styles.filters}>
         {head}
+        {source !== undefined && <SourcePicker value={source} onChange={(s) => onView({ source: s })} />}
         <SearchBox value={search} onChange={(s) => onView({ search: s })} />
         <SortSelect value={sort} onChange={(s) => onView({ sort: s })} />
         {(checked || loading) && (
@@ -135,17 +135,6 @@ export const ListingBrowser = ({
             {Messages.verified()}
           </button>
         )}
-        {ownOnly !== undefined && (
-          <button
-            type="button"
-            className={clsx(styles.chip, styles.ownChip)}
-            aria-pressed={ownOnly}
-            onClick={() => onView({ ownOnly: !ownOnly })}
-            data-testid="skins-own"
-          >
-            <OwnMark />
-          </button>
-        )}
         <FiltersButton value={filters} onChange={onView} />
       </div>
       {listed.length === 0 && loading ? (
@@ -153,11 +142,11 @@ export const ListingBrowser = ({
       ) : listed.length === 0 ? (
         <div className={styles.empty} data-testid="skins-none">
           <SearchOffIcon />
-          {(search || picked || ownOnly || activeFilters(filters) > 0) && (
+          {(search || picked || source || activeFilters(filters) > 0) && (
             <Button
               variant="outlined"
               onClick={() => {
-                onView({ search: "", ...NO_FILTERS, ...(ownOnly && { ownOnly: false }) });
+                onView({ search: "", ...NO_FILTERS, ...(source && { source: null }) });
                 onClear?.();
               }}
             >
@@ -167,7 +156,7 @@ export const ListingBrowser = ({
         </div>
       ) : (
         <VirtualGrid
-          key={[lists.current.no, query, sort, filtering, ownOnly, ...Object.values(filters)].join(" ")}
+          key={[lists.current.no, query, sort, filtering, source, ...Object.values(filters)].join(" ")}
           sections={sections}
           minWidth={CARD.minWidth}
           height={cardHeight}
@@ -188,7 +177,7 @@ type Asked = Omit<ListingQuery, "since" | "kind"> & {
 };
 
 /** The list asked for, page by page; `next` fetches the page after, when there is one and none is on its way. */
-const useListing = ({ list, search, sort, featured, age, own, onError }: Asked) => {
+const useListing = ({ list, search, sort, featured, age, source, onError }: Asked) => {
   const [state, setState] = useState({
     items: [] as ListingItem[],
     page: 0,
@@ -220,7 +209,7 @@ const useListing = ({ list, search, sort, featured, age, own, onError }: Asked) 
           .then(tell)
           .catch(() => undefined);
       };
-      list({ search, sort, featured, since: sinceOf(age), ...(own && { own }) }, page)
+      list({ search, sort, featured, since: sinceOf(age), ...(source && { source }) }, page)
         .then((p) => {
           if (turn.current === asked) {
             tellDownloads(p.items);
@@ -241,7 +230,7 @@ const useListing = ({ list, search, sort, featured, age, own, onError }: Asked) 
           }
         });
     },
-    [list, search, sort, featured, age, own, onError],
+    [list, search, sort, featured, age, source, onError],
   );
 
   useEffect(() => {

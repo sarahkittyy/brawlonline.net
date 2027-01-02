@@ -893,7 +893,7 @@ describe("SkinsPage", () => {
     expect(within(screen.getByTestId("skin-details")).queryByTestId("mod-copy")).toBeNull();
   });
 
-  it("has our own server's mods among the others: our name in place of likes, and a filter for them", async () => {
+  it("has our own server's mods among the others: our name in place of likes, and a filter for each site", async () => {
     const ours = { ...LISTING.items[0], source: "brawlonline" as const, id: "bo3", name: "Blue Mario", page: "" };
     const url = "https://brawlonline.net/v1/mods/3/blue.zip";
     const blue = skin({ sha256: "c".repeat(64), name: "Blue Mario", source: { kind: "url", url } });
@@ -907,8 +907,12 @@ describe("SkinsPage", () => {
     expect(await within(first).findByText("Installed")).toBeTruthy();
     expect(within(second).queryByTestId("own-mark")).toBeNull();
     expect(within(second).getByTestId("listing-likes")).toBeTruthy();
-    fireEvent.click(screen.getByTestId("skins-own"));
-    await waitFor(() => expect(skins.listing).toHaveBeenLastCalledWith({ ...asked({}), own: true }, 1));
+    fireEvent.click(screen.getByRole("button", { name: "Brawl Online" }));
+    await waitFor(() => expect(skins.listing).toHaveBeenLastCalledWith({ ...asked({}), source: "brawlonline" }, 1));
+    fireEvent.click(screen.getByRole("button", { name: "GameBanana" }));
+    await waitFor(() => expect(skins.listing).toHaveBeenLastCalledWith({ ...asked({}), source: "gamebanana" }, 1));
+    fireEvent.click(screen.getByTestId("skins-source-all"));
+    await waitFor(() => expect(skins.listing).toHaveBeenLastCalledWith(asked({}), 1));
   });
 
   it("opens the mod a link asks for, over whatever is open", async () => {

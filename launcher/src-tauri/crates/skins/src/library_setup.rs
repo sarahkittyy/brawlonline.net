@@ -664,9 +664,9 @@ struct ListingPayload {
     /// Only those added since (seconds since 1970).
     #[serde(default)]
     since: Option<u64>,
-    /// Only our own server's.
+    /// Only this site's.
     #[serde(default)]
-    own: bool,
+    source: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -1296,7 +1296,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
     });
 
     let own = deps.own.clone();
-    registry.handle(SKINS_LISTING, move |ListingPayload { kind, search, page, sort, featured, since, own: only_own }| {
+    registry.handle(SKINS_LISTING, move |ListingPayload { kind, search, page, sort, featured, since, source }| {
         let (checked, own) = (checked.clone(), own.clone());
         async move {
             let fighter = match kind {
@@ -1304,11 +1304,12 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
                 None => None,
             };
             let query = ListingQuery { fighter, search: search.unwrap_or_default(), sort, featured, since, section: None };
-            if only_own {
+            let only = source.as_deref();
+            if only == Some(BRAWL_ONLINE) {
                 return Ok(json!({ "page": own.list(&query, page).await.map_err(IpcError::new)? }));
             }
             // (Ours come first, whatever the order, so that GameBanana's hundreds don't bury them.)
-            let first = async { if page == 1 { own.matching(&query).await } else { Vec::new() } };
+            let first = async { if page == 1 && only.is_none() { own.matching(&query).await } else { Vec::new() } };
             let (page, first) = futures::join!(Gamebanana.list(&query, page), first);
             let mut page = page.map_err(IpcError::new)?;
             checked.drop_hidden(&mut page.items).await;

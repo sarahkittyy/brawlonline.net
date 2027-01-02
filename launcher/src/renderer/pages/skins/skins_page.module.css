@@ -405,6 +405,18 @@
   font-size: 16px;
 }
 
+/* A site, by its icon alone. */
+.sites .site {
+  width: 34px;
+  padding: 0;
+}
+
+.site img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
 /* On or off, beside the filters. */
 .chip {
   all: unset;
@@ -421,11 +433,6 @@
   white-space: nowrap;
   color: var(--text-secondary);
   cursor: pointer;
-}
-
-/* (Only the mark in it.) */
-.ownChip {
-  padding: 0 9px;
 }
 
 .chip svg {
@@ -1903,6 +1910,20 @@
 
   .buildSelect {
     max-width: 230px;
+  }
+}
+
+/* After the sites it does so as soon as they don't all fit on one line, with the other filters beside it. */
+@container (max-width: 1130px) {
+  .sites + .search {
+    flex-basis: calc(100% - 385px);
+    max-width: none;
+  }
+}
+
+@container (max-width: 590px) {
+  .sites + .search {
+    flex-basis: calc(100% - 190px);
   }
 }
 

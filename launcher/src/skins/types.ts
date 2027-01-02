@@ -223,8 +223,8 @@ export type ListingQuery = {
   featured: boolean;
   /** Only those added since (seconds since 1970). */
   since: number | null;
-  /** Only our own server's (the skins' list). Otherwise they come before GameBanana's. */
-  own?: boolean;
+  /** Only this site's (the skins' list). Absent: every one's, our own server's before GameBanana's. */
+  source?: ListingSource;
 };
 
 /** A mod file of this machine, looked at for putting it on our server. `fighter`: its first skin's (gmCharacterKind). */

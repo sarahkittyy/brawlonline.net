@@ -1,4 +1,4 @@
-import type { ListingSort } from "@skins/types";
+import type { ListingSort, ListingSource } from "@skins/types";
 import { create } from "zustand";
 import { combine } from "zustand/middleware";
 
@@ -34,8 +34,8 @@ export const useSkinsView = create(
       sort: "popular" as ListingSort,
       /** Only the mods our own check passed, when there is a list of them. */
       verifiedOnly: true,
-      /** Only the mods on our own server. */
-      ownOnly: false,
+      /** The only site whose mods Install lists; null: every one's. */
+      source: null as ListingSource | null,
       ...FIRST_FILTERS,
       /** The game Downloaded's switches and the music are for, and textures are brought in for (`BrawlBuild.id`). */
       build: PPLUS.id,
@@ -58,7 +58,7 @@ type SkinsView = ListingFilters & {
   reveal: string | null;
   sort: ListingSort;
   verifiedOnly: boolean;
-  ownOnly: boolean;
+  source: ListingSource | null;
   build: string;
   openPacks: string[];
   openMod: string | null;

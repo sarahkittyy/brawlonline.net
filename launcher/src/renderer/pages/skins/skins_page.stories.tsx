@@ -209,9 +209,9 @@ const stub: Partial<SkinsApi> = {
     ];
     return { key: "x", folder: "C:/skins/looked", result: { added: skins, refused: [] } };
   },
-  async listing({ sort, featured, since, own }) {
+  async listing({ sort, featured, since, source }) {
     const items = LISTING.filter(
-      (i) => (!own || i.source === "brawlonline") && i.added >= (since ?? 0) && (!featured || i.likes > 25),
+      (i) => (!source || i.source === source) && i.added >= (since ?? 0) && (!featured || i.likes > 25),
     );
     const by = { popular: "downloads", liked: "likes", viewed: "views", new: "added", updated: "refreshed" } as const;
     items.sort((a, b) => (sort === "name" ? a.name.localeCompare(b.name) : b[by[sort]] - a[by[sort]]));

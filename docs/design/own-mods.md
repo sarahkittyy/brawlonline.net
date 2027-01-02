@@ -5,7 +5,7 @@ Skins that an admin puts on our server, listed on the launcher's Skins page besi
 ## 1. What a player sees
 
 - Ours come first in Install, before GameBanana's first page, in the order of the sort that is picked. A search, a fighter or an age leaves out the ones that don't fit, as for the others.
-- On a card and on a mod's page, the product's name (the sidebar's logo, tiny, on two lines) is where GameBanana's likes are. A chip with the same mark beside Verified lists only ours.
+- On a card and on a mod's page, the product's name (the sidebar's logo, tiny, on two lines) is where GameBanana's likes are. The sites' icons beside the fighter list everyone's mods, only ours or only GameBanana's (`source_picker.tsx`; another site is one more line there).
 - We count downloads. Nobody can like them and views aren't counted, so those two sorts order ours by downloads. All of ours count as Featured.
 - Mature ones are behind Hide mature (on at first), as GameBanana's are. One without the Verified mark is left out while Verified is on.
 - The link Copy gives is `/?mod=bo<number>`.
