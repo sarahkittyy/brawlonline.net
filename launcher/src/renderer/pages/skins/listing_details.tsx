@@ -10,6 +10,8 @@ import type { LibrarySkin, ListingItem, LookedMod } from "@skins/types";
 import { skinOnline, skinUsable } from "@skins/types";
 import { useEffect, useMemo, useState } from "react";
 
+import { OwnModAdmin } from "@/components/own_mods/own_mod_admin";
+
 import { isAtLimit, PPLUS, turnOn } from "./builds";
 import { WithCopyLink } from "./copy_link";
 import { Author, ModName } from "./credit";
@@ -128,6 +130,7 @@ export const ListingDetails = ({ item, have, busy, onBack, onInstall, onUninstal
           />
         )}
       </div>
+      <OwnModAdmin item={item} onDeleted={onBack} />
       <div className={styles.facts}>
         <CheckedMark checked={item.checked} text={true} />
         <ClientSideMark text={true} />

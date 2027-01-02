@@ -18,9 +18,10 @@ use crate::installs::{turn_of, Installs, Looking, Telling};
 use crate::ipc::*;
 use crate::library::{ImportRefusal, ImportResult, Library, LibrarySkin, OnCostume, SkinSource, MAX_SKINS_ON, PPLUS};
 use crate::looked;
+use crate::own_mods::{own_id, source_of_id, OwnMods, BRAWL_ONLINE};
 use crate::texture_skins;
 use crate::stock_pictures::StockPictures;
-use crate::listing::{gamebanana_about, gamebanana_downloads, gamebanana_item, gamebanana_mod, readable_name, Gamebanana, ListingFile, ListingQuery, ListingSort, SkinListing, GAMEBANANA, MAX_DOWNLOAD};
+use crate::listing::{gamebanana_about, gamebanana_downloads, gamebanana_item, gamebanana_mod, readable_name, Gamebanana, ListingFile, ListingQuery, ListingSort, SkinListing, MAX_DOWNLOAD};
 use crate::online::play_files::{self, OnlineSkin};
 use crate::online::{online_files, pictures};
 use crate::pack::DiscRead;
@@ -510,6 +511,8 @@ pub struct LibrarySetup {
     pub netplay_user: Arc<dyn Fn() -> String + Send + Sync>,
     /// The website's address (checked.rs).
     pub website: String,
+    /// The mods on our own server.
+    pub own: Arc<OwnMods>,
     /// The other Brawl builds installed.
     pub builds: BuildsSource,
     pub launch_thumbs: crate::thumbnail_service::LaunchThumbs,
@@ -661,6 +664,14 @@ struct ListingPayload {
     /// Only those added since (seconds since 1970).
     #[serde(default)]
     since: Option<u64>,
+    /// Only our own server's.
+    #[serde(default)]
+    own: bool,
+}
+
+#[derive(Deserialize)]
+struct PathPayload {
+    path: String,
 }
 
 #[derive(Deserialize)]
@@ -828,20 +839,21 @@ async fn fetch_source(src: &SourceRef) -> Result<Fetched, String> {
 
 /// The entry `id` of a list, downloaded and checked, or as it was found before (looked.rs): its key
 /// there, its library and what an install of all of it answers. The page is told how it goes.
-async fn look_at(events: &Events, u: &Path, card: String, p: &InstallPayload) -> Result<(String, Library, ImportResult), IpcError> {
+async fn look_at(events: &Events, own: &OwnMods, u: &Path, card: String, p: &InstallPayload) -> Result<(String, Library, ImportResult), IpcError> {
     let turn = turn_of(&p.id);
     let _turn = turn.lock().await;
     let looking = Looking(Telling::new(events, &p.id));
-    let looked = look_at_now(&looking.0, u, card, p).await?;
+    let from: &dyn SkinListing = if own_id(&p.id).is_some() { own } else { &Gamebanana };
+    let looked = look_at_now(&looking.0, from, u, card, p).await?;
     looking.done();
     Ok(looked)
 }
 
-async fn look_at_now(tell: &Arc<Telling>, u: &Path, card: String, p: &InstallPayload) -> Result<(String, Library, ImportResult), IpcError> {
-    let files = Gamebanana.files(&p.id).await.map_err(IpcError::new)?;
+async fn look_at_now(tell: &Arc<Telling>, from: &dyn SkinListing, u: &Path, card: String, p: &InstallPayload) -> Result<(String, Library, ImportResult), IpcError> {
+    let files = from.files(&p.id).await.map_err(IpcError::new)?;
     let file = best_file(&files).ok_or_else(|| IpcError::new("This link only opens in a browser."))?.clone();
     // (A new version of a mod is another file.)
-    let key = format!("{GAMEBANANA}-{}-{}", p.id, file.id);
+    let key = format!("{}-{}-{}", source_of_id(&p.id), p.id, file.id);
     let (u, card) = (u.to_owned(), PathBuf::from(card));
     // (The turn goes with the work: that goes on when an install is cancelled, and the next must not meet it in the
     // same folder.)
@@ -862,12 +874,11 @@ async fn look_at_now(tell: &Arc<Telling>, u: &Path, card: String, p: &InstallPay
     let (t, size) = (tell.clone(), file.size);
     // (The host may not say the size; the list has it.)
     let on_bytes: OnBytes = Arc::new(move |here, of| t.downloaded(here, if of > 0 { of } else { size }));
-    let got = Gamebanana.download(&file, MAX_DOWNLOAD, Some(on_bytes)).await.map_err(IpcError::new)?;
-    let bytes = got.bytes;
+    let bytes = from.download(&file, MAX_DOWNLOAD, Some(on_bytes)).await.map_err(IpcError::new)?.bytes;
     if !readable_name(&file.name) && ppo_mod_pack::archive::format_of(&bytes) == ppo_mod_pack::archive::Format::File {
         return Err(IpcError::new("No costume of a fighter found."));
     }
-    let (source, name, author, k) = (Gamebanana.source_of(&p.id, &file), p.name.clone(), p.author.clone(), key.clone());
+    let (source, name, author, k) = (from.source_of(&p.id, &file), p.name.clone(), p.author.clone(), key.clone());
     let t = tell.clone();
     let on_costume: OnCostume = Arc::new(move |done, of| t.checked(done, of));
     let turn = LOOKS.lock().await;
@@ -880,6 +891,29 @@ async fn look_at_now(tell: &Arc<Telling>, u: &Path, card: String, p: &InstallPay
     .map_err(|e| IpcError::new(e.to_string()))?
     .map_err(IpcError::new)?;
     Ok((key, lib, result))
+}
+
+/// The mod file `path` of this machine as a launcher would install it (SKINS_CHECK_FILE).
+fn check_file(u: &Path, card: &Path, path: &Path) -> Result<Value, String> {
+    let bytes = std::fs::read(path).map_err(|e| format!("Could not read the file: {e}"))?;
+    if bytes.len() as u64 > MAX_DOWNLOAD {
+        return Err("The file is too large.".into());
+    }
+    let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    if !readable_name(&name) {
+        return Err("No costume of a fighter found.".into());
+    }
+    let (size, key) = (bytes.len(), format!("{BRAWL_ONLINE}-file-{}", &crate::library::sha256_hex(&bytes)[..16]));
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    let found = find_skins(files_of(&name, bytes)?);
+    let (lib, result) = looked::look(u, &key, found, card, disc_of_settings(), SkinSource::File, &stem, None, None)?;
+    let mut counts = crate::checked::CheckedMod::default();
+    counts.count(&result);
+    LOG.info(format!("Checked {name}: {} of {} play online, {} offline only", counts.online, counts.costumes, counts.offline));
+    Ok(json!({
+        "key": key, "folder": lib.files().to_string_lossy(), "fighter": result.added.first().map(|s| s.kind), "result": result,
+        "name": name, "bytes": size, "costumes": counts.costumes, "online": counts.online, "offline": counts.offline,
+    }))
 }
 
 /// The pictures of `skins`, of the library `lib`: each its own, else Project+'s of the costume it stands for. With
@@ -1247,10 +1281,13 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
     });
 
     let checked = Arc::new(Checked::new(&deps.website, &user_data));
-    let known = checked.clone();
+    let (known, own) = (checked.clone(), deps.own.clone());
     registry.handle(SKINS_LISTING_ITEM, move |AboutPayload { id }| {
-        let checked = known.clone();
+        let (checked, own) = (known.clone(), own.clone());
         async move {
+            if own_id(&id).is_some() {
+                return Ok(json!({ "item": own.listing_item(&id).await.map_err(IpcError::new)? }));
+            }
             let id = id.parse().map_err(|_| IpcError::new("Not a GameBanana mod"))?;
             let mut item = gamebanana_item(id).await.map_err(IpcError::new)?;
             checked.mark(std::slice::from_mut(&mut item), &Gamebanana).await;
@@ -1258,17 +1295,25 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
         }
     });
 
-    registry.handle(SKINS_LISTING, move |ListingPayload { kind, search, page, sort, featured, since }| {
-        let checked = checked.clone();
+    let own = deps.own.clone();
+    registry.handle(SKINS_LISTING, move |ListingPayload { kind, search, page, sort, featured, since, own: only_own }| {
+        let (checked, own) = (checked.clone(), own.clone());
         async move {
             let fighter = match kind {
                 Some(k) => Some(u32::from(by_kind(k).ok_or_else(|| IpcError::new("Unknown fighter"))?.cosmetic)),
                 None => None,
             };
             let query = ListingQuery { fighter, search: search.unwrap_or_default(), sort, featured, since, section: None };
-            let mut page = Gamebanana.list(&query, page).await.map_err(IpcError::new)?;
+            if only_own {
+                return Ok(json!({ "page": own.list(&query, page).await.map_err(IpcError::new)? }));
+            }
+            // (Ours come first, whatever the order, so that GameBanana's hundreds don't bury them.)
+            let first = async { if page == 1 { own.matching(&query).await } else { Vec::new() } };
+            let (page, first) = futures::join!(Gamebanana.list(&query, page), first);
+            let mut page = page.map_err(IpcError::new)?;
             checked.drop_hidden(&mut page.items).await;
             page.checked = checked.mark(&mut page.items, &Gamebanana).await;
+            page.items.splice(0..0, first);
             Ok(json!({ "page": page }))
         }
     });
@@ -1278,16 +1323,38 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
         Ok(json!({ "downloads": gamebanana_downloads(&ids).await.map_err(IpcError::new)? }))
     });
 
-    registry.handle(SKINS_ABOUT_MOD, |AboutPayload { id }| async move {
-        let id = id.parse().map_err(|_| IpcError::new("Not a GameBanana mod"))?;
-        Ok(json!({ "about": gamebanana_about(id).await.map_err(IpcError::new)? }))
+    let own = deps.own.clone();
+    registry.handle(SKINS_ABOUT_MOD, move |AboutPayload { id }| {
+        let own = own.clone();
+        async move {
+            if own_id(&id).is_some() {
+                return Ok(json!({ "about": own.about(&id).await.map_err(IpcError::new)? }));
+            }
+            let id = id.parse().map_err(|_| IpcError::new("Not a GameBanana mod"))?;
+            Ok(json!({ "about": gamebanana_about(id).await.map_err(IpcError::new)? }))
+        }
     });
 
-    let (u, card, e) = (user_data.clone(), deps.card.clone(), events.clone());
-    registry.handle(SKINS_LISTING_LOOK, move |p: InstallPayload| {
-        let (u, card, e) = (u.clone(), card(), e.clone());
+    let (u, card) = (user_data.clone(), deps.card.clone());
+    registry.handle(SKINS_CHECK_FILE, move |PathPayload { path }| {
+        let (u, card) = (u.clone(), card());
         async move {
-            let (key, lib, result) = look_at(&e, &u, card, &p).await?;
+            let turn = LOOKS.lock().await;
+            tokio::task::spawn_blocking(move || {
+                let _turn = turn;
+                check_file(&u, Path::new(&card), Path::new(&path))
+            })
+            .await
+            .map_err(|e| IpcError::new(e.to_string()))?
+            .map_err(IpcError::new)
+        }
+    });
+
+    let (u, card, e, own) = (user_data.clone(), deps.card.clone(), events.clone(), deps.own.clone());
+    registry.handle(SKINS_LISTING_LOOK, move |p: InstallPayload| {
+        let (u, card, e, own) = (u.clone(), card(), e.clone(), own.clone());
+        async move {
+            let (key, lib, result) = look_at(&e, &own, &u, card, &p).await?;
             LOG.info(format!("Looked at {key}: {} skins ({} refused)", result.added.len(), result.refused.len()));
             for r in &result.refused {
                 if let ImportRefusal::NotACostume { path, detail } = r {
@@ -1299,14 +1366,16 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
     });
 
     let (l, u, card, e, t) = (lock.clone(), user_data.clone(), deps.card.clone(), events.clone(), thumbs.clone());
+    let own = deps.own.clone();
     let installs = Installs::default();
     let i = installs.clone();
     registry.handle(SKINS_LISTING_INSTALL, move |p: InstallPayload| {
+        let own = own.clone();
         let (l, u, card, e, t) = (l.clone(), u.clone(), card(), e.clone(), t.clone());
         let (i, cancelled) = (i.clone(), i.begin(&p.id));
         async move {
-            let Some(looked) = i.unless_cancelled(&p.id, cancelled, look_at(&e, &u, card.clone(), &p)).await else {
-                LOG.info(format!("The install of {GAMEBANANA}-{} was cancelled", p.id));
+            let Some(looked) = i.unless_cancelled(&p.id, cancelled, look_at(&e, &own, &u, card.clone(), &p)).await else {
+                LOG.info(format!("The install of {}-{} was cancelled", source_of_id(&p.id), p.id));
                 return Ok(json!({ "result": null }));
             };
             let (key, from, looked) = looked?;

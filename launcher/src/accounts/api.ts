@@ -1,11 +1,15 @@
 /* eslint-disable import/no-default-export */
 import {
   ipc_accountsAdminCodeOwner,
+  ipc_accountsAdminDeleteMod,
+  ipc_accountsAdminMods,
   ipc_accountsAdminPlayers,
   ipc_accountsAdminRenameRoom,
+  ipc_accountsAdminSaveMod,
   ipc_accountsAdminSetBanned,
   ipc_accountsAdminSetMuted,
   ipc_accountsAdminUpdateUser,
+  ipc_accountsAdminUploadModFile,
   ipc_accountsAdminUser,
   ipc_accountsBrowseRulesets,
   ipc_accountsCancelSearch,
@@ -188,6 +192,18 @@ const accountsApi: AccountsApi = {
   },
   async adminRenameRoom(uid, code, name) {
     return unwrap(await ipc_accountsAdminRenameRoom.renderer!.trigger({ uid, code, name }));
+  },
+  async adminMods(uid) {
+    return unwrap(await ipc_accountsAdminMods.renderer!.trigger({ uid })).mods;
+  },
+  async adminSaveMod(uid, id, edit) {
+    return unwrap(await ipc_accountsAdminSaveMod.renderer!.trigger({ uid, id, edit }));
+  },
+  async adminDeleteMod(uid, id) {
+    unwrap(await ipc_accountsAdminDeleteMod.renderer!.trigger({ uid, id }));
+  },
+  async adminUploadModFile(uid, path) {
+    return unwrap(await ipc_accountsAdminUploadModFile.renderer!.trigger({ uid, path }));
   },
   async tournament<T>(uid: string | null, method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown) {
     return unwrap(await ipc_accountsTournament.renderer!.trigger({ uid, method, path, body })) as T;

@@ -77,6 +77,8 @@ impl From<String> for Thrown {
 const REQUEST_TIMEOUT_MS: f64 = 15000.0;
 /// A bug report's logs zip can be tens of MB on a slow uplink.
 const UPLOAD_TIMEOUT_MS: f64 = 5.0 * 60.0 * 1000.0;
+/// A mod of up to 64 MB, on a slow line.
+const MOD_UPLOAD_TIMEOUT_MS: f64 = 20.0 * 60.0 * 1000.0;
 
 #[derive(Default)]
 struct Opts<'a> {
@@ -393,6 +395,32 @@ impl AccountsHttpClient {
             _ => body.clone(),
         };
         self.json(method, path, Opts { token, body, ..Opts::default() }).await
+    }
+
+    /// The mods on our own server, the hidden ones too (accounts `own_mods.rs`): an admin's.
+    pub async fn admin_mods(&self, token: &str) -> Result<Js, Thrown> {
+        self.json("GET", "/v1/admin/mods", Opts { token: Some(token), ..Opts::default() }).await
+    }
+
+    /// Puts a mod on the server (`id` null or undefined), or changes what `edit` has of mod `id`.
+    pub async fn admin_save_mod(&self, token: &str, id: &Js, edit: &Js) -> Result<Js, Thrown> {
+        let opts = Opts { token: Some(token), body: edit.clone(), ..Opts::default() };
+        if id.is_nullish() {
+            return self.json("POST", "/v1/admin/mods", opts).await;
+        }
+        self.json("PUT", &format!("/v1/admin/mods/{}", encode_uri_component(&id.to_js_string())), opts).await
+    }
+
+    pub async fn admin_delete_mod(&self, token: &str, id: &Js) -> Result<(), Thrown> {
+        let path = format!("/v1/admin/mods/{}", encode_uri_component(&id.to_js_string()));
+        self.json("DELETE", &path, Opts { token: Some(token), ..Opts::default() }).await?;
+        Ok(())
+    }
+
+    /// A mod's file or a picture, for `admin_save_mod` to name: `{ name, bytes, picture }`.
+    pub async fn admin_upload_mod_file(&self, token: &str, file: Vec<u8>) -> Result<Js, Thrown> {
+        let opts = Opts { token: Some(token), raw: Some((file, "application/octet-stream")), timeout_ms: Some(MOD_UPLOAD_TIMEOUT_MS), ..Opts::default() };
+        self.json("PUT", "/v1/admin/mods/files", opts).await
     }
 
     /// The Other Games room with this exact code, private ones too (which game it needs).

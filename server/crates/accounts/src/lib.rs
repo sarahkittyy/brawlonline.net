@@ -24,6 +24,7 @@ pub mod live;
 pub mod mail;
 pub mod mentions;
 pub mod notices;
+pub mod own_mods;
 pub mod pages;
 pub mod password;
 pub mod profile;
@@ -52,6 +53,7 @@ use axum::Router;
 use common::playkey::PlayKeySecret;
 use common::ratelimit::{
     RateLimiter, Window, AUTH_WINDOWS, BLOG_IP_WINDOWS, BUG_REPORT_IP_WINDOWS, DAY, HISTORY_WINDOWS,
+    MOD_DOWNLOAD_IP_WINDOWS,
     LEADERBOARD_IP_WINDOWS, MAIL_RECIPIENT_WINDOWS, PROFILE_EDIT_WINDOWS, PROFILE_IP_WINDOWS, ROOMS_WINDOWS,
     ROOM_NAME_WINDOWS, RULESET_EDIT_WINDOWS, RULESET_LOOKUP_IP_WINDOWS, RULESET_PUBLISH_WINDOWS,
     ROOM_SAVE_FETCH_WINDOWS, ROOM_SAVE_UPLOAD_WINDOWS, SD_LISTING_FETCH_WINDOWS, SD_LISTING_UPLOAD_WINDOWS,
@@ -185,6 +187,8 @@ pub struct Limits {
     pub room_save_upload: RateLimiter<uuid::Uuid>,
     /// Lobby saves fetched per account: [`ROOM_SAVE_FETCH_WINDOWS`].
     pub room_save_fetch: RateLimiter<uuid::Uuid>,
+    /// Our own mods downloaded per client IP (IPv6 per /64): [`MOD_DOWNLOAD_IP_WINDOWS`].
+    pub mod_download_ip: RateLimiter<IpAddr>,
     /// Blog pages per client IP (IPv6 per /64): [`BLOG_IP_WINDOWS`].
     pub blog_ip: RateLimiter<IpAddr>,
     /// Friend requests sent per account: [`FRIEND_REQUEST_WINDOWS`].
@@ -228,6 +232,7 @@ impl Limits {
             sd_listing_fetch: RateLimiter::new(&SD_LISTING_FETCH_WINDOWS),
             room_save_upload: RateLimiter::new(&ROOM_SAVE_UPLOAD_WINDOWS),
             room_save_fetch: RateLimiter::new(&ROOM_SAVE_FETCH_WINDOWS),
+            mod_download_ip: RateLimiter::new(&MOD_DOWNLOAD_IP_WINDOWS),
             blog_ip: RateLimiter::new(&BLOG_IP_WINDOWS),
             friend_requests: RateLimiter::new(&FRIEND_REQUEST_WINDOWS),
             coin_pay: RateLimiter::new(&COIN_PAY_WINDOWS),
@@ -271,6 +276,14 @@ pub fn router(state: AppState) -> Router {
     let media_limit = usize::try_from(state.cfg.blog_media_max_bytes.saturating_add(1024 * 1024)).unwrap_or(usize::MAX);
     let blog_media =
         Router::new().route("/v1/blog/media", put(blog::upload_media)).layer(RequestBodyLimitLayer::new(media_limit));
+    // Our own mods (own_mods.rs): an upload is a mod's file or a picture, checked there too.
+    let mod_edits = Router::new()
+        .route("/v1/admin/mods", get(own_mods::admin_list).post(own_mods::admin_add))
+        .route("/v1/admin/mods/{id}", put(own_mods::admin_change).delete(own_mods::admin_remove))
+        .layer(RequestBodyLimitLayer::new(own_mods::MAX_BODY));
+    let mod_files = Router::new()
+        .route("/v1/admin/mods/files", put(own_mods::upload))
+        .layer(RequestBodyLimitLayer::new(own_mods::MAX_MOD_BYTES as usize + 1024 * 1024));
     // Tournaments: while they are hidden from a caller (`pp-admin tournament who-sees testers`),
     // tournaments::access::gate answers for every one of these.
     let tournament_routes = Router::new()
@@ -457,6 +470,9 @@ pub fn router(state: AppState) -> Router {
         .route("/healthz", get(api::healthz))
         .route("/v1/launcher", get(launcher::settings))
         .route("/v1/games", get(launcher::games))
+        .route("/v1/mods", get(own_mods::list))
+        .route("/v1/mods/pictures/{name}", get(own_mods::picture))
+        .route("/v1/mods/{id}/{file}", get(own_mods::download))
         .route("/v1/bug-reports", post(bug_reports::create))
         .layer(RequestBodyLimitLayer::new(16 * 1024))
         .merge(uploads)
@@ -464,6 +480,8 @@ pub fn router(state: AppState) -> Router {
         .merge(room_saves)
         .merge(blog_posts)
         .merge(blog_media)
+        .merge(mod_edits)
+        .merge(mod_files)
         .layer(json_gzip())
         .layer(TraceLayer::new_for_http())
         .with_state(state)
@@ -523,6 +541,7 @@ pub async fn serve(listener: tokio::net::TcpListener, state: AppState) -> anyhow
     let twitch_poller = twitch::poller(state.clone());
     let search_ticker = search::ticker(state.clone());
     let notice_watcher = notices::watcher(state.clone());
+    let mod_sweeper = own_mods::sweeper(state.clone());
     let app = router(state).into_make_service_with_connect_info::<SocketAddr>();
     tokio::select! {
         r = axum::serve(listener, app) => r?,
@@ -541,6 +560,7 @@ pub async fn serve(listener: tokio::net::TcpListener, state: AppState) -> anyhow
         () = search_ticker => {}
         () = chat_pruner => {}
         () = notice_watcher => {}
+        () = mod_sweeper => {}
     }
     Ok(())
 }

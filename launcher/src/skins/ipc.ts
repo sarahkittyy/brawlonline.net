@@ -4,6 +4,7 @@ import { _, makeEndpoint } from "utils/ipc";
 import type {
   AboutMod,
   BrawlBuild,
+  CheckedFile,
   HdTexturesProgress,
   HdTexturesState,
   Imported,
@@ -155,6 +156,8 @@ export const ipc_skinsListingDownloads = makeEndpoint.main(
 export const ipc_skinsAboutMod = makeEndpoint.main("skins_aboutMod", <{ id: string }>_, <{ about: AboutMod }>_);
 
 export const ipc_skinsListingItem = makeEndpoint.main("skins_listingItem", <{ id: string }>_, <{ item: ListingItem }>_);
+
+export const ipc_skinsCheckFile = makeEndpoint.main("skins_checkFile", <{ path: string }>_, <CheckedFile>_);
 
 export const ipc_skinsListingLook = makeEndpoint.main(
   "skins_listingLook",

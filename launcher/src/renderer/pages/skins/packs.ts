@@ -12,12 +12,16 @@ export type PackLine = { pack: SkinPack; open: boolean } | { skin: LibrarySkin; 
 /** What the skins of one download share; null: the skin came by itself. */
 const downloadOf = (skin: LibrarySkin) => {
   const { source, name } = skin;
+  const entry = entryOf(skin);
+  if (entry) {
+    return entry;
+  }
   if (source.kind === "url") {
     return `url:${source.url}`;
   }
   // (Of a file only the name is known: a pack's skins are "Mod (Gold)", "Mod (Red)".)
   const { mod, variant } = splitName(name);
-  return entryOf(skin) ?? (variant === null ? null : `file:${mod}`);
+  return variant === null ? null : `file:${mod}`;
 };
 
 /** The mod's name in its skins' ("Mod (Gold)"). One of them may be called just that, brackets of its own and all. */

@@ -80,14 +80,18 @@ pub const SKINS_PICTURES_MADE: &str = "skins_picturesMade";
 pub const SKINS_DISK: &str = "skins_disk";
 /// `{}` → `{ success: true }`: `cache` emptied.
 pub const SKINS_CLEAR_CACHE: &str = "skins_clearCache";
-/// `{ kind, search?, page, sort, featured?, since? }` → `{ page: ListingPage }`. `kind` null: every fighter's. `sort`:
-/// listing.rs ListingSort. `since`: only those added since (seconds since 1970).
+/// `{ kind, search?, page, sort, featured?, since?, own? }` → `{ page: ListingPage }`. `kind` null: every fighter's.
+/// `sort`: listing.rs ListingSort. `since`: only those added since (seconds since 1970). `own`: only our own server's
+/// (own_mods.rs), which are before GameBanana's otherwise.
 pub const SKINS_LISTING: &str = "skins_listing";
 /// `{ ids }` → `{ downloads: { [id]: number } }`: how often GameBanana's mods were downloaded.
 pub const SKINS_LISTING_DOWNLOADS: &str = "skins_listingDownloads";
 /// `{ id }` → `{ about: AboutMod }`: what GameBanana says of this mod (listing.rs).
 pub const SKINS_ABOUT_MOD: &str = "skins_aboutMod";
-/// `{ id }` → `{ item: ListingItem }`: this GameBanana mod as the list has it.
+/// `{ path }` → `{ key, folder, result: ImportResult, name, bytes, costumes, online, offline, fighter }`: a file of this
+/// machine looked at as SKINS_LISTING_LOOK does, for an admin who puts it on our server. `fighter`: its first skin's.
+pub const SKINS_CHECK_FILE: &str = "skins_checkFile";
+/// `{ id }` → `{ item: ListingItem }`: this mod as the list has it (`bo<number>`: our own server's, asked now).
 pub const SKINS_LISTING_ITEM: &str = "skins_listingItem";
 /// `{ id, name, author? }` → `{ key, folder, result: ImportResult }`: downloaded and checked, not
 /// installed (looked.rs).

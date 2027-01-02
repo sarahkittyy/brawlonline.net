@@ -61,7 +61,7 @@ export const CopyLink = ({ modId }: { modId: string }) => {
   );
 };
 
-/** A mod's name with the button beside it; without one for a skin that is no mod's of GameBanana's. */
+/** A mod's name with the button beside it; without one for a skin that is no listed mod's. */
 export const WithCopyLink = ({ modId, children }: React.PropsWithChildren<{ modId: string | null }>) => (
   <div className={styles.named}>
     {children}

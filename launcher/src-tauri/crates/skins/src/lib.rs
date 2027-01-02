@@ -27,6 +27,7 @@ pub mod library_setup;
 pub mod listing;
 pub mod looked;
 pub mod online;
+pub mod own_mods;
 pub mod pack;
 pub mod portraits;
 pub mod thumbnail_service;

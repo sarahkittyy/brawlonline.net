@@ -13,7 +13,7 @@ use std::collections::HashMap;
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ListingItem {
-    /// Which source: [`GAMEBANANA`].
+    /// Which source: [`GAMEBANANA`], or our own server (own_mods.rs).
     pub source: &'static str,
     /// The source's id of it (GameBanana's mod id).
     pub id: String,
@@ -112,7 +112,7 @@ impl ListingSort {
     }
 
     /// Sorts whole lists as the site would.
-    fn sort(self, items: &mut [ListingItem]) {
+    pub(crate) fn sort(self, items: &mut [ListingItem]) {
         use std::cmp::Reverse;
         match self {
             ListingSort::Popular => items.sort_by_key(|i| Reverse(i.downloads)),

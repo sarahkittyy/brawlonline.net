@@ -516,6 +516,15 @@ pub struct Config {
     /// All the blog's media together (bytes; default 20 GiB). Past it uploads are refused (507).
     #[arg(long, env = "BLOG_MEDIA_MAX_TOTAL_BYTES", default_value_t = 20 * 1024 * 1024 * 1024)]
     pub blog_media_max_total_bytes: u64,
+
+    /// Where our own mods' files and pictures go (own_mods.rs). Relative to the working directory (on prod
+    /// /var/lib/ppserver, so /var/lib/ppserver/mods).
+    #[arg(long, env = "MODS_DIR", default_value = "mods")]
+    pub mods_dir: std::path::PathBuf,
+
+    /// All of them together (bytes; default 5 GiB). Past it uploads are refused (507).
+    #[arg(long, env = "MODS_MAX_TOTAL_BYTES", default_value_t = 5 * 1024 * 1024 * 1024)]
+    pub mods_max_total_bytes: u64,
 }
 
 impl Config {
@@ -568,6 +577,8 @@ impl Config {
             blog_media_dir: std::env::temp_dir().join("pp-accounts-test-blog-media"),
             blog_media_max_bytes: 95 * 1024 * 1024,
             blog_media_max_total_bytes: 20 * 1024 * 1024 * 1024,
+            mods_dir: std::env::temp_dir().join("pp-accounts-test-mods"),
+            mods_max_total_bytes: 5 * 1024 * 1024 * 1024,
         }
     }
 }

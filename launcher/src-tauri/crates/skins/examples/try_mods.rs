@@ -74,6 +74,7 @@ fn main() -> Result<(), String> {
                 user_data: of(2)?,
                 builds: Arc::new(Vec::new),
                 website: String::new(),
+                api: "https://brawlonline.net".into(),
                 games: String::new(),
                 songs: None,
                 stages: None,

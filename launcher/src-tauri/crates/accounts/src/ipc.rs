@@ -43,6 +43,10 @@ pub const ACCOUNTS_ADMIN_SET_BANNED: &str = "accounts_adminSetBanned";
 pub const ACCOUNTS_ADMIN_UPDATE_USER: &str = "accounts_adminUpdateUser";
 pub const ACCOUNTS_ADMIN_CODE_OWNER: &str = "accounts_adminCodeOwner";
 pub const ACCOUNTS_ADMIN_RENAME_ROOM: &str = "accounts_adminRenameRoom";
+pub const ACCOUNTS_ADMIN_MODS: &str = "accounts_adminMods";
+pub const ACCOUNTS_ADMIN_SAVE_MOD: &str = "accounts_adminSaveMod";
+pub const ACCOUNTS_ADMIN_DELETE_MOD: &str = "accounts_adminDeleteMod";
+pub const ACCOUNTS_ADMIN_UPLOAD_MOD_FILE: &str = "accounts_adminUploadModFile";
 pub const ACCOUNTS_TOURNAMENT: &str = "accounts_tournament";
 pub const ACCOUNTS_MOD_ROOM: &str = "accounts_modRoom";
 pub const ACCOUNTS_RULESET: &str = "accounts_ruleset";
@@ -61,7 +65,7 @@ pub const ACCOUNTS_SET_REMEMBERED_RULESET: &str = "accounts_setRememberedRuleset
 pub const ACCOUNTS_SERVICE_URLS: &str = "accounts_serviceUrls";
 
 /// Every endpoint of this file.
-pub const CHANNELS: [&str; 56] = [
+pub const CHANNELS: [&str; 60] = [
     ACCOUNTS_SIGN_UP,
     ACCOUNTS_LOGIN,
     ACCOUNTS_LOGOUT,
@@ -102,6 +106,10 @@ pub const CHANNELS: [&str; 56] = [
     ACCOUNTS_ADMIN_UPDATE_USER,
     ACCOUNTS_ADMIN_CODE_OWNER,
     ACCOUNTS_ADMIN_RENAME_ROOM,
+    ACCOUNTS_ADMIN_MODS,
+    ACCOUNTS_ADMIN_SAVE_MOD,
+    ACCOUNTS_ADMIN_DELETE_MOD,
+    ACCOUNTS_ADMIN_UPLOAD_MOD_FILE,
     ACCOUNTS_TOURNAMENT,
     ACCOUNTS_MOD_ROOM,
     ACCOUNTS_RULESET,

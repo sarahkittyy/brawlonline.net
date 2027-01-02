@@ -2,7 +2,7 @@
 //! installs (library_setup.rs) and the Stages tab's (ppo-stages) are these.
 
 use crate::ipc::SKINS_LISTING_PROGRESS;
-use crate::listing::GAMEBANANA;
+use crate::own_mods::source_of_id;
 use ppo_ipc::Events;
 use serde_json::json;
 use std::collections::btree_map::BTreeMap;
@@ -27,7 +27,7 @@ impl Telling {
     }
 
     pub fn send(&self, progress: Option<f64>) {
-        self.events.emit(SKINS_LISTING_PROGRESS, json!({ "source": GAMEBANANA, "id": self.id, "progress": progress }));
+        self.events.emit(SKINS_LISTING_PROGRESS, json!({ "source": source_of_id(&self.id), "id": self.id, "progress": progress }));
     }
 
     /// `part` of the way there (never back: costumes are checked on several threads).

@@ -1,0 +1,30 @@
+/** The mods on our own server: the Admin box's list, a mod's form, and the tools on a mod's page (an admin's). */
+export const OwnModsMessages = {
+  // Reused: skins, install (Skins page), cancel, name, back (admin), edit, credits, clear (Skins page).
+  title: () => "Skins",
+  edit: () => "Edit",
+  cancel: () => "Cancel",
+  name: () => "Name",
+  credits: () => "Credits",
+  search: () => "Search",
+  remove: () => "Remove",
+  verified: () => "Verified",
+  // New, for review.
+  add: () => "Add skin",
+  editTitle: () => "Edit skin",
+  file: () => "File",
+  pictures: () => "Pictures",
+  author: () => "Author",
+  authorPage: () => "Author's page",
+  description: () => "Description",
+  creditsHint: () => "One per line. Name: what they did",
+  hidden: () => "Hidden",
+  mature: () => "Mature",
+  save: () => "Save",
+  delete: () => "Delete",
+  deleteTitle: () => "Are you sure?",
+  deleteText: (name: string) => `Delete ${name} for good?`,
+  costumes: (count: number) => `${count} ${count === 1 ? "costume" : "costumes"}`,
+  offline: (count: number) => `${count} offline only`,
+  unusable: (count: number) => `${count} can't be used`,
+};

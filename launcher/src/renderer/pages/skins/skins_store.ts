@@ -34,12 +34,14 @@ export const useSkinsView = create(
       sort: "popular" as ListingSort,
       /** Only the mods our own check passed, when there is a list of them. */
       verifiedOnly: true,
+      /** Only the mods on our own server. */
+      ownOnly: false,
       ...FIRST_FILTERS,
       /** The game Downloaded's switches and the music are for, and textures are brought in for (`BrawlBuild.id`). */
       build: PPLUS.id,
       /** Downloaded's packs that are open (packs.ts `SkinPack.key`). */
       openPacks: [] as string[],
-      /** The mod whose page a link asked for (GameBanana's id), until it is open. */
+      /** The mod whose page a link asked for (`ListingItem.id`), until it is open. */
       openMod: null as string | null,
     },
     (set) => ({ show: (next: Partial<SkinsView>) => set(next) }),
@@ -56,6 +58,7 @@ type SkinsView = ListingFilters & {
   reveal: string | null;
   sort: ListingSort;
   verifiedOnly: boolean;
+  ownOnly: boolean;
   build: string;
   openPacks: string[];
   openMod: string | null;

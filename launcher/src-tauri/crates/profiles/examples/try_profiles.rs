@@ -69,6 +69,7 @@ fn main() -> Result<(), String> {
         user_data: user_data.clone(),
         builds: Arc::new(Vec::new),
         website: String::new(),
+        api: "https://brawlonline.net".into(),
         games: String::new(),
         songs: Some(Arc::new(PageSongs(music.clone()))),
         stages: Some(Arc::new(PageStages(stages.clone()))),

@@ -139,6 +139,10 @@ pub fn setup(registry: &mut Registry, _events: Events, deps: AccountsSetup) -> A
     endpoint!(ACCOUNTS_ADMIN_UPDATE_USER, Some("uid"), |m, p| m.admin_update_user(&uid(&p), &f(&p, "target"), &f(&p, "update")));
     endpoint!(ACCOUNTS_ADMIN_CODE_OWNER, Some("uid"), |m, p| m.admin_code_owner(&uid(&p), &f(&p, "code")));
     endpoint!(ACCOUNTS_ADMIN_RENAME_ROOM, Some("uid"), |m, p| m.admin_rename_room(&uid(&p), &f(&p, "code"), &f(&p, "name")));
+    endpoint!(ACCOUNTS_ADMIN_MODS, Some("uid"), |m, p| m.admin_mods(&uid(&p)));
+    endpoint!(ACCOUNTS_ADMIN_SAVE_MOD, Some("uid"), |m, p| m.admin_save_mod(&uid(&p), &f(&p, "id"), &f(&p, "edit")));
+    endpoint!(ACCOUNTS_ADMIN_DELETE_MOD, Some("uid"), |m, p| m.admin_delete_mod(&uid(&p), &f(&p, "id")));
+    endpoint!(ACCOUNTS_ADMIN_UPLOAD_MOD_FILE, Some("uid"), |m, p| m.admin_upload_mod_file(&uid(&p), &f(&p, "path").to_js_string()));
     endpoint!(ACCOUNTS_TOURNAMENT, Some("uid"), |m, p| m.tournament(&f(&p, "uid"), &f(&p, "method"), &f(&p, "path"), &f(&p, "body")));
     endpoint!(ACCOUNTS_MOD_ROOM, Some("uid"), |m, p| m.mod_room(&uid(&p), &f(&p, "code").to_js_string()));
     endpoint!(ACCOUNTS_RULESET, Some("code"), |m, p| m.ruleset(&f(&p, "code")));

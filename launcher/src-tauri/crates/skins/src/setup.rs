@@ -55,6 +55,8 @@ pub struct SkinsSetup {
     pub builds: crate::library_setup::BuildsSource,
     /// The website's address.
     pub website: String,
+    /// The accounts API's (own_mods.rs).
+    pub api: String,
     /// The games store's: its catalog's (ppo-dolphin-games).
     pub games: String,
     /// The Music tab's: songs brought in go there.
@@ -188,6 +190,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) -> (Arc<
                 builds: deps.builds.clone(),
                 netplay_user: Arc::new(move || d8.netplay_user_folder()),
                 website: deps.website.clone(),
+                own: Arc::new(crate::own_mods::OwnMods::new(&deps.api)),
             },
         )
     };

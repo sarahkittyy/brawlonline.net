@@ -12,6 +12,9 @@
 //!         --ids 1,2         only these mods
 //!         --downloads <n>   at once (default 4), --checks <n> (default 2)
 //!
+//! `--file <mod>` checks one skin mod on this machine instead, and prints one line of JSON, which `pp-admin mods --check`
+//! takes (docs/design/own-mods.md section 4).
+//!
 //! Only mods that are new or changed since they were checked are downloaded, unless the checks are other
 //! ones ([`Kind::basis`]). A download stays in memory, and what a check unpacks is deleted after it. Each
 //! mod is checked in a process of its own: one that hangs or crashes there costs only itself.
@@ -381,6 +384,10 @@ async fn run(args: &Args) -> Result<(), String> {
     };
     if !card.is_file() || !disc.is_dir() {
         return Err("the card or the disc folder isn't there".into());
+    }
+    if let Some(file) = args.path("file") {
+        println!("{}", skins::check_file(&card, disc, &file)?);
+        return Ok(());
     }
     let release = &ppo_dolphin_install::pplus_release::pplus_release().version;
     let only = args.0.get("kind");

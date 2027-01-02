@@ -21,6 +21,8 @@ import type {
   MatchHistoryPage,
   MatchOpponent,
   MyRulesets,
+  OwnMod,
+  OwnModEdit,
   PlayerProfile,
   ProfileUpdate,
   PublicModRoom,
@@ -34,6 +36,7 @@ import type {
   RulesetPage,
   RulesetView,
   SignUpRequest,
+  StoredModFile,
   TwitchLink,
   TwitchStream,
 } from "./types";
@@ -242,6 +245,30 @@ export const ipc_accountsAdminRenameRoom = makeEndpoint.main(
   "accounts_adminRenameRoom",
   <{ uid: string; code: string; name: string | null }>_,
   <R<string | null>>_,
+);
+
+export const ipc_accountsAdminMods = makeEndpoint.main(
+  "accounts_adminMods",
+  <{ uid: string }>_,
+  <R<{ mods: OwnMod[] }>>_,
+);
+
+export const ipc_accountsAdminSaveMod = makeEndpoint.main(
+  "accounts_adminSaveMod",
+  <{ uid: string; id: number | null; edit: OwnModEdit }>_,
+  <R<OwnMod>>_,
+);
+
+export const ipc_accountsAdminDeleteMod = makeEndpoint.main(
+  "accounts_adminDeleteMod",
+  <{ uid: string; id: number }>_,
+  <R<void>>_,
+);
+
+export const ipc_accountsAdminUploadModFile = makeEndpoint.main(
+  "accounts_adminUploadModFile",
+  <{ uid: string; path: string }>_,
+  <R<StoredModFile>>_,
 );
 
 export const ipc_accountsTournament = makeEndpoint.main(

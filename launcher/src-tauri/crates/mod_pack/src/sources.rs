@@ -97,7 +97,9 @@ pub enum Resolve {
 /// are on, over https.
 pub fn is_mod_host(url: &str) -> bool {
     const HOSTS: [&str; 6] = ["gamebanana.com", "mediafire.com", "dropbox.com", "dl.dropbox.com", "dl.dropboxusercontent.com", "drive.google.com"];
-    url.starts_with("https://") && host_and_path(url).is_some_and(|(host, _)| HOSTS.contains(&host.as_str()))
+    // (Our own server's: ppo-skins own_mods.rs.)
+    let ours = |host: &str, path: &str| host == "brawlonline.net" && path.starts_with("/v1/mods/");
+    url.starts_with("https://") && host_and_path(url).is_some_and(|(host, path)| HOSTS.contains(&host.as_str()) || ours(&host, &path))
 }
 
 const FILE_ENDS: [&str; 5] = [".zip", ".rar", ".7z", ".pac", ".pcs"];
@@ -350,6 +352,14 @@ pub fn url_part(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_shared_profile_may_name_our_own_servers_mods() {
+        assert!(is_mod_host("https://brawlonline.net/v1/mods/12/mario.zip"));
+        assert!(!is_mod_host("http://brawlonline.net/v1/mods/12/mario.zip"));
+        assert!(!is_mod_host("https://brawlonline.net/v1/admin/mods"));
+        assert!(!is_mod_host("https://brawlonline.net.example.com/v1/mods/12/mario.zip"));
+    }
 
     #[tokio::test]
     async fn a_download_that_stops_is_given_up() {

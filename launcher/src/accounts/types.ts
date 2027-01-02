@@ -737,6 +737,13 @@ export interface AccountsApi {
   adminCodeOwner(uid: string, code: string): Promise<AdminCodeOwner>;
   /** Renames an open room (P+ or Other Games) as its host would; what was stored comes back. */
   adminRenameRoom(uid: string, code: string, name: string | null): Promise<string | null>;
+  /** The mods on our own server (docs/design/own-mods.md), the hidden ones too: an admin's. */
+  adminMods(uid: string): Promise<OwnMod[]>;
+  /** Puts a mod there (`id` null), or changes what `edit` has of it. */
+  adminSaveMod(uid: string, id: number | null, edit: OwnModEdit): Promise<OwnMod>;
+  adminDeleteMod(uid: string, id: number): Promise<void>;
+  /** Puts a file of this machine there, a mod's or a picture, for `adminSaveMod` to name. */
+  adminUploadModFile(uid: string, path: string): Promise<StoredModFile>;
   /** Any call of the tournaments API (docs/design/tournaments.md §16, §17), under `/v1/tournaments` or
    * `/v1/admin/tournaments`; `uid` null reads without a session. The shapes are `@accounts/tournament_types`. */
   tournament<T>(
@@ -781,3 +788,56 @@ export class AccountsError extends Error {
 
 /** Codes that mean the stored session is gone and the user has to log in again. */
 export const SESSION_EXPIRED_CODES = new Set(["unauthorized", "no_session"]);
+
+/** A mod on our own server, as an admin sees it (accounts' own_mods.rs). */
+export type OwnMod = {
+  id: number;
+  /** gmCharacterKind. */
+  fighter: number;
+  name: string;
+  author: string;
+  /** The author's own page, or "". */
+  authorPage: string;
+  description: string;
+  /** One a line: a name, or "name: what they did". */
+  credits: string;
+  nsfw: boolean;
+  /** Only admins see it. */
+  hidden: boolean;
+  /** An admin took the Verified mark away. */
+  unverified: boolean;
+  /** What the check found in its file. */
+  costumes: number;
+  online: number;
+  offline: number;
+  /** The file's stored name, the name it was uploaded under, and its size. */
+  file: string;
+  fileName: string;
+  fileBytes: number;
+  /** Stored names, the first one first. */
+  pictures: string[];
+  downloads: number;
+  /** Seconds since 1970, as the next two. */
+  addedAt: number;
+  refreshedAt: number;
+  updatedAt: number;
+};
+
+/** What changes of a mod; a new one needs its name, fighter and file. */
+export type OwnModEdit = Partial<
+  Pick<
+    OwnMod,
+    | "fighter"
+    | "name"
+    | "author"
+    | "authorPage"
+    | "description"
+    | "credits"
+    | "nsfw"
+    | "hidden"
+    | "unverified"
+    | "pictures"
+  >
+> & { file?: { stored: string; name: string; costumes: number; online: number; offline: number } };
+
+export type StoredModFile = { name: string; bytes: number; picture: boolean };

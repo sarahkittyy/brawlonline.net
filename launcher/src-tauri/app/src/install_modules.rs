@@ -470,6 +470,7 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
             user_data: user_data.clone(),
             builds: brawl_builds.clone(),
             website: website.clone(),
+            api: accounts_api.clone(),
             games: games_store,
             songs: Some(Arc::new(ppo_music::setup::PageSongs(music.clone()))),
             stages: Some(Arc::new(ppo_stages::setup::PageStages(stages.clone()))),

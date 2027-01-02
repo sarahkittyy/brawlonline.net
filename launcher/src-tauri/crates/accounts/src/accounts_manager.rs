@@ -380,6 +380,27 @@ impl AccountsManager {
         self.with_session(&uid, |token| async move { self.0.client.tournament(Some(&token), &method, &path, body).await }).await
     }
 
+    pub async fn admin_mods(&self, uid: &str) -> Answer {
+        self.with_session(uid, |token| async move { self.0.client.admin_mods(&token).await }).await
+    }
+
+    pub async fn admin_save_mod(&self, uid: &str, id: &Js, edit: &Js) -> Answer {
+        self.with_session(uid, |token| async move { self.0.client.admin_save_mod(&token, id, edit).await }).await
+    }
+
+    pub async fn admin_delete_mod(&self, uid: &str, id: &Js) -> Answer {
+        self.with_session(uid, |token| async move { undefined(self.0.client.admin_delete_mod(&token, id).await) }).await
+    }
+
+    /// Puts the file `path` of this machine on the server (client.rs `admin_upload_mod_file`).
+    pub async fn admin_upload_mod_file(&self, uid: &str, path: &str) -> Answer {
+        self.with_session(uid, |token| async move {
+            let file = tokio::fs::read(path).await.map_err(|e| Thrown::Other(format!("Could not read the file: {e}")))?;
+            self.0.client.admin_upload_mod_file(&token, file).await
+        })
+        .await
+    }
+
     pub async fn mod_room(&self, uid: &str, code: &str) -> Answer {
         self.with_session(uid, |token| async move { self.0.client.mod_room(&token, code).await }).await
     }

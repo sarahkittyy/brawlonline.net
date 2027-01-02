@@ -603,7 +603,7 @@ async fn every_endpoint_is_its_method() {
     report(differ, endpoints.len());
 }
 
-/// The endpoints are the 56 of ipc.ts, and `accounts_serviceUrls` answers the URLs as
+/// The endpoints are the 60 of ipc.ts, and `accounts_serviceUrls` answers the URLs as
 /// `resolveServiceUrls` writes them.
 #[tokio::test]
 async fn the_endpoints_are_those_of_ipc_ts() {
@@ -614,7 +614,7 @@ async fn the_endpoints_are_those_of_ipc_ts() {
         .map(str::to_owned)
         .collect();
     theirs.sort();
-    assert_eq!(theirs.len(), 56);
+    assert_eq!(theirs.len(), 60);
 
     let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("ppo-accounts-wire").join(format!("{}-setup", std::process::id()));
     let mut registry = ppo_ipc::Registry::new();

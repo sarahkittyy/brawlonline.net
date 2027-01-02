@@ -3,6 +3,7 @@ import {
   ipc_skinsAboutMod,
   ipc_skinsBuildOnline,
   ipc_skinsBuilds,
+  ipc_skinsCheckFile,
   ipc_skinsClearCache,
   ipc_skinsDisk,
   ipc_skinsFallback,
@@ -180,6 +181,10 @@ const skinsApi: SkinsApi = {
   async listingItem(id) {
     const { result } = await ipc_skinsListingItem.renderer!.trigger({ id });
     return result.item;
+  },
+  async checkFile(path) {
+    const { result } = await ipc_skinsCheckFile.renderer!.trigger({ path });
+    return result;
   },
   async lookAtListing(item) {
     const { result } = await ipc_skinsListingLook.renderer!.trigger({

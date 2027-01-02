@@ -68,7 +68,7 @@ const CreditsList = ({ groups }: { groups: CreditGroup[] }) => (
   <div className={styles.list} data-testid="mod-credits">
     {groups.map((group, i) => (
       <section key={i}>
-        <h3>{group.name}</h3>
+        {group.name && <h3>{group.name}</h3>}
         {group.people.map((person, j) => (
           <div key={j} className={styles.person}>
             {person.page ? (

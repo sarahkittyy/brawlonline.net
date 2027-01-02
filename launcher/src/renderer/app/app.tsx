@@ -10,6 +10,7 @@ import { Sidebar } from "@/app/shell/sidebar";
 import { WindowButtonsRoom, WindowDragStrip } from "@/app/shell/window_drag_strip";
 import { AuthGuard } from "@/components/auth_guard";
 import { LoginNotice } from "@/components/login_notice/login_notice";
+import { OwnModForm } from "@/components/own_mods/own_mod_form";
 import { ProfileDialog } from "@/components/profile/profile_dialog";
 import { RosettaInstallDialog } from "@/components/rosetta_install_dialog/rosetta_install_dialog";
 import { SocialRoot } from "@/components/social/social_root";
@@ -117,6 +118,7 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
       <LoginDialog />
       <ReplayVersionDialog />
       <WatchDownloadDialog />
+      <OwnModForm />
       <PPlusBuildDialog />
       <ProjectPunchDialog />
       <EmissaryDialog />

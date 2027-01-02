@@ -893,6 +893,24 @@ describe("SkinsPage", () => {
     expect(within(screen.getByTestId("skin-details")).queryByTestId("mod-copy")).toBeNull();
   });
 
+  it("has our own server's mods among the others: our name in place of likes, and a filter for them", async () => {
+    const ours = { ...LISTING.items[0], source: "brawlonline" as const, id: "bo3", name: "Blue Mario", page: "" };
+    const url = "https://brawlonline.net/v1/mods/3/blue.zip";
+    const blue = skin({ sha256: "c".repeat(64), name: "Blue Mario", source: { kind: "url", url } });
+    skins.library.mockImplementation(async () => ({ skins: [blue], folder: "C:/u/skins/library" }));
+    skins.listing.mockImplementation(async () => ({ ...LISTING, items: [ours, ...LISTING.items] }));
+    render(<SkinsPage />);
+    const [first, second] = await screen.findAllByTestId("listing-item");
+    expect(within(first).getByTestId("own-mark")).toBeTruthy();
+    expect(within(first).queryByTestId("listing-likes")).toBeNull();
+    // (Known as installed by the link it was installed from.)
+    expect(await within(first).findByText("Installed")).toBeTruthy();
+    expect(within(second).queryByTestId("own-mark")).toBeNull();
+    expect(within(second).getByTestId("listing-likes")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("skins-own"));
+    await waitFor(() => expect(skins.listing).toHaveBeenLastCalledWith({ ...asked({}), own: true }, 1));
+  });
+
   it("opens the mod a link asks for, over whatever is open", async () => {
     const other = { ...LISTING.items[0], id: "5", name: "Paper Mario" };
     let answer: (item: ListingItem) => void = () => undefined;

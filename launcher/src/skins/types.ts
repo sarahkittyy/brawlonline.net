@@ -162,8 +162,8 @@ export type Imported = ImportResult & {
 /** The part of the page something is brought in from: what has more in it is brought in for that. */
 export type ImportFrom = "skins" | "stages" | "music";
 
-/** Where the Install list comes from. */
-export type ListingSource = "gamebanana";
+/** Where an entry of the Install list is from: GameBanana, or our own server (ppo-skins own_mods.rs). */
+export type ListingSource = "gamebanana" | "brawlonline";
 
 /** A screenshot: a small one for a strip of them, and the whole picture. */
 export type ListingShot = { small: string; full: string };
@@ -171,7 +171,7 @@ export type ListingShot = { small: string; full: string };
 /** An entry of the Install list. */
 export type ListingItem = {
   source: ListingSource;
-  /** The source's id (GameBanana's mod id). */
+  /** The source's id (GameBanana's mod id; `bo<number>`: our own server's). */
   id: string;
   name: string;
   author: string;
@@ -223,6 +223,18 @@ export type ListingQuery = {
   featured: boolean;
   /** Only those added since (seconds since 1970). */
   since: number | null;
+  /** Only our own server's (the skins' list). Otherwise they come before GameBanana's. */
+  own?: boolean;
+};
+
+/** A mod file of this machine, looked at for putting it on our server. `fighter`: its first skin's (gmCharacterKind). */
+export type CheckedFile = LookedMod & {
+  name: string;
+  bytes: number;
+  costumes: number;
+  online: number;
+  offline: number;
+  fighter: number | null;
 };
 
 /** It may be enabled (library.rs SkinChecks::usable): not refused and it fits (before the packaging tool: the
@@ -322,10 +334,12 @@ export type SkinsApi = {
   listing(query: ListingQuery, page: number): Promise<ListingPage>;
   /** How often these entries (by id) were downloaded. */
   listingDownloads(ids: string[]): Promise<Record<string, number>>;
-  /** What the site a mod is from says of it (`id`: GameBanana's mod id). */
+  /** What the site a mod is from says of it (`id`: `ListingItem.id`). */
   aboutMod(id: string): Promise<AboutMod>;
   /** The mod with this id, as the list has it. */
   listingItem(id: string): Promise<ListingItem>;
+  /** Checks a mod file of this machine as an install would, without installing it. */
+  checkFile(path: string): Promise<CheckedFile>;
   /** Downloads and checks an entry without installing it. */
   lookAtListing(item: ListingItem): Promise<LookedMod>;
   /** Installs an entry; `shas`: only these of its skins. Null: it was cancelled. */

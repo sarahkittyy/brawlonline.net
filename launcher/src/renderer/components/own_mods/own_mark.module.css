@@ -1,0 +1,18 @@
+/* The sidebar's wordmark (sidebar.module.css), tiny. */
+.mark {
+  flex: none;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: var(--font-title, system-ui, sans-serif);
+  font-size: 9px;
+  font-weight: 400;
+  line-height: 9px;
+  letter-spacing: 0;
+  white-space: nowrap;
+  color: #fff;
+  transform: skewX(-8deg);
+  paint-order: stroke fill;
+  -webkit-text-stroke: 2px rgb(0 0 0 / 60%);
+  user-select: none;
+}

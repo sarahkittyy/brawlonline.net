@@ -115,6 +115,10 @@ pub const PROFILE_EDIT_WINDOWS: [Window; 2] = [Window::new(30, MINUTE), Window::
 /// /64): 120 per minute and 2,000 per hour.
 pub const BLOG_IP_WINDOWS: [Window; 2] = [Window::new(120, MINUTE), Window::new(2000, HOUR)];
 
+/// Our own mods downloaded (`/v1/mods/{id}/{file}`, each up to 64 MB) per client IP (IPv6 per /64): 60 per minute and 400
+/// per hour. A launcher looks at a mod or installs it once.
+pub const MOD_DOWNLOAD_IP_WINDOWS: [Window; 2] = [Window::new(60, MINUTE), Window::new(400, HOUR)];
+
 /// The account's own ruleset calls (drafts, hide, the remembered ruleset, lists) per account: 120
 /// per minute. The launcher saves a draft when the player stops typing.
 pub const RULESET_EDIT_WINDOWS: [Window; 1] = [Window::new(120, MINUTE)];

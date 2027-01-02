@@ -5,6 +5,7 @@
 mod badges;
 mod changelog;
 mod filter;
+mod own_mods;
 mod tournament;
 
 use std::time::Duration as StdDuration;
@@ -25,6 +26,11 @@ struct Cli {
     /// working directory, which pp-admin sets to /var/lib/ppserver).
     #[arg(long, env = "BUG_REPORTS_DIR", global = true, default_value = "bug-reports")]
     bug_reports_dir: std::path::PathBuf,
+    /// Where accounts keeps our own mods' files, and its limit for all of them (as accounts reads them).
+    #[arg(long, env = "MODS_DIR", global = true, default_value = "mods")]
+    mods_dir: std::path::PathBuf,
+    #[arg(long, env = "MODS_MAX_TOTAL_BYTES", global = true, default_value_t = 5 * 1024 * 1024 * 1024)]
+    mods_max_total_bytes: u64,
     #[command(subcommand)]
     cmd: Cmd,
 }
@@ -112,6 +118,9 @@ enum Cmd {
     /// the player closes them.
     #[command(subcommand)]
     Notify(NotifyCmd),
+    /// Mods on our own server, which the Skins page lists beside GameBanana's (docs/design/own-mods.md).
+    #[command(subcommand)]
+    Mods(own_mods::ModsCmd),
     /// Published rulesets (docs/rulesets-protocol.md). CODE is a ruleset code (one version).
     #[command(subcommand)]
     Ruleset(RulesetCmd),
@@ -1005,6 +1014,10 @@ async fn main() -> anyhow::Result<()> {
             anyhow::ensure!(yes, "not sent: this goes to {who}{sound_note}; add --yes to send it");
             let n = accounts::notices::send(&pool, &actor, &text, sound, to.map(|u| u.uid)).await?;
             println!("sent notification {} to {who}{sound_note}", n.id);
+        }
+        Cmd::Mods(cmd) => {
+            let store = own_mods::Store { dir: cli.mods_dir, max_total: cli.mods_max_total_bytes };
+            own_mods::run(&pool, &actor, &store, cmd).await?;
         }
         Cmd::Notify(NotifyCmd::List { limit }) => {
             type Row = (i64, chrono::DateTime<Utc>, String, String, bool, bool, bool, Option<String>);

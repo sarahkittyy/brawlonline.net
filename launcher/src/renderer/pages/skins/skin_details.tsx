@@ -22,7 +22,7 @@ import { SkinPictureRow } from "./skin_pictures";
 import { SkinSwitch } from "./skin_switch";
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
-import { pageOf } from "./source_key";
+import { modOf, pageOf } from "./source_key";
 import { useAboutMod } from "./use_about_mod";
 import { missingArt } from "./use_picture_art";
 import { splitName } from "./variant";
@@ -68,7 +68,7 @@ export const SkinDetails = ({
   onPlace,
   onRemove,
 }: Props) => {
-  const modId = skin.source.kind === "gamebanana" ? String(skin.source.modId) : null;
+  const modId = modOf(skin)?.id ?? null;
   const about = useAboutMod(modId);
   const [previewing, setPreviewing] = useState(false);
   const ok = skinUsable(skin);

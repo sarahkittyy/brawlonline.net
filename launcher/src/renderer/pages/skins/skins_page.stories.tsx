@@ -54,9 +54,10 @@ const LIBRARY: LibrarySkin[] = [
   ...Array.from({ length: 40 }, (_, i) => skin(16 + i, `Skin ${i + 1}`, [0x07, 0x13, 0x0d, 0x2a][i % 4])),
 ];
 
+/** (The first two are on our own server.) */
 const LISTING: ListingItem[] = Array.from({ length: 30 }, (_, i) => ({
-  source: "gamebanana",
-  id: String(1000 + i),
+  source: i < 2 ? "brawlonline" : "gamebanana",
+  id: i < 2 ? `bo${i + 1}` : String(1000 + i),
   name: ["Metal Mario", "Dr. Mario", "Builder Mario", "Wario colours"][i % 4] + (i > 3 ? ` ${i}` : ""),
   author: "someone",
   thumb: null,
@@ -208,8 +209,10 @@ const stub: Partial<SkinsApi> = {
     ];
     return { key: "x", folder: "C:/skins/looked", result: { added: skins, refused: [] } };
   },
-  async listing({ sort, featured, since }) {
-    const items = LISTING.filter((i) => i.added >= (since ?? 0) && (!featured || i.likes > 25));
+  async listing({ sort, featured, since, own }) {
+    const items = LISTING.filter(
+      (i) => (!own || i.source === "brawlonline") && i.added >= (since ?? 0) && (!featured || i.likes > 25),
+    );
     const by = { popular: "downloads", liked: "likes", viewed: "views", new: "added", updated: "refreshed" } as const;
     items.sort((a, b) => (sort === "name" ? a.name.localeCompare(b.name) : b[by[sort]] - a[by[sort]]));
     return { items, more: false, checked: true };

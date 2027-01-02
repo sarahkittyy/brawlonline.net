@@ -4,6 +4,8 @@ import FavoriteIcon from "@mui/icons-material/Favorite";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import type { ListingItem, ListingSort } from "@skins/types";
 
+import { OwnMark } from "@/components/own_mods/own_mark";
+
 import styles from "./skins_page.module.css";
 
 /** `short`: as a card has room for (4.3K). */
@@ -40,19 +42,26 @@ const SHOWN: Record<ListingSort, (keyof typeof STATS)[]> = {
   name: ["downloads", "likes"],
 };
 
-/** A mod's numbers on its site: its downloads and likes, or on a card of a list (`sort`) what that is sorted by. */
-export const ListingStats = ({ item, sort }: { item: ListingItem; sort?: ListingSort }) => (
-  <span className={styles.stats}>
-    {SHOWN[sort ?? "popular"].map((stat) => {
-      const text = STATS[stat].text(item, sort !== undefined);
-      return (
-        text && (
-          <span key={stat} className={styles.stat} data-testid={`listing-${stat}`}>
-            {STATS[stat].icon}
-            {text}
-          </span>
-        )
-      );
-    })}
-  </span>
-);
+/**
+ * A mod's numbers on its site: its downloads and likes, or on a card of a list (`sort`) what that is sorted by. Nobody
+ * likes our own server's there, or counts their views: our name is in their place.
+ */
+export const ListingStats = ({ item, sort }: { item: ListingItem; sort?: ListingSort }) => {
+  const own = item.source === "brawlonline";
+  return (
+    <span className={styles.stats}>
+      {SHOWN[sort ?? "popular"].map((stat) => {
+        const text = !(own && (stat === "likes" || stat === "views")) && STATS[stat].text(item, sort !== undefined);
+        return (
+          text && (
+            <span key={stat} className={styles.stat} data-testid={`listing-${stat}`}>
+              {STATS[stat].icon}
+              {text}
+            </span>
+          )
+        );
+      })}
+      {own && <OwnMark />}
+    </span>
+  );
+};

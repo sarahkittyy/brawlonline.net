@@ -14,6 +14,8 @@ import { skinUsable } from "@skins/types";
 import { clsx } from "clsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { useOwnMods } from "@/components/own_mods/own_mods_store";
+
 import { MusicPage } from "../music/music_page";
 import { loadMusic, setMusicError, songsCame, useMusic } from "../music/music_store";
 import { StageDetails } from "../stages/stage_details";
@@ -155,7 +157,10 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
   const installed = useMemo(() => byEntry(skins), [skins]);
   const open = !opening && detail && "sha256" in detail ? have.get(detail.sha256) : undefined;
   const toPlace = placing === null ? undefined : have.get(placing);
-  const listing = !opening && detail && "listing" in detail ? detail.listing : undefined;
+  /** (One of ours an admin just changed shows as it is now.) */
+  const { edited, changes } = useOwnMods();
+  const inDetail = !opening && detail && "listing" in detail ? detail.listing : undefined;
+  const listing = inDetail && edited?.id === inDetail.id ? edited : inDetail;
 
   /** What an install or import answered: the library again, where Downloaded shows what came, or why it added nothing. */
   const added = useCallback(
@@ -484,6 +489,8 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
         <div className={clsx(styles.lists, (open || listing || opening || stageOpen) && styles.under)}>
           {tab === "characters" && view === "install" ? (
             <InstallList
+              // (Asked for again once an admin changed one of ours.)
+              key={changes}
               installed={installed}
               busy={busy}
               library={skins}
@@ -524,7 +531,7 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
         {stageOpen && !opening && <StageDetails builds={builds} />}
         {listing && (
           <ListingDetails
-            key={sourceKey(listing.source, listing.id)}
+            key={`${sourceKey(listing.source, listing.id)} ${listing.updated}`}
             item={listing}
             have={have}
             busy={busy.has(sourceKey(listing.source, listing.id))}

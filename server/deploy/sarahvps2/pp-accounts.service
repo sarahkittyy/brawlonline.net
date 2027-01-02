@@ -31,11 +31,11 @@ TasksMax=256
 # and accounts stopped accepting connections (the API timed out for ~45 min).
 LimitNOFILE=65536
 
-# Bug reports' logs zips (BUG_REPORTS_DIR, default "bug-reports" in the working directory) and
-# the blog's images and videos (BLOG_MEDIA_DIR, default "blog-media"): systemd creates
-# /var/lib/ppserver/bug-reports and /var/lib/ppserver/blog-media for ppserver (0750) and makes
-# them writable. nginx never reads them: accounts serves /blog/media/<name> itself.
-StateDirectory=ppserver/bug-reports ppserver/blog-media
+# Bug reports' logs zips (BUG_REPORTS_DIR, default "bug-reports" in the working directory),
+# the blog's images and videos (BLOG_MEDIA_DIR, default "blog-media") and our own mods (MODS_DIR,
+# default "mods"): systemd creates these folders in /var/lib/ppserver for ppserver (0750) and makes
+# them writable. nginx never reads them: accounts serves /blog/media/<name> and /v1/mods/ itself.
+StateDirectory=ppserver/bug-reports ppserver/blog-media ppserver/mods
 StateDirectoryMode=0750
 
 # Sandboxing. The only writable paths are the mail log (MAILER=file) and the folders above.

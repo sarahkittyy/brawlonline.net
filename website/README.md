@@ -123,7 +123,7 @@ Google Search Console (and Bing Webmaster Tools) is where to see what is indexed
 
 ## Links that open the launcher (`/?join=`, `/?watch=`, `/?mod=`)
 
-`launcherLink` in `script.js` hands these addresses of the home page on as `brawlonline://` links: `/?join=<room code>` and `/?watch=<stream>` (a Discord activity's buttons) and `/?mod=<GameBanana id>` (the link the launcher's Skins page copies). Without the launcher the visitor is on the download page. Anything else after the `?` is ignored.
+`launcherLink` in `script.js` hands these addresses of the home page on as `brawlonline://` links: `/?join=<room code>` and `/?watch=<stream>` (a Discord activity's buttons) and `/?mod=<GameBanana id>` or `/?mod=bo<number>`, one on our own server (the link the launcher's Skins page copies). Without the launcher the visitor is on the download page. Anything else after the `?` is ignored.
 
 ## The ruleset page (`/r/<code>`)
 
