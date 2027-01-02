@@ -1,5 +1,6 @@
 #pragma once
-// A bug report's zip, in memory, its files stored as they are (report.h; test: tools/wii/test_bug_report.py).
+// A bug report's zip, in memory, its files stored as they are, and the log's lines for its text (report.h; test:
+// tools/wii/test_bug_report.py).
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -54,4 +55,24 @@ struct Zip {
         return n;
     }
 };
+// What a report's text takes along of the game's log, in case the zip never arrives: the log's first line (version, date),
+// then the crash, or where the game stood still; without either its last fight, or its end. False: nothing to say.
+inline bool excerpt(const char* log,char* out,unsigned cap) {
+    static const char* const marks[]={"CRASH ","STANDS STILL","fight on stage "};
+    const char* from=nullptr;
+    for(const char* what:marks) {
+        for(const char* at=log;(at=strstr(at,what));++at) from=at;
+        if(from) break;
+    }
+    const unsigned size=strlen(log);
+    if(!from) from=log+(size>400?size-400:0);
+    while(from>log && from[-1]!='\n') --from;
+    unsigned n=0;
+    const auto add=[&](const char* s,const char* end) { for(;s<end && n+1<cap;++s) if(*s!='\r') out[n++]=*s; };
+    if(from>log) { const char* const end=strchr(log,'\n'); add(log,end+1); }
+    add(from,log+size);
+    while(n && out[n-1]=='\n') --n;
+    out[n]=0;
+    return n!=0;
+}
 }

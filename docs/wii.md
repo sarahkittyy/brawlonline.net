@@ -100,6 +100,12 @@ A PC runs the game several times faster than the screen and saves its whole stat
 - **Of a page that is only partly the game's state, only that part is saved.** About 37 of some 240 pages a frame are
   partly something else's, and the state is a third of them (`spanOf`). 0.3 ms less a save on the stand-in (not yet
   measured on a console).
+- **The Wii Remotes' driver is left alone.** It keeps two pools of buffers in the WiiPad heap, 84 of its 90 KB, and the lists
+  of the free ones in its own memory, which no rollback touches. Until 2027-01-02 a rollback put the buffers back without
+  the lists. If one had been used in those frames (rumble, a Classic Controller plugged in), the list of free ones ended
+  early, and when the game got there, in the match or minutes after it, the console stopped at 0x8022f050, address 0 (bug
+  report #1300). `cutRemotePools` takes both pools out of the state. The rest of that heap is the game's own, its queue of
+  pads among it, and goes back as before. Only with a Wii Remote connected. The PC client's set has the whole heap still.
 - **The pages that are copied are nearly all written.** A third of them end a frame as they began, which looks like waste,
   but the game does write to them, with the same values. Only some 7 of 215 copies a frame are of a page that had gone
   quiet, and no other rule for when to look again saved 0.02 ms (two matches written down, 3,400 frames).
@@ -443,6 +449,13 @@ problem, a few words if the player wants, and it is sent to the same place as th
 comes with the player's account: a console has no session, so it sends the account's play key (`uid` and `playKey` of
 `POST /v1/bug-reports`; a server that doesn't know them keeps the report without an account). The key is in no file of the
 zip. By hand: the same files on the card.
+
+**The crash itself is in the text** (`excerpt` in `report_zip.h`): the zip goes over a second connection, and until app 5 a
+failed one lost everything but the player's words (bug report #1301: the text came, nothing of the zip). "The game crashed
+or froze" now takes the log's first line along, and the crash with its addresses, or where the game stood still; without
+either, the last fight. A log that ends at "fight on stage" is a console that stopped altogether. The zip is tried four
+times, three seconds apart, B gives up. Checked with the app in Dolphin against a server that cuts off the first two; not
+yet on a real Wii.
 
 | In the zip | On the card | What |
 | --- | --- | --- |
