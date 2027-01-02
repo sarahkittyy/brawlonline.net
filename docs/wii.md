@@ -473,9 +473,10 @@ about 10 KB a file, one file, at least four seconds apart.
   of the frame: the value that differs is where to look. Only when the console saw it first: often the PC does and ends the
   match, and the log has `failed 6` (the opponent gone) instead. The PC's replay then has both checksums.
 - **A crash** is written before Brawl's own crash screen: where, who called it, registers, and where the modules were
-  (the screen comes up to 6 seconds later than it did). The app then says so on its first screen. Not written: a crash
-  with interrupts off, and a game on USB (its driver drops writes).
-- **What it costs**, measured on a Wii: 0.3 microseconds a frame, and 31 KB of the StockResource heap, which has 85 KB free on a
+  (the screen comes up to 6 seconds later than it did). The app then says so on its first screen. One with interrupts off too, in
+  an interrupt's handler or rollback's own trap, where nobody may sleep: the thread that was running then goes on with the crash
+  on a stack of its own (`goOn`). Not written: a game on USB (its driver drops writes), and a console that stops altogether.
+- **What it costs**, measured on a Wii: 0.3 microseconds a frame, and 39 KB of the StockResource heap, which has 85 KB free on a
   console (129 in Dolphin) and which a match doesn't touch.
 - **A game that stands still** for 15 seconds is written with where its thread stands, and when it went on, if it does.
 - An address in `PPOnlineMain.elf` is the log's minus where that module's code starts; `tick` in the log is

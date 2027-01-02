@@ -19,6 +19,7 @@
 namespace wii {
 extern const MatchPort matchPort;             // staging.cpp
 namespace gamelog {
+void (*crash)(unsigned,void*,unsigned,unsigned);
 namespace {
 using U=unsigned; using B=unsigned char;
 enum : U {
@@ -38,12 +39,17 @@ struct Mem {
     OSThread thread;
     U context[0x2c8/4];                       // the crash's: the thread's own is written over while the file is
     B stack[Stack];
+    alignas(16) B spare[Stack];               // goOn()'s
     char first[First],ring[Ring],fault[Fault],file[First+Ring+Fault+16];
 };
 Mem* m;
 U firstN,ringN;                               // bytes ever put in each; the ring's place is ringN%Ring
 volatile U changes,faultN,clockMs,beats;
 volatile bool calm,atOnce,broken,saved;       // calm: no fight; broken: a crash; saved: its file is written
+#ifndef WII_BENCH
+U late[3];                                    // a crash with interrupts off: which, dsisr, dar
+bool idle;                                    // and no thread was running
+#endif
 OSThread* game;
 inline U off() { U s; asm volatile("mfmsr %0; rlwinm 0,%0,0,17,15; mtmsr 0":"=r"(s)::"0","memory"); return s; }
 // The start of both, as far as `n`. Not strcmp: for a text it knows the compiler calls memcmp, which the game has not.
@@ -137,7 +143,12 @@ void* worker(void*) {
             faultN=l.n; changes=changes+1;
             atOnce=true; pause=0;
         }
-        if(broken && !saved) { writeCard("pf/plugins/bo-log.txt",m->file,gather()); saved=true; continue; }
+        if(broken && !saved) { writeCard("pf/plugins/bo-log.txt",m->file,gather()); saved=true;
+#ifndef WII_BENCH
+            if(idle) { off(); crash(late[0],m->context,late[1],late[2]); }
+#endif
+            continue;
+        }
         if(broken || changes==written || files>=Most || (!atOnce && (!calm || pause))) continue;
         atOnce=false;
         written=changes;
@@ -219,7 +230,6 @@ void over() {
     end(l);
 }
 }
-void (*crash)(U,void*,U,U);
 
 void note(const char* what,const char* text) {
     if(!m) return;
@@ -261,6 +271,34 @@ void tick(U ms) {
     const char* const why=menu.loginNotice?menu.loginNotice:"";
     if(!alike(told,why,sizeof told-1)) { print(told,sizeof told,"%s",why); if(*why) note("says",told); }
 }
+// Up to 6 s for the file: the crash may have the card's lock. Interrupts are on meanwhile.
+void waitForFile(U s) {
+    broken=true;
+    asm volatile("ori 0,%0,0xa002\n\tmtmsr 0\n\tisync"::"b"(s):"0","memory");
+    for(U i=0;i<60 && !saved;++i) OSSleepTicks(100*Ms);
+    off();
+}
+#ifndef WII_BENCH
+[[noreturn]] void screen() {
+    waitForFile(off());
+    crash(late[0],m->context,late[1],late[2]);
+    for(;;) ;
+}
+// A crash with interrupts off: in an interrupt's handler, or in rollback's own trap. Nobody may sleep there, so the log had
+// nothing of it, and the console just stood still. The thread that was running goes on here instead, on a stack of its own:
+// what it did is lost either way. With none running (all of them waited) the scheduler takes the log's, which then shows the
+// screen. If the interrupt comes again and crashes again, `broken` sends it straight there.
+[[noreturn]] void goOn() {
+    U small; asm volatile("mr %0,13":"=r"(small));
+    *(volatile int*)(small-0x3d30)=0;                                                // threads may change (OSEnableScheduler)
+    OSThread* const t=current();
+    *(volatile U*)0x800000d4=U(t); *(volatile U*)0x800000c0=U(t)&0x3fffffff;         // its context is the current one again
+    if(!t) { idle=broken=true; }
+    asm volatile("mr 1,%0\n\tli 0,0\n\tstw 0,0(1)\n\tli 3,0\n\tmtlr %1\n\tblr"                  // or SelectThread(no yield)
+        ::"r"((U(m->spare+sizeof m->spare)-16)&~15u),"r"(t?U(&screen):0x801e0a80u):"r0","r3","memory");
+    __builtin_unreachable();
+}
+#endif
 // The game's handler for what nobody else handled (0x801d8a44) ends in a screen and a console to be switched off: the file
 // is written first. That needs the other threads, as the test bench's does (bench.cpp).
 void* keepCrash(U which,void* context,U dsisr,U dar) {
@@ -281,12 +319,10 @@ void* keepCrash(U which,void* context,U dsisr,U dar) {
 #ifdef WII_LOCAL
     OSReport("[BO-Fault] %s",m->fault);
 #endif
-    if(c[0x19c/4]&0x8000) {
-        broken=true;
-        asm volatile("ori 0,%0,0xa002\n\tmtmsr 0\n\tisync"::"b"(s):"0","memory");
-        for(U i=0;i<60 && !saved;++i) OSSleepTicks(100*Ms);     // 6 s: the crash may have the card's lock
-        off();
-    }
+    if(c[0x19c/4]&0x8000) waitForFile(s);
+#ifndef WII_BENCH
+    else { late[0]=which; late[1]=dsisr; late[2]=dar; goOn(); }
+#endif
     return m->context;
 }
 void crashed(U which,void* context,U dsisr,U dar) { crash(which,keepCrash(which,context,dsisr,dar),dsisr,dar); }
