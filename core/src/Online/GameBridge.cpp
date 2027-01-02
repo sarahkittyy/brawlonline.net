@@ -2458,6 +2458,10 @@ constexpr u16 PLAYBACK_MIN_VERSION = 8;
 u32 s_playback_serial = 0;  // the replay last asked for
 u8 s_playback_bumps = 0;    // LOCAL.directJoin's value since then
 bool s_playback_warned = false;
+// Frames on the menus that the game's lists lacked an offline replay's stage or fighter, and how many of
+// them mean it is not in this game: the plugin looks at its tables again every 64 frames.
+u32 s_playback_unlisted = 0;
+constexpr u32 PLAYBACK_UNLISTED_FRAMES = 180;
 
 // A desynced game played again (Gprb::Session::Restore) into SESSION: the flag, every present
 // player's stocks and damage, and the time limit. Values out of range are clamped (0% for a
@@ -2814,9 +2818,21 @@ void SyncPlayback(const Core::CPUThreadGuard& guard, const Located& loc,
   const u8 screen = R8(guard, loc.local + L_SCREEN);
   if (pv.serial != s_playback_serial && !pv.in_match && (screen == 1 || screen == 2))
   {
-    s_playback_serial = pv.serial;
-    ++s_playback_bumps;
-    NOTICE_LOG_FMT(NETPLAY, "GameBridge: asking the game to play replay {}", pv.serial);
+    if (pv.in_this_game)
+    {
+      s_playback_serial = pv.serial;
+      ++s_playback_bumps;
+      s_playback_unlisted = 0;
+      NOTICE_LOG_FMT(NETPLAY, "GameBridge: asking the game to play replay {}", pv.serial);
+    }
+    else if (++s_playback_unlisted >= PLAYBACK_UNLISTED_FRAMES)
+    {
+      s_playback_serial = pv.serial;
+      s_playback_unlisted = 0;
+      const std::string why = "this game does not have the replay's stage or one of its characters";
+      Gprb::Session::RefusePlayback(pv.serial, why);
+      OSD::AddMessage(fmt::format("This replay cannot be played: {}", why), OSD::Duration::VERY_LONG, OSD::Color::RED);
+    }
   }
   std::vector<u8> local(LocalSize(loc.version), 0);
   local[L_STATE] = pv.in_match ? 3 : 2;
@@ -3791,8 +3807,11 @@ void TakeBuild(const Core::CPUThreadGuard& guard, const Located& located)
       highest = k;
     }
   }
-  NOTICE_LOG_FMT(NETPLAY, "GameBridge: the game's build locks in {} characters (kinds up to {:#04x})",
-                 count, highest);
+  int stage_count = 0;
+  for (const u8 b : stages)
+    stage_count += std::popcount(b);
+  NOTICE_LOG_FMT(NETPLAY, "GameBridge: the game's build locks in {} characters (kinds up to {:#04x}), {} stages",
+                 count, highest, stage_count);
 }
 
 void ForgetBuild()

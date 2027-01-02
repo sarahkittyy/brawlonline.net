@@ -7,6 +7,7 @@
 #include <gtest/gtest.h>
 
 #include "BrawlOnline/Rollback/OfflineMatch.h"
+#include "BrawlOnline/Rollback/PeerData.h"
 
 using namespace Gprb::OfflineMatch;
 
@@ -93,6 +94,37 @@ TEST(OfflineMatch, RefusesWhatNoMenuGives)
   Recorded countdown = Match();
   countdown.countdown.resize(MAX_COUNTDOWN + 1);
   EXPECT_FALSE(Read(countdown));
+}
+
+TEST(OfflineMatch, IsReadBeforeTheGameHasGivenItsLists)
+{
+  // A mod's fighter and stage (Cobalt's 0x40, REX's 0x8A), past Project+'s own.
+  Recorded s = Match();
+  s.mode_melee[0x1B] = 0x8A;
+  s.mode_melee[At(2, PI_KIND)] = 0x40;
+  ASSERT_TRUE(Read(s));
+  EXPECT_FALSE(InThisGame(s));
+  // The plugin's first list while the game boots: every fighter, one stage.
+  std::array<u8, Gprb::PeerData::BUILD_CHAR_KINDS_SIZE> chars{};
+  std::array<u8, Gprb::PeerData::BUILD_STAGE_KINDS_SIZE> stages{};
+  chars[0] = 1;
+  chars[0x40 >> 3] |= 1;
+  stages[0] = 1 << 2;
+  Gprb::PeerData::SetBuildCharKinds(chars);
+  Gprb::PeerData::SetBuildStageKinds(stages);
+  EXPECT_TRUE(Read(s));
+  EXPECT_FALSE(InThisGame(s));
+  stages[0x8A >> 3] |= 1 << (0x8A & 7);
+  Gprb::PeerData::SetBuildStageKinds(stages);
+  EXPECT_TRUE(InThisGame(s));
+  Gprb::PeerData::ClearBuildCharKinds();
+  Gprb::PeerData::ClearBuildStageKinds();
+  // No build has these.
+  s.mode_melee[0x1B] = 0x28;
+  EXPECT_FALSE(Read(s));
+  s = Match();
+  s.mode_melee[At(2, PI_KIND)] = 0x2C;
+  EXPECT_FALSE(Read(s));
 }
 
 TEST(OfflineMatch, TakesItsFieldsInTheirRangeAndNothingElse)

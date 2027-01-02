@@ -779,9 +779,12 @@ struct PlaybackView
   u32 song = 0;                // the song the recording player heard (SETP "song"), 0 unknown, or a
                                // game being watched, which has the watcher's own music
   bool offline = false;        // an offline game's replay
+  bool in_this_game = true;    // ... whose stage and fighters the running game has (OfflineMatch::InThisGame)
   u64 stage_clock = 0;         // ... and the time its stage was told (ppom.h Skins.stageTime)
 };
 PlaybackView GetPlaybackView();
+// The game cannot play the armed replay `serial`, whose match has not started: its error is `why`.
+void RefusePlayback(u32 serial, std::string why);
 // For the harness and the launcher: phase, frame, last frame, desync, error.
 picojson::object PlaybackStatus();
 

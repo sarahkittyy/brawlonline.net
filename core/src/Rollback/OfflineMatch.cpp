@@ -134,22 +134,28 @@ void Take(std::vector<u8>& out, std::span<const u8> rec, u32 base, std::span<con
   }
 }
 
-bool ValidSetup(const Setup& s)
+// A Versus match whose stage and fighters are all of these kinds.
+bool IsVersus(const Setup& s, bool (*stage_kind)(u32), bool (*char_kind)(u32))
 {
   const u8* mm = s.mode_melee.data();
-  if ((mm[MM_MODE] >> 2) != 0 || !PeerData::ValidStageKind(static_cast<u32>(mm[MM_STAGE] << 8 | mm[MM_STAGE + 1])))
+  if ((mm[MM_MODE] >> 2) != 0 || !stage_kind(static_cast<u32>(mm[MM_STAGE] << 8 | mm[MM_STAGE + 1])))
     return false;
   for (int i = 0; i < PORTS; ++i)
   {
     const u8* p = mm + MM_PLAYERS + i * MM_PLAYER_SIZE;
     if (p[PI_STATE] == STATE_NONE)
       continue;
-    if (p[PI_STATE] > STATE_CPU || !PeerData::ValidCharKind(p[PI_KIND]))
+    if (p[PI_STATE] > STATE_CPU || !char_kind(p[PI_KIND]))
       return false;
   }
   return FighterPorts(s.mode_melee) != 0;
 }
 }  // namespace
+
+bool InThisGame(const Setup& s)
+{
+  return s.mode_melee.size() == MODE_MELEE_SIZE && IsVersus(s, PeerData::ValidStageKind, PeerData::ValidCharKind);
+}
 
 u32 FighterPorts(std::span<const u8> mm)
 {
@@ -225,7 +231,7 @@ std::optional<Setup> FromJson(const picojson::value* v)
   const auto asl = PeerData::JsonUInt(get("asl"), 0xFFFF);
   const auto clock = hex("clock", 8);
   if (s.mode_melee.empty() || s.set_rule.empty() || s.pad_config.empty() || alts.empty() || !asl ||
-      clock.empty() || !ValidSetup(s))
+      clock.empty() || !IsVersus(s, PeerData::AnyBuildStageKind, PeerData::AnyBuildCharKind))
   {
     return std::nullopt;
   }

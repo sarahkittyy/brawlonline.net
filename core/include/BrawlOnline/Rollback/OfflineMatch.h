@@ -61,8 +61,11 @@ u32 FighterPorts(std::span<const u8> mode_melee);
 u32 HumanPorts(std::span<const u8> mode_melee);
 
 picojson::value ToJson(const Setup& setup);
-// None: damaged, or not a Versus match this could have been recorded from.
+// None: damaged, or not a Versus match any build could have recorded.
 std::optional<Setup> FromJson(const picojson::value* v);
+// The running game's menus have its stage and every fighter. Not part of FromJson: a replay is opened while
+// the game still boots, and the list its plugin gives first may lack most of its stages.
+bool InThisGame(const Setup& setup);
 
 // The game's own `mine` with the recording's fields over it. `kept` (if given) lists the offsets that
 // differ and are not taken, for the log.

@@ -213,9 +213,14 @@ bool HasBuildCharKinds()
   return s_has_build_kinds.load(std::memory_order_acquire);
 }
 
+bool AnyBuildCharKind(u32 kind)
+{
+  return kind < 0xFF && kind != KIND_GIGA_BOWSER && kind != KIND_WARIOMAN;
+}
+
 bool ValidCharKind(u32 kind)
 {
-  if (kind > 0xFF || kind == KIND_GIGA_BOWSER || kind == KIND_WARIOMAN)
+  if (!AnyBuildCharKind(kind))
     return false;
   if (s_has_build_kinds.load(std::memory_order_acquire))
     return (s_build_kinds[kind >> 5].load(std::memory_order_relaxed) >> (kind & 31)) & 1;
@@ -294,20 +299,25 @@ void ClearBuildStageKinds()
   s_has_build_stages.store(false, std::memory_order_release);
 }
 
-bool ValidStageKind(u32 kind)
+bool AnyBuildStageKind(u32 kind)
 {
   // P+ v3.2's stage select offers 0x01-0x33 and 0x37 (Brawl's kinds) and 0x40-0x52 (P+'s own
   // stages), read from its page and slot tables. Never a versus stage: 0x26 Config (the rules
   // menu), 0x27, 0x28 Result, and the single-player modes 0x34-0x36 (Home-Run Contest, Stage
-  // Builder, rest area) and 0x38-0x3F (Target Smash, roll call, Subspace). 0x7F bounds room for
-  // more of P+'s stages; the game plugin checks the exact list. A build that says which stages
-  // its stage select has (REX's reach 0x8A) is checked by that list instead of 0x7F.
+  // Builder, rest area) and 0x38-0x3F (Target Smash, roll call, Subspace).
   if (kind < 0x01 || kind > 0xFF)
     return false;
   if (kind >= 0x26 && kind <= 0x28)
     return false;
-  if ((kind >= 0x34 && kind <= 0x36) || (kind >= 0x38 && kind <= 0x3F))
+  return !((kind >= 0x34 && kind <= 0x36) || (kind >= 0x38 && kind <= 0x3F));
+}
+
+bool ValidStageKind(u32 kind)
+{
+  if (!AnyBuildStageKind(kind))
     return false;
+  // A build that says which stages its stage select has (REX's reach 0x8A) is checked by that list,
+  // one that does not by 0x7F: room for more of P+'s stages (the game plugin checks the exact list).
   if (s_has_build_stages.load(std::memory_order_acquire))
     return (s_build_stages[kind >> 5].load(std::memory_order_relaxed) >> (kind & 31)) & 1;
   return kind <= 0x7F;

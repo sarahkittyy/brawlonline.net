@@ -204,6 +204,9 @@ std::optional<SssCursorValues> ParseSssCursor(const picojson::value* v, u8 max_p
 // Never the Final Smash forms 0x2C (Giga Bowser) and 0x2D (Wario-Man), whatever the game says:
 // they are not played online.
 bool ValidCharKind(u32 kind);
+// A kind some build's character select may have, whatever the running game's says: what a file can be
+// checked for before the game has given its list.
+bool AnyBuildCharKind(u32 kind);
 // The game's list (the plugin's PPOM BUILD, ppom.h Build.charKinds): bit (kind & 7) of byte
 // (kind >> 3). GameBridge sets it when the game wrote it and clears it when the game is gone.
 // Any thread may ask ValidCharKind meanwhile.
@@ -251,6 +254,8 @@ void ClearGoneMarkerBytes(u8* pad);
 // 0x01-0x7F. The game plugin checks the exact list against its stage select's tables too
 // (game-code online_match.cpp).
 bool ValidStageKind(u32 kind);
+// A versus stage of some build, as AnyBuildCharKind.
+bool AnyBuildStageKind(u32 kind);
 constexpr size_t BUILD_STAGE_KINDS_SIZE = 32;
 void SetBuildStageKinds(const std::array<u8, BUILD_STAGE_KINDS_SIZE>& kinds);
 void ClearBuildStageKinds();

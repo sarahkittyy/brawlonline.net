@@ -12294,11 +12294,22 @@ PlaybackView GetPlaybackView()
   v.buffering = s.pb.buffering;
   v.skins = s.pb.skins;
   v.offline = s.pb.offline.has_value();
+  v.in_this_game = !s.pb.offline || OfflineMatch::InThisGame(*s.pb.offline);
   v.stage_clock = s.pb.offline ? s.pb.offline->clock : 0;
   // A game being watched has the watcher's own music, by their own odds (bug report #1185): the
   // players' song is nearly always one of the game's, which the watcher's list has too, switched off.
   v.song = s.pb.live || s.pb.room_watch ? 0 : s.pb.song;
   return v;
+}
+
+void RefusePlayback(u32 serial, std::string why)
+{
+  std::lock_guard<std::recursive_timed_mutex> lk(s.mutex);
+  if (s.mode != Mode::Playback || s.phase != Phase::Armed || s.did_frame0 || s.pb.serial != serial)
+    return;
+  ERROR_LOG_FMT(BRAWLBACK, "replay: refused: {}", why);
+  s.phase = Phase::Error;
+  s.pb.error = s.error = std::move(why);
 }
 
 picojson::object PlaybackStatus()
@@ -13610,7 +13621,7 @@ static bool OfflineSimStart(Core::System& system)
     o.setup.clock = u64{g.U32(at).value_or(0)} << 32 | g.U32(at + 4).value_or(0);
   // Its file must be one that plays: a fighter or a stage no menu of the game's has is not recorded.
   const picojson::value as_json = OfflineMatch::ToJson(o.setup);
-  if (!OfflineMatch::FromJson(&as_json))
+  if (!OfflineMatch::InThisGame(o.setup) || !OfflineMatch::FromJson(&as_json))
     return false;
   o.ports = OfflineMatch::FighterPorts(mm);
   o.humans = OfflineMatch::HumanPorts(mm);
