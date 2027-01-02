@@ -188,6 +188,9 @@ Reported by @dandoesfx on Discord: no C-stick, X or R in replays. Fixed in fork 
 - It now reads the pads the replay player's last step played (`brepPlayerShownPads`, backend op 28), for every player
   who isn't a CPU in the match setup, and the Input History does too. `display::cpuPlayer` can't be asked in a replay:
   there it is everyone but the picked player.
+- The DI Display reads the recorded pads too (fork commit 5d78df7a): while a replay was paused it read the
+  controllers of whoever was watching, and drew a hit's path as if its player held nothing.
+- It came with upstream's 608cb784 (2026-12-14), which took the pad away in every watched replay, for the Vault's.
 - Brawl's own Vault replays keep no pads and are still drawn from the actions.
 
 ## Launch, speed and Start in a launcher replay (bug report #1279)
