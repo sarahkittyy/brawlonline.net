@@ -472,8 +472,34 @@ namespace OnlineMatch {
     static const u32 TAG_COSTUME_TAG = 0x804E0774;
     static const u32 TAG_COSTUME_RELOAD = 0x804E025C;
     static const u8 TAG_NONE = 0x78;
+    // R+ changed that loader (its apply_tag_costume_fix.ps1): it takes the name from the slot's record
+    // in gmSelCharData (+0x0C, as a match player's MM_NAME) and never looks at the tag byte. Online
+    // those records have no name, so no tag costume loaded there in any online match (board card,
+    // 2027-01-01). So each record gets its slot's name too. No other build reads it: the match
+    // setup takes a name only from the save, through the record's tag index (hkMatchPlayers).
+    //
+    // But for the tag CAPS (also CAPs): R+'s card has an invisible Jigglypuff for it (the plain one with
+    // every material's faces culled). That is no costume but an advantage, so online its player has the plain one.
+    static bool invisibleCostume(const u16* t)
+    {
+        return t[0] == 0xFF23 && t[1] == 0xFF21 && t[2] == 0xFF30 && (t[3] == 0xFF33 || t[3] == 0xFF53) && t[4] == 0;
+    }
+
+    static void setRecordNames(const u8* tags)
+    {
+        u8* sel = gg(0x10);
+        if (!sel) return;
+        for (int i = 0; i < 4; i++) {
+            u16* name = (u16*)(sel + SEL_PLAYERS + i * PLAYER_SIZE + MM_NAME);
+            const u16* t = OnlineMenu::tagName(tags[i]);
+            if (t && invisibleCostume(t)) t = NULL;
+            for (int k = 0; k <= PPOM::TAG_CHARS; k++) name[k] = t && k < PPOM::TAG_CHARS ? t[k] : 0;
+        }
+    }
+
     void setTagCostumes(const u8* tags, u8 renamed, u8 kept)
     {
+        setRecordNames(tags);
         for (int i = 0; i < 4; i++) {
             const u8 want = tags[i] < TAG_NONE ? tags[i] : TAG_NONE;
             volatile u8* cur = (volatile u8*)(TAG_COSTUME_TAG + i);

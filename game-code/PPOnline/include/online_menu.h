@@ -80,6 +80,7 @@ namespace OnlineMenu {
     // just written); 0x78 none or no empty record left. Given back by releaseBorrowedTags.
     void tagRecords(const u16* const* names, u8* out, u8* renamed);
     void releaseBorrowedTags();          // empties the records tagRecords named
+    const u16* tagName(u8 index);        // a save tag record's name (5 UTF-16 characters), NULL for none (0x78)
     bool playsReplay();                  // the online match is a replay (also a spectated game)
     bool padHeldFromBefore(int pad);     // online CSS: this controller still holds a button from the menu before
     bool randomFilterBlocked();          // online CSS is locked, in a popup, keypad, or replay

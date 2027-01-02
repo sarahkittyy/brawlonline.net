@@ -17,6 +17,7 @@ file number, a plate's colour by pixel, a stage's place on P+'s pages) are left 
 """
 from __future__ import annotations
 
+import functools
 import os
 import re
 import struct
@@ -33,6 +34,7 @@ def active() -> bool:
     return bool(MOD_FOLDER)
 
 
+@functools.lru_cache(maxsize=None)
 def _game_key() -> str | None:
     """The build's key as Dolphin sends it to mm (tools/gamecode/game_key.py), booted from the
     template's Netplay Launcher."""
@@ -46,12 +48,15 @@ def _game_key() -> str | None:
 
 
 def _game() -> dict:
-    """mm's entry of this build (server/config/games.json, by the card folder)."""
+    """mm's entry of this build (server/config/games.json): by its key, else the first of its card folder (REX and R+
+    share rex_)."""
     import json
     from ppharness import paths
     source = os.environ.get("PPHARNESS_GAMES_FILE") or paths.workspace_root() / "server" / "config" / "games.json"
     games = json.loads(Path(source).read_text(encoding="utf-8"))["games"]
-    return next((g for g in games if g["folder"] == MOD_FOLDER), {})
+    games = [g for g in games if g["folder"] == MOD_FOLDER]
+    code = (_game_key() or "").split(":")[-1] if len(games) > 1 else ""
+    return next((g for g in games if code in g.get("codes", [])), games[0] if games else {})
 
 
 def stocks() -> int:
@@ -103,6 +108,12 @@ def game_name() -> str:
 def game_id() -> str:
     """mm's id of this build ("cobalt-1.34"): what its rooms, records and rulesets carry."""
     return _game().get("id", "")
+
+
+def ladder() -> str:
+    """The id this build's Ranked ratings are under: its entry's `ladder` (a new release of a mod goes on with the
+    old one's ratings), else its own id."""
+    return _game().get("ladder") or game_id()
 
 
 def hazards_always() -> bool:

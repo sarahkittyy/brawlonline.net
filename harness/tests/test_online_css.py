@@ -652,6 +652,9 @@ L_TAP = [{"buttons": ["L"], "l": 255, "hold": 4}, {"hold": 10}]
 # name, slot, its L-load: Ganondorf's other Ganondorf, Lucas's other Lucas, Super Sonic (banned on
 # every build), Metal Mario (banned on REX by mm's games table; Raturdays plays its rebalanced one).
 L_LOADS = (("ganondorf", 0x14, 0xA4), ("lucas", 0x19, 0xA8), ("sonic", 0x27, 0x8A), ("mario", 0x00, 0xA1))
+# R+ 2027-01-01's new ones: Young Link, Suitless Samus, Toon Zelda, slot 0x10's, the second Dark Pit.
+RPLUS_L_LOADS = (("link", 0x02, 0x3F), ("zero_suit_samus", 0x03, 0xA5), ("zelda", 0x0E, 0x5D), ("slot-10", 0x10, 0x8F),
+                 ("dark_pit", 0x50, 0x98))
 
 
 def _cancel_search(g: Game, name: str) -> None:
@@ -671,11 +674,13 @@ def _cancel_search(g: Game, name: str) -> None:
 def _l_load_game() -> str:
     """mm's id of the template's build, for a build with L-loads (else the test is skipped)."""
     import mod_adapt
-    # By the build's key: REX and Raturdays share their card folder (rex_).
+    # By the build's key: REX and Raturdays (R+) share their card folder (rex_).
     key = mod_adapt._game_key() if mod_adapt.active() else None
-    games = json.loads((ROOT / "server" / "config" / "games.json").read_text())["games"]
+    # (the games file mm gets: PPHARNESS_GAMES_FILE names one with a template's key)
+    games_file = os.environ.get("PPHARNESS_GAMES_FILE") or ROOT / "server" / "config" / "games.json"
+    games = json.loads(Path(games_file).read_text(encoding="utf-8"))["games"]
     gid = next((g["id"] for g in games if key and key.split(":")[-1] in g.get("codes", [])), "")
-    if not gid.startswith("rex"):
+    if not gid.startswith(("rex", "rplus")):
         pytest.skip("REX's and Raturdays' L-loads")
     return gid
 
@@ -717,7 +722,7 @@ def test_l_loads_lock_in_but_banned_forms(backend: OnlineBackend, dolphin: Calla
     _wait(lambda: (0xA1 in ppom.read_build(g.c, blk)["char_kinds"]) != metal_banned, 5, "published kinds")
     kinds = ppom.read_build(g.c, blk)["char_kinds"]
     assert 0x8A not in kinds and 0x2C not in kinds and {0xA4, 0xA8} <= set(kinds), kinds
-    for name, slot, alt in L_LOADS:
+    for name, slot, alt in L_LOADS + (RPLUS_L_LOADS if gid == "rplus-2027.01.01" else ()):
         _l_load(g, slot)
         g.shot(f"{name}-l-load")
         played = not (alt == 0x8A or (alt == 0xA1 and metal_banned))

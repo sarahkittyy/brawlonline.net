@@ -1061,6 +1061,8 @@ namespace OnlineMenu {
         return isPtr(rec) ? (u8*)(rec + TAG_NAME + index * TAG_SIZE) : NULL;
     }
 
+    const u16* tagName(u8 index) { return index < 0x78 ? (const u16*)tagSlot(index) : NULL; }
+
     static bool sameName(const u16* t, const u16* name)
     {
         int k = 0;

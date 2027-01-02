@@ -271,3 +271,43 @@ launcher does not find the release's card in the table and cannot play Cobalt on
 tables are new: add them under its id), a new mod, and anything outside the table (a new rule, menu or file of the
 card the launcher patches). Older launchers (level 2 and below) keep their built-in table: a release for them still
 goes through `ahead` as before.
+
+## 12. R+ 2027-01-01
+
+R+'s makers now publish the card's files on GitHub (github.com/S-A-U-Z/Rex-Raturday, commit `17acd9a46`). Nothing there
+names a version, so "2027-01-01", the day of the commit, is ours. Their launcher file is the one we already have.
+
+**The card** is not published, only its files. Ours is -0½'s card made larger (5.25 to 6 GiB: the new files do not fit),
+with every file not in the repository deleted and every other one written, then each file's git hash checked against the
+repository's tree (10,633 files). `HD Textures` is left out: Dolphin loads those from its own folder, not from the card.
+
+**What changed:** Goemon (`0x96`) and a second Dark Pit (`0x98`, L on Dark Pit) are new, both Byleths are gone. New L-loads:
+Young Link, Suitless Samus, Toon Zelda, one on slot `0x10` (`0x8F`). Landings without an L-cancel keep sliding (`L-Cancel.asm`, `carryMomentum`). Each
+name has an input buffer (`InputBuffer.asm`); online every match player's name index is `0x78`, so everyone has none.
+Ratura has two alternates, on L and R. `CSSCoins.rel` is now `CSSRebrand.rel`. All four codesets changed: the netplay key is
+`e16902d16c59f357950d007318f90ffc`. REX's offline launcher file was not at hand, so the entry has that one key only.
+
+**The table, not on main yet** (branch `rplus-2027.01.01`): games.json version 8, `rplus-2027.01.01` with `"ladder": "rex-raturdays-1.2.0"` and `"tables": "rplus"`
+(the stage table and `SwitchFF.rss` are -0½'s, and no new fighter is a P+ character's form), and `rplus`, now retired with
+`catalogRelease` "-0½". A push deploys games.json at once, and with -0½ retired nobody on R+ plays online until the new card
+is in the catalog, so that commit waits for it.
+
+**It needs a launcher release after all.** With our plugin of 0.2.84 and before, this card dies on its first frame, on any
+launcher file: `CSSRebrand.rel` has a hook of its own at `0x8001792C` (the frame loop), where our match HUD's is, and the
+hook library moved its relative branch into our stub as it was ("Unhandled Exception 3", SRR0 `0x82084050`). Our loader now
+keeps such a hook (`loader.cpp` `keepModsHook`: ours runs, then the mod's). So the release must not reach a launcher
+without that plugin: `CATALOG_AHEAD_LEVEL` is 4 from the launcher that has it, and the order is:
+
+1. Push main: the launcher with the loader fix and level 4. R+ -0½ plays on as before (and has tag costumes again).
+2. The card's files to the server (`games.py publish`).
+3. Merge the branch; its games.json with `pp-admin games publish`, or with the next push.
+4. At once after that, the site catalog: the release in `ahead` level 4.
+
+From step 3 a launcher older than step 1's is offered no R+ it can play online until it updates.
+
+Of our other 58 hooks in the main program none is taken by the card (each compared with the disc in the running game
+without our plugin). **For the next mod release: boot the card with
+our plugin before anything else**, a mod's new plugin can take any address of ours.
+
+**Tag costumes** did not load on R+ in any online match, -0½ included: a plugin fix, so that part does need a
+launcher release (game-code.md, "R+ reads the name from the character select's record").

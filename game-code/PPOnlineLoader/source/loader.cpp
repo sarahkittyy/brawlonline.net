@@ -153,6 +153,25 @@ namespace Loader {
     const u32 LWZ_R0_8 = 0x80010008;    // lwz r0,0x8(r1)
     const u32 LWZ_R0_94 = 0x80010094;   // lwz r0,0x94(r1)
 
+    // A mod's plugin that was loaded before us may have its own hook at `target`: the word sy_core
+    // displaced into our stub is then that hook's relative branch, which from the stub goes
+    // somewhere else. REX Raturdays 2027-01-01's CSSRebrand.rel hooks 0x8001792C, as our match HUD
+    // does, and the game died on its first frame ("Unhandled Exception 3", SRR0 0x82084050). The
+    // mod's hook ends with the instruction it displaced and a branch to target + 4, so it never
+    // comes back to the stub: ours runs first and the stub's last word, the branch back, goes to
+    // the mod's hook.
+    static void keepModsHook(u32 target, u32* stub)
+    {
+        if ((stub[0] & 0xFC000003) != 0x48000000) return;   // no `b`: the game's own instruction
+        s32 disp = (s32)(stub[0] & 0x03FFFFFC);
+        if (disp & 0x02000000) disp -= 0x04000000;
+        stub[12] = 0x48000000 | ((target + disp - (u32)&stub[12]) & 0x03FFFFFC);
+        stub[0] = 0x60000000;   // nop
+        DCFlushRange(stub, 13 * 4);
+        ICInvalidateRange(stub, 13 * 4);
+        OSReport("[PPOnline] %08x is hooked by the mod too (%08x)\n", target, target + disp);
+    }
+
     // fixInlineStub's fix, made where sy_core placed the stub: `target` holds sy_core's "b stub"
     // (to the stub's original instruction, then sy_core's InlineHook::instructions), and the stub's
     // bl to `thunk` is 0x18 bytes in. Anything else (not patched yet, not our stub) is left alone.
@@ -165,6 +184,7 @@ namespace Loader {
         if (disp & 0x02000000) disp -= 0x04000000;
         u32* bl = (u32*)(target + disp) + 6;
         if (*bl != (0x48000001 | (((u32)thunk - (u32)bl) & 0x03FFFFFC))) return;
+        keepModsHook(target, bl - 6);
 #if defined(WII_NATIVE)
         if (bl[1] == LWZ_R0_8 && bl[3] == LWZ_R0_94) {
             bl[1] = LWZ_R0_94;

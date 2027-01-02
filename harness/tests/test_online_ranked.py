@@ -64,7 +64,7 @@ FIRST_SET_SWING = 67.744  # a first set between two new players: K_START / 2, le
 # Smashville, PS2; a build with a list of its own has five of its own (server/config/games.json).
 STARTERS = sorted(mod_adapt.ranked_starters() or [0x01, 0x04, 0x09, 0x21, 0x2E])
 # `/user/{uid}?game=`: the rating of the build's own Ranked (P+'s without it).
-RANK_GAME = f"&game={mod_adapt.game_id()}" if MOD_RANKED else ""
+RANK_GAME = f"&game={mod_adapt.ladder()}" if MOD_RANKED else ""
 SSS = "scSelStage"
 
 
