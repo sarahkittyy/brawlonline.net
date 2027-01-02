@@ -47,11 +47,11 @@ def test_pictures_and_sound():
     for data in parts.values():
         assert data[:4] == b"IMD5" and struct.unpack(">I", data[4:8])[0] == len(data) - 32
         assert hashlib.md5(data[32:]).digest() == data[16:32]
-    # The same pictures as the app's opening and its icon: else channel.wad was not built again.
+    # The same pictures as the app's opening, its icon and the music: else channel.wad was not built again.
     banner, icon = build.unpack(parts["banner.bin"][32:]), build.unpack(parts["icon.bin"][32:])
     assert banner == build.banner_u8() and icon == (CHANNEL / "icon.u8").read_bytes()
-    assert parts["sound.bin"][32:] == build.silence()
-    assert struct.unpack(">3I", first[140:152]) == (len(icon), len(banner), len(build.silence()))
+    assert parts["sound.bin"][32:] == build.music()
+    assert struct.unpack(">3I", first[140:152]) == (len(icon), len(banner), len(build.music()))
 
 
 def test_program():

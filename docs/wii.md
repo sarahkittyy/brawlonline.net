@@ -679,10 +679,14 @@ Options > Add to Wii Menu puts a Brawl Online channel in the Wii's own memory. I
 it goes back to the Wii Menu. So the app's updates need nothing from it. The row is there while the Wii has no channel or an
 older one; a channel that the player deleted is offered again, never added by itself.
 
-`wii/channel/channel.wad` is built into the app (871 KB) and committed, because it hardly ever changes. After a change in
+`wii/channel/channel.wad` is built into the app (1.3 MB) and committed, because it hardly ever changes. After a change in
 `wii/channel`, or to the opening's pictures (`wii/art/opening.bin`, the channel's too): raise `VERSION` in `build.py`, run
 `build.sh`, copy its `channel.wad` there (`tools/wii/test_channel.py` fails without that). The title is Seimy's, `BOWI`, whose app adds theirs
 (version 2) by itself: ours replaces it and there is only ever one.
+
+Its music is the start of Project M's title theme in Project+'s version, 8 bars that go round: `sound.bns`, 429 KB for 15.6 seconds (stereo,
+24 kHz), made by `sound.py`, which says where the cut is. The app is 3.2 MB with it, and no app over 4 MB can be downloaded
+(`wire::Max`): the whole piece, 57 seconds, would not fit.
 
 - **It is added before the Wii Remote and the network are up.** The app restarts for it (`-add-channel`). Seimy's Wii
   stopped twice in the Wii Remote's code after it was added with that running.
@@ -831,7 +835,7 @@ which a game on USB needs with the USB reader's codes added. The zips on the sit
 and the one for less input lag alone has Project+'s `RSBE01.GCT` with our codes added. The app checks the files of Project+ it depends on
 by hash (`RSBE01.GCT`, `gc.txt`, the loader and four menu files); costumes, music and stages may be anyone's.
 The Wii Menu channel's certificates, ticket and headers are from the Open Shop Channel's forwarder (`wii/channel/base.bin`). Its
-sound is silence: Seimy's has the one of Brawl's own channel.
+music is a track of Project+'s (`sound.bns`), in place of the sound of Brawl's own channel that Seimy's has.
 
 ## Tests
 

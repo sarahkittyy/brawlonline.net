@@ -1,11 +1,11 @@
-"""Packs the Wii Menu channel: the pictures, a silent sound and the program, as channel.wad. build.sh runs it.
+"""Packs the Wii Menu channel: the pictures, the music and the program, as channel.wad. build.sh runs it.
 
     python3 build.py forwarder.dol channel.wad
 
 From seiiimy/brawl-online-wii (channel/wad/build.py), by Seimy. base.bin has what every channel needs and none of ours
 replaces: the certificates, ticket, title record and banner header of the Open Shop Channel's forwarder (their
 base.wad, without its contents). layout.bin is the banner around its three pictures, which are the app's opening
-(wii/art/opening.bin), so that they are in the repository once."""
+(wii/art/opening.bin), so that they are in the repository once. sound.bns is the music (sound.py)."""
 from __future__ import annotations
 
 import hashlib
@@ -17,7 +17,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 TITLE = b"BOWI"                                  # Seimy's: a Wii with their channel gets this one in its place
-VERSION = 3                                      # raise it with every change: the app offers it when it has a newer one
+VERSION = 4                                      # raise it with every change: the app offers it when it has a newer one
 IOS = 58
 NAME = "Brawl Online"
 COMMON = bytes.fromhex("ebe42a225e8593e448d9c5457381aaf7")
@@ -105,15 +105,13 @@ def banner_u8() -> bytes:
     return bytes(out)
 
 
-def silence() -> bytes:
-    """Half a second of nothing, as the Wii Menu takes a channel's sound (BNS: DSP ADPCM, one channel, 32 kHz)."""
-    frames = 1143                                # of 8 bytes, 14 samples each
-    info = struct.pack(">BBBBHHIIII", 0, 0, 1, 0, 32000, 0, 0, frames * 14, 0x18, 0)
-    info += struct.pack(">I", 0x1C) + struct.pack(">III", 0, 0x28, 0) + bytes(48)
-    info, data = b"INFO" + struct.pack(">I", 8 + len(info)) + info, b"DATA" + struct.pack(">I", 8 + frames * 8) + bytes(frames * 8)
-    head = struct.pack(">4sHHIHHIIII", b"BNS ", 0xFEFF, 0x0100, 32 + len(info) + len(data), 32, 2,
-                       32, len(info), 32 + len(info), len(data))
-    return head + info + data
+def music() -> bytes:
+    """sound.bns, whose sizes the Wii Menu takes as they are (sound.py)."""
+    b = (HERE / "sound.bns").read_bytes()
+    kind, _, _, size, _, _, info, info_size, data, data_size = struct.unpack(">4sHHIHHIIII", b[:32])
+    assert kind == b"BNS " and size == len(b) == data + data_size and data == info + info_size
+    assert b[info:info + 4] == b"INFO" and b[data:data + 4] == b"DATA"
+    return b
 
 
 def first_content(header: bytes) -> bytes:
@@ -131,7 +129,7 @@ def first_content(header: bytes) -> bytes:
         off = names + int.from_bytes(head[node + 1:node + 4], "big")
         name = bytes(head[off:head.index(0, off)]).decode()
         if name == "sound.bin":
-            data, raw[name] = imd5(silence()), len(silence())
+            data, raw[name] = imd5(music()), len(music())
         else:
             packed = pack(archives[name])
             assert unpack(packed) == archives[name]
