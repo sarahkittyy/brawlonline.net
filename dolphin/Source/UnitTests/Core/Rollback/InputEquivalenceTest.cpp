@@ -53,12 +53,33 @@ TEST(InputEquivalence, Sticks)
   EXPECT_FALSE(Same(reader, a, b));
   a[0x33] = 1;
   b[0x32] = 40;
-  b[0x33] = 30;
-  EXPECT_FALSE(Same(reader, a, b));
-  b[0x33] = 29;
+  b[0x33] = 25;
   EXPECT_TRUE(Same(reader, a, b));
   b[0x33] = 0xff;
   EXPECT_FALSE(Same(reader, a, b));
+  // Both axes inside 42, outside the circle of 50.
+  a[0x33] = 0xff;
+  b[0x33] = static_cast<u8>(-29);
+  EXPECT_TRUE(Same(reader, a, b));
+  b[0x33] = static_cast<u8>(-30);
+  EXPECT_FALSE(Same(reader, a, b));
+}
+
+// Bug report #1274: the C-stick let go as Toon Link left the ground out of shield, guessed at 41 and at 12 in
+// truth. From 26 on the jump is a full hop, below it a short one.
+TEST(InputEquivalence, CStickShortHop)
+{
+  PadSlots a{}, b{};
+  const Reader reader{true, true, true};
+  a[0x33] = 41;
+  b[0x33] = 12;
+  EXPECT_FALSE(Same(reader, a, b));
+  EXPECT_FALSE(Same(reader, b, a));
+  a[0x33] = 26;
+  b[0x33] = 25;
+  EXPECT_FALSE(Same(reader, a, b));
+  a[0x33] = 1;
+  EXPECT_TRUE(Same(reader, a, b));
 }
 
 TEST(InputEquivalence, AllMainStickPositions)

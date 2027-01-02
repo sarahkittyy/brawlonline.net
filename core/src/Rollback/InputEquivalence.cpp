@@ -94,11 +94,13 @@ std::pair<int, int> Stick(const u8* pad)
 }
 
 // Stay inside both the circular and per-axis thresholds. Keep the sign of vertical input.
+// Up to 25 upwards: from 26 on (0.3, IC-Basic[3140]) a C-stick jump is a full hop and not a short one,
+// which Project+'s move scripts read from the stick itself ("C-Stick Jump Shorthopping").
 bool NeutralCStick(const u8* pad)
 {
   const int x = static_cast<s8>(pad[0x32]);
   const int y = static_cast<s8>(pad[0x33]);
-  return x * x + y * y < 2500 && std::abs(x) <= 42 && std::abs(y) <= 42;
+  return x * x + y * y < 2500 && std::abs(x) <= 42 && y >= -42 && y <= 25;
 }
 
 bool SamePad(const Reader& reader, size_t port, const u8* a, const u8* b)

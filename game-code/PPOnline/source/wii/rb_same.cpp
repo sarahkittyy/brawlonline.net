@@ -19,11 +19,11 @@ int mainStick(const Byte* p) {
     if(r>10000) { const double scale=100*rootEstimate(r); x=int(x*scale); y=int(y*scale); }
     return axis(x)*256+axis(y);
 }
-// Inside both of the C-stick's lines (no attack, no second jump): -1, 0 or 1, the side of its height, which the game
-// keeps. Else 2.
+// Inside all of the C-stick's lines (no attack, no second jump, and from 26 upwards a C-stick jump is a full hop): -1, 0
+// or 1, the side of its height, which the game keeps. Else 2.
 int cstickAtRest(const Byte* p) {
     const int x=(signed char)p[0x32],y=(signed char)p[0x33];
-    if(x*x+y*y>=2500 || x>42 || x<-42 || y>42 || y<-42) return 2;
+    if(x*x+y*y>=2500 || x>42 || x<-42 || y>25 || y<-42) return 2;
     return (y>0)-(y<0);
 }
 }

@@ -54,7 +54,25 @@ def _exercise(a, b) -> None:
         assert checks[0][frame] == checks[1][frame], frame
 
 
-def _play(backend, dolphin: Callable[..., DolphinInstance], gpu_backend: str, name: str) -> None:
+def _c_stick_jumps(a, b) -> None:
+    """Bug report #1274: jumps out of shield with the C-stick, let go as the fighter leaves the ground. Its height then
+    decides between a short and a full hop (26 and up), far below where it counts as pressed."""
+    start = online_set.gstatus(b.c)["current_frame"]
+    jump = [PadInput(buttons=["L"], l=255, c=(128, 128 + y)) for y in (5, 26, 57, 62, 41, 12, 1)]
+    # 64 frames a jump and a hitch every 61: each frame of the jump gets to be the guessed one.
+    a.c.pad_script(a.pad, [*jump, PadInput(buttons=["L"], l=255, hold=57)] * 70)
+
+    def done():
+        states = [online_set.gstatus(g.c) for g in (a, b)]
+        assert all(s["phase"] == "running" and s["desyncs_detected"] == 0 for s in states), states
+        return states[1]["current_frame"] >= start + 64 * 64
+
+    online_set.wait(done, 150, "the C-stick jumps")
+    assert online_set.gstatus(b.c)["frames_resimulated"] > 0
+
+
+def _play(backend, dolphin: Callable[..., DolphinInstance], gpu_backend: str, name: str,
+          exercise=_exercise) -> None:
     # Auto delay can absorb the entire link latency. Hitch the sender every 61 displayed
     # frames instead, walking through the stick cycle on both Dolphin and EmissaryRecomp.
     key = "PPR_GPRB_INPUT_EQUIVALENCE"
@@ -66,7 +84,7 @@ def _play(backend, dolphin: Callable[..., DolphinInstance], gpu_backend: str, na
     try:
         online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running" for g in (a, b)),
                         240, "both players in the match")
-        _exercise(a, b)
+        exercise(a, b)
     finally:
         for g in (a, b):
             g.c.mm_cancel()
@@ -77,6 +95,12 @@ def test_equivalent_inputs(backend, dolphin, gpu_backend, monkeypatch) -> None:
     # A configured recomp otherwise replaces both players, even in the Dolphin control.
     monkeypatch.setenv("PPHARNESS_RECOMP_NAMES", "(?!)")
     _play(backend, dolphin, gpu_backend, "equivalent")
+
+
+def test_c_stick_jumps_let_go_late(backend, dolphin, gpu_backend, monkeypatch) -> None:
+    monkeypatch.delenv("PPR_GPRB_INPUT_EQUIVALENCE", raising=False)
+    monkeypatch.setenv("PPHARNESS_RECOMP_NAMES", "(?!)")
+    _play(backend, dolphin, gpu_backend, "c-stick-jumps", _c_stick_jumps)
 
 
 @pytest.mark.parametrize("recomp", ["a", "b", "both"])

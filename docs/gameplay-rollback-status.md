@@ -1992,7 +1992,7 @@ An input that arrives late and is not the predicted one was always a rollback. O
 **When two pads are the same.** Buttons, errors and the controller's kind are equal byte for byte, and:
 
 - main stick: the same after the game's cap to a circle of 100, where up to 27 is nothing and from 97 on is full;
-- C-stick: both inside 50 from the centre and 42 on each axis, and on the same side in height (it also feeds automatic smash DI);
+- C-stick: both inside 50 from the centre and 42 on each axis, at most 25 upwards, and on the same side in height (it also feeds automatic smash DI);
 - L and R: on the same side of 45 if bound to Shield, any depth if not.
 
 **Its limits.**
@@ -2005,6 +2005,12 @@ An input that arrives late and is not the predicted one was always a rollback. O
 - `PPR_GPRB_INPUT_EQUIVALENCE=0` turns it off. A test that counts rollbacks to measure how late inputs are needs that, or moves the stick by more than the rules forgive.
 
 **Tested.** 70 recorded games (38 Project+, 12 REX, 12 Cobalt, 8 Combo Mode; about 620,000 frames) played back with every pad replaced by a random one that counts as the same: every frame's checksum equal. The same games with values just past the limits all came apart. Live, two to four players, with human inputs, up to the `awful` link: no mismatch, and the recordings play back on a build without it. With people's own inputs it saved 18 % and 26 % of the frames played again in two matches; kalomaze measured 45 % over 687 recorded games, and nothing to save in 428 of them. Tests: `InputEquivalenceTest.cpp`, `harness/tests/test_input_equivalence.py`. Not tested: a pause, and items (they were on, none was seen).
+
+**Desynced in 0.2.84, its first release (bug report #1274, LIV#184, 2027-01-01).** The C-stick's line upwards was 42 too. Project+'s "C-Stick Jump Shorthopping" (`Source/Injects/MoveDef/C-Stick.asm`) compares its height with IC-Basic[3140], 0.3, as a C-stick jump leaves the ground: up to 25 is a short hop, from 26 on a full one. A C-stick let go on that frame, guessed at 41 and at 12 in truth, was kept as the same: the player who guessed saw a full hop and the other one a short hop, a desync at once. 6 of the 8 desynced games between 0.2.84 players that were looked at (of that evening, UTC 23:42 to 02:55) were this: played back with the guessed height on that one frame, each gives the wrong side's checksum bit for bit. The other two have no C-stick in them.
+- The reporter had switched to Standard (4:3) just before. That had nothing to do with it: their game was the right one.
+- The 70 games missed it: a pad was replaced by one on the same side in height, so a centred C-stick stayed at height 0, and few games have a C-stick jump let go on the frame that counts.
+- What else reads the raw C-stick, in every move script and code file of the three builds: 0 in height, 0.5 (43 and up) and 0.6. None changes IC-Basic[3140], which is in the disc's `Fighter.pac`. For another build, look for LA-Float[34] and [35] in its fighters and injected scripts first.
+- Tests: `InputEquivalence.CStickShortHop`; `test_input_equivalence.py::test_c_stick_jumps_let_go_late`.
 
 The Wii has the same rules (`docs/wii.md`, "Rollback on the console").
 
