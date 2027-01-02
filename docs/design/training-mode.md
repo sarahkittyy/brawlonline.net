@@ -173,6 +173,23 @@ other user is the recordings (909,064 of 1,153,632 bytes), and which savestates 
 A replay now starts on the player who recorded it (INFO `recorder.port`), not on the lowest port, often the opponent.
 D-Pad Up and Down change the player, as does the menu's Take Over row.
 
+## Launch, speed and Start in a launcher replay (bug report #1279)
+
+RAIN#835, launcher 0.2.84, pack bo11: Practice in Training reached the replay half the time, slowed down after a few
+seconds, and Start flickered without opening the menu. Fixed in fork commit 0c99adac.
+
+- **The launch waits for the Vault.** While it loads its files the Vault looks as it does when it is ready
+  (work +0x1BF4 is 0). Then it sets that word to 2 for its fade-in, which overwrites an exit asked for before: the
+  replay was launched and Brawl's own Replays screen stayed. Auto-play counted 45 idle frames, fewer than the load
+  takes when each disc read needs 250 ms. `followVaultStart` waits for the end of the fade-in (8 seconds at most).
+- **The savestate bank has room for two states with two players**, 12.2 MB instead of 7.0: it also takes what the
+  replay's modules leave of their port's FighterResource (`bankSharesModuleHeap`). A state is 2.7 to 3.9 MB. With
+  one that didn't fit twice, every frame made a copy (57 ms) that was refused: 17 frames a second, and no Retry or
+  Return to Watch near the takeover. A refused one now waits for the next keyframe's time, 3 seconds later.
+- **Start while paused.** Project+'s Debug Start Input writes 4 to the task scheduler's stop bits (+0xA) at every pad
+  read with Start held, when they aren't 0. In a replay paused with Z that looked like someone else's pause
+  (`pausedByOthers`).
+
 ## Takeover controls
 
 A takeover used to play with the replayed player's controls (their tag's layout, recorded in the replay's port
