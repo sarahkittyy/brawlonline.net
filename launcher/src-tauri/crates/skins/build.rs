@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 const CODE: [&str; 6] = ["src/melee", "src/align.rs", "src/brres_edit.rs", "src/pack.rs", "src/texture_encode.rs", "../costume_render/src"];
 
 fn files(at: &Path, out: &mut Vec<PathBuf>) {
-    if at.is_dir() {
-        let mut all: Vec<PathBuf> = std::fs::read_dir(at).unwrap().map(|e| e.unwrap().path()).collect();
+    if let Ok(dir) = std::fs::read_dir(at) {
+        let mut all: Vec<PathBuf> = dir.map(|e| e.unwrap().path()).collect();
         all.sort();
         all.iter().for_each(|p| files(p, out));
     } else if at.file_name().is_some_and(|n| n != "tests.rs") {
