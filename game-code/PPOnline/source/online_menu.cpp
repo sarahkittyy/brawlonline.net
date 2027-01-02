@@ -2090,6 +2090,31 @@ namespace OnlineMenu {
         return true;
     }
 
+    // Another player of the set is still on the results screen of the last game (LOCAL.resultsPorts):
+    // the line says so, all the time once this player is locked in, else in turns with what they
+    // are to do themselves. (A room's line is the server's, its panels say RESULTS.)
+    static bool resultsStatus()
+    {
+        const u8 ports = PPOM::g_block.local.resultsPorts;
+        if (!ports || s.phase != PH_CONNECTED) return false;
+        if (!lockedForNext() && (PPOM::g_block.debug.frames / 150) % 2) return false;
+        int who = -1, n = 0;
+        for (int i = 0; i < PPOM::SESSION_PLAYERS; i++) {
+            if (!((ports >> i) & 1)) continue;
+            who = i;
+            n++;
+        }
+        // (The one opponent as this player is to see them, "????" with Ranked Opponent: Blind;
+        // SESSION has every real name.)
+        char name[RoomCss::NAME_SIZE], buf[sizeof(s.peerName) + 32];
+        name[0] = 0;
+        if (s.mode == PPOM::MODE_TWOS) u16Name(name, PPOM::g_block.session.players[who].name);
+        if (n > 1) sprintf(buf, "%d players are in results", n);
+        else sprintf(buf, "%s is in results", name[0] ? name : s.peerName);
+        setStatus(buf, false);
+        return true;
+    }
+
     static void updateStatus()
     {
         char buf[128];
@@ -2137,6 +2162,7 @@ namespace OnlineMenu {
             setStatus(buf, false);
             return;
         case PH_CONNECTED:
+            if (resultsStatus()) return;
             if (s.mode == PPOM::MODE_TWOS) {
                 twosConnectedStatus(buf, sizeof(buf));
                 setStatus(buf, false);
@@ -4183,7 +4209,8 @@ namespace OnlineMenu {
                 p.stars = (u8)roomStars(i);
                 // Ready: the lock-in; not yet: the coin they have placed (the user's, 2026-10-18).
                 int css = pl.roomChar != 0xFF ? cssOfKind(pl.roomChar) : -1;
-                p.sittingOut = (bits & PPOM::SLOT_WATCHING) ? 2 : (bits & PPOM::SLOT_SITTING_OUT) ? 1 : 0;
+                p.sittingOut = (bits & PPOM::SLOT_WATCHING) ? 2 : (bits & PPOM::SLOT_SITTING_OUT) ? 1 :
+                               ((PPOM::g_block.local.resultsPorts >> i) & 1) ? 3 : 0;
                 if (bits & PPOM::SLOT_IN_GAME) {
                     p.kind = RoomCss::PV_IN_GAME;
                 } else if (css >= 0) {
@@ -5083,6 +5110,9 @@ namespace OnlineMenu {
             screen = TrainingRoom::active() || OnlineMatch::pairRoom() ? PPOM::SCREEN_ONLINE_BUSY : PPOM::SCREEN_MATCH;
         } else if (strcmp(scene, "muMenuMain") == 0) {
             screen = PPOM::g_block.debug.frames - s_jumpFrame < 3 ? PPOM::SCREEN_MENUS : PPOM::SCREEN_OTHER;
+        } else if (OnlineMatch::resultsShown() && strcmp(scene, "scSelctCharacter") != 0) {
+            // The results screen is the match's: in a room it is not "away from the room's CSS".
+            screen = PPOM::SCREEN_MATCH;
         } else if (g_onlineCss && s.mode >= 0 && strcmp(scene, "scSelctCharacter") == 0) {
             if (roomCss()) screen = PPOM::SCREEN_ROOM;
             else screen = s.phase == PH_IDLE ? PPOM::SCREEN_ONLINE_CSS : PPOM::SCREEN_ONLINE_BUSY;

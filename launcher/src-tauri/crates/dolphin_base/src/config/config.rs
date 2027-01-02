@@ -88,6 +88,10 @@ pub struct PartialSyncedDolphinSettings {
     /// Written only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hold_to_pause: Option<bool>,
+    /// Results Screen (`[Online] ResultsScreen`, docs/game-code.md): Brawl's results screen after this player's
+    /// online matches. Written only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub results_screen: Option<bool>,
     /// "Waiting Room" (`[Online] WaitingRoomCpuLevel` and `WaitingRoomCpuCharacter`; ppo_common::waiting_room).
     /// Written only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -176,6 +180,9 @@ pub async fn set_online_settings(ini_file: &mut IniFile, options: &PartialSynced
     }
     if let Some(value) = options.hold_to_pause {
         section.set("HoldToPause", convert_boolean_to_ini_val(value));
+    }
+    if let Some(value) = options.results_screen {
+        section.set("ResultsScreen", convert_boolean_to_ini_val(value));
     }
     if let Some(room) = options.waiting_room {
         section.set("WaitingRoomCpuLevel", &room.ini_level().to_string());

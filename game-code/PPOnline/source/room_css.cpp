@@ -214,6 +214,8 @@ namespace RoomCss {
     static const char* const SIT_OUT_PLATE = "SIT OUT";
     // Watching the room's game from the room CSS (2026-10-19): the same grey card.
     static const char* const WATCHING_PLATE = "WATCHING";
+    // Still on the results screen of the last game (LOCAL.resultsPorts): the same.
+    static const char* const RESULTS_PLATE = "RESULTS";
     static Shown s_shown[4];
     static int s_myStarsShown = -1;
     static u8* s_task = NULL;      // the CSS these panels belong to
@@ -785,7 +787,7 @@ namespace RoomCss {
         }
         u8* so = stateObj(a);
         bool sitting = v.sittingOut && (v.kind == PV_CHOOSING || v.kind == PV_READY);
-        u8 sitShown = sitting ? v.sittingOut : 0;   // 1 SIT OUT, 2 WATCHING
+        u8 sitShown = sitting ? v.sittingOut : 0;   // 1 SIT OUT, 2 WATCHING, 3 RESULTS
         const u8 inRoomShown = (u8)((s_inRoom ? 1 : 0) | (s_twos ? 2 : 0));
         bool changed = sh.kind != v.kind || sh.inRoom != inRoomShown || sh.css != v.css || sh.costume != v.costume ||
                        sh.team != v.team || sh.stars != v.stars || strcmp(sh.name, v.name) != 0 ||
@@ -846,6 +848,7 @@ namespace RoomCss {
                      v.kind == PV_CLOSED                           ? (art || !s_inRoom ? "" : "Closed") :
                      v.kind == PV_SEARCHING                        ? (art || !s_inRoom ? "" : "Open") :
                      sitShown == 2                                ? WATCHING_PLATE :
+                     sitShown == 3                                ? RESULTS_PLATE :
                      sitting                                      ? SIT_OUT_PLATE :
                                                                     v.name);
             showStars(a, v.kind != PV_CLOSED && v.kind != PV_SEARCHING ? v.stars : 0);

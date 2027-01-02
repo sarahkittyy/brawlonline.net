@@ -77,6 +77,7 @@ pub fn default_app_settings_at(root_slp_path: String) -> AppSettings {
             disable_screen_shake: false,
             red_flash_l_cancel: false,
             hold_to_pause: false,
+            results_screen: false,
             waiting_room: DEFAULT_WAITING_ROOM,
             ranked_opponent: "full".to_string(),
             enable_stream_games: true,

@@ -200,7 +200,8 @@ constexpr u32 L_READY_SECONDS = 0xF1, L_READY_PORTS = 0xF2;
 // Still v13 (it was padding): the launcher's Gecko Codes that are on, one bit each (ppom.h
 // Local.codes, CODE_*). A plugin without it ignores the byte.
 constexpr u32 L_CODES = 0xF3;
-constexpr u8 CODE_NO_SCREEN_SHAKE = 1 << 0, CODE_RED_FLASH_L_CANCEL = 1 << 1, CODE_HOLD_TO_PAUSE = 1 << 2;
+constexpr u8 CODE_NO_SCREEN_SHAKE = 1 << 0, CODE_RED_FLASH_L_CANCEL = 1 << 1, CODE_HOLD_TO_PAUSE = 1 << 2,
+             CODE_RESULTS_SCREEN = 1 << 3;
 // v12: the shape this machine shows the picture at, width / height (f32, big-endian): 0 = as the
 // game draws it (ppom.h Local.aspect).
 constexpr u32 L_ASPECT = 0xF4;
@@ -214,6 +215,9 @@ constexpr u32 L_LOCK_ASL_HIGH = 0x1A0;
 // (still v15) 1: L_ASPECT is Options > Screen > Standard's picture, so a match is drawn as Brawl's
 // own 4:3 looks (ppom.h Local.standard).
 constexpr u32 L_STANDARD = 0x1A1;
+// (still v15) The results screen after an online match (ppom.h Local.results / resultsPorts): game,
+// 1 while this player is on it; Dolphin, the other players on theirs (bits).
+constexpr u32 L_RESULTS = 0x1A2, L_RESULTS_PORTS = 0x1A3;
 using CssPick = std::array<u8, 4>;  // present, CSS id, costume (including alt), slot colour
 constexpr u32 PX_V9 = static_cast<u32>(Gprb::Session::PORT_EXTRA_V9_SIZE);
 constexpr u32 PX_MORE = static_cast<u32>(Gprb::Session::PORT_EXTRA_SIZE) - PX_V9;
@@ -2338,6 +2342,8 @@ void PutCodes(std::vector<u8>& local, bool playing)
       codes |= CODE_RED_FLASH_L_CANCEL;
     if (playing && Config::Get(Config::ONLINE_HOLD_TO_PAUSE))
       codes |= CODE_HOLD_TO_PAUSE;
+    if (playing && Config::Get(Config::ONLINE_RESULTS_SCREEN))
+      codes |= CODE_RESULTS_SCREEN;
   }
   local[L_CODES] = codes;
 }
@@ -3351,6 +3357,22 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
       out[CUR_Y] = static_cast<u8>(static_cast<u16>(c.y) >> 8);
       out[CUR_Y + 1] = static_cast<u8>(c.y);
     }
+  }
+  // The results screen: this player on it, told to the others (the session's players; a room's
+  // members through mm, whose session is over by then), and theirs.
+  if (local.size() >= L_RESULTS_PORTS + 1)
+  {
+    const bool results = local[L_RESULTS] == 1;
+    Gprb::Session::SetLocalResults(results);
+    Rooms::SetResults(results);
+    u8 ports = lobby.results_ports;
+    for (int i = 0; in_room && i < SESSION_PLAYERS; ++i)
+    {
+      const auto& pl = room.view->slots[i].player;
+      if (pl && pl->results && i != room.view->you - 1)
+        ports |= static_cast<u8>(1u << i);
+    }
+    local[L_RESULTS_PORTS] = ports;
   }
   if (v5)
   {

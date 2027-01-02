@@ -250,6 +250,8 @@ struct State
   // compared with what the server shows: an mm from before keeps none.)
   std::string sent_skin;
   Clock::time_point pick_changed{};  // the lock-in's character or costume last changed
+  // On the results screen (SetResults), and what this connection's room was told of it.
+  bool results = false, results_sent = false;
   bool harness_lock = false;
   bool harness_screen = false;  // tests: the harness's screen, not the game's
   Clock::time_point next_ready{};
@@ -1448,12 +1450,14 @@ void SuperviseGame(Clock::time_point now)
 {
   RoomGame g;
   u8 screen;
+  bool results;
   {
     std::lock_guard lk(s_mutex);
     if (!s.rg.active)
       return;
     g = s.rg;
     screen = s.screen;
+    results = s.results;
   }
   if (g.abort)
   {
@@ -1544,7 +1548,10 @@ void SuperviseGame(Clock::time_point now)
   // machine does not see) decides who does.
   if (lobby.quit_left && !g.pickers)
     g.pickers = 0;
+  // The results screen after it is the match's for the launcher and the room's AWAY_LEAVE, but the
+  // room's game is over: the others need not wait for it.
   const bool scene_left =
+      results ? true :
       screen == static_cast<u8>(Screen::Unknown) ?
           (g.match_ended && now - *g.match_ended > MATCH_SCENE_GRACE) :
           screen != static_cast<u8>(Screen::Match);
@@ -1989,6 +1996,21 @@ void Thread()
             Log(fmt::format("sent {}", *json));
           }
         }
+        // The results screen, told when it comes and goes: after the game's room-back (outbox above),
+        // so the room is between games and shows this player there.
+        if (s.phase != Phase::In || !s.view)
+          s.results_sent = false;
+        else if (s.results != s.results_sent && !s.rg.active)
+        {
+          Request r;
+          r.op = Op::Results;
+          r.flag = s.results;
+          const auto json = RequestJson(r);
+          Send(peer, *json);
+          ++s.sent;
+          s.results_sent = s.results;
+          Log(fmt::format("sent {}", *json));
+        }
         // The lock-in -> room-ready, when it differs from what the server shows. A 2v2 party:
         // only on the party's CSS, never while its 2v2 search or group runs (the lock-ins are then
         // the 2v2 session's own; mm takes the search's ticket as the ready).
@@ -2372,6 +2394,12 @@ void SetLocalLock(bool ready, u32 game, u8 char_kind, u8 costume, u8 stocks, u16
   s.lock_stocks = stocks;
   s.lock_hp = hp;
   s.lock_skin = skin;
+}
+
+void SetResults(bool on)
+{
+  std::lock_guard lk(s_mutex);
+  s.results = on;
 }
 
 Snapshot GetSnapshot()

@@ -129,6 +129,7 @@ namespace PPOM {
         CODE_NO_SCREEN_SHAKE = 1 << 0,      // [Online] DisableScreenShake, screen_shake.cpp
         CODE_RED_FLASH_L_CANCEL = 1 << 1,   // [Online] RedFlashLCancel, red_flash.cpp
         CODE_HOLD_TO_PAUSE = 1 << 2,        // [Online] HoldToPause: this player pauses (Unranked: shows the quit hint) on START held 50 frames
+        CODE_RESULTS_SCREEN = 1 << 3,       // [Online] ResultsScreen: Brawl's results screen after this player's online matches (online_match.cpp showResults)
     };
 
     enum Mode { MODE_RANKED = 0, MODE_UNRANKED = 1, MODE_DIRECT = 2, MODE_TEAMS = 3, MODE_TWOS = 5, MODE_PAIR = 6 };
@@ -644,7 +645,12 @@ namespace PPOM {
         // Dolphin (still v15, this was padding), every frame: 1 = `aspect` is Options > Screen >
         // Standard's picture. A match is then drawn as Brawl's own 4:3 looks (local_aspect.cpp).
         u8 standard;
-        u8 _pad15[2];
+        // Both still v15 (they were padding), the results screen after an online match (docs/game-code.md,
+        // Results screen). Game: 1 from the match's end until the CSS is back, while this player is on it
+        // (CODE_RESULTS_SCREEN); Dolphin tells the others. Dolphin, every frame: the other players
+        // (bits: in-game ports, a room's slots) who are on theirs; the CSS says so.
+        u8 results;
+        u8 resultsPorts;
     };                    // 0x1A4
 
 

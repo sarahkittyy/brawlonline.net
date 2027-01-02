@@ -205,6 +205,7 @@ std::optional<Player> ParsePlayer(const picojson::object& o, std::string* why)
   p.in_game = *in_game;
   p.sitting_out = Bool(o, "sittingOut").value_or(false);
   p.watching = Bool(o, "watching").value_or(false);
+  p.results = Bool(o, "results").value_or(false);
   p.pair_room = Bool(o, "pairRoom").value_or(false);
   p.wins = static_cast<u16>(Int(o, "wins", 0, 0xFFFF).value_or(0));
   // The placed coin shows before the ready too (the user's, 2026-10-18; docs/design/rooms.md #15
@@ -1034,6 +1035,10 @@ std::optional<std::string> RequestJson(const Request& r)
       o["want"] = picojson::value(*r.want);
     if (r.watching)
       o["watching"] = picojson::value(*r.watching);
+    break;
+  case Op::Results:
+    o["type"] = picojson::value("room-results");
+    o["on"] = picojson::value(r.flag);
     break;
   case Op::SitOut:
     if (r.slot < 1 || r.slot > ROOM_SLOTS)

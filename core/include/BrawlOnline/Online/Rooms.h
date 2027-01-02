@@ -97,6 +97,9 @@ void SetScreen(u8 screen);
 void SetLocalLock(bool ready, u32 game, u8 char_kind, u8 costume, u8 stocks, u16 hp = 0,
                   const std::string& skin = {});
 
+// LOCAL.results, every frame: this player is on the last game's results screen (room-results).
+void SetResults(bool on);
+
 // What GameBridge writes into the PPOM block.
 // Snapshot::direct_queue's bit for a queue request a launcher search paired already (ppom.h
 // QUEUE_PAIRED, the same bit of LOCAL.directNumber).

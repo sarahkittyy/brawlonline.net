@@ -140,6 +140,10 @@ export interface SettingsSchema {
   // Synced to the netplay Dolphin.ini `[Online] HoldToPause`.
   holdToPause: boolean;
 
+  // Game > "Results Screen" (off by default): Brawl's results screen after this player's online matches, before the
+  // character select. Synced to the netplay Dolphin.ini `[Online] ResultsScreen`.
+  resultsScreen: boolean;
+
   // Game > "Waiting Room". Synced to the netplay Dolphin.ini `[Online] WaitingRoomCpuLevel` and
   // `WaitingRoomCpuCharacter`; a running game takes it from its next waiting room.
   waitingRoom: WaitingRoomSettings;

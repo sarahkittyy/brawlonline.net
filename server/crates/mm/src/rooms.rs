@@ -161,6 +161,9 @@ mod ago {
     }
 }
 
+/// How long a member may be shown on the last game's results screen ([`RoomBook::tick`]): their game
+/// leaves it by itself after 30 s.
+const RESULTS_MAX: Duration = Duration::from_secs(90);
 /// How long after a room's game is over a member may still be watching it ([`RoomBook::tick`]).
 const WATCH_AFTER_GAME: Duration = Duration::from_secs(30);
 /// A room game without a set counts as played with the room's ruleset (`ruleset_plays`) when it
@@ -232,6 +235,10 @@ struct Member {
     /// room's next game does not wait for them ([`Room::playing`]).
     #[serde(skip)]
     watching: Option<Instant>,
+    /// `room-results`: their game shows the last game's results screen, since then. The next game
+    /// waits for them as for anyone not ready; the others see where they are.
+    #[serde(skip)]
+    results: Option<Instant>,
     /// Their online connection dropped and their slot is kept for them ([`RoomBook::hold`]): the
     /// room's games start without them until they are back.
     #[serde(skip)]
@@ -994,11 +1001,16 @@ impl Room {
                     msg::PICK_TEAMS.into()
                 } else {
                     // The players not ready yet, and anyone still in the last game.
-                    let waiting: Vec<&str> = self
+                    // (and who of them is still on its results screen)
+                    let waiting: Vec<String> = self
                         .members()
                         .filter(|(i, m)| m.in_game || (!m.ready && playing.contains(i)))
-                        .map(|(_, m)| m.info.display_name.as_str())
+                        .map(|(_, m)| match m.results {
+                            Some(_) => format!("{} (results)", m.info.display_name),
+                            None => m.info.display_name.clone(),
+                        })
                         .collect();
+                    let waiting: Vec<&str> = waiting.iter().map(String::as_str).collect();
                     let none_ready = playing.iter().all(|&i| self.slots[i].as_ref().is_some_and(|m| !m.ready));
                     if waiting.is_empty() {
                         msg::STARTING_GAME.into()
@@ -1060,6 +1072,7 @@ impl Room {
                         wins: if self.twos { 0 } else { self.wins_of(m) },
                         sitting_out: self.sits_out(m),
                         watching: m.watching.is_some(),
+                        results: m.results.is_some(),
                         pair_room: self.twos && m.info.pair_room,
                     }),
                     team: self.kept_team(i),
@@ -1337,6 +1350,7 @@ impl RoomBook {
                 m.ready = false;
                 m.watch = false;
                 m.watching = None;
+                m.results = None;
                 m.search = None;
                 if room.twos {
                     m.in_game = false;
@@ -1593,6 +1607,7 @@ impl RoomBook {
                 | RoomRequest::Unreachable { .. }
                 | RoomRequest::RulesetList
                 | RoomRequest::Watch { .. }
+                | RoomRequest::Results { .. }
         );
         if let (true, Some(t)) = (
             by_hand,
@@ -1703,6 +1718,7 @@ impl RoomBook {
             sitting_out: false,
             watch,
             watching: None,
+            results: None,
             dropped: false,
             cut: false,
             search: None,
@@ -1884,6 +1900,7 @@ impl RoomBook {
             sitting_out: false,
             watch,
             watching: None,
+            results: None,
             dropped: false,
             cut: false,
             search: None,
@@ -2305,6 +2322,7 @@ impl RoomBook {
                     m.skin = skin;
                 }
                 RoomRequest::Back { .. } => m.in_game = false,
+                RoomRequest::Results { on } => m.results = on.then(|| m.results.unwrap_or(now)),
                 _ => return Err(msg::NOT_IN_A_PARTY),
             }
             self.broadcast(&code, out);
@@ -2449,6 +2467,7 @@ impl RoomBook {
                 if ready {
                     m.sitting_out = false;
                     m.watching = None;
+                    m.results = None;
                 }
             }
             RoomRequest::SitOut { slot, sit_out } => {
@@ -2479,6 +2498,14 @@ impl RoomBook {
                 // RANDOM teams: back to playing, onto the smaller team, as a new player.
                 if back {
                     room.onto_smaller_team(s);
+                }
+            }
+            RoomRequest::Results { on } => {
+                let m = room.slots[me].as_mut().ok_or(msg::NOT_IN_ROOM)?;
+                m.results = on.then(|| m.results.unwrap_or(now));
+                // Their game shows the results, not the CSS: no ready from before stays.
+                if on {
+                    m.ready = false;
                 }
             }
             RoomRequest::Watch { want, watching } => {
@@ -3668,6 +3695,7 @@ impl RoomBook {
         m.dropped = true;
         m.cut |= m.in_game;
         m.watching = None;
+        m.results = None;
         if std::mem::take(&mut m.watch) {
             self.watch_stops.push(conn);
         }
@@ -3770,6 +3798,12 @@ impl RoomBook {
                 if m.watching.is_some_and(|t| over || now.saturating_duration_since(t) >= self.cfg.game_max) {
                     tracing::info!(code = %room.code, player = %m.info.connect_code, "room watch timed out");
                     m.watching = None;
+                    changed = true;
+                }
+                // (their game leaves the screen by itself after 30 s at most: one whose game never
+                // said so)
+                if m.results.is_some_and(|t| now.saturating_duration_since(t) >= RESULTS_MAX) {
+                    m.results = None;
                     changed = true;
                 }
             }
@@ -5382,6 +5416,51 @@ mod tests {
         let out = t.req(3, RoomRequest::Ready { ready: true, character: Some(3), costume: Some(0), skin: None, stocks: None, hp: None });
         assert_eq!(last_state(&out, 1)["slots"][2]["player"]["sittingOut"], false, "a ready plays");
         assert_eq!(last_state(&out, 3)["statusText"], msg::WAITING_FOR_GAME);
+    }
+
+    /// A player on the last game's results screen (`room-results`, their own setting): the others see
+    /// it, the room is between games at once (the host can change it), and the next game waits for
+    /// them. Their ready, or the screen's end, takes the mark away, and so does time.
+    #[test]
+    fn a_player_on_the_results_screen_is_shown_and_waited_for() {
+        let mut t = T::new();
+        let code = create(&mut t, 1);
+        join(&mut t, 2, &code);
+        let results = |out: &[Output], to: ConnId| last_state(out, to)["slots"][1]["player"].get("results").cloned();
+        ready_all(&mut t, &[1, 2]);
+        tickets(&mut t, &code, &[1, 2]);
+        t.req(1, RoomRequest::Back { pickers: None, wins: None });
+        t.req(2, RoomRequest::Back { pickers: None, wins: None });
+        let out = t.req(2, RoomRequest::Results { on: true });
+        assert_eq!(results(&out, 1), Some(Value::Bool(true)));
+        assert_eq!(last_state(&out, 1)["status"], "waiting", "the room is not held in the game");
+        let out = t.req(1, RoomRequest::Ready { ready: true, character: Some(3), costume: Some(0), skin: None, stocks: None, hp: None });
+        let s = last_state(&out, 1);
+        assert_eq!((s["status"].as_str(), s["statusText"].as_str()), (Some("waiting"), Some("Waiting on: player2 (results)")), "{s}");
+        let out = t.req(2, RoomRequest::Results { on: false });
+        assert_eq!(results(&out, 1), None);
+        assert_eq!(last_state(&out, 1)["statusText"], "Waiting on: player2");
+        // A ready is from the CSS, whatever came before it.
+        t.req(2, RoomRequest::Results { on: true });
+        let out = t.req(2, RoomRequest::Ready { ready: true, character: Some(3), costume: Some(0), skin: None, stocks: None, hp: None });
+        assert_eq!(results(&out, 1), None);
+        assert_eq!(last_state(&out, 1)["status"], "starting");
+    }
+
+    /// A player whose game never said that its results screen ended is not shown there for good.
+    #[test]
+    fn a_results_screen_ends_by_itself() {
+        let mut t = T::new();
+        let code = create(&mut t, 1);
+        join(&mut t, 2, &code);
+        t.req(2, RoomRequest::Results { on: true });
+        let shown = |t: &T| t.book.rooms[&code].slots[1].as_ref().is_some_and(|m| m.results.is_some());
+        t.now += RESULTS_MAX - Duration::from_secs(1);
+        t.book.tick(t.now, &mut vec![]);
+        assert!(shown(&t));
+        t.now += Duration::from_secs(2);
+        t.book.tick(t.now, &mut vec![]);
+        assert!(!shown(&t));
     }
 
     /// A member who is not in the room's game and wants it (`room-watch`) is a watch target with

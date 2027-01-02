@@ -101,7 +101,8 @@ namespace RoomCss {
         u8 stocks;        // the box's count the player picked (shown once ready), 0 none: stock control's
                           // stocks, or in stamina the HP / 10
         u8 sittingOut;    // SIT OUT: a CPU's grey card, "SIT OUT" on the plate; 2: "WATCHING"
-                          // (watching the room's game), the same card
+                          // (watching the room's game), 3: "RESULTS" (on the results screen), the
+                          // same card
         char name[NAME_SIZE];
     };
     void prepareRecords();               // before the CSS is built: four full panels
@@ -151,6 +152,8 @@ namespace OnlineMatch {
     void install(CoreApi* api);
     void tickMatch();                 // every frame in scMelee
     void offMatch();                  // every frame outside scMelee
+    void tickResults();               // every frame: the results screen after an online match
+    bool resultsShown();              // it is on (or loading)
     void onFrameDrawn();              // every drawn frame (MatchHud's hook)
     bool disconnectShown();
     bool quitHintShown();             // Unranked: this player's START shows the quit hint
@@ -207,6 +210,7 @@ namespace NetMenu {
     void onlineMenuEntered(int mode);
     void setReturnButton(int b);         // WITH FRIENDS' button to highlight when it opens again
     void ensureWifiTask();               // muWifiInterfaceTask, which the Wi-Fi CSS needs
+    void dropWifiTask();              // ... and its end, as Brawl's disconnect ends it
     void dropWifiTaskOffline();          // and gone again outside the Wi-Fi sequence and the menus
 }
 

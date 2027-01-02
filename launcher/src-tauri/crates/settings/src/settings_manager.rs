@@ -396,6 +396,10 @@ impl SettingsManager {
         self.get().settings.hold_to_pause
     }
 
+    pub fn get_results_screen(&self) -> bool {
+        self.get().settings.results_screen
+    }
+
     pub fn get_waiting_room(&self) -> WaitingRoomSettings {
         self.get().settings.waiting_room
     }

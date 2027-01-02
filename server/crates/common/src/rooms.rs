@@ -35,6 +35,7 @@ pub const ROOM_TEAM: &str = "room-team";
 pub const ROOM_BACK: &str = "room-back";
 pub const ROOM_SIT_OUT: &str = "room-sit-out";
 pub const ROOM_WATCH: &str = "room-watch";
+pub const ROOM_RESULTS: &str = "room-results";
 pub const ROOM_RULES: &str = "room-rules";
 pub const ROOM_RESULT: &str = "room-result";
 pub const ROOM_SET: &str = "room-set";
@@ -224,6 +225,9 @@ pub enum RoomRequest {
     /// again. `watching`: this member's game shows one of them now: the room's next game does not
     /// wait for them. Absent: unchanged.
     Watch { want: Option<bool>, watching: Option<bool> },
+    /// `room-results {on}`: this member's game shows the last game's results screen (their own
+    /// setting, off by default), or no longer does. The others see it; the next game waits for them.
+    Results { on: bool },
     /// `room-team {team}`: 0 red, 1 blue, 2 green.
     Team { team: u8 },
     /// `room-back {pickers?}`: this player is back on the room's CSS after a game. `pickers`: the
@@ -288,6 +292,7 @@ impl RoomRequest {
             RoomRequest::Team { .. } => ROOM_TEAM,
             RoomRequest::SitOut { .. } => ROOM_SIT_OUT,
             RoomRequest::Watch { .. } => ROOM_WATCH,
+            RoomRequest::Results { .. } => ROOM_RESULTS,
             RoomRequest::Back { .. } => ROOM_BACK,
             RoomRequest::Rules { .. } => ROOM_RULES,
             RoomRequest::Result { .. } => ROOM_RESULT,
@@ -336,6 +341,7 @@ impl RoomRequest {
                 v
             }
             RoomRequest::SitOut { slot, sit_out } => json!({ "slot": slot, "sitOut": sit_out }),
+            RoomRequest::Results { on } => json!({ "on": on }),
             RoomRequest::Watch { want, watching } => {
                 let mut v = json!({});
                 if let Some(w) = want {
@@ -535,6 +541,7 @@ impl RoomRequest {
                     .ok_or_else(|| format!("{kind}: `slot` must be 1 to {ROOM_SLOTS}"))?;
                 RoomRequest::SitOut { slot, sit_out: flag("sitOut")? }
             }
+            ROOM_RESULTS => RoomRequest::Results { on: flag("on")? },
             ROOM_WATCH => {
                 let opt = |key: &str| match v.get(key) {
                     None | Some(serde_json::Value::Null) => Ok(None),
@@ -746,6 +753,10 @@ pub struct RoomPlayer {
     /// game does not wait for them. Written only when true.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub watching: bool,
+    /// Still on the last game's results screen (`room-results`): the next game waits for them.
+    /// Written only when true.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub results: bool,
     /// A 2v2 party's player whose game plays the pair room ([`Hello::pair_room`]): the partner's
     /// game waits for the pair room on its CSS instead of going to the waiting room alone.
     /// Written only when true.
@@ -1748,6 +1759,8 @@ mod tests {
             RoomRequest::Watch { want: Some(true), watching: None },
             RoomRequest::Watch { want: Some(false), watching: Some(false) },
             RoomRequest::Watch { want: None, watching: Some(true) },
+            RoomRequest::Results { on: true },
+            RoomRequest::Results { on: false },
             RoomRequest::Ready { ready: false, character: Some(7), costume: Some(1), skin: None, stocks: None, hp: None },
             RoomRequest::Rules { rules: crate::rules::MatchRules::default() },
             RoomRequest::Rules {

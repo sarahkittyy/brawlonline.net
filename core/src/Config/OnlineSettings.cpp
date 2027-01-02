@@ -55,6 +55,7 @@ const Info<bool> ONLINE_POTATO_MODE{{System::Main, "Online", "PotatoMode"}, fals
 const Info<bool> ONLINE_DISABLE_SCREEN_SHAKE{{System::Main, "Online", "DisableScreenShake"}, false};
 const Info<bool> ONLINE_RED_FLASH_L_CANCEL{{System::Main, "Online", "RedFlashLCancel"}, false};
 const Info<bool> ONLINE_HOLD_TO_PAUSE{{System::Main, "Online", "HoldToPause"}, false};
+const Info<bool> ONLINE_RESULTS_SCREEN{{System::Main, "Online", "ResultsScreen"}, false};
 const Info<int> ONLINE_ROOM_CPU_LEVEL{{System::Main, "Online", "WaitingRoomCpuLevel"}, -1};
 const Info<int> ONLINE_ROOM_CPU_CHARACTER{{System::Main, "Online", "WaitingRoomCpuCharacter"}, -1};
 const Info<bool> ONLINE_LOAD_FAST_FORWARD{{System::Main, "Online", "LoadFastForward"}, true};

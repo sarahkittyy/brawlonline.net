@@ -466,6 +466,10 @@ LinkRoundTrip GetLinkRoundTrip();
 // Another player has answered one of this session's pings: the link works both ways. No lock.
 bool PeerAnswered();
 
+// This player is on the results screen of the last game (their own setting, Config
+// ONLINE_RESULTS_SCREEN): told to the other players with the session's state between games.
+void SetLocalResults(bool on);
+
 // A player's cursor on an online stage select (the game's LOCAL ownCursor, PPOM v10; Sarah's
 // board, 2026-10-29: the players see each other's cursors where several are on it at once: a room
 // where anyone picks, Ranked's strikes). x, y in 1/64 units of the stage select; page: P+'s page.
@@ -529,6 +533,8 @@ struct Lobby
   // The other players' stage select cursors, by in-game port (this player's own and anyone not
   // heard from lately: not `on`). None in a match.
   std::array<SssCursor, MAX_LOBBY_PLAYERS> sss_cursors{};
+  // The other players still on the last game's results screen (SetLocalResults there), ports as bits.
+  u8 results_ports = 0;
   // A 2v2 session (ConnectOptions::twos_splits): between games, the seconds left to ready up for
   // the next game (0: none running), and the ports (bits) locked in for it, this player's included.
   bool twos = false;

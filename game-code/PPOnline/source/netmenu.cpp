@@ -735,6 +735,14 @@ namespace NetMenu {
         return menuPtr(name) ? (const char*)name : "";
     }
 
+    // As Brawl's disconnect removes it (DOL 0x800C753C: nothing without one). Also for the results
+    // screen after an online match (online_match.cpp showResults).
+    void dropWifiTask()
+    {
+        typedef void (*DestroyFn)();
+        reinterpret_cast<DestroyFn>(0x800C753C)();
+    }
+
     // The task outlives the ONLINE pages: nothing of ours disconnects, and Brawl removes it only
     // in the disconnect paths the faked login skips (sora_menu_main text+0x38F2C, +0x39230,
     // +0x39B20; sora_scene text+0x3D470). Offline, the Versus results screen (ifVsResult, DOL
@@ -750,8 +758,7 @@ namespace NetMenu {
         if (*(void**)0x805A02A4 == 0) return;
         const char* seq = currentSequence();
         if (!*seq || strcmp(seq, "sqNetAnyOkiraku") == 0 || strcmp(seq, "sqMenuMain") == 0) return;
-        typedef void (*DestroyFn)();
-        reinterpret_cast<DestroyFn>(0x800C753C)();
+        dropWifiTask();
     }
 
     void skipConnectWindow(u8* wnd)

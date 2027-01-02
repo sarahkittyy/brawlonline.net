@@ -94,6 +94,7 @@ export const usePotatoMode = () => useSetting("potatoMode");
 export const useDisableScreenShake = () => useSetting("disableScreenShake");
 export const useRedFlashLCancel = () => useSetting("redFlashLCancel");
 export const useHoldToPause = () => useSetting("holdToPause");
+export const useResultsScreen = () => useSetting("resultsScreen");
 export const useWaitingRoom = () => useSetting("waitingRoom");
 export const useRankedOpponent = () => useSetting("rankedOpponent");
 export const useEnableStreamGames = () => useSetting("enableStreamGames");

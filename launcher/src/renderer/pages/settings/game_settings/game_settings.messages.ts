@@ -38,6 +38,8 @@ export const GameSettingsMessages = {
   pauseBehavior: () => "Pause Behavior",
   pauseBehaviorHold: () => "Hold",
   pauseBehaviorPress: () => "Press",
+  // The name is Sarah's word for it (her board, 2027-01-01).
+  resultsScreen: () => "Results Screen",
   // Card 2177: the label is ours; the three options are Sarah's words.
   rankedOpponent: () => "Ranked Opponent",
   rankedOpponentFull: () => "Full",

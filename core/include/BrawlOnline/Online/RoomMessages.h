@@ -110,6 +110,8 @@ struct Player
   // Watching the room's game from the room CSS (room-watch `watching`, 2026-10-19): the next game
   // does not wait for them.
   bool watching = false;
+  // Still on the last game's results screen (room-results `on`): the next game waits for them.
+  bool results = false;
   // A 2v2 party's player whose game plays the pair room (docs/design/2v2.md, "The pair room").
   bool pair_room = false;
   // The games they won in the room since they joined it (bug report #196): their win stars.
@@ -326,6 +328,7 @@ enum class Op : u8
   Step = 103,    // the set's game being set up (room-step)
   Unreachable = 104,  // the room's game could not connect to these players (room-unreachable)
   Watch = 105,        // the room's games this player is not in (room-watch: `want`, `watching`)
+  Results = 106,      // this player is on the results screen (room-results: `flag`)
 };
 // room-result winnerSide: a draw, and a game that was quit (it did not happen; the server plays it
 // again from its first step once every player of the set reported it, room_set.rs).

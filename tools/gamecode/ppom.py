@@ -345,10 +345,13 @@ L_POTATO = 0xF0
 L_READY_SECONDS, L_READY_PORTS = 0xF1, 0xF2
 # (still v13) the launcher's Gecko Codes that are on (docs/game-code.md, Gecko Codes), one bit each.
 L_CODES = 0xF3
-CODE_NO_SCREEN_SHAKE, CODE_RED_FLASH_L_CANCEL, CODE_HOLD_TO_PAUSE = 1 << 0, 1 << 1, 1 << 2
+CODE_NO_SCREEN_SHAKE, CODE_RED_FLASH_L_CANCEL, CODE_HOLD_TO_PAUSE, CODE_RESULTS_SCREEN = 1 << 0, 1 << 1, 1 << 2, 1 << 3
 # v12: any screen shape (LOCAL; docs/game-code.md, Any screen shape): the shape this machine shows
 # the picture at (width / height, f32), Dolphin's every frame; 0 = as the game draws it.
 L_ASPECT = 0xF4
+# (still v15) the results screen after an online match (docs/game-code.md, Results screen): this player
+# is on it; the other players who are on theirs (bits).
+L_RESULTS, L_RESULTS_PORTS = 0x1A2, 0x1A3
 # (still v15) 1: that shape is Options > Screen > Standard's picture (a match is drawn as Brawl's 4:3).
 L_STANDARD = 0x1A1
 

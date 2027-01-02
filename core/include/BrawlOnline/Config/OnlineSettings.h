@@ -92,6 +92,9 @@ extern const Info<bool> ONLINE_RED_FLASH_L_CANCEL;
 // whatever the match's pause rule (Unranked and 2v2, with no pause: shows the quit hint), in the
 // games this machine plays (docs/game-code.md, Pause Behavior: Hold).
 extern const Info<bool> ONLINE_HOLD_TO_PAUSE;
+// Settings > Game > Results Screen: Brawl's results screen after this player's online matches, before
+// the character select; the other players are told (docs/game-code.md, Results screen).
+extern const Info<bool> ONLINE_RESULTS_SCREEN;
 // Settings > Game > Waiting Room: who this player fights while Unranked or Ranked searches. The
 // level: -1 the Sandbag, 0 a CPU that stands still, 1-9 Brawl's CPU levels; its character: a
 // gmCharacterKind, -1 random, -2 the player's own (docs/game-code.md, The waiting room).

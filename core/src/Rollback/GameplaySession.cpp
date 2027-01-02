@@ -280,6 +280,7 @@ struct PeerView
   // Its cursor on an online stage select (its state's "sc"; off without one), and when heard.
   SssCursor sss_cursor;
   Clock::time_point sss_cursor_at{};
+  bool results = false;  // it is on its results screen (its state's "rs")
   MatchSetup setup;  // the host's setup (joiner)
   std::optional<RecoveryList> recovery;  // its checksums after a desync (the state's "dsr")
   u8 last_winner = 0xFF;
@@ -547,6 +548,7 @@ struct State
   std::array<u8, MAX_LOBBY_PLAYERS> session_wins{};
   // This player's cursor on an online stage select (the game's, SetLocalSssCursor).
   SssCursor local_sss_cursor;
+  bool local_results = false;  // SetLocalResults
   // Ports (bits) that pick the next game's stage (GameSetup::DecideOutcome; a 1v1: the loser,
   // both after a draw), and why the next game cannot be set up (GameSetup::SetupError).
   u8 last_pickers = 0;
@@ -3538,6 +3540,8 @@ void SendState(bool tick = false)
     o["behind"] = picojson::value(s.behind);
     if (!s_local_extra.empty())
       o["x"] = picojson::value(s_local_extra);
+    if (s.local_results && !InMatchPhase())
+      o["rs"] = picojson::value(true);
     // The stage select's cursor (20 a second with the tick), for the others to draw.
     if (s.local_sss_cursor.on && !InMatchPhase())
     {
@@ -4224,6 +4228,10 @@ void HandleControl(std::string_view text, const sf::IpAddress& from, u16 from_po
   }
   if (const auto* x = get("lock"); x && x->is<picojson::object>())
     p.lock = LockFromJson(x->get<picojson::object>());
+  {
+    const auto* x = get("rs");
+    p.results = x && x->is<bool>() && x->get<bool>();
+  }
   // Its stage select cursor: a page and position the stage select can have, else none.
   if (const auto c = PeerData::ParseSssCursor(get("sc"), SSS_PAGES, SSS_CURSOR_RANGE))
   {
@@ -11384,6 +11392,12 @@ void SetLocalSssCursor(const SssCursor& cursor)
   s.local_sss_cursor = cursor;
 }
 
+void SetLocalResults(bool on)
+{
+  std::lock_guard<std::recursive_timed_mutex> lk(s.mutex);
+  s.local_results = on;
+}
+
 void SetLocalExtra(const picojson::object& extra)
 {
   std::lock_guard<std::recursive_timed_mutex> lk(s.mutex);
@@ -11503,6 +11517,8 @@ Lobby GetLobby()
   {
     const auto now = Clock::now();
     ForEachPeer([&](int slot, const PeerView& p) {
+      if (!p.left && p.results && slot < MAX_LOBBY_PLAYERS)
+        l.results_ports |= static_cast<u8>(1u << slot);
       if (!p.left && p.sss_cursor.on && now - p.sss_cursor_at < std::chrono::seconds(1))
         l.sss_cursors[slot] = p.sss_cursor;
     });

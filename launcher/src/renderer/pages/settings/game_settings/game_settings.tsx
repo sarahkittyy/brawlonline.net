@@ -3,6 +3,7 @@ import { DolphinLaunchType } from "@dolphin/types";
 import styled from "@emotion/styled";
 import AlbumOutlinedIcon from "@mui/icons-material/AlbumOutlined";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import EmojiEventsOutlinedIcon from "@mui/icons-material/EmojiEventsOutlined";
 import ErrorIcon from "@mui/icons-material/Error";
 import Help from "@mui/icons-material/Help";
 import MusicNoteOutlinedIcon from "@mui/icons-material/MusicNoteOutlined";
@@ -22,6 +23,7 @@ import {
   useIsoPath,
   usePotatoMode,
   useRankedOpponent,
+  useResultsScreen,
 } from "@/lib/hooks/use_settings";
 
 import { DISC_IMAGE_EXTENSIONS } from "../../quick_start/steps/iso_selection_step/iso_file";
@@ -78,6 +80,7 @@ export const GameGroup = React.memo(() => {
   const [potatoMode, setPotatoMode] = usePotatoMode();
   const [holdToPause, setHoldToPause] = useHoldToPause();
   const [rankedOpponent, setRankedOpponent] = useRankedOpponent();
+  const [resultsScreen, setResultsScreen] = useResultsScreen();
   const netplayDolphinOpen = useDolphinStore((store) => store.netplayOpened);
   const playbackDolphinOpen = useDolphinStore((store) => store.playbackOpened);
   const closeDolphin = netplayDolphinOpen ? Messages.closeDolphinToChange() : undefined;
@@ -163,6 +166,15 @@ export const GameGroup = React.memo(() => {
           testId="pause-behavior"
         />
       </SettingRow>
+      {/* Brawl's results screen after this player's online matches (docs/game-code.md, Results screen). */}
+      <SettingToggle
+        value={resultsScreen}
+        onChange={(checked) => void setResultsScreen(checked)}
+        icon={<EmojiEventsOutlinedIcon />}
+        label={Messages.resultsScreen()}
+        disabled={netplayDolphinOpen}
+        tooltip={closeDolphin}
+      />
       {/* What a Ranked match shows of the opponent (card 2177); a running game takes it from its next stage select. */}
       <SettingRow icon={<VisibilityOffOutlinedIcon />} label={Messages.rankedOpponent()}>
         <SettingSegmented

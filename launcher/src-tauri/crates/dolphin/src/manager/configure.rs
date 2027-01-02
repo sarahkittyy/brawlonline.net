@@ -200,6 +200,8 @@ impl DolphinManager {
             red_flash_l_cancel: Some(netplay && s.get_red_flash_l_cancel()),
             // Only the games this PC plays: which quit hint this player sees.
             hold_to_pause: Some(netplay && s.get_hold_to_pause()),
+            // Only the games this PC plays: this player's own way out of a match.
+            results_screen: Some(netplay && s.get_results_screen()),
             waiting_room: Some(s.get_waiting_room()),
             enable_stream_games: Some(s.get_enable_stream_games()),
             netplay_network: Some(s.get_netplay_network()),

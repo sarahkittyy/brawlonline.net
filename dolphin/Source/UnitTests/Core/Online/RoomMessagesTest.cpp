@@ -237,6 +237,27 @@ TEST(RoomMessages, RandomTeams)
   EXPECT_EQ(RequestJson(r), R"({"colors":false,"on":false,"type":"room-teams"})");
 }
 
+TEST(RoomMessages, ResultsScreen)
+{
+  // A player still on the last game's results screen; false from a server that does not say it.
+  const Message plain = Parse(STATE);
+  ASSERT_EQ(plain.kind, Message::Kind::RoomState) << plain.why;
+  EXPECT_FALSE(plain.view->slots[1].player->results);
+  const Message on = Parse(Replace(STATE, R"("costume": 3, "inGame": false)",
+                                   R"("costume": 3, "inGame": false, "results": true)"));
+  ASSERT_EQ(on.kind, Message::Kind::RoomState) << on.why;
+  int shown = 0;
+  for (const auto& slot : on.view->slots)
+    shown += slot.player && slot.player->results ? 1 : 0;
+  EXPECT_EQ(shown, 1);
+  Request r;
+  r.op = Op::Results;
+  r.flag = true;
+  EXPECT_EQ(RequestJson(r), R"({"on":true,"type":"room-results"})");
+  r.flag = false;
+  EXPECT_EQ(RequestJson(r), R"({"on":false,"type":"room-results"})");
+}
+
 TEST(RoomMessages, FriendsOnlyRooms)
 {
   // Public / friends only / private (docs/design/friends.md): `friends` only without `public`, and

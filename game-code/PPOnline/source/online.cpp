@@ -300,6 +300,7 @@ namespace Online {
 #endif
         RandomFilter::tick();
         OnlineMenu::tick();
+        OnlineMatch::tickResults();
         StageLegal::tick();
         SssPortraits::tick();
         SssCursors::tick();

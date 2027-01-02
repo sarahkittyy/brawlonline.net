@@ -667,6 +667,12 @@ fn setup_settings_subscriptions(
         ..Default::default()
     });
 
+    // Only the games this PC plays (GameBridge leaves it off in a playback).
+    netplay_option("resultsScreen", |results_screen| PartialSyncedDolphinSettings {
+        results_screen: flag_option(results_screen),
+        ..Default::default()
+    });
+
     // The input display: the game and the playback Dolphin draw it (replays, spectated games and
     // rendered videos: every player's, when Show in replays is on), and a running one moves it at once.
     {
@@ -1155,6 +1161,7 @@ mod tests {
             ),
             ("redFlashLCancel", json!(true), vec![r#"netplay.updateSettings({"redFlashLCancel":true})"#]),
             ("holdToPause", json!(true), vec![r#"netplay.updateSettings({"holdToPause":true})"#]),
+            ("resultsScreen", json!(true), vec![r#"netplay.updateSettings({"resultsScreen":true})"#]),
             (
                 "inputDisplay",
                 json!({ "enabled": true, "x": 30, "y": 40, "width": 200 }),

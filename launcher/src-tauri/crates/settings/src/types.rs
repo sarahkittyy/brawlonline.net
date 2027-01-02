@@ -309,6 +309,11 @@ pub struct SettingsSchema {
     /// Synced to the netplay Dolphin.ini `[Online] HoldToPause`.
     pub hold_to_pause: bool,
 
+    /// Game > "Results Screen" (off by default): Brawl's results screen after this player's online matches, before
+    /// the character select. Only theirs: the others go on, and see that they are in results. Synced to the netplay
+    /// Dolphin.ini `[Online] ResultsScreen` (docs/game-code.md, Results screen).
+    pub results_screen: bool,
+
     /// Game > "Waiting Room" (ppo_common::waiting_room): who the player fights while Unranked or Ranked
     /// searches, the Sandbag or a CPU of a level and a character. Synced to the netplay Dolphin.ini
     /// `[Online] WaitingRoomCpuLevel` and `WaitingRoomCpuCharacter`; a running game takes it from its next room.
@@ -427,7 +432,7 @@ pub struct SettingsSchema {
 
 /// Every key of [`SettingsSchema`] as the page names it, in the defaults' order (default_settings.rs): the
 /// settings nested under "settings" in the stored object.
-pub const SETTINGS_KEYS: [&str; 60] = [
+pub const SETTINGS_KEYS: [&str; 61] = [
     "isoPath",
     "rootSlpPath",
     "enableNetplayReplays",
@@ -455,6 +460,7 @@ pub const SETTINGS_KEYS: [&str; 60] = [
     "disableScreenShake",
     "redFlashLCancel",
     "holdToPause",
+    "resultsScreen",
     "waitingRoom",
     "rankedOpponent",
     "enableStreamGames",
@@ -525,6 +531,7 @@ impl SettingsSchema {
             disable_screen_shake: f(s, "disableScreenShake", &d.disable_screen_shake),
             red_flash_l_cancel: f(s, "redFlashLCancel", &d.red_flash_l_cancel),
             hold_to_pause: f(s, "holdToPause", &d.hold_to_pause),
+            results_screen: f(s, "resultsScreen", &d.results_screen),
             waiting_room: f(s, "waitingRoom", &d.waiting_room),
             ranked_opponent: f(s, "rankedOpponent", &d.ranked_opponent),
             enable_stream_games: f(s, "enableStreamGames", &d.enable_stream_games),
