@@ -525,6 +525,13 @@ stayed missing (bug #1269). libfat takes FAT behind an MBR only. What else is on
 sectors (`usb_format.h`), and the app says it: "The USB drive is NTFS. It has to be FAT32." Windows formats a 1 TB disk
 as NTFS or exFAT. card.txt in a report has a line "USB drive:" with the state, the format and the devices' IDs.
 
+**"Waiting for USB devices: 20 sec left"** is Project+'s loader (USB Loader GX), after Play. It starts on IOS 58, as the app,
+which sees a drive in either USB port. Then it goes on with cIOS 249, or 250, 222, 223, 245 to 248, whichever is there first,
+and opens port 0 only (`USBPort = 0` in Project+'s `launcher/loader.cfg`). So a drive in the other port is "USB US" in the app
+and not there for the loader, and the game doesn't start: try the other port (bug report #1281). `-usbport=2` would open both,
+but then the loader waits the whole 20 seconds unless there is a drive in each. card.txt has a line "IOS for USB:" with those
+on the Wii and their versions; v65280 is an empty one of Nintendo's.
+
 ## Brawl's Wi-Fi code without a login
 
 Nobody logs in to Nintendo's servers, so two objects of Brawl's Wi-Fi code are never made: the player data

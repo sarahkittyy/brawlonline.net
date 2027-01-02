@@ -31,13 +31,13 @@ static Layout layout() {                            // its sizes: tools/wii/test
     l.data=l.title+align64(l.titleSize);
     return l;
 }
-// The version on the Wii, or -1.
-static int installed() {
+// A title's version on the Wii, or -1.
+static int installed(u64 id=Title) {
     u32 size=0;
-    if(ES_GetStoredTMDSize(Title,&size)<0 || size<0x1e4 || size>0x4000) return -1;
+    if(ES_GetStoredTMDSize(id,&size)<0 || size<0x1e4 || size>0x4000) return -1;
     Byte *title=(Byte*)memalign(32,align64(size));
     if(!title) return -1;
-    const int version=ES_GetStoredTMD(Title,(signed_blob*)title,size)>=0?int(half(title+0x1dc)):-1;
+    const int version=ES_GetStoredTMD(id,(signed_blob*)title,size)>=0?int(half(title+0x1dc)):-1;
     free(title);
     return version;
 }
