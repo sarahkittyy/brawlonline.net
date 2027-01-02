@@ -214,8 +214,6 @@ namespace RoomCss {
     static const char* const SIT_OUT_PLATE = "SIT OUT";
     // Watching the room's game from the room CSS (2026-10-19): the same grey card.
     static const char* const WATCHING_PLATE = "WATCHING";
-    // Still on the results screen of the last game (LOCAL.resultsPorts): the same.
-    static const char* const RESULTS_PLATE = "RESULTS";
     static Shown s_shown[4];
     static int s_myStarsShown = -1;
     static u8* s_task = NULL;      // the CSS these panels belong to
@@ -528,12 +526,56 @@ namespace RoomCss {
         }
     }
 
+    static void pointWords(u8* p, u32 size, u32 from, u32 to)
+    {
+        for (u32 off = 0; off < size; off += 4) {
+            u32 w = *(u32*)(p + off);
+            u32 r = w >> 24;
+            if (((r >= 0x94 && r <= 0x97) || (r >= 0xB4 && r <= 0xB7)) && (w & 0xFFFFFF) == from)
+                *(u32*)(p + off) = (w & 0xFF000000u) | to;
+        }
+    }
+
     static void labelScnMdl(u8* obj)
     {
         u8* scn = *(u8**)(obj + 0xC);
         if (!isPtr((u32)scn)) return;
         labelWords(*(u8**)(scn + 0x14C), 0x1000);
         labelWords(*(u8**)(scn + 0x140), 0x1000);
+    }
+
+    // "Results...": a player on the last game's results screen. Brawl's model has no state to spare,
+    // so it is the "Choosing..." box with another label, on that area alone: the areas share the
+    // model, each has its own ScnMdl, whose words are pointed at this copy and back.
+    static u8* s_resultsCopy = NULL;
+    static u8 s_resultsOn = 0;       // areas whose words point at it (bits)
+
+    static void resultsLabel(u8* mdl, u8* obj, int ai, bool on)
+    {
+        const StateLabel& L = STATE_LABELS[1];
+        const u8 bit = (u8)(1 << ai);
+        if (!on && !(s_resultsOn & bit)) return;
+        u8* tex = Labels::boundTexture(mdl, L.tex);
+        if (!tex) return;
+        if (!s_resultsCopy) {
+            u32 bytes = texBytes(tex);
+            if (!bytes || *(u32*)(tex + 0x10) != 0x40) return;
+            s_resultsCopy = Labels::copyBlock(0x40 + bytes);
+            if (!s_resultsCopy) return;
+            memcpy(s_resultsCopy, tex, 0x40 + bytes);
+            Labels::render(s_resultsCopy, "Results...", L.box[0], L.box[1], L.box[2], L.box[3], L.rim);
+        }
+        const u32 theirs = ((u32)(tex + 0x40) & 0x1FFFFFFF) >> 5;
+        const u32 ours = ((u32)(s_resultsCopy + 0x40) & 0x1FFFFFFF) >> 5;
+        u8* scn = *(u8**)(obj + 0xC);
+        if (!isPtr((u32)scn)) return;
+        static const u16 BUFS[2] = {0x14C, 0x140};
+        for (int i = 0; i < 2; i++) {
+            u8* p = *(u8**)(scn + BUFS[i]);
+            if (isPtr((u32)p)) pointWords(p, 0x1000, on ? theirs : ours, on ? ours : theirs);
+        }
+        if (on) s_resultsOn |= bit;
+        else s_resultsOn &= (u8)~bit;
     }
 
 
@@ -674,6 +716,8 @@ namespace RoomCss {
     void forgetCopies()
     {
         s_hpLabel = NULL;
+        s_resultsCopy = NULL;
+        s_resultsOn = 0;
         for (int k = 0; k < 5; k++) {
             s_labelCopy[k] = NULL;
             s_labelFrom[k] = s_labelTo[k] = 0;
@@ -751,9 +795,8 @@ namespace RoomCss {
         }
     }
 
-    static void labelSeeking(u8* a, int ai)
+    static void labelSeeking(u8* a, int ai, bool results)
     {
-        (void)ai;
         u8* so = stateObj(a);
         u8* obj = so ? *(u8**)(so + 0xC) : NULL;
         if (!isPtr((u32)obj)) return;
@@ -761,6 +804,7 @@ namespace RoomCss {
         if (!isPtr((u32)mdl) || *(u32*)mdl != 0x4D444C30) return;
         labelModel(mdl);
         labelScnMdl(obj);
+        resultsLabel(mdl, obj, ai, results);
         moveDots(obj);
         s_seekingLabelled = true;
     }
@@ -771,6 +815,7 @@ namespace RoomCss {
         case PV_CLOSED: return ST_CLOSED;
         case PV_SEARCHING: return ST_SEEKING;
         case PV_CHOOSING: return ST_SELECTING;
+        case PV_RESULTS: return ST_SELECTING;   // (with its own label, resultsLabel)
         case PV_READY: return ST_READY;
         case PV_IN_GAME: return ST_BRAWLING;
         default: return ST_NONE;
@@ -787,7 +832,7 @@ namespace RoomCss {
         }
         u8* so = stateObj(a);
         bool sitting = v.sittingOut && (v.kind == PV_CHOOSING || v.kind == PV_READY);
-        u8 sitShown = sitting ? v.sittingOut : 0;   // 1 SIT OUT, 2 WATCHING, 3 RESULTS
+        u8 sitShown = sitting ? v.sittingOut : 0;   // 1 SIT OUT, 2 WATCHING
         const u8 inRoomShown = (u8)((s_inRoom ? 1 : 0) | (s_twos ? 2 : 0));
         bool changed = sh.kind != v.kind || sh.inRoom != inRoomShown || sh.css != v.css || sh.costume != v.costume ||
                        sh.team != v.team || sh.stars != v.stars || strcmp(sh.name, v.name) != 0 ||
@@ -799,7 +844,7 @@ namespace RoomCss {
             *(u32*)(a + 0x1C0) = v.team < PPOM::TEAM_COUNT ? v.team : 0;
             // The character: a ready player's lock-in, or the coin a choosing one has placed (the
             // user's, 2026-10-18: seen before they ready).
-            if ((v.kind == PV_READY || v.kind == PV_CHOOSING) && v.css != CSS_NONE) {
+            if ((v.kind == PV_READY || v.kind == PV_CHOOSING || v.kind == PV_RESULTS) && v.css != CSS_NONE) {
 #ifdef WII_NATIVE
                 // Panel metadata is invalidated on a slot or team change. The
                 // area still owns its portrait and may still be loading it.
@@ -848,7 +893,6 @@ namespace RoomCss {
                      v.kind == PV_CLOSED                           ? (art || !s_inRoom ? "" : "Closed") :
                      v.kind == PV_SEARCHING                        ? (art || !s_inRoom ? "" : "Open") :
                      sitShown == 2                                ? WATCHING_PLATE :
-                     sitShown == 3                                ? RESULTS_PLATE :
                      sitting                                      ? SIT_OUT_PLATE :
                                                                     v.name);
             showStars(a, v.kind != PV_CLOSED && v.kind != PV_SEARCHING ? v.stars : 0);
@@ -1329,7 +1373,8 @@ namespace RoomCss {
             u8* a = area(task, i);
             if (!a) continue;
             const PanelView* v = i > 0 ? &views[i - 1] : NULL;
-            bool taken = v && (v->kind == PV_CHOOSING || v->kind == PV_READY || v->kind == PV_IN_GAME);
+            bool taken = v && (v->kind == PV_CHOOSING || v->kind == PV_READY || v->kind == PV_IN_GAME ||
+                               v->kind == PV_RESULTS);
             int want = on && (i == 0 || taken) ? 1 : 0;
             if (s_boxShown[i] != want) {
                 SHOW_STOCK_BOX(a, want);
@@ -1400,7 +1445,7 @@ namespace RoomCss {
         // Each area's state model (they share one MDL0; each has its own ScnMdl).
         for (int i = 0; i < 4; i++) {
             u8* ai = area(task, i);
-            if (ai) labelSeeking(ai, i);
+            if (ai) labelSeeking(ai, i, i > 0 && views[i - 1].kind == PV_RESULTS);
         }
         // P+'s team battle with the players' own costumes (task+0x5CB = 2; 0 is Brawl's, every
         // player in the team's): P+'s setCharPic (0x80571350) and AsyncRSP (the picture it draws
@@ -1449,6 +1494,25 @@ namespace RoomCss {
         if (a0) myReady(a0, meReady && !meSittingOut, teams, myTeam);
         for (int i = 0; i < 3; i++) apply(task, i + 1, views[i], teams);
         stockBoxes(task, views, boxKind, lockedStocks);
+    }
+
+    u8 resultsBadges() { return s_resultsOn; }
+
+    void opponentResults(bool on)
+    {
+        static u8* s_shownTask = NULL;   // the CSS whose first box says it
+        u8* task = cssTask();
+        if (!task || (!on && s_shownTask != task)) return;
+        u8* a = area(task, 1);
+        u8* so = a ? stateObj(a) : NULL;
+        u8* obj = so ? *(u8**)(so + 0xC) : NULL;
+        u8* mdl = isPtr((u32)obj) ? *(u8**)(obj + 8) : NULL;
+        if (!isPtr((u32)mdl) || *(u32*)mdl != 0x4D444C30 || !Labels::boundTexture(mdl, STATE_LABELS[1].tex)) return;
+        if (s_shownTask != task) s_resultsOn = 0;
+        const int want = on ? ST_SELECTING : ST_SEEKING;
+        if (*(int*)(so + 8) != want) STATE_SET(so, want);
+        resultsLabel(mdl, obj, 1, on);
+        s_shownTask = on ? task : NULL;
     }
 
     // Which of the other players' panels (1-3) the local hand points at, -1 none. The hand's

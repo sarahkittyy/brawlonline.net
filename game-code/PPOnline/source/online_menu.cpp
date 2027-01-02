@@ -2090,31 +2090,6 @@ namespace OnlineMenu {
         return true;
     }
 
-    // Another player of the set is still on the results screen of the last game (LOCAL.resultsPorts):
-    // the line says so, all the time once this player is locked in, else in turns with what they
-    // are to do themselves. (A room's line is the server's, its panels say RESULTS.)
-    static bool resultsStatus()
-    {
-        const u8 ports = PPOM::g_block.local.resultsPorts;
-        if (!ports || s.phase != PH_CONNECTED) return false;
-        if (!lockedForNext() && (PPOM::g_block.debug.frames / 150) % 2) return false;
-        int who = -1, n = 0;
-        for (int i = 0; i < PPOM::SESSION_PLAYERS; i++) {
-            if (!((ports >> i) & 1)) continue;
-            who = i;
-            n++;
-        }
-        // (The one opponent as this player is to see them, "????" with Ranked Opponent: Blind;
-        // SESSION has every real name.)
-        char name[RoomCss::NAME_SIZE], buf[sizeof(s.peerName) + 32];
-        name[0] = 0;
-        if (s.mode == PPOM::MODE_TWOS) u16Name(name, PPOM::g_block.session.players[who].name);
-        if (n > 1) sprintf(buf, "%d players are in results", n);
-        else sprintf(buf, "%s is in results", name[0] ? name : s.peerName);
-        setStatus(buf, false);
-        return true;
-    }
-
     static void updateStatus()
     {
         char buf[128];
@@ -2162,7 +2137,6 @@ namespace OnlineMenu {
             setStatus(buf, false);
             return;
         case PH_CONNECTED:
-            if (resultsStatus()) return;
             if (s.mode == PPOM::MODE_TWOS) {
                 twosConnectedStatus(buf, sizeof(buf));
                 setStatus(buf, false);
@@ -4181,6 +4155,9 @@ namespace OnlineMenu {
 
     static bool roomStockControl() { return roomIn() && stockControlOn(); }
 
+    // Another player is still on the results screen of the last game: their badge says "Results...".
+    static bool inResults(int port) { return (PPOM::g_block.local.resultsPorts >> port) & 1; }
+
     static void roomPanels(RoomCss::PanelView v[3], int* myTeam)
     {
         const PPOM::Session& se = PPOM::g_block.session;
@@ -4209,8 +4186,7 @@ namespace OnlineMenu {
                 p.stars = (u8)roomStars(i);
                 // Ready: the lock-in; not yet: the coin they have placed (the user's, 2026-10-18).
                 int css = pl.roomChar != 0xFF ? cssOfKind(pl.roomChar) : -1;
-                p.sittingOut = (bits & PPOM::SLOT_WATCHING) ? 2 : (bits & PPOM::SLOT_SITTING_OUT) ? 1 :
-                               ((PPOM::g_block.local.resultsPorts >> i) & 1) ? 3 : 0;
+                p.sittingOut = (bits & PPOM::SLOT_WATCHING) ? 2 : (bits & PPOM::SLOT_SITTING_OUT) ? 1 : 0;
                 if (bits & PPOM::SLOT_IN_GAME) {
                     p.kind = RoomCss::PV_IN_GAME;
                 } else if (css >= 0) {
@@ -4237,6 +4213,7 @@ namespace OnlineMenu {
                 } else {
                     p.kind = RoomCss::PV_CHOOSING;
                 }
+                if (!p.sittingOut && inResults(i)) p.kind = RoomCss::PV_RESULTS;
             }
         }
         // Sounds (rooms.md #16): a player joining gets Brawl's own join sound (SE 0x2051, what
@@ -4691,6 +4668,7 @@ namespace OnlineMenu {
             } else {
                 v.kind = (pl.roomSlot & PPOM::SLOT_READY) ? RoomCss::PV_READY : RoomCss::PV_CHOOSING;
             }
+            if (inResults(i)) v.kind = RoomCss::PV_RESULTS;
         }
         const int myTeam = se.players[me].roomTeam < PPOM::TEAM_COUNT ? se.players[me].roomTeam : -1;
         char myName[RoomCss::NAME_SIZE];
@@ -6272,11 +6250,14 @@ namespace OnlineMenu {
                 tickConnected(pressed);
                 if (s.mode == PPOM::MODE_TWOS) tickTwosLobby();
             }
+            if (s.mode != PPOM::MODE_TWOS)
+                RoomCss::opponentResults(s.phase == PH_CONNECTED && PPOM::g_block.local.resultsPorts != 0);
         }
         showDraw();
         followLocalSlot(pressed);   // the slot colour lines for the local panel's slot
         g_onlineCssLock = (lockedIn() || waitsForCharTurn() || resumeStep()) ? 1 : 0;
-        PPOM::g_block.debug.scratch[1] = (u32)g_onlineCssLock | ((u32)s.phase << 4);   // harness/tests
+        // harness/tests (bits 16-19: the areas whose badge says "Results...")
+        PPOM::g_block.debug.scratch[1] = (u32)g_onlineCssLock | ((u32)s.phase << 4) | ((u32)RoomCss::resultsBadges() << 16);
         if (s.quitNoticeFrames) --s.quitNoticeFrames;
         updateStatus();
         if (s.statusDirty && s.cssMsg) {

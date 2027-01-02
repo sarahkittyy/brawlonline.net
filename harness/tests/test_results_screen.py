@@ -2,7 +2,8 @@
 after this player's online matches, in every mode (docs/game-code.md, "Results screen").
 
 Only the players with the setting see it. The others are back on the character select at once, as
-always, and see who is still in results: on the status line, and on that player's panel in a room.
+always, and see who is still in results: the badge on that player's panel says "Results..." (Direct,
+Unranked and Ranked have none: the first "Seeking.." box does).
 The next game waits for them, and the screen leaves by itself.
 
 Instances are named ``results-*``. Screenshots: run/artifacts/game-code/results/<test>/<player>/.
@@ -61,24 +62,28 @@ def told(others: list[Game], ports: int, what: str) -> None:
         _wait(lambda o=o: results_of(o)[1] == ports, 15, f"{o.name}: {what} ({ports:#x}, has {results_of(o)[1]:#x})")
 
 
-def css_line_says(g: Game, text: str) -> bool:
-    """The CSS's status line outside rooms: the plugin keeps it in its .bss (online_menu.cpp s.status),
-    the only place with the whole sentence."""
+def box(g: Game, area: int) -> tuple[int, bool]:
+    """The badge of the CSS's area 1-3: its state (2: "Choosing..."'s box, 1 "Seeking.."), and whether
+    its label is "Results..."."""
     u32 = lambda a: struct.unpack(">I", g.c.read_mem(a, 4))[0]   # noqa: E731
-    p = u32(0x800030C8)   # the linked modules
-    for _ in range(64):
-        assert p, "no plugin module"
-        h = g.c.read_mem(p, 0x40)
-        mid, nxt, _prv, nsec, secoff = struct.unpack_from(">5I", h, 0)
-        if mid == 20560:
-            size = struct.unpack_from(">I", h, 0x20)[0]
-            for i in range(nsec):
-                a, n = struct.unpack(">II", g.c.read_mem(secoff + 8 * i, 8))
-                if n == size and a and not a & 1:
-                    bss = b"".join(g.c.read_mem(a + k, min(0x8000, n - k)) for k in range(0, n, 0x8000))
-                    return text.encode() + b"\0" in bss
-        p = nxt
-    raise AssertionError("no .bss in the plugin module")
+    task = u32(u32(u32(0x805A0060) + 4) + 0x400)
+    panel = u32(task + 0x44 + 4 * area) if task else 0
+    if not panel:
+        return 0, False   # the scene's first frames
+    flags = ppom.read_debug(g.c, online_set.block(g.c))["scratch"][1] >> 16
+    return u32(u32(panel + 0x41C) + 8), bool(flags >> area & 1)
+
+
+def area_of(g: Game, port: int) -> int:
+    """The area that shows this slot where there is one for each player (rooms, 2v2)."""
+    own = online_set.local(g.c)["local_port"]
+    return 0 if port == own else own if port == 0 else port
+
+
+def badges(g: Game, areas: set[int], what: str) -> None:
+    """Exactly these areas' badges say "Results..."."""
+    _wait(lambda: {i for i in (1, 2, 3) if box(g, i)[1]} == areas, 15, f"{g.name}: {what}")
+    assert all(box(g, i)[0] == 2 for i in areas), what
 
 
 def press_through(g: Game) -> float:
@@ -109,7 +114,7 @@ def port_bit(g: Game) -> int:
 
 def test_direct(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
     """Direct, A with the setting and B without: A's results screen while B is on the CSS, locked in
-    and told who it waits for; A leaves it with A, and game 2 is played. Then both are on the CSS
+    and shown so in the first "Seeking.." box; A leaves it with A, and game 2 is played. Then both are on the CSS
     as without the setting."""
     a, b, _ua, _ub = _connected_direct(backend, dolphin, gpu_backend, "results-direct", ("rsda", "rsdb"), stocks=1,
                                        dolphin_ini=(ON, None), inst_names=("results-da", "results-db"))
@@ -118,19 +123,18 @@ def test_direct(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
     in_sync(online_set.play_game([a, b], 1, winner=a))
     on_results(a, [b])
     told([b], port_bit(a), "A in results")
-    line = f"{a.name} is in results"
-    # In turns with B's own line until B is locked in, then all the time.
-    _wait(lambda: css_line_says(b, line), 15, "B's line with A in results")
+    badges(b, {1}, "A's badge")
+    b.steps("wait 30")
     b.shot("01-opponent-in-results")
-    _wait(lambda: css_line_says(b, "Press START to lock in"), 15, "B's own line in turns with it")
     b.steps("tap START 8", "wait 30")
-    _wait(lambda: css_line_says(b, line), 15, "B's line, locked in")
+    badges(b, {1}, "A's badge, B locked in")
     b.shot("02-locked-in")
     assert a.scene() == RESULTS
     a.shot("01-results")
     press_through(a)
     told([b], 0, "A out of results")
-    _wait(lambda: not css_line_says(b, line), 15, "B's line without A in results")
+    badges(b, set(), "no badge without A in results")
+    assert [box(b, i)[0] for i in (1, 2, 3)] == [1, 1, 1], "Seeking.. again"
     for g in (a, b):
         st = g.c.mm_status()
         assert st["state"] == "connection_success" and not online_set.local(g.c)["disconnected"], st
@@ -214,7 +218,7 @@ def _walk_off(gs: list[Game], port: int) -> None:
 
 def test_room_of_three(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
     """A three-player free-for-all room, B and C with the setting. A, the host, is back in the room at
-    once: B's and C's panels say RESULTS and the line who the room waits for. C leaves with A; B does
+    once: B's and C's badges say "Results...". C leaves with A; B does
     nothing, stays a member of the room all the same, and comes back by itself. Then game 2 starts."""
     a, b, c = gs = _ffa_room(backend, dolphin, gpu_backend, "room-of-three", 0b110)
     game = room_view(a)["game"]
@@ -232,17 +236,18 @@ def test_room_of_three(backend: OnlineBackend, dolphin: Callable[..., DolphinIns
     t0 = time.monotonic()
     v = until_view(a, lambda v: v["flags"] & ppom.RF_IN and v["status"] == 0 and v["game"] == game + 1, "the room free", 30)
     told([a], 0b110, "B and C in results")
+    badges(a, {1, 2}, "B's and C's badges")
     a.steps("wait 40")
     a.shot("01-two-in-results")
     a.steps("tap START 8", "wait 30")
     _wait(lambda: lock_of(a)["ready"], 30, "A ready")
-    # (the server names one and counts the rest where both do not fit)
-    _wait(lambda: status_line(a) == f"Waiting on: {b.name} (results) +1", 15, f"A's line, now {status_line(a)!r}")
+    _wait(lambda: status_line(a) == f"Waiting on: {b.name}, {c.name}", 15, f"A's line, now {status_line(a)!r}")
     a.shot("02-ready-and-waiting")
     c.shot("01-results")
     press_through(c)
     told([a, c], 0b010, "only B in results")
-    _wait(lambda: status_line(a) == f"Waiting on: {b.name} (results), {c.name}", 15, f"A's line, now {status_line(a)!r}")
+    badges(a, {1}, "only B's badge")
+    badges(c, {area_of(c, 1)}, "B's badge, C's screen")
     c.steps("wait 40")
     a.shot("03-one-in-results")
     c.shot("02-one-in-results")
@@ -254,6 +259,7 @@ def test_room_of_three(backend: OnlineBackend, dolphin: Callable[..., DolphinIns
     print(f"B left by itself after {time.monotonic() - t0:.1f} s")
     _wait(lambda: b.scene() == CSS, 60, "B back on the CSS")
     told(gs, 0, "nobody in results")
+    badges(a, set(), "no badge")
     for g in gs:
         v = until_view(g, lambda v: v["flags"] & ppom.RF_IN, "still in the room")
         assert all(v["slots"][p]["bits"] & ppom.SLOT_TAKEN for p in range(3)), v
@@ -271,21 +277,17 @@ def test_room_of_three(backend: OnlineBackend, dolphin: Callable[..., DolphinIns
         g.c.mm_cancel()
 
 
-def _play_set(a: Game, b: Game, score: Callable[[], list[int]], over: Callable[[], bool],
-              line: str | None = None) -> int:
+def _play_set(a: Game, b: Game, score: Callable[[], list[int]], over: Callable[[], bool]) -> int:
     """The games of a Bo3 whose first stage select is up, A with the results screen and leaving it
-    with A after each game: how many were played. `line`: what B's status line says meanwhile, but for
-    the last game."""
+    with A after each game: how many were played."""
     players, game = [a, b], 1
     while True:
         play_steps(players, game)
         in_sync(online_set.play_game(players, game))
         on_results(a, [b])
-        if line:   # (the set over, B waits for nobody and its line is the set's outcome)
-            said = _wait(lambda: "line" if css_line_says(b, line) else "over" if over() else None, 15, f"B's line: {line}")
-            assert said == "line" or game > 1, "the set over after one game"
-        else:
-            b.steps("wait 20")
+        # (A Ranked set that is over has nobody to wait for.)
+        _wait(lambda: box(b, 1) == (2, True) or over(), 15, "A's badge")
+        b.steps("wait 20")
         b.shot(f"g{game}-opponent-in-results")
         _wait(lambda: sum(score()) >= game, 30, f"game {game} counted")
         press_through(a)
@@ -298,8 +300,7 @@ def _play_set(a: Game, b: Game, score: Callable[[], list[int]], over: Callable[[
 
 def test_ranked(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
     """A Ranked set, A with the setting: a results screen after each game, the steps of the next game
-    go on, the set ends and is rated for both. B plays with Ranked Opponent: Blind, whose line does
-    not give A's name away."""
+    go on, the set ends and is rated for both. B plays with Ranked Opponent: Blind."""
     users = [backend.create_user(n, n.upper()) for n in ("rska", "rskb")]
     a, b = [_boot(dolphin, f"results-k{x}", backend, u, gpu_backend, "results-ranked", "gameplay", dolphin_ini=ini)
             for x, u, ini in zip("ab", users, (ON, {"Online": {"RankedOpponent": "Blind"}}))]
@@ -313,8 +314,7 @@ def test_ranked(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
     _wait(lambda: (lambda r: r["cmd"] == CMD_GET_MATCH_STATE and r["mm_state"] == 4
                    and r["peer_name"] == "????")(b.response()), 60, "B told about ????")
     _both_on([a, b], "scSelStage", "game 1: both on the stage select")
-    n = _play_set(a, b, lambda: _ranked(b)["wins"], lambda: _ranked(b)["set_over"],
-                  "???? is in results")
+    n = _play_set(a, b, lambda: _ranked(b)["wins"], lambda: _ranked(b)["set_over"])
     for g in (a, b):
         r = _wait(lambda g=g: (lambda r: r if r["change"] is not None else None)(_ranked(g)), 60, f"{g.name}: the rating")
         assert r["last_status"] == "COMPLETE" and r["reports_sent"] == n and not r["left_reported"], r
@@ -377,6 +377,9 @@ def test_twos(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], g
     _play(gs, 1)
     on_results(a, rest)
     told(rest, port_bit(a), "A in results")
+    port = online_set.local(a.c)["local_port"]
+    for g in rest:
+        badges(g, {area_of(g, port)}, "A's badge")
     for g in rest[:2]:
         _ready(g, 2)
         g.steps("wait 20")
@@ -387,6 +390,8 @@ def test_twos(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], g
     print(f"A is back with {left} s to ready up")
     assert left >= 10
     told(rest, 0, "nobody in results")
+    for g in rest:
+        badges(g, set(), "no badge")
     for g in (rest[2], a):
         _ready(g, 2)
     _play(gs, 2)

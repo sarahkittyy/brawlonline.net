@@ -88,7 +88,8 @@ namespace OnlineMenu {
 
 namespace RoomCss {
     // The other players' panels on a room's CSS (room_css.cpp).
-    enum PanelKind { PV_CLOSED = 0, PV_SEARCHING = 1, PV_CHOOSING = 2, PV_READY = 3, PV_IN_GAME = 4 };
+    enum PanelKind { PV_CLOSED = 0, PV_SEARCHING = 1, PV_CHOOSING = 2, PV_READY = 3, PV_IN_GAME = 4,
+                     PV_RESULTS = 5 };   // on the last game's results screen: "Results..."
     const int NAME_CHARS = 15;
     const int NAME_SIZE = NAME_CHARS * 3 + 1;   // a name as UTF-8 (BMP: at most 3 bytes a character)
     struct PanelView {
@@ -101,8 +102,7 @@ namespace RoomCss {
         u8 stocks;        // the box's count the player picked (shown once ready), 0 none: stock control's
                           // stocks, or in stamina the HP / 10
         u8 sittingOut;    // SIT OUT: a CPU's grey card, "SIT OUT" on the plate; 2: "WATCHING"
-                          // (watching the room's game), 3: "RESULTS" (on the results screen), the
-                          // same card
+                          // (watching the room's game), the same card
         char name[NAME_SIZE];
     };
     void prepareRecords();               // before the CSS is built: four full panels
@@ -117,6 +117,10 @@ namespace RoomCss {
     // meSittingOut: the local player sits out (their own card grey, "SIT OUT" on its plate).
     void tick(const PanelView views[3], bool teams, int myTeam, int myStars, const char* myName, bool meReady,
               int boxKind, int lockedStocks, bool meSittingOut);
+    // Direct, Unranked and Ranked (no panels of the others): the first "Seeking.." box says "Results..."
+    // while the opponent is on the results screen. Every frame of that CSS.
+    void opponentResults(bool on);
+    u8 resultsBadges();                  // the areas whose badge says it (bits)
     enum BoxKind { BOX_NONE = 0, BOX_STOCKS = 1, BOX_HP = 2 };
     u8 myStocks();                       // the count picked on the local panel's STOCKS box, 0 none
     u16 myHp();                          // stamina: the HP picked on the local panel's box, 0 none (150)

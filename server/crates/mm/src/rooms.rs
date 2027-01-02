@@ -1001,16 +1001,11 @@ impl Room {
                     msg::PICK_TEAMS.into()
                 } else {
                     // The players not ready yet, and anyone still in the last game.
-                    // (and who of them is still on its results screen)
-                    let waiting: Vec<String> = self
+                    let waiting: Vec<&str> = self
                         .members()
                         .filter(|(i, m)| m.in_game || (!m.ready && playing.contains(i)))
-                        .map(|(_, m)| match m.results {
-                            Some(_) => format!("{} (results)", m.info.display_name),
-                            None => m.info.display_name.clone(),
-                        })
+                        .map(|(_, m)| m.info.display_name.as_str())
                         .collect();
-                    let waiting: Vec<&str> = waiting.iter().map(String::as_str).collect();
                     let none_ready = playing.iter().all(|&i| self.slots[i].as_ref().is_some_and(|m| !m.ready));
                     if waiting.is_empty() {
                         msg::STARTING_GAME.into()
@@ -5436,7 +5431,7 @@ mod tests {
         assert_eq!(last_state(&out, 1)["status"], "waiting", "the room is not held in the game");
         let out = t.req(1, RoomRequest::Ready { ready: true, character: Some(3), costume: Some(0), skin: None, stocks: None, hp: None });
         let s = last_state(&out, 1);
-        assert_eq!((s["status"].as_str(), s["statusText"].as_str()), (Some("waiting"), Some("Waiting on: player2 (results)")), "{s}");
+        assert_eq!((s["status"].as_str(), s["statusText"].as_str()), (Some("waiting"), Some("Waiting on: player2")), "{s}");
         let out = t.req(2, RoomRequest::Results { on: false });
         assert_eq!(results(&out, 1), None);
         assert_eq!(last_state(&out, 1)["statusText"], "Waiting on: player2");
