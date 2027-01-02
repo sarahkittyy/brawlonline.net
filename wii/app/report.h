@@ -63,18 +63,6 @@ static void console(char* out,unsigned n) {
     const bool u=start::ahbValue()==~0u && *(volatile uint32_t*)0xcd8005a0>>16==0xcafe;
     snprintf(out,n,"%s (IOS %ld v%ld)",u?"Wii U":"Wii",long(IOS_GetVersion()),long(IOS_GetRevision()));
 }
-// The IOSes Project+'s loader takes for Brawl on USB, in its order, with their versions: "249 v65535". It starts on IOS 58,
-// as this app, which sees a drive in either USB port; then it goes on with the first of these, and that one opens port 0
-// only: "Waiting for USB devices: 20 sec left" for a drive in the other port (bug #1281). v65280 is Nintendo's empty one.
-static void usbIos(char* out,unsigned size) {
-    unsigned n=0;
-    out[0]=0;
-    for(const unsigned id:{249u,250u,222u,223u,245u,246u,247u,248u}) {
-        const int version=wiichannel::installed(0x0000000100000000ULL|id);
-        if(version>=0 && n+16<size) n+=snprintf(out+n,size-n,"%s%u v%d",n?", ":"",id,version);
-    }
-    if(!n) snprintf(out,size,"none");
-}
 // What the app knows of this card, as its screens say it, and what lies in the game's plugin folder.
 static void addCard(Zip& zip) {
     unsigned room;
@@ -86,7 +74,7 @@ static void addCard(Zip& zip) {
     console(line,sizeof line); say("console",line);
     snprintf(line,sizeof line,"app %u, game %u, signed in: %s",Build,haveGame,signin::linked?"yes":"no"); say("Brawl Online",line);
     if(!usbAsSd) { usbdrive::about(line,sizeof line); say("USB drive",line); }
-    usbIos(line,sizeof line); say("IOS for USB",line);
+    char slots[300]; usbios::list(slots,sizeof slots); say("IOS for USB",slots);
     say("drives",ui::sources); say("Project+",start::plan.issue?start::plan.issue:ui::startInfo); say("loader",start::plan.loader);
     say("game files",ui::game); say("updates",ui::pc);
     say("options",options());

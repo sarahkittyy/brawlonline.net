@@ -529,8 +529,13 @@ as NTFS or exFAT. card.txt in a report has a line "USB drive:" with the state, t
 which sees a drive in either USB port. Then it goes on with cIOS 249, or 250, 222, 223, 245 to 248, whichever is there first,
 and opens port 0 only (`USBPort = 0` in Project+'s `launcher/loader.cfg`). So a drive in the other port is "USB US" in the app
 and not there for the loader, and the game doesn't start: try the other port (bug report #1281). `-usbport=2` would open both,
-but then the loader waits the whole 20 seconds unless there is a drive in each. card.txt has a line "IOS for USB:" with those
-on the Wii and their versions; v65280 is an empty one of Nintendo's.
+but then the loader waits the whole 20 seconds unless there is a drive in each.
+
+**Brawl on USB needs a cIOS**, d2x in slot 249 as a rule: the loader gives it the drive in the disc's place, which no IOS of
+Nintendo's can do. Without one it says nothing, the screen goes black and the game doesn't start. The app says so on the home screen
+(`usb_ios.h`: "Brawl on USB needs cIOS 249 (d2x) on this Wii.") and leaves Play on. card.txt has a line "IOS for USB:" with
+what is in slots 200 to 255 and the versions; v65280 is an empty one of Nintendo's. A cIOS that is there can still be too old,
+or on the wrong base, for the drive: that looks the same.
 
 ## Brawl's Wi-Fi code without a login
 

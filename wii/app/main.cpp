@@ -83,6 +83,7 @@ static const char *spaceIssue(unsigned bytes,unsigned files);
 #include "homebrew.h"
 #include "install.h"
 #include "channel.h"
+#include "usb_ios.h"
 static const char *updateIssue=nullptr;          // why the app's update is not on the card; never a reason not to play
 // The package in `reply` as the card's boot.dol.
 static bool apply(unsigned n,const Byte* key,unsigned floor=Build) {
@@ -301,6 +302,7 @@ static void readAccount(const char* drive) {
     user.clear();
 }
 #include "plugins.h"
+static const char* iosHint=nullptr;      // Brawl is on USB, and this Wii has nothing to start it from there with
 static void findMedia() {
     ui::draw("Checking SD, USB and disc...");
     chosen=sources::current();
@@ -363,6 +365,7 @@ static void findMedia() {
         if(start::plan.issue==start::badSd) start::plan.issue="No Brawl on the SD card.";
         if(start::plan.issue==start::badUsb) start::plan.issue="No Brawl on the USB drive.";
     }
+    iosHint=game==sources::USB && !start::plan.issue && usbios::missing()?usbios::hint:nullptr;
     if(start::plan.issue==start::noPack) ui::game[0]=0;   // which of its files are missing says nothing more
     play=usingActive && !usbAsSd && !bundled()?playcheck::inspect():playcheck::Result{};
     ui::boot=usb?"Project+ on USB":"Project+ on SD";
@@ -531,6 +534,7 @@ static bool checkScreen(bool sd,bool first) {
             launcherMissing && usingActive && !start::plan.loader[0]?"Check Project+ in Game info.":
             play.action==playcheck::RestoreOriginal && ui::allowDetails?"Open Game info to review the launcher backup.":
             ui::allowDetails && start::plan.issue?start::plan.issue:
+            ui::verified && iosHint?iosHint:
             ui::verified?"Press A on Play to start.":
             !sd?"Check USB or SD and reopen Brawl Online for Wii.":
             "Check the messages above before Play.",true);
