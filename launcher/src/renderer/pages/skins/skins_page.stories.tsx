@@ -64,7 +64,7 @@ const LISTING: ListingItem[] = Array.from({ length: 30 }, (_, i) => ({
   shots: [],
   kind: [0, 0, 0, 0x15][i % 4],
   page: `https://gamebanana.com/mods/${1000 + i}`,
-  downloads: 10000 - i * 250,
+  downloads: i === 1 ? 0 : 10000 - i * 250,
   likes: 30 - i,
   views: 30000 - i * 700,
   added: 1766000000 - i * 1000000,
@@ -215,6 +215,8 @@ const stub: Partial<SkinsApi> = {
     );
     const by = { popular: "downloads", liked: "likes", viewed: "views", new: "added", updated: "refreshed" } as const;
     items.sort((a, b) => (sort === "name" ? a.name.localeCompare(b.name) : b[by[sort]] - a[by[sort]]));
+    // (As the app has them: ours first.)
+    items.sort((a, b) => Number(b.source === "brawlonline") - Number(a.source === "brawlonline"));
     return { items, more: false, checked: true };
   },
   async listingDownloads() {

@@ -423,6 +423,11 @@
   cursor: pointer;
 }
 
+/* (Only the mark in it.) */
+.ownChip {
+  padding: 0 9px;
+}
+
 .chip svg {
   font-size: 18px;
 }
@@ -912,6 +917,23 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
+}
+
+/* A card of one of ours: the mark as far from the card's left edge as from its bottom. A number there is no room for
+   beside it goes to a second line, which doesn't show. */
+.ownStats {
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 0 6px;
+  height: 32px;
+}
+
+.ownStats > :first-child {
+  margin: 11.5px -3px 1.5px;
+}
+
+.ownStats > .stat {
+  height: 32px;
 }
 
 .stat svg {

@@ -2,6 +2,7 @@ import SearchOffIcon from "@mui/icons-material/SearchOff";
 import VerifiedIcon from "@mui/icons-material/Verified";
 import Button from "@mui/material/Button";
 import type { ListingItem, ListingPage, ListingQuery, ListingSort } from "@skins/types";
+import { clsx } from "clsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { OwnMark } from "@/components/own_mods/own_mark";
@@ -137,7 +138,7 @@ export const ListingBrowser = ({
         {ownOnly !== undefined && (
           <button
             type="button"
-            className={styles.chip}
+            className={clsx(styles.chip, styles.ownChip)}
             aria-pressed={ownOnly}
             onClick={() => onView({ ownOnly: !ownOnly })}
             data-testid="skins-own"
