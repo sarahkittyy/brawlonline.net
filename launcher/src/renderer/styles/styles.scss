@@ -50,6 +50,24 @@ body {
   user-select: none !important;
 }
 
+// Keep native focus rings, MUI Select's double outline, and tooltips out of the way under the controller cursor.
+:root[data-controller-cursor] :is(button, a, input, select, textarea, [role="button"], [role="tab"], [role="menuitem"], [role="option"]):focus-visible {
+  outline: none !important;
+}
+
+:root[data-controller-cursor] [class*="Mui-focused"] [class*="MuiOutlinedInput-notchedOutline"] {
+  border-color: transparent !important;
+}
+
+:root[data-controller-cursor] [class*="MuiTooltip-popper"] {
+  display: none !important;
+}
+
+:root[data-controller-cursor] main :is(button, a, input, select, textarea, [role="button"], [role="tab"]) {
+  scroll-margin-top: 24px;
+  scroll-margin-bottom: 24px;
+}
+
 h1,
 h2,
 h3,

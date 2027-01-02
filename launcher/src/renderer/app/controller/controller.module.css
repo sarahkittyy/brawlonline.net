@@ -2,6 +2,8 @@
    read, paler while a game or another program has it. */
 .toggle {
   position: relative;
+  color: var(--accent-primary-bright) !important;
+  opacity: 1 !important;
 }
 
 .toggle.on {

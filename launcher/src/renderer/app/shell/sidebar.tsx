@@ -16,7 +16,7 @@ import Tooltip from "@mui/material/Tooltip";
 import { clsx } from "clsx";
 import log from "electron-log";
 import debounce from "lodash/debounce";
-import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useMatch, useResolvedPath } from "react-router-dom";
 
 import { ControllerToggle } from "@/app/controller/controller_toggle";
@@ -382,19 +382,41 @@ export const NavLink = ({ item, folded, inBar = false }: { item: NavItem; folded
   const clearLastRoute = useRouteMemory((s) => s.clearLastRoute);
   const { Icon, Badge } = item;
   const iconOnly = folded && !(inBar && match != null);
+  const [tipOpen, setTipOpen] = useState(false);
+  useEffect(() => {
+    if (!iconOnly) {
+      setTipOpen(false);
+    }
+  }, [iconOnly]);
   // Clicking the page you're on opens its first tab (Replays > Highlights -> Replays); coming back from another page
   // still opens the tab you left it on.
   const onClick = () => {
+    setTipOpen(false);
     if (match != null) {
       clearLastRoute(item.subpath);
     }
   };
   // Folded: the icon alone with its name in a tooltip (as the folded rail's friends), the count on its corner.
   return (
-    <Tooltip title={iconOnly ? item.title() : ""} placement={inBar ? "top" : "right"} disableInteractive={true}>
+    <Tooltip
+      title={iconOnly ? item.title() : ""}
+      open={iconOnly && tipOpen}
+      onOpen={() => {
+        if (iconOnly) {
+          setTipOpen(true);
+        }
+      }}
+      onClose={() => setTipOpen(false)}
+      placement={inBar ? "top" : "right"}
+      disableInteractive={true}
+      TransitionProps={inBar ? { timeout: { enter: 140, exit: 0 } } : undefined}
+    >
       <Link
         to={item.subpath}
         onClick={onClick}
+        onPointerDown={() => setTipOpen(false)}
+        onPointerLeave={() => setTipOpen(false)}
+        onBlur={() => setTipOpen(false)}
         className={clsx(styles.navItem, match != null && styles.on, item.gold && styles.trophy)}
         aria-current={match != null ? "page" : undefined}
         aria-label={iconOnly ? item.title() : undefined}

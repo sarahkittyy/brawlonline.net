@@ -21,6 +21,7 @@ import { CooldownNoticeDialog } from "@/lib/cooldown/cooldown_notice_dialog";
 import { EmissaryDialog } from "@/lib/emissary/emissary_dialog";
 import { OnlineGameSync } from "@/lib/hooks/online_game_sync";
 import { RatingSync } from "@/lib/hooks/rating_sync";
+import { animationsOff } from "@/lib/motion/animations_off";
 import { installPPlusBuildDialogPreview, PPlusBuildDialog } from "@/lib/pplus/pplus_build_dialog";
 import { installReplayVersionDialogPreview, ReplayVersionDialog } from "@/lib/pplus/replay_version_dialog";
 import { refreshPPlusVersions } from "@/lib/pplus/use_pplus_versions";
@@ -51,16 +52,34 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
   const defaultRoute = menuItems.find((item) => item.default);
   const controllerMode = useControllerMode((s) => s.on);
   const pages = React.useMemo(() => menuItems.filter((item) => !item.hidden), [menuItems]);
+  const prevControllerMode = React.useRef(controllerMode);
+  const [modeSwitch, setModeSwitch] = React.useState<"toController" | "toDesktop" | undefined>(undefined);
+  React.useLayoutEffect(() => {
+    if (prevControllerMode.current === controllerMode) {
+      return;
+    }
+    prevControllerMode.current = controllerMode;
+    setModeSwitch(controllerMode ? "toController" : "toDesktop");
+    const timer = window.setTimeout(() => setModeSwitch(undefined), 420);
+    return () => window.clearTimeout(timer);
+  }, [controllerMode]);
   // Which Project+ releases' replays can play here (the replay rows' version tags).
   React.useEffect(() => {
     void refreshPPlusVersions();
     installReplayVersionDialogPreview();
     installPPlusBuildDialogPreview();
   }, []);
+  React.useEffect(() => {
+    document.documentElement.toggleAttribute("data-controller-mode", controllerMode);
+    return () => {
+      document.documentElement.removeAttribute("data-controller-mode");
+    };
+  }, [controllerMode]);
   // docs/design/launcher-redesign.md §2: the sidebar, the page, the players rail. In controller mode the sidebar is a
   // bar under the page (docs/design/controller-mode.md).
   return (
     <div
+      data-mode-switch={modeSwitch}
       style={{
         display: "flex",
         height: "100%",
@@ -88,7 +107,7 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
       >
         {controllerMode && <WindowButtonsRoom />}
         <main style={{ flex: 1, minWidth: 0, minHeight: 0, overflow: "auto", display: "flex" }}>
-          <PageEnter>
+          <PageEnter tabOrder={pages.map((item) => item.subpath)} controllerMode={controllerMode}>
             <Routes>
               {menuItems.map((item) => {
                 const element = item.private ? (
@@ -131,12 +150,72 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
 
 /**
  * The page, keyed by the sidebar page it belongs to: opening another page plays its entrance (it rises a few pixels as
- * it fades in, docs/design/depth-and-motion.md); moving inside a page (a tab, a filter) does not.
+ * it fades in, docs/design/depth-and-motion.md); in controller mode it slides horizontally in the direction of the tab
+ * switch. Moving inside a page (a sub-tab, a filter) does not replay it.
  */
-const PageEnter = ({ children }: { children: React.ReactNode }) => {
+const PageEnter = ({
+  children,
+  tabOrder,
+  controllerMode,
+}: {
+  children: React.ReactNode;
+  tabOrder: readonly string[];
+  controllerMode: boolean;
+}) => {
   const page = useLocation().pathname.split("/")[2] ?? "";
+  const idx = tabOrder.indexOf(page);
+  const prevIdxRef = React.useRef<number>(idx);
+  const dirRef = React.useRef<"next" | "prev" | undefined>(undefined);
+  const boxRef = React.useRef<HTMLDivElement>(null);
+
+  if (idx !== prevIdxRef.current) {
+    const prev = prevIdxRef.current;
+    const last = tabOrder.length - 1;
+    if (prev >= 0 && idx >= 0 && last > 0) {
+      if (prev === last && idx === 0) {
+        dirRef.current = "next";
+      } else if (prev === 0 && idx === last) {
+        dirRef.current = "prev";
+      } else {
+        dirRef.current = idx > prev ? "next" : "prev";
+      }
+    } else {
+      dirRef.current = undefined;
+    }
+    prevIdxRef.current = idx;
+  }
+
+  const slide = controllerMode ? dirRef.current : undefined;
+  React.useLayoutEffect(() => {
+    const el = boxRef.current;
+    if (!el || !slide || animationsOff()) {
+      el?.removeAttribute("data-sliding");
+      return;
+    }
+    el.setAttribute("data-sliding", "");
+    const done = () => el.removeAttribute("data-sliding");
+    const onEnd = (e: AnimationEvent) => {
+      if (e.target === el) {
+        done();
+      }
+    };
+    el.addEventListener("animationend", onEnd);
+    const timer = window.setTimeout(done, 400);
+    return () => {
+      el.removeEventListener("animationend", onEnd);
+      window.clearTimeout(timer);
+      done();
+    };
+  }, [page, slide]);
+
   return (
-    <div key={page} className="ppoPageEnter" style={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex" }}>
+    <div
+      ref={boxRef}
+      key={page}
+      className="ppoPageEnter"
+      data-slide={slide}
+      style={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex" }}
+    >
       {children}
     </div>
   );
