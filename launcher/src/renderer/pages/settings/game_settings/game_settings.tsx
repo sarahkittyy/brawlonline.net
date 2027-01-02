@@ -31,6 +31,7 @@ import { SettingGroup, SettingPath, SettingRow, SettingSegmented, SettingToggle 
 import { GameSettingsMessages as Messages } from "./game_settings.messages";
 import { InputDisplaySetting } from "./input_display_setting";
 import { PlayProjectPlusWithSetting } from "./play_project_plus_with_setting";
+import { WaitingRoomSetting } from "./waiting_room_setting";
 
 const renderValidityStatus = (isoValidity: IsoValidity) => {
   switch (isoValidity) {
@@ -176,6 +177,7 @@ export const GameGroup = React.memo(() => {
           testId="ranked-opponent"
         />
       </SettingRow>
+      <WaitingRoomSetting />
       <InputDisplaySetting />
     </SettingGroup>
   );

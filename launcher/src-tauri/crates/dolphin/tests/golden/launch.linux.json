@@ -42,7 +42,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
+     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
     ],
     [
      "userData/netplay/User/Launcher/"
@@ -227,7 +227,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
+     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
     ],
     [
      "userData/netplay/User/Launcher/"
@@ -391,7 +391,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
+     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
     ],
     [
      "userData/netplay/User/Launcher/"
@@ -564,7 +564,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
+     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
     ],
     [
      "userData/netplay/User/Launcher/"
@@ -809,7 +809,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 5\nOfflineInputDelay = 4\nMusic = False\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = False\nRedFlashLCancel = True\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = True\nInputDisplayX = 12\nInputDisplayY = 34\nInputDisplayWidth = 200\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
+     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 5\nOfflineInputDelay = 4\nMusic = False\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = False\nRedFlashLCancel = True\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = True\nInputDisplayX = 12\nInputDisplayY = 34\nInputDisplayWidth = 200\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
     ],
     [
      "userData/netplay/User/Launcher/"
@@ -982,7 +982,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 5\nOfflineInputDelay = 4\nMusic = False\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = False\nRedFlashLCancel = True\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = True\nInputDisplayX = 12\nInputDisplayY = 34\nInputDisplayWidth = 200\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
+     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 5\nOfflineInputDelay = 4\nMusic = False\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = False\nRedFlashLCancel = True\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = True\nInputDisplayX = 12\nInputDisplayY = 34\nInputDisplayWidth = 200\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
     ],
     [
      "userData/netplay/User/Launcher/"
@@ -1216,7 +1216,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 5\nOfflineInputDelay = 4\nMusic = False\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = False\nRedFlashLCancel = True\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = True\nInputDisplayX = 12\nInputDisplayY = 34\nInputDisplayWidth = 200\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
+     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 5\nOfflineInputDelay = 4\nMusic = False\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = False\nRedFlashLCancel = True\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = True\nInputDisplayX = 12\nInputDisplayY = 34\nInputDisplayWidth = 200\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
     ],
     [
      "userData/netplay/User/Launcher/"
@@ -1389,7 +1389,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 5\nOfflineInputDelay = 4\nMusic = False\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = False\nRedFlashLCancel = True\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = True\nInputDisplayX = 12\nInputDisplayY = 34\nInputDisplayWidth = 200\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
+     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 5\nOfflineInputDelay = 4\nMusic = False\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = False\nRedFlashLCancel = True\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = True\nInputDisplayX = 12\nInputDisplayY = 34\nInputDisplayWidth = 200\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
     ],
     [
      "userData/netplay/User/Launcher/"
@@ -1630,7 +1630,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 5\nOfflineInputDelay = 4\nMusic = False\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = False\nRedFlashLCancel = True\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = True\nInputDisplayX = 12\nInputDisplayY = 34\nInputDisplayWidth = 200\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
+     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 5\nOfflineInputDelay = 4\nMusic = False\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = False\nRedFlashLCancel = True\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = True\nInputDisplayX = 12\nInputDisplayY = 34\nInputDisplayWidth = 200\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
     ],
     [
      "userData/netplay/User/Launcher/"
@@ -1805,7 +1805,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 5\nOfflineInputDelay = 4\nMusic = False\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = False\nRedFlashLCancel = True\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = True\nInputDisplayX = 12\nInputDisplayY = 34\nInputDisplayWidth = 200\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
+     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 5\nOfflineInputDelay = 4\nMusic = False\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = False\nRedFlashLCancel = True\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = True\nInputDisplayX = 12\nInputDisplayY = 34\nInputDisplayWidth = 200\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
     ],
     [
      "userData/netplay/User/Launcher/"
@@ -2054,7 +2054,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 5\nOfflineInputDelay = 4\nMusic = False\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = False\nRedFlashLCancel = True\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = True\nInputDisplayX = 12\nInputDisplayY = 34\nInputDisplayWidth = 200\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
+     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 5\nOfflineInputDelay = 4\nMusic = False\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = False\nRedFlashLCancel = True\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = True\nInputDisplayX = 12\nInputDisplayY = 34\nInputDisplayWidth = 200\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
     ],
     [
      "userData/netplay/User/Launcher/"
@@ -6109,7 +6109,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
+     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
     ],
     [
      "userData/netplay/User/Launcher/"
@@ -6282,7 +6282,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
+     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
     ],
     [
      "userData/netplay/User/Launcher/"
@@ -6528,7 +6528,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
+     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
     ],
     [
      "userData/netplay/User/Launcher/"
@@ -6701,7 +6701,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
+     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
     ],
     [
      "userData/netplay/User/Launcher/"
@@ -6947,7 +6947,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
+     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
     ],
     [
      "userData/netplay/User/Launcher/"
@@ -7168,7 +7168,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
+     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
     ],
     [
      "userData/netplay/User/Launcher/"
@@ -7442,7 +7442,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
+     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
     ],
     [
      "userData/netplay/User/Config/Logger.ini",
@@ -7747,7 +7747,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
+     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
     ],
     [
      "userData/netplay/User/Config/Logger.ini",
@@ -8060,7 +8060,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
+     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
     ],
     [
      "userData/netplay/User/Config/Logger.ini",
@@ -8434,7 +8434,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
+     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
     ],
     [
      "userData/netplay/User/Config/Logger.ini",
@@ -8817,7 +8817,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
+     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
     ],
     [
      "userData/netplay/User/Config/Logger.ini",
@@ -9132,7 +9132,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
+     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
     ],
     [
      "userData/netplay/User/Config/Logger.ini",
@@ -9476,7 +9476,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
+     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
     ],
     [
      "userData/netplay/User/Config/Logger.ini",
@@ -9855,7 +9855,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
+     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
     ],
     [
      "userData/netplay/User/Config/Logger.ini",
@@ -10177,7 +10177,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
+     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
     ],
     [
      "userData/netplay/User/Config/Logger.ini",
@@ -10573,7 +10573,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
+     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
     ],
     [
      "userData/netplay/User/Config/Logger.ini",
@@ -10890,7 +10890,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
+     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n[Core]\nDefaultISO = <tmp>/disc.iso\n"
     ],
     [
      "userData/netplay/User/Config/Logger.ini",
@@ -11643,7 +11643,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[General]\n\n[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
+     "[General]\n\n[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
     ],
     [
      "userData/netplay/User/Launcher/"
@@ -11735,7 +11735,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[General]\n\n[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
+     "[General]\n\n[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
     ],
     [
      "userData/netplay/User/Launcher/"
@@ -11837,7 +11837,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[General]\n\n[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
+     "[General]\n\n[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
     ],
     [
      "userData/netplay/User/Launcher/"
@@ -12322,7 +12322,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
+     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
     ],
     [
      "userData/netplay/User/Launcher/"
@@ -12480,7 +12480,7 @@
     ],
     [
      "userData/netplay/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
+     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nWaitingRoomCpuLevel = -1\nWaitingRoomCpuCharacter = -1\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
     ],
     [
      "userData/netplay/User/Launcher/"

@@ -9,7 +9,8 @@
 // Ours, for Unranked and Ranked (not Direct, not rooms, not replays):
 //  - the CSS's START locks in and searches as before, then leaves the CSS for the room
 //    (OnlineMenu::startSearch -> enter(); state 3 -> state 5, onSelStage);
-//  - state 5 is Brawl's own; at its end (hookAfterSetup) nothing changes in the setup;
+//  - state 5 is Brawl's own; at its end (hookAfterSetup) the CPU the player chose to fight goes
+//    into the setup's second player (addCpu), else nothing changes in it;
 //  - in the room the online menu's tick keeps polling the search and gives the banner its line
 //    (OnlineMenu::tickWaitingRoom); this file spawns the Sandbag and prints the banner;
 //  - the room ends as Brawl's own ends when its search has found everyone (the room operator's
@@ -17,9 +18,9 @@
 //    (state 3, g_onlineMatchGame armed: Unranked), or back to the CSS (Ranked's game setup, a
 //    cancel, an error), never to Brawl's network match setup (state 8).
 //
-// Dolphin never takes the room for the online match: its scMelee checks skip a one-player match
-// on the Online Training stage (GameplayRollback.cpp IsWaitingRoom; a match on P+'s Training
-// Room, the same stage, has two players or more).
+// Dolphin never takes the room for the online match: its scMelee checks skip a match with one
+// human on the Online Training stage (GameplayRollback.cpp IsWaitingRoom; a match on P+'s Training
+// Room, the same stage, has two or more).
 #include <memory.h>
 #include <string.h>
 
@@ -155,6 +156,64 @@ namespace TrainingRoom {
         }
     }
 
+    // ---- A CPU instead of the Sandbag (board card, 2027-01-01) ----
+    // Settings > Game > Waiting Room (SKINS roomCpu, roomCpuKind). State 5 leaves every player but
+    // the first empty: the CPU is made into the second at its end, as Brawl's Wi-Fi sequence makes
+    // its own (state 8, text+0x374F0): state 1, the AI's behaviour and its rank. The room is a time
+    // match without an end, so a CPU that is knocked out comes back by itself.
+    static const u8 STATE_CPU = 1;
+    static const u8 AI_FIGHT = 0, AI_STAND = 1;   // Training's CPU ACTION: 1 stands still, 2 walks, 3 jumps (tried in the room, 2027-01-01)
+    typedef u8 (*CpuRankFn)(int level);           // 0-8 (levels 1-9) -> the AI's rank, 0-100
+    static const u32 CPU_RANK = 0x80051F10;
+    static bool s_cpu;       // this room has the CPU
+    static u8 s_cpuLevel;    // 0-9
+    static u8 s_cpuKind;     // gmCharacterKind
+
+    // As the search starts, still on the CSS, whose roster RANDOM draws from.
+    static void chooseCpu()
+    {
+        const PPOM::Skins& l = PPOM::g_block.skins;
+        s_cpu = l.roomCpu >= 1 && l.roomCpu <= 10;
+        if (!s_cpu) return;
+        s_cpuLevel = (u8)(l.roomCpu - 1);
+        const u8 kind = l.roomCpuKind == PPOM::ROOM_CPU_SAME ? PPOM::g_block.local.lockIn.charKind : l.roomCpuKind;
+        // (A character this build has not, Roy in Brawl, is a random one too.)
+        s_cpuKind = l.roomCpuKind != PPOM::ROOM_CPU_RANDOM && Build::playableCharKind(kind) ? kind
+                                                                                            : Build::charKindOf(Build::randomCss());
+        if (!Build::playableCharKind(s_cpuKind)) s_cpu = false;
+    }
+
+    // Its costume: the first, or the second beside a player in the first of the same character (the
+    // same files twice would also share one effect bank: losesEffects).
+    static u8 cpuCostume()
+    {
+        const PPOM::LockIn& li = PPOM::g_block.local.lockIn;
+        return OnlineMatch::listedCostume(s_cpuKind, li.charKind == s_cpuKind && (li.costume & PPOM::COSTUME_COLOUR) == 0 ? 1 : 0);
+    }
+
+    static void addCpu()
+    {
+        const u32 gg = *(u32*)0x805A00E0;
+        const u32 mm = isPtr(gg) ? *(u32*)(gg + 8) : 0;
+        u8* slot = meleeSlot(1);
+        if (!isPtr(mm) || !slot) {
+            s_cpu = false;
+            return;
+        }
+        u8* p = (u8*)mm + 0x98 + 0x5C;   // gmPlayerInitData 1
+        const u8 costume = cpuCostume();
+        p[0x00] = s_cpuKind;
+        p[0x01] = STATE_CPU;
+        p[0x05] = OnlineMatch::costumeFile(s_cpuKind, costume);
+        p[0x06] = costume;
+        p[0x07] = 0;       // no controller
+        p[0x0B] = 1;       // (no team battle: as the other ports' own)
+        p[0x18] = 0x78;    // no name tag
+        p[0x1E] = s_cpuLevel ? AI_FIGHT : AI_STAND;
+        p[0x1F] = s_cpuLevel ? ((CpuRankFn)CPU_RANK)(s_cpuLevel - 1) : 0;
+        slot[SLOT_FLAGS] = (u8)((slot[SLOT_FLAGS] & ~SLOT_UNUSED) | SLOT_USED);
+    }
+
     static void fadeOut();
     static bool fadedOut();
     static void fadeBackIn();
@@ -186,10 +245,11 @@ namespace TrainingRoom {
         s_bannerDirty = true;
         s_sandbagStep = 0;
         s_sandbagWait = 0;
+        chooseCpu();
         fadeOut();
         // tests: the room's flow: 0xF the step (State, 7 after the room), 0xF0 the room's
         // exit code, 0xF00 how it was ended, 0x10000 banner seen, 0x20000 Sandbag made, 0x40000
-        // a Sandbag refused, 0x80000 the room's song played. (scratch[5] is otherwise the
+        // a Sandbag refused, 0x80000 the room's song played, 0x100000 a CPU in it. (scratch[5] is otherwise the
         // keypad's, which never runs meanwhile.)
         PPOM::g_block.debug.scratch[5] = 1;
     }
@@ -283,6 +343,42 @@ namespace TrainingRoom {
             if (isPtr(*(u32*)info) && strncmp((const char*)(info + 0x1A), "st_otrain.rel", 14) == 0) return true;
         }
         return false;
+    }
+
+    // That stage's process (text+0x350) makes a Sandbag and, once it is gone, the next, while its byte
+    // +0x1E4 is set: the read of it (text+0x370) gives 0 in a room with a CPU. The module is loaded
+    // anew for every room.
+    static const u32 OTRAIN_ID = 86, OTRAIN_READ = 0x370, OTRAIN_WORD = 0x880301E4;   // lbz r0, 0x1E4(r3)
+    static void stopStageSandbags()
+    {
+        u32 m = *(u32*)0x800030C8;   // the loaded modules (OSModuleInfo list)
+        for (int n = 0; isPtr(m) && n < 64; n++, m = *(u32*)(m + 4)) {
+            if (*(u32*)m != OTRAIN_ID) continue;
+            const u32 secs = *(u32*)(m + 0x10), text = isPtr(secs) ? *(u32*)(secs + 8) & ~1u : 0;
+            u32* read = (u32*)(text + OTRAIN_READ);
+            if (!isPtr(text) || *read != OTRAIN_WORD) return;
+            *read = 0x38000000;   // li r0, 0
+            DCFlushRange(read, 4);
+            ICInvalidateRange(read, 4);
+            return;
+        }
+    }
+
+    // The Sandbag such a stage has made, out of the way of a CPU.
+    static void removeStageSandbag()
+    {
+        stopStageSandbags();
+        itManager* im = itManager::getInstance();
+        if (!im || !isPtr((u32)im) || !im->getItemNum(Item_Sandbag)) return;
+        // (volatile: its `at` is called through the game's own vtable, which no symbol names.)
+        soArrayFixed<BaseItem*>* volatile items = &im->m_itemArrayList;
+        soArrayFixed<BaseItem*>* list = items;
+        for (u32 i = 0; i < list->size(); i++) {
+            BaseItem* it = list->at(i);
+            if (!it || it->m_kind != Item_Sandbag) continue;
+            im->removeItem(it);
+            return;
+        }
     }
 
     static void tickSandbag(u32 frames, u8& step, u32& wait)
@@ -545,7 +641,12 @@ namespace TrainingRoom {
         hidePanels();
         printBanner();
         if (s_end == END_NONE) {
-            tickSandbag(s_roomFrames, s_sandbagStep, s_sandbagWait);
+            if (s_cpu) {
+                PPOM::g_block.debug.scratch[5] |= 0x100000;
+                removeStageSandbag();
+            } else {
+                tickSandbag(s_roomFrames, s_sandbagStep, s_sandbagWait);
+            }
             return;
         }
         // Ended: once the screen is black (the fade), the room's operator ends it, as when
@@ -594,7 +695,9 @@ namespace TrainingRoom {
         // Its tag costume too (bug report #397): the room's fighter is slot 0, the CSS's fighter
         // kept, and the room loads no other (bug report #590: no reload byte for them).
         const u8 tags[4] = {rec[0x18], 0x78, 0x78, 0x78};
-        OnlineMatch::setTagCostumes(tags, 0, 1);
+        // (The CPU's slot too when the last match's P2 in it was that fighter: it may have worn a skin.)
+        const bool held = s_cpu && slotHolds(1, s_cpuKind, OnlineMatch::costumeFile(s_cpuKind, cpuCostume()));
+        OnlineMatch::setTagCostumes(tags, 0, held ? 3 : 1);
         // The controller that searched (LOCAL lockPad: GameCube ports 0-3, Wii Remotes 4-7), as
         // the match's controller numbers are (the pad + 1: GameCube 1-4, Wii Remotes 5-8). State 5
         // copies the record's byte as it is; the Wi-Fi CSS leaves 0 there, which is no
@@ -632,6 +735,7 @@ namespace TrainingRoom {
         (void)seq;
         if (s_state != ST_CSS_LEFT) return;
         s_state = ST_SETUP;
+        if (s_cpu) addCpu();
         PPOM::g_block.debug.scratch[5] = (PPOM::g_block.debug.scratch[5] & ~0xFu) | ST_SETUP;
     }
 

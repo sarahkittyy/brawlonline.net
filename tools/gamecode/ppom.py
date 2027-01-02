@@ -864,6 +864,10 @@ if __name__ == "__main__":
 # SKINS (game-code ppom.h Skins): the player's own skins in the match. The header names it at +0x20
 # (offset) / +0x22 (size), words that were reserved: 0 in a plugin from before.
 H_SKINS_OFF = 0x20
+# The waiting room's CPU (ppom.h Skins.roomCpu / roomCpuKind): 1 + its level, 0 the Sandbag; its
+# gmCharacterKind, or random / the player's own.
+SK_ROOM_CPU = 0x1C
+ROOM_CPU_RANDOM, ROOM_CPU_SAME = 0xFF, 0xFE
 
 
 def read_skins(c: HarnessClient, b: Block) -> dict | None:

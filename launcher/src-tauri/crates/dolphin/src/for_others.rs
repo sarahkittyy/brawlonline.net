@@ -492,6 +492,10 @@ impl DolphinManagerForSettings for DolphinManager {
         async move { DolphinManager::send_ranked_opponent_to_game(self, &view).await.map_err(dolphin_error) }.boxed()
     }
 
+    fn send_waiting_room_to_game(&self, room: ppo_common::waiting_room::WaitingRoomSettings) -> BoxFuture<'_, DolphinResult<()>> {
+        async move { DolphinManager::send_waiting_room_to_game(self, room).await.map_err(dolphin_error) }.boxed()
+    }
+
     fn install_dolphin(&self, dolphin_type: DolphinLaunchType) -> BoxFuture<'_, DolphinResult<()>> {
         async move { DolphinManager::install_dolphin(self, dolphin_type).await.map_err(dolphin_error) }.boxed()
     }

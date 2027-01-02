@@ -1077,6 +1077,8 @@ namespace PPOM {
     // port online. Without it the port shows the stock slot here too.
     const u8 SKIN_SHOWN_ONLINE = 1;
     const u32 SKIN_PICS_OWN = 0x80000000;   // picsWant: this | kind << 8 | the skin's CSS slot
+    const u8 ROOM_CPU_RANDOM = 0xFF;   // Skins.roomCpuKind: drawn anew for each room
+    const u8 ROOM_CPU_SAME = 0xFE;     // the player's own character
     struct SkinSlot {
         u8 kind;          // gmCharacterKind
         u8 slot;          // this machine's CSS slot of it (the costume number the CSS shows)
@@ -1102,7 +1104,13 @@ namespace PPOM {
         u8 _pad;
         u32 songPicked;       // +0x18 game: the song last drawn from a tracklist, by what it is in any
                               // list: a card song's file name, hashed (bit 31), else its id; 0 none
-        u32 _reserved2;       // +0x1C
+        // (These were reserved: 0, the Sandbag, from a Dolphin before them.) +0x1C Dolphin, on the menus:
+        // who is in this player's waiting room (Settings > Game > Waiting Room; training_room.cpp): 0
+        // the Sandbag, else 1 + a CPU's level, 0 (it stands still) to 9; and its gmCharacterKind, or
+        // ROOM_CPU_*.
+        u8 roomCpu;
+        u8 roomCpuKind;       // +0x1D
+        u8 _reserved2[2];
         SkinSlot map[SKIN_MAP];   // +0x20
         // Pictures (skins.cpp):
         u32 picsBase;         // +0x220 game: its four 64 KB picture buffers (port p's at + p * 64 KB), 0 none

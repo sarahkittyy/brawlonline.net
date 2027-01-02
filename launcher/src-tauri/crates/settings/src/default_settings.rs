@@ -5,6 +5,7 @@ use crate::types::{AccountData, AppSettings, PlayProjectPlusWith, SettingsSchema
 use ppo_common::input_delay::INPUT_DELAY_NORMAL;
 use ppo_common::input_display::DEFAULT_INPUT_DISPLAY;
 use ppo_common::manual_port::DEFAULT_MANUAL_PORT;
+use ppo_common::waiting_room::DEFAULT_WAITING_ROOM;
 use ppo_common::product::{LEGACY_PRODUCT_NAMES, PRODUCT_NAME};
 use ppo_common::quick_chat::DEFAULT_QUICK_CHAT;
 use ppo_core::{AppInfo, Platform, Scope};
@@ -76,6 +77,7 @@ pub fn default_app_settings_at(root_slp_path: String) -> AppSettings {
             disable_screen_shake: false,
             red_flash_l_cancel: false,
             hold_to_pause: false,
+            waiting_room: DEFAULT_WAITING_ROOM,
             ranked_opponent: "full".to_string(),
             enable_stream_games: true,
             netplay_network: String::new(),

@@ -38,6 +38,14 @@ export type RankedOpponentView = "full" | "nameOnly" | "blind";
 /** A UDP port the player forwarded (src-tauri/crates/common/src/manual_port.rs). */
 export type ManualPortSettings = { enabled: boolean; port: number };
 
+/**
+ * Who the player fights while Unranked or Ranked searches: the Sandbag, or a CPU of a level (0 stands still) and a
+ * character (gmCharacterKind, WAITING_ROOM_RANDOM or WAITING_ROOM_SAME). src-tauri/crates/common/src/waiting_room.rs.
+ */
+export type WaitingRoomSettings = { cpu: boolean; level: number; character: number };
+export const WAITING_ROOM_RANDOM = -1;
+export const WAITING_ROOM_SAME = -2;
+
 export interface SettingsSchema {
   // Path settings
   isoPath: string | null;
@@ -131,6 +139,10 @@ export interface SettingsSchema {
   // player's screen, which Hold shows the same way (docs/game-code.md, Pause Behavior: Hold).
   // Synced to the netplay Dolphin.ini `[Online] HoldToPause`.
   holdToPause: boolean;
+
+  // Game > "Waiting Room". Synced to the netplay Dolphin.ini `[Online] WaitingRoomCpuLevel` and
+  // `WaitingRoomCpuCharacter`; a running game takes it from its next waiting room.
+  waitingRoom: WaitingRoomSettings;
 
   // Game > "Ranked Opponent" (card 2177): what a Ranked match shows of the opponent. "full" (the
   // default): their name and their rank badge on the stage select; "nameOnly": their name, no badges

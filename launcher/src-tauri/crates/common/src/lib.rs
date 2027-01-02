@@ -79,3 +79,4 @@ pub(crate) mod test_support;
 
 // For every crate's tests (so not behind cfg(test)): JSON compared key order included.
 pub mod testing;
+pub mod waiting_room;

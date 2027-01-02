@@ -79,6 +79,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -181,6 +186,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -281,6 +291,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -381,6 +396,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -483,6 +503,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -585,6 +610,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -687,6 +717,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -792,6 +827,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -897,6 +937,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -1002,6 +1047,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -1113,6 +1163,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -1221,6 +1276,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -1331,6 +1391,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -1439,6 +1504,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -1558,6 +1628,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -1681,6 +1756,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -1803,6 +1883,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -1914,6 +1999,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -2028,6 +2118,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -2155,6 +2250,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -2285,6 +2385,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -2404,6 +2509,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -2526,6 +2636,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -2632,6 +2747,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -2754,6 +2874,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -2875,6 +3000,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -2995,6 +3125,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -3121,6 +3256,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -3236,6 +3376,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -3354,6 +3499,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -3478,6 +3628,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -3610,6 +3765,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -3740,6 +3900,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -3868,6 +4033,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -4000,6 +4170,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -4133,6 +4308,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -4263,6 +4443,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -4393,6 +4578,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -4524,6 +4714,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -4658,6 +4853,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -4764,6 +4964,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
@@ -4881,6 +5086,11 @@
      "disableScreenShake": false,
      "redFlashLCancel": false,
      "holdToPause": false,
+     "waitingRoom": {
+      "cpu": false,
+      "level": 5,
+      "character": -1
+     },
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",

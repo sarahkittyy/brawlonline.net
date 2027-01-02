@@ -32,6 +32,7 @@
 #include "BrawlOnline/Online/ChosenAdapter.h"
 #include "BrawlOnline/Online/GameAlive.h"
 #include "BrawlOnline/Online/GameBuild.h"
+#include "BrawlOnline/Online/GameBridge.h"
 #include "BrawlOnline/Online/GameSetup.h"
 #include "BrawlOnline/Online/GameSwitchKept.h"
 #include "BrawlOnline/Online/InputView.h"
@@ -2118,6 +2119,7 @@ void Thread()
       Chat::PollLauncherFile(OnlineDir());
       Ranked::PollLauncherFile(OnlineDir());
       Gprb::Replay::PollLauncherFile(OnlineDir());
+      GameBridge::PollLauncherFile(OnlineDir());
       QuickChat::PollFile(OnlineDir());
       ModsRoom::Files(OnlineDir());
       // Room watch's clips: the kept games' files, the clips for the launcher (Online/RoomWatch.h).

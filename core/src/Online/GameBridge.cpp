@@ -180,6 +180,9 @@ constexpr u32 SK_OFFLINE_SLOT = 0x14;
 // A replay's song (ppom.h songWanted, songPicked; reserved before 2026-12-29, a plugin from before
 // ignores the one and leaves the other 0).
 constexpr u32 SK_SONG_WANTED = 0x10, SK_SONG_PICKED = 0x18;
+// The CPU of this player's waiting room (ppom.h Skins.roomCpu / roomCpuKind): 1 + its level, 0 the
+// Sandbag; its gmCharacterKind, 0xFF random, 0xFE the player's own. They were reserved.
+constexpr u32 SK_ROOM_CPU = 0x1C;
 constexpr u32 SK_SEQ = 0x00, SK_COUNT = 0x16, SK_MAP = 0x20, SK_ENTRY = 8, SK_MAP_SIZE = 64;
 constexpr u32 SKINS_SIZE = SK_MAP + SK_ENTRY * SK_MAP_SIZE;  // 0x220
 // SKINS' pictures (a plugin with them has the larger section): picsBase (the plugin's: where its
@@ -2887,6 +2890,20 @@ void PutSkinMap(const Core::CPUThreadGuard& guard, const Located& loc)
   W32(guard, R32(guard, loc.skins + SK_SEQ) + 1, loc.skins + SK_SEQ);
 }
 
+// Settings > Game > Waiting Room, on the menus of the games this machine plays.
+void PutRoomCpu(const Core::CPUThreadGuard& guard, const Located& loc)
+{
+  if (loc.skins == 0)
+    return;
+  const int level = Config::Get(Config::ONLINE_ROOM_CPU_LEVEL);
+  const int character = Config::Get(Config::ONLINE_ROOM_CPU_CHARACTER);
+  const u32 cpu = level >= 0 && level <= 9 ? static_cast<u32>(level + 1) : 0;
+  const u32 kind = character == -2 ? 0xFE : character >= 0 && character < 0xFE ? static_cast<u32>(character) : 0xFF;
+  const u32 word = cpu << 24 | kind << 16;
+  if (R32(guard, loc.skins + SK_ROOM_CPU) != word)
+    W32(guard, word, loc.skins + SK_ROOM_CPU);
+}
+
 // A skin's pictures (docs/design/skins-library.md §8): when the plugin asks for a port's (picsWant,
 // at the match's setup), the skin's pictures file goes into that port's buffer and picsHave says
 // so. Only drawing reads them (the plugin's HUD hook), outside every saved region, so a machine
@@ -3266,7 +3283,10 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
   PutLayout(guard, loc);
   PutBannedKinds(guard, loc);
   if (!lobby.in_match)
+  {
     PutSkinMap(guard, loc);
+    PutRoomCpu(guard, loc);
+  }
   if (local.size() >= L_READY_PORTS + 1)
   {
     local[L_READY_SECONDS] = lobby.twos ? lobby.ready_seconds : 0;
@@ -3958,6 +3978,37 @@ u8 LastLockKind()
 {
   std::lock_guard lk(s_mutex);
   return s_last_lock_kind;
+}
+
+void PollLauncherFile(const std::string& online_dir)
+{
+  const std::string path = online_dir + "waiting-room.json";
+  if (!File::Exists(path))
+    return;
+  std::string text;
+  const bool read = File::GetSize(path) <= 4096 && File::ReadFileToString(path, text);
+  File::Delete(path, File::IfAbsentBehavior::NoConsoleWarning);
+  picojson::value v;
+  if (!read || !picojson::parse(v, text).empty() || !v.is<picojson::object>())
+  {
+    WARN_LOG_FMT(BRAWLBACK, "waiting-room.json unreadable or not a JSON object: ignored");
+    return;
+  }
+  const auto& o = v.get<picojson::object>();
+  const auto number = [&](const char* key) -> std::optional<double> {
+    const auto it = o.find(key);
+    return it != o.end() && it->second.is<double>() ? std::optional(it->second.get<double>()) : std::nullopt;
+  };
+  const auto level = number("cpuLevel"), character = number("cpuCharacter");
+  if (number("version") != 1.0 || !level || *level < -1 || *level > 9 || !character || *character < -2 ||
+      *character > 0xFD)
+  {
+    WARN_LOG_FMT(BRAWLBACK, "waiting-room.json: not version 1 with cpuLevel and cpuCharacter: ignored");
+    return;
+  }
+  INFO_LOG_FMT(BRAWLBACK, "launcher: waiting room cpu level {} character {}", *level, *character);
+  Config::SetBaseOrCurrent(Config::ONLINE_ROOM_CPU_LEVEL, static_cast<int>(*level));
+  Config::SetBaseOrCurrent(Config::ONLINE_ROOM_CPU_CHARACTER, static_cast<int>(*character));
 }
 
 picojson::object Status()

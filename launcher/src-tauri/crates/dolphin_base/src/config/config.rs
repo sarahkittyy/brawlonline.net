@@ -9,6 +9,7 @@ use crate::js::{number_to_string, JsNumber};
 use serde::{Deserialize, Serialize};
 use ppo_common::manual_port::ManualPortSettings;
 use ppo_common::node_error::NodeError;
+use ppo_common::waiting_room::WaitingRoomSettings;
 
 /// Settings the launcher and Dolphin keep in sync (Slippi's replay settings, and the input delay).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -87,6 +88,10 @@ pub struct PartialSyncedDolphinSettings {
     /// Written only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hold_to_pause: Option<bool>,
+    /// "Waiting Room" (`[Online] WaitingRoomCpuLevel` and `WaitingRoomCpuCharacter`; ppo_common::waiting_room).
+    /// Written only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waiting_room: Option<WaitingRoomSettings>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub enable_stream_games: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -171,6 +176,10 @@ pub async fn set_online_settings(ini_file: &mut IniFile, options: &PartialSynced
     }
     if let Some(value) = options.hold_to_pause {
         section.set("HoldToPause", convert_boolean_to_ini_val(value));
+    }
+    if let Some(room) = options.waiting_room {
+        section.set("WaitingRoomCpuLevel", &room.ini_level().to_string());
+        section.set("WaitingRoomCpuCharacter", &room.character.to_string());
     }
     if let Some(value) = options.enable_stream_games {
         section.set("StreamGames", convert_boolean_to_ini_val(value));

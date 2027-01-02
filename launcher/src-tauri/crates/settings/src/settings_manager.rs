@@ -24,6 +24,7 @@ use ppo_common::input_delay::{input_delay_for_game, normalize_input_delay, offli
 use ppo_common::input_display::{normalize_input_display, InputDisplaySettings};
 use ppo_common::manual_port::ManualPortSettings;
 use ppo_common::quick_chat::normalize_quick_chat;
+use ppo_common::waiting_room::WaitingRoomSettings;
 use ppo_core::AppInfo;
 use ppo_dolphin_base::node_path;
 use ppo_dolphin_base::types::DolphinLaunchType;
@@ -393,6 +394,10 @@ impl SettingsManager {
 
     pub fn get_hold_to_pause(&self) -> bool {
         self.get().settings.hold_to_pause
+    }
+
+    pub fn get_waiting_room(&self) -> WaitingRoomSettings {
+        self.get().settings.waiting_room
     }
 
     pub fn get_ranked_opponent(&self) -> String {

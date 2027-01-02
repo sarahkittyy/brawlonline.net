@@ -110,6 +110,19 @@ impl DolphinManager {
         write_by_rename(&file, json_stringify_value(&request)).await
     }
 
+    /// Waiting Room changed while the game runs: waiting-room.json, which the game takes within a second
+    /// (core: Online/GameBridge.h PollLauncherFile) for its next waiting room.
+    pub async fn send_waiting_room_to_game(&self, room: ppo_common::waiting_room::WaitingRoomSettings) -> ManagerResult<()> {
+        if !self.is_netplay_running() {
+            return Ok(());
+        }
+        let dir = self.netplay_online_dir();
+        mkdir_p(&dir).await?;
+        let file = node_path::join(&[&dir, "waiting-room.json"]);
+        let request = json!({ "version": 1, "cpuLevel": room.ini_level(), "cpuCharacter": room.character });
+        write_by_rename(&file, json_stringify_value(&request)).await
+    }
+
     /// Manual Clip Hotkey changed while the game runs: its "Clip Saved" goes by it from the next game.
     pub async fn send_clip_hotkey_to_game(&self, buttons: u32) -> ManagerResult<()> {
         if !self.is_netplay_running() {

@@ -10,6 +10,7 @@
 
 use ppo_common::input_display::InputDisplaySettings;
 use ppo_common::manual_port::ManualPortSettings;
+use ppo_common::waiting_room::WaitingRoomSettings;
 use ppo_ipc::js;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -168,6 +169,13 @@ impl Lenient for ManualPortSettings {
     }
 }
 
+/// As the game gets it (`normalize_waiting_room`).
+impl Lenient for WaitingRoomSettings {
+    fn read(value: Option<&Value>, default: &Self) -> Self {
+        value.map_or(*default, ppo_common::waiting_room::normalize_waiting_room)
+    }
+}
+
 /// The accounts that read as one; `activeId` null unless it is a text.
 impl Lenient for AccountData {
     fn read(value: Option<&Value>, default: &Self) -> Self {
@@ -301,6 +309,11 @@ pub struct SettingsSchema {
     /// Synced to the netplay Dolphin.ini `[Online] HoldToPause`.
     pub hold_to_pause: bool,
 
+    /// Game > "Waiting Room" (ppo_common::waiting_room): who the player fights while Unranked or Ranked
+    /// searches, the Sandbag or a CPU of a level and a character. Synced to the netplay Dolphin.ini
+    /// `[Online] WaitingRoomCpuLevel` and `WaitingRoomCpuCharacter`; a running game takes it from its next room.
+    pub waiting_room: WaitingRoomSettings,
+
     /// Game > "Ranked Opponent": what a Ranked match shows of the opponent (card 2177): "full" (the
     /// default: their name and their rank badge on the stage select), "nameOnly" (their name, no
     /// badges, this player's own neither) or "blind" (no badges, the opponent named ????, "[Hidden]"
@@ -414,7 +427,7 @@ pub struct SettingsSchema {
 
 /// Every key of [`SettingsSchema`] as the page names it, in the defaults' order (default_settings.rs): the
 /// settings nested under "settings" in the stored object.
-pub const SETTINGS_KEYS: [&str; 59] = [
+pub const SETTINGS_KEYS: [&str; 60] = [
     "isoPath",
     "rootSlpPath",
     "enableNetplayReplays",
@@ -442,6 +455,7 @@ pub const SETTINGS_KEYS: [&str; 59] = [
     "disableScreenShake",
     "redFlashLCancel",
     "holdToPause",
+    "waitingRoom",
     "rankedOpponent",
     "enableStreamGames",
     "netplayNetwork",
@@ -511,6 +525,7 @@ impl SettingsSchema {
             disable_screen_shake: f(s, "disableScreenShake", &d.disable_screen_shake),
             red_flash_l_cancel: f(s, "redFlashLCancel", &d.red_flash_l_cancel),
             hold_to_pause: f(s, "holdToPause", &d.hold_to_pause),
+            waiting_room: f(s, "waitingRoom", &d.waiting_room),
             ranked_opponent: f(s, "rankedOpponent", &d.ranked_opponent),
             enable_stream_games: f(s, "enableStreamGames", &d.enable_stream_games),
             netplay_network: f(s, "netplayNetwork", &d.netplay_network),

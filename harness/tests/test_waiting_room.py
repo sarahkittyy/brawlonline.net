@@ -44,10 +44,10 @@ NETWORK_HEAP, NETWORK_HEAP_SIZE = 0x90E77500, 0x143800   # Brawl's heap 6, where
 SCREEN_ONLINE_BUSY = 4           # PPOM: an online search (the launcher shows no "In game")
 # training_room.cpp's debug word (scratch[5]): 0xF the step (3 in the room, 7 after it), 0xF0
 # the room's exit code, 0xF00 how it ended (1 the match, 2 the CSS), 0x10000 the banner seen, 0x20000 a Sandbag made,
-# 0x80000 the room's song (Brawl's "Online Training Room", X07) played.
+# 0x80000 the room's song (Brawl's "Online Training Room", X07) played, 0x100000 a CPU in it.
 SCR_ROOM = 5
 ROOM_RUNNING, ROOM_ENDED = 3, 7
-ROOM_BANNER, ROOM_SANDBAG, ROOM_SONG = 0x10000, 0x20000, 0x80000
+ROOM_BANNER, ROOM_SANDBAG, ROOM_SONG, ROOM_CPU = 0x10000, 0x20000, 0x80000, 0x100000
 
 
 def _fade(g: Game) -> int:
@@ -595,6 +595,124 @@ def test_waiting_room_cancels(backend: OnlineBackend, dolphin: Callable[..., Dol
     a.shot("02-room-after-hold-b")
     assert _in_room(a), "holding B does not leave the room"
     assert a.c.mm_status()["state"] == "matchmaking", "nor cancel the search"
+
+
+def _room_cpu(g: Game, level: int, character: int) -> None:
+    """The launcher's Waiting Room setting, as it reaches a running game (waiting-room.json)."""
+    online = g.inst.user_dir / "Online"
+    (online / "waiting-room.tmp").write_text(json.dumps({"version": 1, "cpuLevel": level, "cpuCharacter": character}))
+    (online / "waiting-room.tmp").replace(online / "waiting-room.json")
+    _wait(lambda: not (online / "waiting-room.json").exists(), 10, "waiting-room.json taken")
+    time.sleep(0.2)   # GameBridge writes it into the game's memory on its next frame
+
+
+def _room_player(g: Game, i: int) -> bytes:
+    """Player i's gmPlayerInitData in the room's match setup."""
+    mm = g.c.read_u32(g.c.read_u32(0x805A00E0) + 8)
+    return g.c.read_mem(mm + 0x98 + 0x5C * i, 0x5C)
+
+
+def _cpu_xs(g: Game, seconds: float) -> list[float]:
+    """Where the room's second fighter stands, over `seconds`."""
+    out, end = [], time.monotonic() + seconds
+    while time.monotonic() < end:
+        out += [p.x for p in B.read_players(g.c.read_mem) if p.player_no == 1 and p.x is not None]
+        time.sleep(0.25)
+    return out
+
+
+def _knock_out_cpu(g: Game) -> None:
+    """The room's CPU is put far below the stage, where it is knocked out. Tried until it holds: on the ground
+    a fighter is put back on it."""
+    end = time.monotonic() + 15
+    while time.monotonic() < end:
+        m = B.Mem(g.c.read_mem)
+        entries = m.ptr(B.FT_ENTRY_MANAGER)
+        cpu = next((p for p in B.read_players(g.c.read_mem) if p.player_no == 1), None)
+        if cpu is None or cpu.y is None or cpu.y < -50:
+            return
+        modules = m.chain(B._fighter_of_entry(m, entries + cpu.entry_index * B.FTE_SIZE) + B.FIGHTER_ACCESSER,
+                          B.ACC_ENUMERATION)
+        g.c.write_mem(m.ptr(modules + B.ENUM_POSTURE) + B.POSTURE_POS + 4, struct.pack(">f", -900.0))
+        time.sleep(0.05)
+    raise AssertionError("the CPU never left the stage")
+
+
+def _cpu_y(g: Game) -> float | None:
+    return next((p.y for p in B.read_players(g.c.read_mem) if p.player_no == 1), None)
+
+
+@pytest.mark.slow
+def test_waiting_room_cpu(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
+    """Settings > Game > Waiting Room (board card, 2027-01-01): a CPU of the chosen level and character in the
+    Sandbag's place. Level 9 fights, level 0 stands still, a character the build does not have is a random one,
+    and the Sandbag comes back with the setting. Then the room ends into a normal two-player match."""
+    test = "waiting-room-cpu"
+    ua, ub = backend.create_user("cara", "CARA"), backend.create_user("cody", "CODY")
+    a = _boot(dolphin, "wr-cpu-a", backend, ua, gpu_backend, test, "gameplay",
+              dolphin_ini={"Online": {"WaitingRoomCpuLevel": 9, "WaitingRoomCpuCharacter": 0x07}})
+    a.to_main_menu()
+    a.to_online_page()
+    a.to_css("unranked")
+
+    def room(shot: str, level: int, rank: int, kind: int | None) -> int:
+        _search(a, 1)
+        _wait(lambda: _fade(a) == 0, 8, f"{shot}: the room out of the fade")
+        _wait(lambda: _room(a) & ROOM_CPU, 5, f"{shot}: a CPU in the room")
+        p = _room_player(a, 1)
+        assert p[1] == 1 and (p[0x1E], p[0x1F]) == ((0, rank) if level else (1, 0)), p.hex(" ")
+        assert kind is None or p[0] == kind, hex(p[0])
+        assert [_room_player(a, i)[1] for i in (2, 3)] == [3, 3]
+        xs = _cpu_xs(a, 8 if level else 4)
+        assert xs, f"{shot}: no second fighter"
+        a.shot(shot)
+        if level:
+            assert max(xs) - min(xs) > 10, (shot, xs)   # it comes at the player
+        else:
+            assert max(xs) - min(xs) < 2, (shot, xs)
+        assert not _room(a) & ROOM_SANDBAG, hex(_room(a))
+        return p[0]
+
+    def cancel() -> None:
+        a.c.pad_script(a.pad, [PadInput(buttons=["START"], hold=60)])
+        _back_on_css(a, "cancelled back to the CSS")
+        time.sleep(1.0)
+
+    room("01-level-9-fox", 9, 100, 0x07)
+    _knock_out_cpu(a)   # it comes back
+    _wait(lambda: (_cpu_y(a) or -900) > -1, 12, "the CPU back after a knock-out")
+    cancel()
+    _room_cpu(a, 0, -2)
+    own = room("02-level-0-same", 0, 0, None)
+    assert own == _room_player(a, 0)[0], hex(own)
+    cancel()
+    _room_cpu(a, 5, 0xFD)   # no build has this kind
+    assert room("03-level-5-random", 5, 42, None) != 0xFD
+    cancel()
+    _room_cpu(a, -1, -1)
+    _search(a, 1)
+    _wait(lambda: _room(a) & ROOM_SANDBAG, 15, "the Sandbag again")
+    assert not _room(a) & ROOM_CPU and _room_player(a, 1)[1] == 3
+    cancel()
+
+    # A room with a CPU ends into the match.
+    _room_cpu(a, 9, 0x07)
+    b = _boot(dolphin, "wr-cpu-b", backend, ub, gpu_backend, test, "gameplay")
+    b.to_main_menu()
+    b.to_online_page()
+    b.to_css("unranked")
+    for g in (a, b):
+        B.write_rules(g.c, stocks=2, minutes=2, items_off=True)
+        ppom.allow_test_rules(g.c)
+    room("04-before-the-match", 9, 100, 0x07)
+    _search(b, 1)
+    _peer_shown(a, ub)
+    _peer_shown(b, ua)
+    online_set.play_set([a, b], games=2, mode="unranked")
+    for g in (a, b):
+        assert g.bridge()["lost"] == 0
+        _logs_clean(g)
+        g.c.mm_cancel()
 
 
 @pytest.mark.slow

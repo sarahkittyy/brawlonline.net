@@ -28,6 +28,7 @@ use futures::stream::FuturesUnordered;
 use futures::{FutureExt, StreamExt};
 use ppo_common::input_display::InputDisplaySettings;
 use ppo_common::launcher_update::{get_launcher_update_mode, LauncherUpdateMode};
+use ppo_common::waiting_room::WaitingRoomSettings;
 use ppo_core::{Platform, Scope};
 use ppo_dolphin_base::config::config::PartialSyncedDolphinSettings;
 use ppo_dolphin_base::input_delay_handoff::InputDelayChange;
@@ -84,6 +85,8 @@ pub trait DolphinManagerForSettings: Send + Sync + 'static {
     fn send_rank_display_to_game(&self, shown: bool) -> BoxFuture<'_, DolphinResult<()>>;
     /// `dolphinManager.sendRankedOpponentToGame(view)`.
     fn send_ranked_opponent_to_game(&self, view: &str) -> BoxFuture<'_, DolphinResult<()>>;
+    /// `dolphinManager.sendWaitingRoomToGame(room)`.
+    fn send_waiting_room_to_game(&self, room: WaitingRoomSettings) -> BoxFuture<'_, DolphinResult<()>>;
     /// `dolphinManager.installDolphin(dolphinType)`.
     fn install_dolphin(&self, dolphin_type: DolphinLaunchType) -> BoxFuture<'_, DolphinResult<()>>;
     /// `dolphinManager.events.subscribe(listener)`. Nothing takes the listener off.
@@ -761,6 +764,22 @@ fn setup_settings_subscriptions(
     {
         let dolphin = dolphin_manager.clone();
         subscribe(
+            "waitingRoom",
+            Box::new(move |room| {
+                let dolphin = dolphin.clone();
+                async move {
+                    let room = ppo_common::waiting_room::normalize_waiting_room(&room);
+                    let installation = dolphin.get_installation(DolphinLaunchType::Netplay);
+                    installation.update_settings(PartialSyncedDolphinSettings { waiting_room: Some(room), ..Default::default() }).await?;
+                    dolphin.send_waiting_room_to_game(room).await?;
+                    Ok(())
+                }
+                .boxed()
+            }),
+        );
+
+        let dolphin = dolphin_manager.clone();
+        subscribe(
             "rankedOpponent",
             Box::new(move |view| {
                 let dolphin = dolphin.clone();
@@ -1009,6 +1028,10 @@ mod tests {
             self.asked.call(format!("sendRankedOpponentToGame({view:?})"))
         }
 
+        fn send_waiting_room_to_game(&self, room: WaitingRoomSettings) -> BoxFuture<'_, DolphinResult<()>> {
+            self.asked.call(format!("sendWaitingRoomToGame({})", serde_json::to_string(&room).unwrap()))
+        }
+
         fn install_dolphin(&self, dolphin_type: DolphinLaunchType) -> BoxFuture<'_, DolphinResult<()>> {
             self.asked.call(format!("installDolphin({})", serde_json::to_string(&dolphin_type).unwrap()))
         }
@@ -1145,6 +1168,14 @@ mod tests {
             ("disableChat", json!(true), vec![r#"netplay.updateSettings({"disableChat":true})"#, "sendChatSettingsToGame(true)"]),
             ("enableRankDisplay", json!(false), vec![r#"netplay.updateSettings({"showRank":false})"#, "sendRankDisplayToGame(false)"]),
             ("rankedOpponent", json!("blind"), vec![r#"netplay.updateSettings({"rankedOpponent":"blind"})"#, r#"sendRankedOpponentToGame("blind")"#]),
+            (
+                "waitingRoom",
+                json!({ "cpu": true, "level": 9, "character": 7 }),
+                vec![
+                    r#"netplay.updateSettings({"waitingRoom":{"cpu":true,"level":9,"character":7}})"#,
+                    r#"sendWaitingRoomToGame({"cpu":true,"level":9,"character":7})"#,
+                ],
+            ),
             ("enableStreamGames", json!(false), vec![r#"netplay.updateSettings({"enableStreamGames":false})"#]),
             ("netplayNetwork", json!("10.0.0.0/8"), vec![r#"netplay.updateSettings({"netplayNetwork":"10.0.0.0/8"})"#]),
             ("netplayNetwork", json!(""), vec![r#"netplay.updateSettings({"netplayNetwork":""})"#]),

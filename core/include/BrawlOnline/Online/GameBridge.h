@@ -135,6 +135,12 @@ void SetHandOff(bool hand_off);
 // on the new game's character select (docs/design/game-switch.md §4.3). Any thread.
 u8 LastLockKind();
 
+// waiting-room.json in the launcher's online folder (Settings > Game > Waiting Room, changed while the
+// game runs): {"version": 1, "cpuLevel": -1..9, "cpuCharacter": n}, as [Online] WaitingRoomCpuLevel and
+// WaitingRoomCpuCharacter (OnlineSettings.h). Taken into the config and deleted; the next room has it.
+// Rooms' file poll calls it.
+void PollLauncherFile(const std::string& online_dir);
+
 // For the harness (`game_bridge_status`).
 picojson::object Status();
 }  // namespace Online::GameBridge
