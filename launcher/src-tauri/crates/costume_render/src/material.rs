@@ -77,6 +77,8 @@ pub struct Material<'a> {
     /// See-through materials are drawn in order, and only some block what comes after.
     pub draw_order: i32,
     pub hides_later: bool,
+    /// It goes over whatever is there, however near that is: an eye on a flat face.
+    pub over_all: bool,
     /// Just one lit texture.
     pub simple: bool,
     /// The stages mix in light.
@@ -174,6 +176,7 @@ impl<'a> Material<'a> {
             fog: usize::try_from(b.u8(at + 0x1E) as i8).ok(),
             draw_order: 0,
             hides_later: true,
+            over_all: false,
             simple: false,
             uses_light: false,
             shaded: source >> 1 & 1 == 1,
@@ -268,6 +271,7 @@ impl<'a> Material<'a> {
                         0x40 => {
                             self.hides_later = value >> 4 & 1 == 1;
                             self.tests_depth = value & 1 == 1;
+                            self.over_all = value & 0xF == 0xF;
                         }
                         0x41 => {
                             self.blend = value & 1 == 1;

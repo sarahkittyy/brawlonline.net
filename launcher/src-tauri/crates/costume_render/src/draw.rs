@@ -144,7 +144,7 @@ fn find_surfaces(scene: &Scene, p: &Projected, triangles: &Triangles, head_only:
                     Ordering::Greater if !m.hides_later => Some(false),
                     _ => None,
                 });
-                if !over.unwrap_or(q > out.depth[at]) {
+                if !over.unwrap_or(m.over_all || q > out.depth[at]) {
                     continue;
                 }
                 let (b, c) = (b * inverse[1] / q, c * inverse[2] / q);

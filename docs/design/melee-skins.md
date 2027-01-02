@@ -35,9 +35,9 @@ What the real skins needed beyond the plain case:
 - Parts Melee hides by a table: the far-away copy, the metal copy, Samus's ball, Yoshi's egg, Peach's racket and pan. Those that
   Brawl shows at times hang from the bone that shows them there.
 - Swords, shields and hammers hang from Project+'s own weapon bone, which its animations move, not from the hand.
-- Mr. Game & Watch: a flat figure over a larger line, drawn by order and without depth. A figure with pictures is drawn that way
-  too: all its pieces lie in one plane, and what is over what (an eye over a face) is the order alone. The depth of all of it is
-  written last.
+- Mr. Game & Watch: a flat figure over a larger line, which is drawn first and without depth. The figure's own pieces hide each
+  other by depth, flat as he is (a mouth wraps around a rounded body, and its far half must not show). Those the author marked
+  (bit 27 of a material's flags, such as eyes) go over whatever is there. The pictures' drawer (`costume_render`) does so too.
 - Jigglypuff's hat is a second skeleton beside her: the game puts it on joint 6, whatever place the file gives it.
 - A part that is wholly see-through is one the author hid: it is left out.
 - A costume with more textures than the game has memory for gets smaller ones (512, 256, then 128).

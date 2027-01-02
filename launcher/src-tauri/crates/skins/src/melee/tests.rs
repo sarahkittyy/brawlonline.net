@@ -373,19 +373,15 @@ fn what_swings_isnt_a_part_of_the_body() {
 }
 
 #[test]
-fn what_is_flat_is_drawn_in_order() {
+fn an_eye_is_drawn_over_the_face_it_is_in() {
     const DEPTH: u8 = 0x40;
-    let look = |in_order| {
+    let depth = |mode: u32| {
         let mut m = Material::pictured([1, 1]);
-        // (An eye that is seen through, and is over all there is.)
-        (m.mode, m.in_order) = (m.mode | 1 << 30 | material::OVER_ALL, in_order);
-        material::look(&m, 2, |_| Some(0))
-    };
-    let depth = |l: &material::Look| {
-        let record = l.record();
+        m.mode |= mode;
+        let record = material::look(&m, 2, |_| Some(0)).record();
         record.windows(5).find(|w| w[..4] == [0x61, DEPTH, 0, 0]).map(|w| w[4])
     };
-    let (plain, ordered) = (look(false), look(true));
-    assert_eq!((plain.see_through, depth(&plain)), (true, Some(0x17)));
-    assert_eq!((ordered.see_through, depth(&ordered)), (false, Some(0x07)));
+    // (Compared or not, how: 3 as near or nearer, 7 always; and written or not.)
+    assert_eq!(depth(0), Some(1 | 3 << 1 | 1 << 4));
+    assert_eq!(depth(material::OVER_ALL), Some(1 | 7 << 1 | 1 << 4));
 }

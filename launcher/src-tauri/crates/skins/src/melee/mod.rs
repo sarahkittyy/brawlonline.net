@@ -28,7 +28,7 @@ use ppo_brawl_assets::formats::gx::gx_format;
 use std::collections::HashMap;
 
 /// Counted up when the same file becomes another costume than before: those kept are made again.
-pub const VERSION: u32 = 3;
+pub const VERSION: u32 = 4;
 /// The turn of a part that is there for its depth alone.
 const DEPTH_ALONE: u8 = 10;
 /// The bones that show what Melee has in files of its own: Fox's and Falco's blasters at their sides, Ness's bat. They
@@ -441,21 +441,12 @@ fn body_of(source: &Source, kept: &Stock, (own, has_palette, homes): Own, things
     let taken = painter.take(&dat, parts.iter().copied(), &mut out.notes);
     // Each part with what shows it.
     let bone = |name: &str| kept.bones.iter().position(|b| b.name == name);
-    // A figure with pictures on it is flat, and all of it lies in one plane: what is over what, such as an eye over a face,
-    // is the order of its parts alone. So, as with the lines, no part of it leaves any depth before all of it is there.
-    let is_figure = |p: &&Part| fighter.shown.iter().any(|s| s.1 == As::Figure && s.2.contains(&p.number));
-    let by_order = parts.iter().filter(|p| is_figure(p)).any(|p| !p.material.layers.is_empty());
     let mut drawn: Vec<(&Part, As, usize, u8)> = Vec::new();
     for &part in &parts {
         let before = drawn.len();
         for (shown_by, kind, _) in fighter.shown.iter().filter(|s| s.2.contains(&part.number)) {
             let Some(shown_by) = bone(shown_by) else { continue };
-            let turns = match kind {
-                As::Figure if by_order && part.material.seen_through() => &[5],
-                As::Figure if by_order => [5, DEPTH_ALONE].as_slice(),
-                _ => turns(*kind),
-            };
-            drawn.extend(turns.iter().map(|&turn| (part, *kind, shown_by, turn)));
+            drawn.extend(turns(*kind).iter().map(|&turn| (part, *kind, shown_by, turn)));
         }
         if drawn.len() == before {
             drawn.push((part, As::Itself, 0, 0));
@@ -482,9 +473,6 @@ fn body_of(source: &Source, kept: &Stock, (own, has_palette, homes): Own, things
             if material.layers.is_empty() {
                 cull = 0;
             }
-        }
-        if by_order && kind == As::Figure && turn != DEPTH_ALONE {
-            material.in_order = true;
         }
         meshes.push(painter.mesh(&taken, &material, part, cull, points, shown_by, turn));
     }

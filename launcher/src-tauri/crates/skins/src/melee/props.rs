@@ -123,7 +123,7 @@ pub(super) fn pieces(painter: &mut Painter, things: &Things, prop: &PropOf, of: 
                 colours.on(&mut material, kind, turn);
             }
             if by_order && turn != DEPTH_ALONE {
-                material.mode |= material::NO_DEPTH;
+                material.mode = material.mode & !material::OVER_ALL | material::NO_DEPTH;
             }
             meshes.push(painter.mesh(&taken, &material, part, cull, points, bone, turn));
         }
