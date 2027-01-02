@@ -81,6 +81,15 @@ A PC runs the game several times faster than the screen and saves its whole stat
   read three times as fast. `gather` hands those out first: 9 of 10 pages a rollback puts back come from there, and it
   takes a quarter less time on the cost-model stand-in (3.8 ms to 2.8; not yet measured on a console). That share goes up
   and down with how many snapshots are held: of two, one lies mostly there and the next hardly.
+- **No address that the game doesn't have.** While a match can go back, `rb_mem.cpp` has all of memory a second time at
+  0x40000000 and 0x50000000, where nothing traps. A float in a register is an address there: 2.0 is 0x40000000. The game
+  never follows one, but the processor does, ahead of time, behind a branch that it guesses wrong. Until 2027-01-02 the
+  first memory's second address went on for 32 MB. The console has 24, and the numbers 16 to 32 led into the 8 that are not
+  there (in Dolphin with the other side of each branch looked at, in three of eight pairs of fighters, twice first at
+  1.5 s). Brawl maps exactly the 24. It is the suspected cause of Wiis that stopped altogether in the first
+  seconds of a match; no console has shown it yet. So: a new BAT covers memory that is there, and nothing else. The second
+  memory's is still 64 MB, where Brawl maps 56: one BAT is left and it would take two. `restorePages` looks ahead into
+  those last 8 MB, IOS's, after nearly every rollback, and nearly all matches get through that.
 - **What only the picture needs is not saved.** A fighter's bones as the camera sees them fill six to nine pages. The game
   works them out again for every picture, writes them whole through the locked cache, and only the graphics chip reads
   them. `boRbViews` keeps what was there before the first ones, and from then on no snapshot copies these pages and a

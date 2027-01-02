@@ -10,7 +10,7 @@ Stats stats;
 Speed speed;
 volatile bool rerun;
 namespace {
-// Effective 0x8xxxxxxx and 0x9xxxxxxx through the page table; the same memory whole through two BATs
+// Effective 0x8xxxxxxx and 0x9xxxxxxx through the page table; the same memory whole through three BATs
 // at 0x4xxxxxxx and 0x5xxxxxxx, where nothing traps and no TLB entry is used: everything in this file
 // reads and writes the game's memory there. (The 750's caches go by physical address.)
 enum : U { Alias=0x40000000u, Page=4096, HtabBytes=0x40000u };
@@ -831,6 +831,10 @@ bool batsKnown() {
     for(U i=2;i<=10;i+=4) if((s.bat[i]&3) && ((s.bat[i]>>28)==8 || (s.bat[i]>>28)==9)) return false;
     return true;
 }
+// The alias of the first memory ends where that memory ends, at 24 MB, as the game's own BATs do. One BAT of 32 MB also gave
+// 0x41800000 to 0x41ffffff, where no memory is, and those are the numbers 16 to 32 as floats: behind a branch that it has
+// guessed wrong the processor already loads from whatever a register holds (seen at 0x801640ec with 30.3 for a pointer).
+// Without a BAT or a page nothing is read then.
 void map() {
     U level=irqOff();
     asm volatile("mfspr %0,25":"=r"(s.sdr1)); asm volatile("mfsr %0,8":"=r"(s.sr8));
@@ -843,10 +847,11 @@ void map() {
         "li 0,64\n\tmtctr 0\n\tli 5,0\n\t1: tlbie 5\n\taddi 5,5,4096\n\tbdnz 1b\n\tsync\n\t"
         "mtspr 540,%3\n\tmtspr 572,%3\n\tmtspr 574,%3\n\tisync\n\t"
         "mtspr 541,%4\n\tmtspr 540,%5\n\tisync\n\t"
+        "mtspr 573,%8\n\tmtspr 572,%9\n\tisync\n\t"
         "mtspr 568,%6\n\tisync\n\t"
         "mtspr 536,%7\n\tisync\n\t"
-        ::"r"(sdr),"r"(U(Vsid8)),"r"(U(Vsid9)),"r"(0u),"r"(2u),"r"(0x400003ffu),"r"(0x500007ffu),
-          "r"(0x8000007fu):"0","5","ctr","memory");
+        ::"r"(sdr),"r"(U(Vsid8)),"r"(U(Vsid9)),"r"(0u),"r"(2u),"r"(0x400001ffu),"r"(0x500007ffu),
+          "r"(0x8000007fu),"r"(0x01000002u),"r"(0x410000ffu):"0","5","ctr","memory");
     s.on=true;
     // From here this file reaches its own tables by the BATs as well.
     s.htab=(U*)(U(s.htab)-Alias); s.flag-=Alias; s.age-=Alias;
@@ -858,16 +863,16 @@ void map() {
 }
 void unmap() {
     U level=irqOff();
-    U a=s.bat[0],b=s.bat[4],c=s.bat[5],d=s.bat[8],e=s.sdr1,f=s.sr8,g=s.sr9,h=s.bat[12],k=s.bat[14];
+    U a=s.bat[0],b=s.bat[4],c=s.bat[5],d=s.bat[8],e=s.sdr1,f=s.sr8,g=s.sr9,h=s.bat[12],i=s.bat[13],k=s.bat[14];
     s.on=s.recording=false;
     asm volatile(
         "sync\n\tmtspr 536,%0\n\tisync\n\t"
         "mtspr 568,%3\n\tisync\n\t"
         "li 0,0\n\tmtspr 540,0\n\tisync\n\tmtspr 541,%2\n\tmtspr 540,%1\n\t"
-        "mtspr 572,%7\n\tmtspr 574,%8\n\tisync\n\t" // their lower halves were never touched
+        "mtspr 572,0\n\tisync\n\tmtspr 573,%9\n\tmtspr 572,%7\n\tmtspr 574,%8\n\tisync\n\t" // 574's lower half was never touched
         "mtspr 25,%4\n\tmtsr 8,%5\n\tmtsr 9,%6\n\tisync\n\t"
         "li 0,64\n\tmtctr 0\n\tli 5,0\n\t1: tlbie 5\n\taddi 5,5,4096\n\tbdnz 1b\n\tsync\n\t"
-        ::"r"(a),"r"(b),"r"(c),"r"(d),"r"(e),"r"(f),"r"(g),"r"(h),"r"(k):"0","5","ctr","memory");
+        ::"r"(a),"r"(b),"r"(c),"r"(d),"r"(e),"r"(f),"r"(g),"r"(h),"r"(k),"r"(i):"0","5","ctr","memory");
     irqBack(level);
 }
 // Where the images live: heaps of the third and the fourth fighter, whom a game of two does not have.
