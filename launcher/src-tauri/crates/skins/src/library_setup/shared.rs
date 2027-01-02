@@ -33,6 +33,16 @@ pub async fn fetch_mod(mod_id: u64, file_id: u64, on_bytes: ppo_mod_pack::source
     Ok(SharedFile { file: file.name.clone(), bytes: got.bytes, source: Gamebanana.source_of(&mod_id.to_string(), file), name, author: Some(author) })
 }
 
+/// The file a link stands for: SSBM Nucleus's page of a mod, or a file's own link.
+pub async fn fetch_url(url: &str, on_bytes: ppo_mod_pack::sources::OnBytes) -> Result<SharedFile, String> {
+    if let Some(n) = post_of(url) {
+        return fetch_nucleus(n, Some(on_bytes)).await;
+    }
+    let got = fetch_link(url).await?;
+    let name = got.name.rsplit_once('.').map_or(got.name.as_str(), |(s, _)| s).to_owned();
+    Ok(SharedFile { file: got.name, bytes: got.bytes, source: SkinSource::Url { url: url.to_owned() }, name, author: None })
+}
+
 /// What was added: each skin by the sha256 it was shared under, with the one it has here; and those that are new.
 #[derive(Debug, Default)]
 pub struct AddedSkins {

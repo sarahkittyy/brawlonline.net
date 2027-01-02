@@ -167,7 +167,7 @@ fn name_at(buf: &[u8], at: usize) -> Result<Vec<u8>, String> {
 pub(crate) type Group = Vec<(Vec<u8>, usize)>;
 
 /// A texture for `new_brres`: its name, TEX0 and PLT0 (for C8). (In the game's files a palette can be alone.)
-type NewSub = (Vec<u8>, Option<Vec<u8>>, Option<Vec<u8>>);
+pub(crate) type NewSub = (Vec<u8>, Option<Vec<u8>>, Option<Vec<u8>>);
 
 pub(crate) fn read_group(buf: &[u8], at: usize) -> Result<Group, String> {
     let count = rd32(buf, at + 4)?;
@@ -538,7 +538,7 @@ pub fn new_brres(textures: &[NewTexture]) -> Result<Vec<u8>, String> {
 
 /// The textures and palettes of a BRRES of nothing else, by name. `None`: it can't be taken apart (some share their
 /// pixels).
-fn apart(brres: &[u8]) -> Option<Vec<NewSub>> {
+pub(crate) fn apart(brres: &[u8]) -> Option<Vec<NewSub>> {
     if !brres.starts_with(b"bres") {
         return None;
     }
@@ -795,7 +795,7 @@ pub fn small_textures(brres: &[u8]) -> Option<Vec<u8>> {
     Some(out)
 }
 
-fn of_subs(subs: &[NewSub]) -> Vec<u8> {
+pub(crate) fn of_subs(subs: &[NewSub]) -> Vec<u8> {
     let with_tex = subs.iter().filter(|s| s.1.is_some()).count();
     let with_pal = subs.iter().filter(|s| s.2.is_some()).count();
     let folders: Vec<&[u8]> = if with_pal > 0 {

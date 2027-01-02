@@ -8,7 +8,7 @@
 //! the room, as Join their room does) and `brawlonline://watch?stream=<stream>` (it watches that live
 //! game on the Spectate tab). `brawlonline://play` starts the game as the Play button does, with P+ booted (Theatre's
 //! Brawl Online button on a TV PC). `brawlonline://mod?id=<id>` opens that GameBanana mod's page on the Skins page
-//! (the copied link `/?mod=<id>` goes through the website to it), `bo<number>` one of our own server's. `brawlonline://ruleset/use?code=<code>` (the website's
+//! (the copied link `/?mod=<id>` goes through the website to it), `bo<number>` one of our own server's, `nu<number>` SSBM Nucleus's. `brawlonline://ruleset/use?code=<code>` (the website's
 //! ENABLE THIS RULESET) makes the code the remembered ruleset and opens it on the Rulesets page. `brawlonline://wii` (the
 //! website's /wii) opens the Wii page. The website's `/t/<code>` page (docs/design/tournaments-ui.md §8) opens
 //! `brawlonline://tournament/<code>?event=<n>`: the launcher shows that tournament on that event; with `&set=<id>` the
@@ -116,7 +116,7 @@ pub fn parse_brawl_link(link: &str) -> Option<BrawlLink> {
         }
         "mod" => {
             let id = search_param(&url, "id").unwrap_or_default();
-            let number = id.strip_prefix("bo").unwrap_or(&id);
+            let number = id.strip_prefix("bo").or_else(|| id.strip_prefix("nu")).unwrap_or(&id);
             let is_id = (1..=10).contains(&number.len()) && number.bytes().all(|b| b.is_ascii_digit()) && !number.starts_with('0');
             is_id.then_some(BrawlLink::Mod { id })
         }
@@ -215,9 +215,10 @@ mod tests {
     #[test]
     fn reads_a_mods_page() {
         assert_eq!(parse_brawl_link("brawlonline://mod?id=247084"), Some(BrawlLink::Mod { id: "247084".into() }));
-        // (`bo<number>`: one on our own server.)
+        // (`bo<number>`: one on our own server; `nu<number>`: SSBM Nucleus's.)
+        assert_eq!(parse_brawl_link("brawlonline://mod?id=nu16250"), Some(BrawlLink::Mod { id: "nu16250".into() }));
         assert_eq!(parse_brawl_link("brawlonline://mod?id=bo12"), Some(BrawlLink::Mod { id: "bo12".into() }));
-        for id in ["", "0", "12a", "-1", "12345678901", "../1", "bo", "bo0", "bobo1", "xbo1"] {
+        for id in ["", "0", "12a", "-1", "12345678901", "../1", "bo", "bo0", "bobo1", "bonu1", "xbo1"] {
             assert_eq!(parse_brawl_link(&format!("brawlonline://mod?id={id}")), None, "{id}");
         }
         assert_eq!(parse_brawl_link("brawlonline://mod"), None);

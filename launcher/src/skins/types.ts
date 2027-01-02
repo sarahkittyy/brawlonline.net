@@ -162,8 +162,8 @@ export type Imported = ImportResult & {
 /** The part of the page something is brought in from: what has more in it is brought in for that. */
 export type ImportFrom = "skins" | "stages" | "music";
 
-/** Where an entry of the Install list is from: GameBanana, or our own server (ppo-skins own_mods.rs). */
-export type ListingSource = "gamebanana" | "brawlonline";
+/** Where an entry of the Install list is from: GameBanana, our own server (ppo-skins own_mods.rs) or SSBM Nucleus (nucleus.rs). */
+export type ListingSource = "gamebanana" | "brawlonline" | "nucleus";
 
 /** A screenshot: a small one for a strip of them, and the whole picture. */
 export type ListingShot = { small: string; full: string };
@@ -171,7 +171,7 @@ export type ListingShot = { small: string; full: string };
 /** An entry of the Install list. */
 export type ListingItem = {
   source: ListingSource;
-  /** The source's id (GameBanana's mod id; `bo<number>`: our own server's). */
+  /** The source's id (GameBanana's mod id; `bo<number>`: our own server's; `nu<number>`: SSBM Nucleus's). */
   id: string;
   name: string;
   author: string;
@@ -348,7 +348,7 @@ export type SkinsApi = {
   cancelListing(item: ListingItem): Promise<void>;
   /** An entry looked at or installed is this far (0..1; null: it failed or was cancelled). */
   onListingProgress(handle: (source: ListingSource, id: string, progress: number | null) => void): () => void;
-  /** Brings in a link the same way (GameBanana, MediaFire, Dropbox, Drive, a file's). */
+  /** Brings in a link the same way (GameBanana, SSBM Nucleus, MediaFire, Dropbox, Drive, a file's). */
   importLink(url: string, build: string, from: ImportFrom): Promise<Imported>;
   /** The thumbnails made of these skins (data: URLs); the others are made, these first, each coming to `onThumbnail`. */
   thumbnails(shas: string[]): Promise<Record<string, string>>;

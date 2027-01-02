@@ -143,7 +143,7 @@ fn folder_costumes(dir: &Path) -> Result<Vec<ArchiveFile>, String> {
             let rel = if base.is_empty() { name } else { format!("{base}/{name}") };
             match e.file_type() {
                 Ok(t) if t.is_dir() => walk(&e.path(), &rel, limits, seen, out)?,
-                Ok(t) if t.is_file() && wanted(&rel, 0) => out.push((e.path(), rel, e.metadata().map_or(0, |m| m.len()))),
+                Ok(t) if t.is_file() && wanted(&rel, e.metadata().map_or(0, |m| m.len())) => out.push((e.path(), rel, e.metadata().map_or(0, |m| m.len()))),
                 _ => {}
             }
         }
@@ -152,7 +152,8 @@ fn folder_costumes(dir: &Path) -> Result<Vec<ArchiveFile>, String> {
     let limits = Limits::default();
     let mut found = Vec::new();
     walk(dir, "", &limits, &mut 0, &mut found)?;
-    if !found.iter().any(|f| costume_name(&f.1).is_some()) {
+    let is_melee = |path: &Path| std::fs::read(path).is_ok_and(|f| crate::melee::is_costume(&f));
+    if !found.iter().any(|f| costume_name(&f.1).is_some() || (f.1.to_lowercase().ends_with(".dat") && is_melee(&f.0))) {
         return Ok(Vec::new());
     }
     found.retain(|f| f.2 <= limits.max_entry);

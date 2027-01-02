@@ -112,6 +112,10 @@ fn mdl0(b: &mut B, bones: &[Bone], version: u32) -> usize {
             put32(&mut d, 0x20 + k * 4, 1.0f32.to_bits());
         }
         put32(&mut d, 0x38, bone.x.to_bits());
+        // Where its points go by, and back (of no costume's: all at the origin).
+        for place in [0x70, 0xA0] {
+            [0, 5, 10].into_iter().for_each(|k| put32(&mut d, place + 4 * k, 1.0f32.to_bits()));
+        }
         put32(&mut d, 0x50, (o as f32 + 7.0).to_bits()); // bounding box: follows the mesh, ignored
         b.b.extend_from_slice(&d);
         b.name(o + 8, o, bone.name);

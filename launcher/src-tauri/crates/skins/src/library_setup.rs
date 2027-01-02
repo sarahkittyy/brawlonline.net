@@ -22,6 +22,8 @@ use crate::own_mods::{own_id, source_of_id, OwnMods, BRAWL_ONLINE};
 use crate::texture_skins;
 use crate::stock_pictures::StockPictures;
 use crate::listing::{gamebanana_about, gamebanana_downloads, gamebanana_item, gamebanana_mod, readable_name, Gamebanana, ListingFile, ListingQuery, ListingSort, SkinListing, MAX_DOWNLOAD};
+use crate::nucleus::{count_install, fetch_nucleus, nucleus_about, nucleus_id, nucleus_item, post_of, Nucleus, NUCLEUS};
+use crate::sites::Sites;
 use crate::online::play_files::{self, OnlineSkin};
 use crate::online::{online_files, pictures};
 use crate::pack::DiscRead;
@@ -828,6 +830,10 @@ async fn fetch_source(src: &SourceRef) -> Result<Fetched, String> {
             let url = format!("https://gamebanana.com/dl/{file}");
             Ok(Fetched { bytes: got.bytes, file_name: got.name, source: SkinSource::Url { url }, name: String::new(), author: None })
         }
+        SourceRef::Url { url } if post_of(url).is_some() => {
+            let shared::SharedFile { file, bytes, source, name, author } = fetch_nucleus(post_of(url).unwrap_or(0), None).await?;
+            Ok(Fetched { bytes, file_name: file, source, name, author })
+        }
         SourceRef::Url { url } => {
             let got = fetch_link(url).await?;
             let stem = Path::new(&got.name).file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -843,7 +849,11 @@ async fn look_at(events: &Events, own: &OwnMods, u: &Path, card: String, p: &Ins
     let turn = turn_of(&p.id);
     let _turn = turn.lock().await;
     let looking = Looking(Telling::new(events, &p.id));
-    let from: &dyn SkinListing = if own_id(&p.id).is_some() { own } else { &Gamebanana };
+    let from: &dyn SkinListing = match source_of_id(&p.id) {
+        BRAWL_ONLINE => own,
+        NUCLEUS => &Nucleus,
+        _ => &Gamebanana,
+    };
     let looked = look_at_now(&looking.0, from, u, card, p).await?;
     looking.done();
     Ok(looked)
@@ -1288,6 +1298,9 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
             if own_id(&id).is_some() {
                 return Ok(json!({ "item": own.listing_item(&id).await.map_err(IpcError::new)? }));
             }
+            if nucleus_id(&id).is_some() {
+                return Ok(json!({ "item": nucleus_item(&id).await.map_err(IpcError::new)? }));
+            }
             let id = id.parse().map_err(|_| IpcError::new("Not a GameBanana mod"))?;
             let mut item = gamebanana_item(id).await.map_err(IpcError::new)?;
             checked.mark(std::slice::from_mut(&mut item), &Gamebanana).await;
@@ -1295,9 +1308,9 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
         }
     });
 
-    let own = deps.own.clone();
+    let (own, sites) = (deps.own.clone(), Arc::new(Sites::default()));
     registry.handle(SKINS_LISTING, move |ListingPayload { kind, search, page, sort, featured, since, sources }| {
-        let (checked, own) = (checked.clone(), own.clone());
+        let (checked, own, sites) = (checked.clone(), own.clone(), sites.clone());
         async move {
             let fighter = match kind {
                 Some(k) => Some(u32::from(by_kind(k).ok_or_else(|| IpcError::new("Unknown fighter"))?.cosmetic)),
@@ -1308,12 +1321,10 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
             if of_ours && sources.len() == 1 {
                 return Ok(json!({ "page": own.list(&query, page).await.map_err(IpcError::new)? }));
             }
-            // (Ours come first, whatever the order, so that GameBanana's hundreds don't bury them.)
+            // (Ours come first, whatever the order, so that the sites' hundreds don't bury them.)
             let first = async { if page == 1 && of_ours { own.matching(&query).await } else { Vec::new() } };
-            let (page, first) = futures::join!(Gamebanana.list(&query, page), first);
+            let (page, first) = futures::join!(sites.list(&query, &sources, page, &checked), first);
             let mut page = page.map_err(IpcError::new)?;
-            checked.drop_hidden(&mut page.items).await;
-            page.checked = checked.mark(&mut page.items, &Gamebanana).await;
             page.items.splice(0..0, first);
             Ok(json!({ "page": page }))
         }
@@ -1330,6 +1341,9 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
         async move {
             if own_id(&id).is_some() {
                 return Ok(json!({ "about": own.about(&id).await.map_err(IpcError::new)? }));
+            }
+            if nucleus_id(&id).is_some() {
+                return Ok(json!({ "about": nucleus_about(&id).await.map_err(IpcError::new)? }));
             }
             let id = id.parse().map_err(|_| IpcError::new("Not a GameBanana mod"))?;
             Ok(json!({ "about": gamebanana_about(id).await.map_err(IpcError::new)? }))
@@ -1385,6 +1399,9 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
             })
             .await?;
             LOG.info(format!("Installed {key}: {} skins ({} refused)", result.added.len(), result.refused.len()));
+            if !result.added.is_empty() {
+                count_install(&p.id);
+            }
             t.added(&result);
             Ok(json!({ "result": result }))
         }

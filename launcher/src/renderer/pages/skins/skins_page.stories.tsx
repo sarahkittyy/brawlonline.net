@@ -54,10 +54,10 @@ const LIBRARY: LibrarySkin[] = [
   ...Array.from({ length: 40 }, (_, i) => skin(16 + i, `Skin ${i + 1}`, [0x07, 0x13, 0x0d, 0x2a][i % 4])),
 ];
 
-/** (The first two are on our own server.) */
+/** (The first two are on our own server, some on SSBM Nucleus.) */
 const LISTING: ListingItem[] = Array.from({ length: 30 }, (_, i) => ({
-  source: i < 2 ? "brawlonline" : "gamebanana",
-  id: i < 2 ? `bo${i + 1}` : String(1000 + i),
+  source: i < 2 ? "brawlonline" : i % 4 === 2 ? "nucleus" : "gamebanana",
+  id: i < 2 ? `bo${i + 1}` : i % 4 === 2 ? `nu${1000 + i}` : String(1000 + i),
   name: ["Metal Mario", "Dr. Mario", "Builder Mario", "Wario colours"][i % 4] + (i > 3 ? ` ${i}` : ""),
   author: "someone",
   thumb: null,

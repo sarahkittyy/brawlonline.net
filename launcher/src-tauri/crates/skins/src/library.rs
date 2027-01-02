@@ -15,7 +15,7 @@ use crate::extra_slots::{
 use crate::costume_slots::MAX_SLOTS;
 use crate::fighters::{by_cosmetic, by_kind};
 use crate::import::{decode_png, encode_png, Found};
-use crate::pack::{base_slot_for, prepare_for_card, skin_name, verify_costume, CardAndDisc, DiscRead};
+use crate::pack::{as_projects, base_slot_for, prepare_for_card, skin_name, verify_costume, CardAndDisc, DiscRead};
 use crate::stock::Stock;
 use ppo_brawl_assets::fat32_writer::Fat32Volume;
 pub use ppo_mod_pack::verify::Verdict;
@@ -443,16 +443,18 @@ impl Library {
         // about 2 s a costume, so several are made at once.
         let done = std::sync::atomic::AtomicUsize::new(0);
         let prepared = on_some_cores(&found, |i, f| {
-            let made = prepare_for_card(&f.pac, &f.path, f.fighter, base_slots[i], stock.as_ref().map(|s| s as &dyn Stock));
+            let stock = stock.as_ref().map(|s| s as &dyn Stock);
+            let made = as_projects(f, base_slots[i], stock).map(|(pac, slot)| prepare_for_card(&pac, &f.path, f.fighter, slot, stock));
             let done = done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
             if let Some(tell) = &self.on_costume {
                 tell(done, found.len());
             }
             made
         });
-        for (f, (pac, report, base_slot)) in found.into_iter().zip(prepared) {
-            let costume = match read_costume(&pac) {
-                Ok(c) => c,
+        for (f, made) in found.into_iter().zip(prepared) {
+            let read = made.and_then(|(pac, report, slot)| Ok((read_costume(&pac)?, pac, report, slot)));
+            let (costume, pac, report, base_slot) = match read {
+                Ok(read) => read,
                 Err(detail) => {
                     result.refused.push(ImportRefusal::NotACostume {
                         path: f.path.clone(),
@@ -463,7 +465,9 @@ impl Library {
             };
             let sha = sha256_hex(&pac);
             if let Some(have) = self.get(&sha) {
-                result.added.push(have.clone());
+                if !result.added.iter().any(|s| s.sha256 == sha) {
+                    result.added.push(have.clone());
+                }
                 continue;
             }
             let kind = u32::from(f.fighter.kind);
@@ -966,6 +970,7 @@ mod tests {
                 b[2].x = tx;
                 skin_check::fixtures::lz11_literals(&skin_check::fixtures::costume(&b, (tx * 10.0) as u8))
             },
+            melee: None,
             csp: Some(Image {
                 width: 2,
                 height: 2,

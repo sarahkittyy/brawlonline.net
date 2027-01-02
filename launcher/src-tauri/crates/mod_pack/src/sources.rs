@@ -5,11 +5,12 @@
 //! - GameBanana: `gamebanana.com/mods/<id>` (the mod; its files are listed by its apiv11, which
 //!   ppo-skins' listing reads) and `gamebanana.com/dl/<file id>` (the file).
 //! - MediaFire pages are read for their file's address, Dropbox and Google Drive links asked for the file.
-//! - Any other link to a file (`.zip`, `.rar`, `.7z`, `.pac`, `.pcs`) is fetched as it is; anything
+//! - SSBM Nucleus's pages are ppo-skins' (nucleus.rs), by its API.
+//! - Any other link to a file (`.zip`, `.rar`, `.7z`, `.pac`, `.pcs`, Melee's `.dat`) is fetched as it is; anything
 //!   else is only opened in the browser.
 
 use ppo_common::fetch_error::fetch_error_message;
-use ppo_common::node_fetch::NodeFetch;
+use ppo_common::node_fetch::{HeadersInit, NodeFetch, Redirect, RequestInit};
 use ppo_core::Scope;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
@@ -96,13 +97,13 @@ pub enum Resolve {
 /// Whether a link that the player didn't see themselves (in a profile someone shared) may be fetched: from the sites mods
 /// are on, over https.
 pub fn is_mod_host(url: &str) -> bool {
-    const HOSTS: [&str; 6] = ["gamebanana.com", "mediafire.com", "dropbox.com", "dl.dropbox.com", "dl.dropboxusercontent.com", "drive.google.com"];
+    const HOSTS: [&str; 7] = ["gamebanana.com", "ssbmnucleus.net", "mediafire.com", "dropbox.com", "dl.dropbox.com", "dl.dropboxusercontent.com", "drive.google.com"];
     // (Our own server's: ppo-skins own_mods.rs.)
     let ours = |host: &str, path: &str| host == "brawlonline.net" && path.starts_with("/v1/mods/");
     url.starts_with("https://") && host_and_path(url).is_some_and(|(host, path)| HOSTS.contains(&host.as_str()) || ours(&host, &path))
 }
 
-const FILE_ENDS: [&str; 5] = [".zip", ".rar", ".7z", ".pac", ".pcs"];
+const FILE_ENDS: [&str; 6] = [".zip", ".rar", ".7z", ".pac", ".pcs", ".dat"];
 
 pub fn resolve(url: &str) -> Resolve {
     let Some((host, path)) = host_and_path(url) else {
@@ -209,6 +210,22 @@ const GONE: &str = "The file is gone from its host.";
 /// Told how a download goes: the bytes here, and of how many (0: the host doesn't say).
 pub type OnBytes = std::sync::Arc<dyn Fn(u64, u64) + Send + Sync>;
 
+/// The header that says who asks.
+fn who() -> (String, String) {
+    ("user-agent".to_owned(), "Mozilla/5.0 (compatible; BrawlOnline)".to_owned())
+}
+
+/// Asks for `url` and nothing more: where it leads isn't followed, what it sends isn't read. For a host that counts.
+pub async fn ask(url: &str) -> Result<(), String> {
+    let init = RequestInit { headers: HeadersInit::List(vec![who()]), redirect: Redirect::Manual, ..RequestInit::default() };
+    match tokio::time::timeout(STALL, NodeFetch.request(url, init)).await {
+        Ok(Ok(answer)) if answer.status < 400 => Ok(()),
+        Ok(Ok(answer)) => Err(format!("answered {}", answer.status)),
+        Ok(Err(e)) => Err(fetch_error_message(&e)),
+        Err(_) => Err(format!("nothing for {} s", STALL.as_secs())),
+    }
+}
+
 /// GET `url` (redirects followed), at most `max` bytes.
 pub async fn get(url: &str, max: u64) -> Result<Fetched, String> {
     get_within(url, max, STALL, 1, None).await
@@ -244,7 +261,7 @@ async fn get_within(url: &str, max: u64, stall: Duration, asks: u32, on_bytes: O
     let mut quiet = String::new();
     for _ in 0..asks {
         let here = got.bytes.len();
-        let mut headers = vec![("user-agent".to_owned(), "Mozilla/5.0 (compatible; BrawlOnline)".to_owned())];
+        let mut headers = vec![who()];
         if here > 0 {
             headers.push(("range".to_owned(), format!("bytes={here}-")));
         }
@@ -356,6 +373,7 @@ mod tests {
     #[test]
     fn a_shared_profile_may_name_our_own_servers_mods() {
         assert!(is_mod_host("https://brawlonline.net/v1/mods/12/mario.zip"));
+        assert!(is_mod_host("https://ssbmnucleus.net/post/16250"));
         assert!(!is_mod_host("http://brawlonline.net/v1/mods/12/mario.zip"));
         assert!(!is_mod_host("https://brawlonline.net/v1/admin/mods"));
         assert!(!is_mod_host("https://brawlonline.net.example.com/v1/mods/12/mario.zip"));

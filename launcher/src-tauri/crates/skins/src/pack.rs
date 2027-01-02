@@ -18,14 +18,16 @@ use crate::costume_check::read_costume;
 use crate::costume_slots::costume_file_path;
 use crate::extra_slots::{read_fighter, PPLUS_ROOT};
 use crate::fighters::Fighter;
+use crate::import::Found;
 use crate::stock::{NoStock, Stock};
 use ppo_brawl_assets::fat32_writer::Fat32Volume;
 use ppo_mod_pack::verify::{is_dolphin_texture, Finding, Kind, Report, Verdict};
+use std::borrow::Cow;
 
-/// What an archive's entries are read for: costumes and their pictures.
-pub fn wanted(path: &str, _size: u64) -> bool {
+/// What an archive's entries are read for: costumes, Brawl's and Melee's, and their pictures.
+pub fn wanted(path: &str, size: u64) -> bool {
     let low = path.to_lowercase();
-    low.ends_with(".pac") || low.ends_with(".pcs") || (low.ends_with(".png") && !is_dolphin_texture(path))
+    (low.ends_with(".dat") && size <= crate::melee::MAX_FILE) || low.ends_with(".pac") || low.ends_with(".pcs") || (low.ends_with(".png") && !is_dolphin_texture(path))
 }
 
 fn is_plain_arc(pac: &[u8]) -> bool {
@@ -179,6 +181,20 @@ pub fn prepare_for_card(raw: &[u8], path: &str, fighter: &Fighter, base_slot: u3
     first.filter(|_| no_base).unwrap_or((pac, report, base_slot))
 }
 
+/// A found costume as [`prepare_for_card`] takes it, and the slot it stands in for: a Melee one is made into one of
+/// Project+'s here, on the first of the fighter's own costumes there is.
+pub fn as_projects<'a>(f: &'a Found, base_slot: u32, stock: Option<&dyn Stock>) -> Result<(Cow<'a, [u8]>, u32), String> {
+    let Some(melee) = &f.melee else { return Ok((Cow::Borrowed(&f.pac), base_slot)) };
+    let stock = stock.ok_or("no Project+ card to make it on")?;
+    let cosmetic = f.fighter.cosmetic;
+    let slots = 0..stock.colours(cosmetic).len().clamp(1, 255) as u8;
+    let mut files = slots.map(|slot| stock.file(cosmetic, slot).map(|file| (file, slot)));
+    let first = files.next().unwrap_or_else(|| Err("no such fighter on this card".into()));
+    let (file, slot) = first.or_else(|e| files.find_map(Result::ok).ok_or(e))?;
+    let made = melee.convert(&f.pac, &crate::costume_check::unpack(&file)?, cosmetic)?;
+    Ok((Cow::Owned(made), u32::from(slot)))
+}
+
 /// A costume's name from the mod's name and the file's variant ("Metal Mario (Gold)").
 pub fn skin_name(mod_name: &str, fighter: &Fighter, variant: &str, several: bool) -> String {
     let variant = variant.trim();
@@ -271,6 +287,16 @@ impl Stock for CardAndDisc {
         let costume = std::sync::Arc::new(self.disc_costume(&path).ok_or(card_err)??);
         self.bases.lock().unwrap().insert((fighter, base_slot), costume.clone());
         Ok(costume)
+    }
+
+    fn file(&self, fighter: u8, base_slot: u8) -> Result<Vec<u8>, String> {
+        let why = match self.card.read(fighter, base_slot) {
+            Ok(file) => return Ok(file),
+            Err(e @ NoStock::Replaced) => return Err(e.to_string()),
+            Err(NoStock::AskDisc(e)) => e,
+        };
+        let (_, path) = self.disc_paths(fighter).and_then(|p| p.into_iter().nth(usize::from(base_slot))).ok_or(why.clone())?;
+        self.disc.as_ref().and_then(|disc| disc(&path)).ok_or(why)
     }
 
     fn colours(&self, fighter: u8) -> Vec<u8> {

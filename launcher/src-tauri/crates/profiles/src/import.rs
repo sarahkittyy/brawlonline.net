@@ -9,12 +9,12 @@ use crate::zip::{Reader, MAX_ENTRY};
 use futures::StreamExt;
 use ppo_core::Scope;
 use ppo_dolphin_install::disk_space::ensure_free_space;
-use ppo_mod_pack::sources::{fetch_link, OnBytes};
+use ppo_mod_pack::sources::OnBytes;
 use ppo_music::setup::choices::MusicChoices;
 use ppo_music::setup::Music;
 use ppo_skins::hd_textures::{installed, HdPack};
 use ppo_skins::library::SkinSource;
-use ppo_skins::library_setup::shared::{fetch_mod, SharedFile, WantedSkin};
+use ppo_skins::library_setup::shared::{fetch_mod, fetch_url, SharedFile, WantedSkin};
 use ppo_skins::library_setup::Shelf;
 use ppo_skins::texture_packs::{self, PackId};
 use ppo_skins::texture_skins;
@@ -377,11 +377,7 @@ impl Import {
     async fn fetch(&self, source: &SkinSource, on_bytes: OnBytes) -> Result<SharedFile, String> {
         match source {
             SkinSource::Gamebanana { mod_id, file_id, .. } => self.unless_stopped(fetch_mod(*mod_id, *file_id, on_bytes)).await,
-            SkinSource::Url { url } => {
-                let got = self.unless_stopped(fetch_link(url)).await?;
-                let name = got.name.rsplit_once('.').map_or(got.name.as_str(), |(s, _)| s).to_owned();
-                Ok(SharedFile { file: got.name, bytes: got.bytes, source: source.clone(), name, author: None })
-            }
+            SkinSource::Url { url } => self.unless_stopped(fetch_url(url, on_bytes)).await,
             SkinSource::File => Err("The file is missing.".into()),
         }
     }

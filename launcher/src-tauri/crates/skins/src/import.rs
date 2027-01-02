@@ -89,7 +89,7 @@ pub fn zip_read(zip: &[u8], e: &ZipEntry) -> Result<Vec<u8>, String> {
     Ok(data)
 }
 
-/// The costume files and pictures of a zip (others skipped).
+/// The costume files (Brawl's) and pictures of a zip (others skipped).
 pub fn read_zip(zip: &[u8]) -> Result<Vec<ArchiveFile>, String> {
     let mut out = Vec::new();
     for e in zip_entries(zip)? {
@@ -299,7 +299,12 @@ pub struct Found {
     pub variant: String,
     /// The path in the archive (or the file's name).
     pub path: String,
+    /// The costume; or Melee's, which `melee` is made of.
     pub pac: Vec<u8>,
+    /// It is Melee's, and becomes one of Project+'s once there is a card to make it on ([`Library::add`]).
+    ///
+    /// [`Library::add`]: crate::library::Library::add
+    pub melee: Option<crate::melee::Costume>,
     pub csp: Option<Image>,
     pub stc: Option<Image>,
     pub bp: Option<Image>,
@@ -379,8 +384,16 @@ fn words(s: &str) -> String {
 
 /// The skins of an import: `files` (an archive's, or one file's), each costume once (the P+
 /// version when the archive has one per build), with the pictures whose names match it (or the
-/// only one of a kind when there is one costume).
+/// only one of a kind when there is one costume). With no costume of Brawl's there, Melee's: without the pictures,
+/// which are of another size and another pose there.
 pub fn find_skins(files: Vec<ArchiveFile>) -> Vec<Found> {
+    if !files.iter().any(|f| costume_name(&f.path).is_some()) {
+        let dats = files.into_iter().filter(|f| f.path.to_lowercase().ends_with(".dat")).collect();
+        return crate::melee::costumes(dats)
+            .into_iter()
+            .map(|(fighter, variant, path, pac, melee)| Found { fighter, variant, path, pac, melee: Some(melee), csp: None, stc: None, bp: None })
+            .collect();
+    }
     let mut costumes: Vec<(&'static Fighter, String, ArchiveFile)> = Vec::new();
     let mut pictures: Vec<(PictureKind, ArchiveFile)> = Vec::new();
     for f in files {
@@ -404,6 +417,7 @@ pub fn find_skins(files: Vec<ArchiveFile>) -> Vec<Found> {
             variant,
             path: file.path,
             pac: file.data,
+            melee: None,
             csp: None,
             stc: None,
             bp: None,

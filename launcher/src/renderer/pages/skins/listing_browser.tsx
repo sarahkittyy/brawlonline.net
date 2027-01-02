@@ -52,8 +52,8 @@ type Props = {
 };
 
 /**
- * The mods of a kind (skins, stages) to install, GameBanana's and our own server's (the app puts ours first), sorted and filtered, the next page fetched as the list's end
- * comes near.
+ * The mods of a kind (skins, stages) to install, GameBanana's, SSBM Nucleus's (skins) and our own server's (the app puts
+ * ours first), sorted and filtered, the next page fetched as the list's end comes near.
  */
 export const ListingBrowser = ({
   list,

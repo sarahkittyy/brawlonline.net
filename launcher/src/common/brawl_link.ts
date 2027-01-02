@@ -9,7 +9,7 @@
  * the room, as Join their room does) and `brawlonline://watch?stream=<stream>` (it watches that live
  * game on the Spectate tab). `brawlonline://play` starts the game as the Play button does, with P+ booted (Theatre's
  * Brawl Online button on a TV PC). `brawlonline://mod?id=<id>` opens that GameBanana mod's page on the Skins page
- * (the copied link `/?mod=<id>` goes through the website to it), `bo<number>` one of our own server's. `brawlonline://ruleset/use?code=<code>` (the website's
+ * (the copied link `/?mod=<id>` goes through the website to it), `bo<number>` one of our own server's, `nu<number>` SSBM Nucleus's. `brawlonline://ruleset/use?code=<code>` (the website's
  * ENABLE THIS RULESET) makes the code the remembered ruleset and opens it on the Rulesets page. `brawlonline://wii` (the
  * website's /wii) opens the Wii page. The website's `/t/<code>` page (docs/design/tournaments-ui.md §8) opens
  * `brawlonline://tournament/<code>?event=<n>`: the launcher shows that tournament on that event; with `&set=<id>` the
@@ -57,7 +57,7 @@ export type BrawlLink =
   | {
       /** A mod's page on the Skins page. */
       kind: "mod";
-      /** GameBanana's id of it, or `bo<number>`: one on our own server. */
+      /** GameBanana's id of it, `bo<number>`: one on our own server, or `nu<number>`: SSBM Nucleus's. */
       id: string;
     }
   | {
@@ -136,7 +136,7 @@ export function parseBrawlLink(link: string): BrawlLink | null {
   }
   if (target === "mod") {
     const id = url.searchParams.get("id") ?? "";
-    return /^(bo)?[1-9][0-9]{0,9}$/.test(id) ? { kind: "mod", id } : null;
+    return /^(bo|nu)?[1-9][0-9]{0,9}$/.test(id) ? { kind: "mod", id } : null;
   }
   if (target === "ruleset/use") {
     const code = parseRulesetCode(url.searchParams.get("code") ?? "");

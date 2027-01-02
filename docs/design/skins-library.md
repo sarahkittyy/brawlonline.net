@@ -15,7 +15,7 @@ commit that made this branch client-side is one removal, so reverting it brings 
 
 | Question | Decision |
 | --- | --- |
-| Where skins come from | A file the player picks (.zip, .rar, .7z, .pac, .pcs), a link, or the Install tab's list: GameBanana's key-less `apiv11`, behind a trait (`listing.rs` `SkinListing`), so another source can be added. |
+| Where skins come from | A file the player picks (.zip, .rar, .7z, .pac, .pcs, Melee's .dat), a link, or the Install tab's list: GameBanana's key-less `apiv11`, SSBM Nucleus (Melee's skins, made into Project+ ones: melee-skins.md) and our own server (own-mods.md), each behind a trait (`listing.rs` `SkinListing`). |
 | Who sees them | The player, on their own machine, and players who have the same skin on, from their own copy (§8.1). No file is uploaded or sent: a pick carries short ids of the skin. |
 | What is stored | The costume file LZ77-packed (a plain ARC is packed like the game's own) and, when only float noise kept its skeleton off the stock one's, aligned with it (§10.3); named by the SHA-256 of what is stored, plus the CSS portrait, stock icon and battle portrait PNGs the pack had. |
 | How the game gets them | An SD card overlay that Play's Dolphin or EmissaryRecomp reads the card through (§7.1). The player's card is never written. |
@@ -434,7 +434,7 @@ Downloaded, with how many skins there are, and Install.
   back. On the left are the pictures and the live preview (`viewer.tsx`, a Dolphin started by Preview only).
   - A mod's (`listing_details.tsx`, §4.1): Install works at once; each costume has its verdict, and can be
     previewed or installed alone.
-  - The button beside the name of a GameBanana mod, here and on an installed skin's page, copies a link to share
+  - The button beside the name of a mod from the list, here and on an installed skin's page, copies a link to share
     (`copy_link.tsx`): `https://brawlonline.net/?mod=<id>`. The website's home page hands it on as
     `brawlonline://mod?id=<id>` (`website/script.js`; without the launcher it is the download page), and the launcher
     opens that mod's page over Install (`use_open_mod.ts`), logged in or not. `skins_listingItem` asks GameBanana for

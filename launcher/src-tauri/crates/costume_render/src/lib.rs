@@ -20,6 +20,7 @@ mod material;
 mod mesh;
 mod model;
 mod motion;
+pub mod parts;
 mod picture;
 mod pose;
 mod scene;

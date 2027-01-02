@@ -7,6 +7,7 @@ use crate::pose::Pose;
 use crate::shade::{Hit, Scene, Sheet, View};
 use crate::shadow::AreaLight;
 use crate::simd::{max, min};
+use std::cmp::Ordering;
 
 /// A part of the scene, in the pose's own pixels.
 #[derive(Debug, Clone, Copy)]
@@ -95,6 +96,8 @@ fn find_surfaces(scene: &Scene, p: &Projected, triangles: &Triangles, head_only:
             _ => !is_drawn_over(of(b), of(a)),
         }
     };
+    // (Mr. Game & Watch: the line around him is a larger figure, drawn first and without depth, and he goes over it.)
+    let in_layers = mesh.materials.iter().any(|m| !m.hides_later && !m.blend);
     for (n, (t, material)) in triangles.iter().enumerate() {
         let m = &mesh.materials[material];
         let corner = t.map(|i| i as usize);
@@ -136,7 +139,12 @@ fn find_surfaces(scene: &Scene, p: &Projected, triangles: &Triangles, head_only:
                 let (b, c) = (b_row + b_dx * k as f32, c_row + c_dx * k as f32);
                 let q = inverse[0] + b * z1 + c * z2;
                 let at = y as usize * width + left as usize + k;
-                if q <= out.depth[at] {
+                let over = (in_layers && out.depth[at] > 0.0).then(|| &mesh.materials[triangles.materials[out.hits[at].triangle as usize]]).and_then(|there| match there.draw_order.cmp(&m.draw_order) {
+                    Ordering::Less if !there.hides_later => Some(true),
+                    Ordering::Greater if !m.hides_later => Some(false),
+                    _ => None,
+                });
+                if !over.unwrap_or(q > out.depth[at]) {
                     continue;
                 }
                 let (b, c) = (b * inverse[1] / q, c * inverse[2] / q);

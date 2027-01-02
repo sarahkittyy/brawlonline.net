@@ -94,11 +94,13 @@ impl<'a> Costume<'a> {
         }
     }
 
-    /// The model `actor` is: the biggest, unless the pose names bones to look for.
+    /// The model `actor` is: the biggest body, unless the pose names bones to look for.
     pub fn find_model(&self, actor: &Actor) -> Option<usize> {
         let mut known = (0..self.models.len()).filter(|&i| actor.know.iter().all(|k| self.models[i].find_bone(k).is_some()));
         if actor.know.is_empty() {
-            known.rev().max_by_key(|&i| self.models[i].triangle_count)
+            // (A plain body can have fewer than the shadow's model or a gun's: `FitSamusShd`, `WpnSamusGun`.)
+            let is_body = |name: &[u8]| !name.starts_with(b"Wpn") && !name.windows(3).any(|w| w == b"Shd");
+            known.rev().max_by_key(|&i| (is_body(self.models[i].name), self.models[i].triangle_count))
         } else {
             known.nth(actor.nth)
         }

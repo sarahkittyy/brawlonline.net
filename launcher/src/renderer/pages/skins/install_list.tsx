@@ -28,7 +28,7 @@ type ListProps = {
   onError: (message: string) => void;
 };
 
-/** The skins to install, GameBanana's and our own server's: a fighter's or every fighter's. */
+/** The skins to install, GameBanana's, SSBM Nucleus's and our own server's: a fighter's or every fighter's. */
 export const InstallList = ({ installed, busy, library, onOpen, onInstall, onToggle, onError }: ListProps) => {
   const view = useSkinsView();
   const { kind, sort, show } = view;

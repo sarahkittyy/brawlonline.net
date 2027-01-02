@@ -6,6 +6,7 @@ import { clsx } from "clsx";
 import ours from "@/app/shell/images/logo.png";
 
 import gamebanana from "./images/gamebanana.png";
+import nucleus from "./images/nucleus.png";
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
 
@@ -13,6 +14,7 @@ import styles from "./skins_page.module.css";
 export const SOURCES: { id: ListingSource; name: string; icon: string }[] = [
   { id: "brawlonline", name: PRODUCT_NAME, icon: ours },
   { id: "gamebanana", name: "GameBanana", icon: gamebanana },
+  { id: "nucleus", name: "SSBM Nucleus", icon: nucleus },
 ];
 
 type Props = {

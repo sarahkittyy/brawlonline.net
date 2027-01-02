@@ -123,6 +123,7 @@ describe("brawlonline:// links", () => {
   it("reads a mod's page", () => {
     expect(parseBrawlLink("brawlonline://mod?id=247084")).toEqual({ kind: "mod", id: "247084" });
     // (`bo<number>`: one on our own server.)
+    expect(parseBrawlLink("brawlonline://mod?id=nu16250")).toEqual({ kind: "mod", id: "nu16250" });
     expect(parseBrawlLink("brawlonline://mod?id=bo12")).toEqual({ kind: "mod", id: "bo12" });
     for (const id of ["", "0", "12a", "-1", "12345678901", "../1", "bo", "bo0", "bobo1", "xbo1"]) {
       expect(parseBrawlLink(`brawlonline://mod?id=${id}`), id).toBeNull();

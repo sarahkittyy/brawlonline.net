@@ -5,7 +5,8 @@
 use crate::checked::{CheckedMod, Standing};
 use crate::fighters::{by_cosmetic, by_kind};
 use crate::library::{sha256_hex, SkinSource};
-use crate::listing::{readable_name, AboutMod, CreditGroup, CreditedPerson, ListingFile, ListingItem, ListingPage, ListingQuery, ListingShot, SkinListing, GAMEBANANA};
+use crate::listing::{html_of, readable_name, AboutMod, CreditGroup, CreditedPerson, ListingFile, ListingItem, ListingPage, ListingQuery, ListingShot, SkinListing, GAMEBANANA};
+use crate::nucleus::{nucleus_id, NUCLEUS};
 use futures::future::BoxFuture;
 use ppo_core::Scope;
 use ppo_mod_pack::sources::{get_file, url_part, Fetched, OnBytes};
@@ -30,6 +31,8 @@ pub fn own_id(id: &str) -> Option<i64> {
 pub fn source_of_id(id: &str) -> &'static str {
     if own_id(id).is_some() {
         BRAWL_ONLINE
+    } else if nucleus_id(id).is_some() {
+        NUCLEUS
     } else {
         GAMEBANANA
     }
@@ -179,7 +182,6 @@ impl OwnMod {
 
     /// The description as a page has GameBanana's: HTML. The credits: one a line, "name" or "name: what they did".
     fn about(&self) -> AboutMod {
-        let html = self.description.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('\n', "<br>");
         let person = |line: &str| {
             let (name, role) = line.split_once(": ").unwrap_or((line, ""));
             CreditedPerson { name: name.trim().into(), role: role.trim().into(), page: None }
@@ -187,7 +189,7 @@ impl OwnMod {
         let people: Vec<CreditedPerson> = self.credits.lines().map(str::trim).filter(|l| !l.is_empty()).map(person).collect();
         AboutMod {
             author_page: Some(self.author_page.clone()).filter(|p| p.starts_with("https://")),
-            description: html,
+            description: html_of(&self.description),
             credits: if people.is_empty() { vec![] } else { vec![CreditGroup { name: String::new(), people }] },
         }
     }

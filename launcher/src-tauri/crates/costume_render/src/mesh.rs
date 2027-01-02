@@ -439,7 +439,9 @@ impl<'a> Mesh<'a> {
 
         for part in model.parts.iter().filter(|p| is_shown(&model, p, &posed.hidden)) {
             let m = &mut materials[part.material];
-            if m.cull == NEVER_DRAWN || actor.omit.iter().any(|o| o.as_bytes() == m.name) {
+            // (An alpha test that nothing passes: it is there for its depth alone.)
+            let no_colour = m.alpha_test >> 16 == 0;
+            if m.cull == NEVER_DRAWN || no_colour || actor.omit.iter().any(|o| o.as_bytes() == m.name) {
                 continue;
             }
             let mut shift = Vec3::default();

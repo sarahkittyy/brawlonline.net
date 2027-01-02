@@ -13,7 +13,7 @@ use std::collections::HashMap;
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ListingItem {
-    /// Which source: [`GAMEBANANA`], or our own server (own_mods.rs).
+    /// Which source: [`GAMEBANANA`], SSBM Nucleus (nucleus.rs) or our own server (own_mods.rs).
     pub source: &'static str,
     /// The source's id of it (GameBanana's mod id).
     pub id: String,
@@ -444,10 +444,15 @@ impl SkinListing for Gamebanana {
     }
 }
 
+/// A plain text as [`AboutMod`]'s descriptions are, HTML.
+pub(crate) fn html_of(text: &str) -> String {
+    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('\n', "<br>")
+}
+
 /// A file name the launcher can read.
 pub fn readable_name(name: &str) -> bool {
     let low = name.to_lowercase();
-    [".zip", ".rar", ".7z", ".pac", ".pcs"].iter().any(|e| low.ends_with(e))
+    [".zip", ".rar", ".7z", ".pac", ".pcs", ".dat"].iter().any(|e| low.ends_with(e))
 }
 
 /// The largest file that only says where the mod's own are (142 to 2,733 bytes were seen; a costume is far larger).

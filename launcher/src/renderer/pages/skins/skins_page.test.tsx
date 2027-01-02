@@ -909,6 +909,19 @@ describe("SkinsPage", () => {
     expect(within(second).getByTestId("listing-likes")).toBeTruthy();
   });
 
+  it("knows what was installed from SSBM Nucleus by its page there", async () => {
+    const page = "https://ssbmnucleus.net/post/16250";
+    const theirs = { ...LISTING.items[0], source: "nucleus" as const, id: "nu16250", name: "Banana", page };
+    const banana = skin({ sha256: "c".repeat(64), name: "Banana", source: { kind: "url", url: page } });
+    skins.library.mockImplementation(async () => ({ skins: [banana], folder: "C:/u/skins/library" }));
+    skins.listing.mockImplementation(async () => ({ ...LISTING, items: [theirs, ...LISTING.items] }));
+    render(<SkinsPage />);
+    const [first, second] = await screen.findAllByTestId("listing-item");
+    expect(await within(first).findByText("Installed")).toBeTruthy();
+    expect(within(first).getByTestId("listing-likes")).toBeTruthy();
+    expect(within(second).queryByText("Installed")).toBeNull();
+  });
+
   it("lists the sites that are on, each a switch of its own, and keeps them", async () => {
     const button = (name: string) => screen.getByRole("button", { name });
     const on = () => ["Brawl Online", "GameBanana"].filter((n) => button(n).getAttribute("aria-pressed") === "true");

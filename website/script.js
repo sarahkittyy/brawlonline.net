@@ -711,7 +711,7 @@ async function setupBlogBadge() {
  * joins that room, `/?watch=<stream>` watches that live game on the Spectate tab. Discord's buttons
  * take only web links, so the page hands them on as brawlonline:// links; without the launcher the
  * page is the download page. `/?mod=247084`, the link the launcher's Skins page copies, opens that
- * GameBanana mod's page there (`bo<number>`: one on our own server). Pure: launcherLink("?join=KFQB").
+ * GameBanana mod's page there (`bo<number>`: one on our own server, `nu<number>`: SSBM Nucleus's). Pure: launcherLink("?join=KFQB").
  */
 function launcherLink(search) {
   const q = new URLSearchParams(search || "");
@@ -724,7 +724,7 @@ function launcherLink(search) {
     return "brawlonline://watch?stream=" + watch;
   }
   const mod = q.get("mod") || "";
-  if (/^(bo)?[1-9][0-9]{0,9}$/.test(mod)) {
+  if (/^(bo|nu)?[1-9][0-9]{0,9}$/.test(mod)) {
     return "brawlonline://mod?id=" + mod;
   }
   return null;

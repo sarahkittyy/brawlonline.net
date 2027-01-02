@@ -17,6 +17,11 @@ pub trait Stock: Send + Sync {
     /// The stock costume of `fighter`'s CSS slot `base_slot`, checked.
     fn base(&self, fighter: u8, base_slot: u8) -> Result<Arc<StockCostume>, String>;
 
+    /// The file of `fighter`'s CSS slot `base_slot`, as the game has it.
+    fn file(&self, _fighter: u8, _base_slot: u8) -> Result<Vec<u8>, String> {
+        Err("there are no stock costumes here".into())
+    }
+
     /// The team colour of each of `fighter`'s CSS slots (none: not known).
     fn colours(&self, _fighter: u8) -> Vec<u8> {
         Vec::new()
@@ -98,6 +103,15 @@ impl CardStock {
         if let Some(c) = self.bases.lock().unwrap().get(&(fighter, base_slot)) {
             return Ok(c.clone());
         }
+        let bytes = self.read(fighter, base_slot)?;
+        let costume = StockCostume::read(&bytes).map_err(|e| NoStock::AskDisc(format!("the stock costume: {e}")))?;
+        let costume = Arc::new(costume);
+        self.bases.lock().unwrap().insert((fighter, base_slot), costume.clone());
+        Ok(costume)
+    }
+
+    /// Project+'s own file of a slot, or why there is none.
+    pub fn read(&self, fighter: u8, base_slot: u8) -> Result<Vec<u8>, NoStock> {
         let (kind, mut volume, slots) = self.files(fighter).map_err(NoStock::AskDisc)?;
         let read = || {
             let (_, n) = *slots.get(usize::from(base_slot)).ok_or("no such costume on this card")?;
@@ -116,16 +130,17 @@ impl CardStock {
                 Origin::Replaced => return Err(NoStock::Replaced),
             }
         }
-        let costume = StockCostume::read(&bytes).map_err(|e| NoStock::AskDisc(format!("the stock costume: {e}")))?;
-        let costume = Arc::new(costume);
-        self.bases.lock().unwrap().insert((fighter, base_slot), costume.clone());
-        Ok(costume)
+        Ok(bytes)
     }
 }
 
 impl Stock for CardStock {
     fn base(&self, fighter: u8, base_slot: u8) -> Result<Arc<StockCostume>, String> {
         self.find(fighter, base_slot).map_err(|e| e.to_string())
+    }
+
+    fn file(&self, fighter: u8, base_slot: u8) -> Result<Vec<u8>, String> {
+        self.read(fighter, base_slot).map_err(|e| e.to_string())
     }
 
     fn colours(&self, fighter: u8) -> Vec<u8> {
@@ -166,6 +181,10 @@ pub(crate) mod tests {
                 return Err("no such costume on this card".into());
             }
             Ok(Arc::new(StockCostume::read(&stock_file(base_slot)).unwrap()))
+        }
+
+        fn file(&self, fighter: u8, base_slot: u8) -> Result<Vec<u8>, String> {
+            self.base(fighter, base_slot).map(|_| stock_file(base_slot))
         }
     }
 

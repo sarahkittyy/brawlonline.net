@@ -13,7 +13,7 @@ import { LinkPopover } from "./link_popover";
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
 
-const FILES = `.json,.zip,.rar,.7z,.pac,.pcs,${SONGS}`;
+const FILES = `.json,.zip,.rar,.7z,.pac,.pcs,.dat,${SONGS}`;
 
 type Props = {
   busy: boolean;
