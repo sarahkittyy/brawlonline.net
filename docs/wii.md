@@ -437,8 +437,21 @@ zip. By hand: the same files on the card.
 | `bo-net.txt` | `Project+/pf/plugins/bo-net.txt` | the steps to the server and the last two matches (above) |
 | `start.txt` | the app's folder | the app's own start |
 | `channel.txt` | - | how adding the Wii Menu channel went |
-| `card.txt` | - | console, IOS, versions, options, free space, the plugin folder |
+| `card.txt` | - | the console (below), versions, options, drives, free space, the plugin folder |
+| `loader.txt` | `sd:/debug.txt`, then the app's folder | what Project+'s loader did, after a start that failed twice (below) |
+| `loader.cfg` | `Project+/launcher` | the loader's settings: cIOS, USB port |
 | `last-game.brep` | `Brawl Online Replays` | the newest replay, up to 1 MB |
+
+**The console** in card.txt (`wii/app/console_info.h`): Wii or Wii U, the Wii Menu's version, region, boot2, Homebrew Channel; cable,
+480p, 4:3 or 16:9; controllers; every IOS with its version, and for each cIOS whose files it is made of ("249 v21010, 24
+files, 19 of them IOS 56's": the base, which a version doesn't tell); what is in which USB port (`usb_ports.h`, read from the
+USB controllers; the numbers are the loader's). No serial number, name or address. Tests: `tools/wii/test_usb_ports.py`; the
+rest in Dolphin, which has no USB controllers. Not yet seen from a real Wii.
+
+**A Play that stays black** leaves no game log. The app writes down each Play (`play.txt`), and its next start looks whether the
+game left a log: card.txt's "last Play:" has the loader's arguments and "the game came up" or "no log from the game". After
+the latter the next Play has `-debug=1`: Project+'s loader then writes each step to `sd:/debug.txt`, which goes into the report
+as `loader.txt`. Every second start only, in case it is the log that fails. Not with Project+ on USB.
 
 **The game's log** (`source/wii/game_log.cpp`) is text, a line per event with the seconds since the start: scenes with the
 free memory of four heaps, each fight's stage, fighters, opponent and how it ran, every step of the network, what the
@@ -523,17 +536,24 @@ split, on FAT32. What is named after another game's disc ID, as USB loaders name
 Brawl among the rest, that is opened too. Until app 4 the search ended after 512 entries of the drive, and a game's
 folder takes about 5: with some 125 games before it, Brawl was not found and the app asked for the disc.
 
+**Brawl's file has to have the disc ID in its name**, on USB as on SD. Project+'s loader gets "RSBE01" and looks in `wbfs` only:
+`wbfs/RSBE01/RSBE01.wbfs`, `wbfs/<title> [RSBE01]/RSBE01.wbfs`, `wbfs/RSBE01_<title>/RSBE01.wbfs`, `wbfs/RSBE01.wbfs` or
+`wbfs/<title> [RSBE01].wbfs` (.iso too), a second part beside it as `.wbf1`. Anything else, `wbfs/RSBE01/brawl.wbfs` say, it
+doesn't find, and it ends without a word on a black screen (its log stops after `Disc_Init`, with no `Boot Game:`). Up to app 4
+only the SD card's name was checked (bug #1287); now Play is grey and the app says "Rename Brawl to
+wbfs/RSBE01/RSBE01.wbfs on the USB drive." Test: `tools/wii/test_brawl_names.py`.
+
 With USB or SD picked in Options > Sources and no Brawl to play there, the home screen says which it is: none in `wbfs`, a
 Brawl of another region, or a file named as Brawl that can't be read (a compressed image, say). Up to app 4 each was "No Brawl
 on the USB drive.", and so was a drive that wasn't mounted (bug #1284). card.txt has the lines "Brawl on SD:" and "Brawl on
-USB:": copies, entries read, games passed over for their name, and the first file that can't be read.
+USB:": copies, entries read, games passed over for their name, where the first Brawl is, and the first file that can't be read.
 
 The drive is mounted at the app's start, and looked for again while the home screen is open and it isn't there
 (`usb_drive.h`): each new set of USB devices gets five looks, two seconds apart. IOS lists its USB devices a moment after it
 is asked and libogc doesn't wait for that, and a hard disk may still be spinning up; up to app 4 a drive missed at the start
 stayed missing (bug #1269). libfat takes FAT behind an MBR only. What else is on the drive is read from its first
 sectors (`usb_format.h`), and the app says it: "The USB drive is NTFS. It has to be FAT32." Windows formats a 1 TB disk
-as NTFS or exFAT. card.txt in a report has a line "USB drive:" with the state, the format and the devices' IDs.
+as NTFS or exFAT. card.txt in a report has a line "USB drive:" with the state, the format and the devices' IDs, and "USB ports:" what is in which.
 
 **"Waiting for USB devices: 20 sec left"** is Project+'s loader (USB Loader GX), after Play. It starts on IOS 58, as the app,
 which sees a drive in either USB port. Then it goes on with cIOS 249, or 250, 222, 223, 245 to 248, whichever is there first,
@@ -541,10 +561,10 @@ and opens port 0 only (`USBPort = 0` in Project+'s `launcher/loader.cfg`). So a 
 and not there for the loader, and the game doesn't start: try the other port (bug report #1281). `-usbport=2` would open both,
 but then the loader waits the whole 20 seconds unless there is a drive in each.
 
-**Brawl on USB needs a cIOS**, d2x in slot 249 as a rule: the loader gives it the drive in the disc's place, which no IOS of
+**Brawl on USB or SD needs a cIOS**, d2x in slot 249 as a rule: the loader gives it the drive in the disc's place, which no IOS of
 Nintendo's can do. Without one it says nothing, the screen goes black and the game doesn't start. The app says so on the home screen
-(`usb_ios.h`: "Brawl on USB needs cIOS 249 (d2x) on this Wii.") and leaves Play on. card.txt has a line "IOS for USB:" with
-what is in slots 200 to 255 and the versions; v65280 is an empty one of Nintendo's. A cIOS that is there can still be too old,
+(`usb_ios.h`: "Brawl on USB needs cIOS 249 (d2x) on this Wii.") and leaves Play on. card.txt has a line "cIOS:" for
+each of slots 200 to 255; v65280 is an empty one of Nintendo's. A cIOS that is there can still be too old,
 or on the wrong base, for the drive: that looks the same.
 
 ## Brawl's Wi-Fi code without a login

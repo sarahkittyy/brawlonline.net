@@ -7,7 +7,7 @@ namespace report {
 struct Zip {
     unsigned char* out; unsigned cap;
     unsigned n=0,files=0;
-    struct Entry { char name[64]; uint32_t crc,size,at; } entry[12];
+    struct Entry { char name[64]; uint32_t crc,size,at; } entry[16];
     Zip(unsigned char* to,unsigned room):out(to),cap(room) {}
     static uint32_t crc32(const unsigned char* p,unsigned n) {
         static uint32_t table[256];

@@ -133,8 +133,11 @@ static bool rawComplete(const char* file) {
     }
     return total==8511160320ull;
 }
+// Whether Project+'s loader finds the image by itself: it is told "RSBE01" and looks in wbfs alone, for a file or a folder
+// with the disc ID in its name. Of anything else it says nothing: the screen goes black and it ends (bug #1287).
 static bool layout(const char *path,bool wbfs=true) {
     if(!strncasecmp(path,"card:/wbfs/",11)) path+=11;
+    else if(!strncasecmp(path,"usb:/wbfs/",10)) path+=10;
     else if(!strncasecmp(path,"sd:/wbfs/",9)) path+=9;
     else return false;
     const char *name=path,*slash=strchr(name,'/');
@@ -147,6 +150,17 @@ static bool layout(const char *path,bool wbfs=true) {
     return (n==6 && !strncasecmp(name,"RSBE01",6)) ||
            (n>=8 && !strncasecmp(name,"RSBE01_",7)) ||
            (n>=8 && !strncasecmp(slash-8,"[RSBE01]",8));
+}
+// What to call it instead. `path`: the whole image.
+static const char *rename(const char *path,bool wbfs,bool sd) {
+    static char text[96];
+    char part[512];
+    struct stat st;
+    snprintf(part,sizeof part,"%s",path);
+    if(part[0]) part[strlen(part)-1]='1';
+    const char *second=stat(part,&st)?"":wbfs?" + .wbf1":" + .is1";
+    snprintf(text,sizeof text,"Rename Brawl to wbfs/RSBE01/RSBE01.%s%s on the %s.",wbfs?"wbfs":"iso",second,sd?"SD card":"USB drive");
+    return text;
 }
 enum SdState { None, WrongPath, Iso, Incomplete, Ready, Multiple };
 static SdState sdState=None;
@@ -166,6 +180,7 @@ struct Scan {
     bool anyName=false, autoName=false;
     bool region=false;           // a Brawl of another region is there
     bool badBrawl=false;         // a file named as Brawl that is no Wii disc image, or doesn't open
+    char found[160]={};          // the first US Brawl, whole or not
     char unread[160]={};         // the first such file of any name, a Brawl before others
     void cannotRead(const char *path) {
         const bool brawl=autoEntry(path);
@@ -182,8 +197,8 @@ struct Scan {
     }
     // For a problem report.
     void about(char *out,unsigned size,Result result) const {
-        snprintf(out,size,"%s; %u copies, %u complete, %u entries, %u passed over%s%s%s",summary(result),copies,sizesOk,
-                 read,others,region?", other region":"",unread[0]?", can't read ":"",unread);
+        snprintf(out,size,"%s; %u copies, %u complete, %u entries, %u passed over%s%s%s%s%s",summary(result),copies,sizesOk,
+                 read,others,region?", other region":"",found[0]?", at ":"",found,unread[0]?", can't read ":"",unread);
     }
     const char *summary(Result result) const {
         if(unavailable) return "Not connected or unreadable";
@@ -243,6 +258,7 @@ static Result scan(const char *base,int &budget,Scan &info,int depth=0,bool name
             if(S_ISREG(st.st_mode)) {
                 bool sized=wbfs?complete(path):rawComplete(path);
                 ++info.copies;
+                if(!info.found[0]) snprintf(info.found,sizeof info.found,"%.159s",path);
                 if(sized) {
                     ++info.sizesOk;
                     memcpy(info.selected,path,n+1);

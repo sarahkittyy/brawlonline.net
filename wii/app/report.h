@@ -11,12 +11,35 @@ static const char gameLog[]="Project+/pf/plugins/bo-log.txt";   // the game's (g
 static bool crashed=false;                       // the game's last run ended in a crash
 static const char* drive() { return signin::drive?signin::drive:"sd"; }
 static const char* options();                    // preferences.h
+static char lastPlay[400]="";                    // what Play gave the loader last time, and whether the game came up
+
+// After keep() has looked for the game's log. Each game writes one within seconds (not with Project+ on USB).
+static void readPlay(bool came) {
+    static const char old[]="played.txt";
+    if(FILE* f=fopen(start::played,"rb")) {
+        char args[300];
+        const unsigned n=fread(args,1,sizeof args-1,f);
+        fclose(f);
+        args[n]=0;
+        snprintf(lastPlay,sizeof lastPlay,"%s / %s",args,came?"the game came up":"no log from the game");
+        remove(start::played);
+        if(FILE* to=fopen(old,"wb")) { fputs(lastPlay,to); fclose(to); }
+        if(came) remove("loader.txt");
+        else if(args[0]=='1') { remove("loader.txt"); ::rename(start::loaderLog,"loader.txt"); }
+    } else if(FILE* f=fopen(old,"rb")) {
+        lastPlay[fread(lastPlay,1,sizeof lastPlay-1,f)]=0;
+        fclose(f);
+    }
+    // Every second one of a row of failed starts: if it were the log itself that fails, the game still starts.
+    start::log=!usbAsSd && lastPlay[0]=='0' && strstr(lastPlay,"no log from the game");
+}
 
 // The game's log is from its last run only, and the next one writes over it: kept as logs/game-1.txt, the ones before move up.
 static void keep() {
     char from[80],a[32],b[32];
     snprintf(from,sizeof from,"sd:/%s",gameLog);
     FILE* f=fopen(from,"rb");
+    readPlay(f!=nullptr);
     if(!f) return;
     static char text[16*1024];
     const unsigned n=fread(text,1,sizeof text-1,f);
@@ -67,16 +90,21 @@ static void console(char* out,unsigned n) {
 static void addCard(Zip& zip) {
     unsigned room;
     char* const to=(char*)zip.space(room);
-    if(room<8192) return;
+    if(room<20000) return;
     unsigned n=0;
-    auto say=[&](const char* what,const char* value) { if(n<7000) n+=snprintf(to+n,400,"%s: %.300s\r\n",what,value?value:"-"); };
-    char line[120];
+    auto say=[&](const char* what,const char* value) { if(n<18000) n+=snprintf(to+n,600,"%s: %.500s\r\n",what,value?value:"-"); };
+    char line[400];
     console(line,sizeof line); say("console",line);
-    snprintf(line,sizeof line,"app %u, game %u, signed in: %s",Build,haveGame,signin::linked?"yes":"no"); say("Brawl Online",line);
+    consoleinfo::system(line,sizeof line); say("system",line);
+    consoleinfo::picture(line,sizeof line); say("picture",line);
+    consoleinfo::controllers(line,sizeof line); say("controllers",line);
+    snprintf(line,sizeof line,"app %u, game %u, signed in: %s",Build,haveGame==~0u?0:haveGame,signin::linked?"yes":"no"); say("Brawl Online",line);
     if(!usbAsSd) { usbdrive::about(line,sizeof line); say("USB drive",line); }
-    char slots[300]; usbios::list(slots,sizeof slots); say("IOS for USB",slots);
+    consoleinfo::ports(line,sizeof line); say("USB ports",line);
+    consoleinfo::ioses(say);
     say("Brawl on SD",sdAbout); say("Brawl on USB",usbAbout);
-    say("drives",ui::sources); say("Project+",start::plan.issue?start::plan.issue:ui::startInfo); say("loader",start::plan.loader);
+    say("drives",ui::sources); say("sources",modeLine); say("Project+",start::plan.issue?start::plan.issue:ui::startInfo); say("loader",start::plan.loader);
+    say("last Play",lastPlay[0]?lastPlay:"none");
     say("game files",ui::game); say("updates",ui::pc);
     say("options",options());
     snprintf(line,sizeof line,"state %d, start %d, link up at %u ms",online::state,online::why,online::linkAt); say("network",line);
@@ -109,6 +137,9 @@ static unsigned gather() {
     snprintf(path,sizeof path,"%s:/Project+/pf/plugins/bo-net.txt",drive());
     add(zip,"bo-net.txt",path,LogMax);
     add(zip,"start.txt","start.txt",LogMax);
+    add(zip,"loader.txt","loader.txt",LogMax);   // Project+'s loader, after a start that failed
+    snprintf(path,sizeof path,"%s:/Project+/launcher/loader.cfg",drive());
+    add(zip,"loader.cfg",path,LogMax);
     add(zip,"channel.txt","channel.txt",LogMax);
     addReplay(zip);
     return zip.finish();

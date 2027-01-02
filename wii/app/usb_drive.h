@@ -75,6 +75,7 @@ static void about(char* out,unsigned size) {
     usb_device_entry list[16]={};
     u8 count=0;
     if(USB_GetDeviceList(list,16,MassStorage,&count)<0) count=0;
-    for(unsigned i=0;i<count && i<16 && n+12<size;++i) n+=snprintf(out+n,size-n," %04x:%04x",list[i].vid,list[i].pid);
+    for(unsigned i=0;i<count && i<16 && n+40<size;++i) n+=snprintf(out+n,size-n," %04x:%04x (%08lx %08lx)",list[i].vid,list[i].pid,
+        (unsigned long)list[i].device_id,(unsigned long)list[i].token);
 }
 }

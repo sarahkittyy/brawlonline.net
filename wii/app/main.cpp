@@ -229,11 +229,12 @@ static bool cardMoved=false;
 static media::Scan usbInfo;
 static sources::Pair chosen;
 static media::Scan sdInfo;
-static char sdAbout[300]="",usbAbout[300]="";       // what the search for Brawl found, for a problem report
+static char sdAbout[480]="",usbAbout[480]="";       // what the search for Brawl found, for a problem report
 static bool activeVerified,usingActive;
 static bool packOnUsb=false;                     // the chosen Project+: the game can't write there, nor have the lag codes
 static unsigned haveApp=Build,haveGame=~0u;      // what the update check has to beat; ~0: no plugin of ours to replace
 static char modeLine[64];
+#include "console_info.h"
 #include "report.h"
 #include "preferences.h"
 static const char *checkSelection(bool usb) {
@@ -303,7 +304,7 @@ static void readAccount(const char* drive) {
     user.clear();
 }
 #include "plugins.h"
-static const char* iosHint=nullptr;      // Brawl is on USB, and this Wii has nothing to start it from there with
+static const char* iosHint=nullptr;      // Brawl is on USB or SD, and this Wii has nothing to start it from there with
 static void findMedia() {
     ui::draw("Checking SD, USB and disc...");
     chosen=sources::current();
@@ -359,8 +360,8 @@ static void findMedia() {
     if(problem) {
         start::plan.issue=problem;
     } else if(game!=sources::Disc && scan.copies>1) start::plan.issue="Multiple copies on selected Brawl drive.";
-    else if(game==sources::SD && ok && !media::layout(scan.selected,scan.selectedWbfs))
-        start::plan.issue="Use SD wbfs/RSBE01/RSBE01.iso or .wbfs";
+    else if(game!=sources::Disc && ok && !media::layout(scan.selected,scan.selectedWbfs))
+        start::plan.issue=media::rename(scan.selected,scan.selectedWbfs,game==sources::SD);
     // A drive that could not be opened: why, before what the search says (bug #1269).
     if(noDrive && start::plan.issue && (start::plan.issue==start::badUsb ||
         (usbdrive::seen && !strcmp(start::plan.issue,"Put in your Brawl disc or USB drive.")))) start::plan.issue=noDrive;
@@ -368,7 +369,7 @@ static void findMedia() {
         if(start::plan.issue==start::badSd) start::plan.issue=sdInfo.none(true);
         if(start::plan.issue==start::badUsb) start::plan.issue=usbInfo.none(false);
     }
-    iosHint=game==sources::USB && !start::plan.issue && usbios::missing()?usbios::hint:nullptr;
+    iosHint=game!=sources::Disc && !start::plan.issue && usbios::missing()?game==sources::USB?usbios::hint:usbios::hintSd:nullptr;
     if(start::plan.issue==start::noPack) ui::game[0]=0;   // which of its files are missing says nothing more
     play=usingActive && !usbAsSd && !bundled()?playcheck::inspect():playcheck::Result{};
     ui::boot=usb?"Project+ on USB":"Project+ on SD";
