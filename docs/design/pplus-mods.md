@@ -684,6 +684,16 @@ a Ranked game froze before GO on both machines once Zero's player held Z on the 
 the fighter's first Etc file under the missing name. Nothing for a fighter with one `Fit<Name>Etc.pac` for every
 costume, or without the alt costume. Of Cobalt X 1.35.2's fighters only Zero needs it.
 
+**An alt costume too large for the game's memory** (`skins/src/alt_memory.rs`, bug report #1295). The costume, unpacked,
+and its built model share the fighter's resource heap (0x553400 bytes) with the animations (skins-library.md §11.1). When
+the model no longer fits, the game crashes as the fighter appears (first bad write at `0x807135B4`), offline and without
+our plugin too. Online the waiting room crashes first, since the costume is picked on the START that searches. Of Cobalt X
+1.35.2's 186 alts two do: Lyn's AltZ (1,395,632 bytes of 1,376,032) and Zeraora's (1,902,384 of 1,887,616).
+`alt_memory_fix` gives the copy the same costume with as few textures at half size as make it fit, one for each of the two.
+The model and its bones stay as they are. The room is worked out from the size of `Fit<Name>MotionEtc.pac`, and some
+fighters have more than that (Bayonetta's costumes are over it and play), so an alt is left alone when a numbered costume
+of the fighter takes as much. A player whose copy has the large file still crashes in a match with the alt in it.
+
 **A listed costume without its file** (`dolphin_mods/src/costume_files.rs`, bug report #1113). BrawlEx lists each
 CSS slot's costumes in `BrawlEx/CSSSlotConfig/CSSSlot<id>.dat` (pairs of team colour and file number from +0x20, to
 colour 0x0C), and a match whose `Fit<Name><number>.pac` is neither on the card nor on the disc never finishes loading,
