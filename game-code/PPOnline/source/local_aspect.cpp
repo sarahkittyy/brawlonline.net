@@ -48,10 +48,11 @@
 // places the damage panels of 3 and 4 players further apart in 16:9 than fits a 4:3 screen: they are
 // drawn as far apart as it places them in 4:3.
 //
-// The game shows a bubble only for a fighter outside the 16:9 picture. So that none is out of sight
-// without one, the scene is drawn smaller while a name tag is near a side that would be cut, down to
-// the size that shows the 16:9 picture's whole width (what a narrower screen gets without Standard),
-// and stays as it is while there is a bubble: the fighter comes back through the same side.
+// The game shows a bubble only for a fighter outside the 16:9 picture. Between that picture's side and
+// the screen's a fighter would be out of sight without one. Those who fly off the side or recover
+// from there are through it in a few frames, as on Brawl's own 4:3, and the camera stays as it is.
+// For one who stays there the scene is drawn smaller, slowly, down to the size that shows the 16:9
+// picture's whole width (what a narrower screen gets without Standard).
 #include "local_aspect.h"
 #include "online.h"
 #include "ppom.h"
@@ -131,12 +132,17 @@ namespace LocalAspect {
     // The match camera's distance over the 4:3 one's: the median over 239 moments of 6 replays on 6
     // stages, each played with both cameras; within 5% of it in 4 of 5 of them.
     static const float SCENE_SIZE = 0.835f;
-    // A name tag further out than this (the screen's half width is 1) makes the scene smaller, at
-    // most this much a frame, and back.
-    static const float TAG_SIDE = 0.93f, SCENE_OUT = 0.012f, SCENE_IN = 0.003f;
-    // The furthest name tag drawn this frame, from the middle of the 16:9 picture (its half width is 1).
+    // A name tag further out than this (the screen's half width is 1) for this many frames makes the
+    // scene smaller, by at most this much a frame, and back. Without the wait every recovery was a
+    // jolt: 10% smaller within 7 frames and back, 9 times in a match of 3 minutes, where the 4:3
+    // camera stays as it is (bug report #1289). The longest stay in that match was 24 frames.
+    static const float TAG_SIDE = 0.93f, SCENE_STEP = 0.003f;
+    static const int STAYS = 30;
+    static int s_stays;     // frames a tag has been there, counted down again after
+    // The furthest name tag drawn this frame within the 16:9 picture, from its middle (its half width
+    // is 1). Past it the fighter has a bubble.
     static float s_tagX;
-    static bool s_bubble;   // a bubble was drawn this frame
+    static bool s_drawn;    // the scene was drawn this frame (a frame played again may show nothing)
 
     // gfSceneRoot (*0x8059FF80) +0x40 is the scene's ScnRoot, +0x44 the HUD's (which the pause screen
     // is in too); a ScnRoot's current camera is its +0xF8 + 0x10C * the byte at +0xF4.
@@ -183,6 +189,7 @@ namespace LocalAspect {
             if (!isPtr(root) ||
                 (u32)data != root + ROOT_CAMERAS + ROOT_CAMERA_SIZE * *(u8*)(root + ROOT_CAMERA)) return;
         }
+        s_drawn = true;
         *x *= s_scene;
         *y = s_scene;
     }
@@ -395,22 +402,26 @@ namespace LocalAspect {
     // Standard in a match: the next frame's scene size, from this frame's name tags.
     static void frameStandard(bool on)
     {
-        if (on) {
-            float size = SCENE_SIZE;
-            if (s_tagX * size > TAG_SIDE * s_ratio) size = TAG_SIDE * s_ratio / s_tagX;
-            if (size < s_ratio) size = s_ratio;
-            if (s_scene != 0.0f) {
-                if (size < s_scene - SCENE_OUT) size = s_scene - SCENE_OUT;
-                if (size > s_scene + SCENE_IN) size = s_scene + SCENE_IN;
-                if (size > s_scene && s_bubble) size = s_scene;
-                if (size < s_ratio) size = s_ratio;   // the screen's shape changed
-            }
-            s_scene = size;
-        } else {
+        if (!on) {
             s_scene = 0.0f;
+            s_stays = 0;
+        } else if (s_scene == 0.0f) {
+            s_scene = SCENE_SIZE;
+        } else if (s_drawn) {
+            float size = SCENE_SIZE;
+            if (s_tagX * size > TAG_SIDE * s_ratio) {
+                if (s_stays < 2 * STAYS) s_stays++;
+                if (s_stays >= STAYS) size = TAG_SIDE * s_ratio / s_tagX;
+            } else if (s_stays > 0) {
+                s_stays--;
+            }
+            if (size < s_scene - SCENE_STEP) size = s_scene - SCENE_STEP;
+            if (size > s_scene + SCENE_STEP) size = s_scene + SCENE_STEP;
+            if (size < s_ratio) size = s_ratio;
+            s_scene = size;
         }
         s_tagX = 0.0f;
-        s_bubble = false;
+        s_drawn = false;
     }
 
     void frame()
@@ -569,10 +580,9 @@ namespace LocalAspect {
             float to = s_scene;
             if (kind == FOLLOW_ARROW || kind == FOLLOW_BUBBLE) {
                 to = side > BUBBLE_SIDE ? BUBBLE_SIDE / side : 1.0f;
-                s_bubble = true;
             } else {
                 const float at = side * p[0] * s_ratio / depth;
-                if (at > s_tagX) s_tagX = at;
+                if (at > s_tagX && at < 1.0f) s_tagX = at;
             }
             s_followX = x * (to - 1.0f) * p[0] / depth;
             s_followY = *(const float*)(scn + SCN_VIEW_Y) * (to - 1.0f) * p[2] / depth;
