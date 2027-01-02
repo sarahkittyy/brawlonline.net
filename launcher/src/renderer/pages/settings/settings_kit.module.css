@@ -428,6 +428,22 @@ label.label {
   text-align: right;
 }
 
+/* A row whose slider gets shorter before its control goes under the name. */
+.oneLine .text {
+  flex: none;
+}
+
+.oneLine .control {
+  flex: 1 1 0;
+  flex-wrap: nowrap;
+  min-width: min-content;
+}
+
+.oneLine .slider {
+  flex: 0 1 230px;
+  width: auto;
+}
+
 /* Depth (docs/design/depth-and-motion.md): a card over the backdrop. */
 .panel {
   border-color: transparent;

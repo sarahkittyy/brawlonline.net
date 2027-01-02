@@ -86,7 +86,7 @@ export const WaitingRoomSettingView = ({
       testId="waiting-room"
       below={
         value.cpu && (
-          <SettingRow sub={true} label={Messages.waitingRoomCpu()}>
+          <SettingRow sub={true} oneLine={true} label={Messages.waitingRoomCpu()}>
             <SettingSlider
               left={<span className={kit.value}>{Messages.waitingRoomLevel()}</span>}
               aria-label={Messages.waitingRoomLevel()}

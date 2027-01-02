@@ -130,6 +130,8 @@ type SettingRowProps = {
   below?: React.ReactNode;
   /** It hangs under the row above it. */
   sub?: boolean;
+  /** Its control stays beside the name in a narrow panel: the slider in it gets shorter instead. */
+  oneLine?: boolean;
   /** Greyed (its control says itself that it is off). */
   disabled?: boolean;
   /** Over the control: why it can't change ("Close Dolphin to change this setting"). */
@@ -147,6 +149,7 @@ export const SettingRow = ({
   children,
   below,
   sub,
+  oneLine,
   disabled,
   tooltip,
   htmlFor,
@@ -157,7 +160,7 @@ export const SettingRow = ({
   const hidden = useHiddenBySearch(ref, inside);
   const line = (
     <div
-      className={clsx(styles.row, sub && styles.sub, disabled && styles.off)}
+      className={clsx(styles.row, sub && styles.sub, oneLine && styles.oneLine, disabled && styles.off)}
       data-testid={inside ? testId : undefined}
     >
       {icon && (
