@@ -94,7 +94,12 @@ export const WaitingRoomSettingView = ({
               max={9}
               step={1}
               value={level}
-              text={String(level)}
+              right={
+                // One width for every digit: the slider keeps its length while it is dragged.
+                <span className={kit.value} style={{ flex: "none", width: "1ch", textAlign: "center" }}>
+                  {level}
+                </span>
+              }
               onChange={(_, next) => setDragged(next as number)}
               onChangeCommitted={(_, next) => {
                 setDragged(null);
