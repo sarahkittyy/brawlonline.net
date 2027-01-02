@@ -164,7 +164,7 @@ pub struct AdminUser {
 /// One of [`AdminUser::socials`].
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct AdminSocial {
-    /// `discord`, `twitter`, `twitch`, `youtube`, `tiktok` or `instagram`.
+    /// `discord`, `twitter`, `twitch`, `youtube`, `tiktok`, `instagram` or `startgg`.
     pub platform: &'static str,
     /// As the profile shows it (`@name`, Discord's as it is).
     pub display: String,

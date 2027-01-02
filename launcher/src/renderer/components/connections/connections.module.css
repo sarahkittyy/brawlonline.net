@@ -184,6 +184,19 @@ button.platform:hover {
   min-height: 32px;
 }
 
+.rowIcon {
+  display: inline-flex;
+  flex: none;
+  width: 18px;
+  color: var(--text-secondary);
+}
+
+.connect {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .rowName {
   flex: none;
   width: 76px;
@@ -214,7 +227,7 @@ button.platform:hover {
   align-items: center;
   gap: 10px;
   min-width: 0;
-  padding-left: 86px;
+  padding-left: 114px;
   font-size: 13px;
 }
 

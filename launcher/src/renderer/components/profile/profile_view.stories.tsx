@@ -1,8 +1,10 @@
+import type { LinkedAccount } from "@accounts/tournament_types";
 import Paper from "@mui/material/Paper";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 
 import { DEV_BADGE, STAR_BADGE, STORY_ICONS, TROPHY_BADGE } from "@/components/name_badges/story_badges";
+import { useConnections } from "@/lib/connections/use_connections";
 import { useAccount } from "@/lib/hooks/use_account";
 import { createServiceProvider } from "@/services";
 import type { DiscordLink, PlayerProfile, TwitchLink } from "@/services/backend/types";
@@ -182,6 +184,12 @@ export const Customized = () => (
         country: "se",
         socials: [
           { platform: "discord", handle: "sonder", display: "sonder", url: null },
+          {
+            platform: "startgg",
+            handle: "user/1a2b3c4d",
+            display: "Sonder",
+            url: "https://www.start.gg/user/1a2b3c4d",
+          },
           { platform: "twitch", handle: "sonder", display: "@sonder", url: "https://twitch.tv/sonder" },
         ],
       }}
@@ -212,18 +220,23 @@ export const Badges = () => (
   </Frame>
 );
 
-/** The player's own connections, for edit mode's Twitch and Discord rows (nothing connects here). */
+/** The player's own connections, for edit mode's Twitch, Discord and start.gg rows (nothing connects here). */
 const Connections = ({
   twitch = null,
   discord = null,
+  startgg = null,
   children,
 }: {
   twitch?: TwitchLink["linked"];
   discord?: DiscordLink["linked"];
+  startgg?: LinkedAccount | null;
   children: React.ReactNode;
 }) => {
   const [{ ServiceProvider, client }] = useState(() => {
     useAccount.setState({ user: { uid: "them" } } as any);
+    useConnections.setState({
+      links: { available: ["startgg"], links: startgg ? [startgg] : [], requests: [], declined: 0 },
+    });
     const services = {
       notificationService: { showError: () => undefined },
       backendService: {
@@ -277,11 +290,20 @@ export const EditingTypedDiscord = () => (
   </Connections>
 );
 
-/** Edit mode with Twitch and Discord connected. */
+/** Edit mode with Twitch, Discord and start.gg connected. */
 export const EditingConnected = () => (
   <Connections
     twitch={{ login: "sonder", displayName: "Sonder" }}
     discord={{ id: "8", username: "sonder", globalName: "Sonder", avatar: null }}
+    startgg={{
+      platform: "startgg",
+      id: "42",
+      name: "Sonder",
+      slug: "user/1a2b3c4d",
+      url: "https://www.start.gg/user/1a2b3c4d",
+      manage: false,
+      linkedAt: "2027-01-01T00:00:00Z",
+    }}
   >
     <Frame>
       <ProfileView

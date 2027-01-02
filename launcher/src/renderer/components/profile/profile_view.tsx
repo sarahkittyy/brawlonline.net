@@ -10,12 +10,14 @@ import Tooltip from "@mui/material/Tooltip";
 import { clsx } from "clsx";
 import React, { useEffect, useState } from "react";
 
+import { UnlinkDialog } from "@/components/connections/unlink_dialog";
 import { Flag, NoFlag } from "@/components/flag/flag";
 import { MainIcon, NameBadges } from "@/components/name_badges/name_badges";
 import { RankBadge } from "@/components/rank_badge/rank_badge";
 import { RankBadgeMessages } from "@/components/rank_badge/rank_badge.messages";
 import { TwitchStreamPanel } from "@/components/twitch/twitch";
 import { TwitchMessages } from "@/components/twitch/twitch.messages";
+import { useStartggLink, useStartggLinkActions } from "@/lib/connections/use_startgg_link";
 import { useDiscordLink, useDiscordLinkActions } from "@/lib/discord/use_discord_link";
 import { formatPosition, formatRating, HIDDEN_RATING } from "@/lib/ranked_format";
 import { useTwitchActions, useTwitchLink } from "@/lib/twitch/use_twitch";
@@ -475,8 +477,8 @@ const SocialsRow = ({ socials, onCopyText }: { socials: ProfileSocial[]; onCopyT
 
 /**
  * Edit mode: each platform's logo and a text box (username, @username or link); leaving it or Enter saves it, blank
- * removes it. Twitch and Discord are connected, never typed (docs/design/twitch-live.md, coins-backend.md): anyone could
- * type anyone's.
+ * removes it. Twitch, Discord and start.gg are connected, never typed (docs/design/twitch-live.md, coins-backend.md,
+ * tournaments.md §21): anyone could type anyone's.
  */
 const SocialsEditor = ({
   socials,
@@ -493,6 +495,8 @@ const SocialsEditor = ({
         <TwitchField key={platform} name={name} glow={twitchGlow} />
       ) : platform === "discord" ? (
         <DiscordField key={platform} name={name} />
+      ) : platform === "startgg" ? (
+        <StartggField key={platform} name={name} />
       ) : (
         <SocialField
           key={platform}
@@ -615,6 +619,27 @@ const DiscordField = ({ name }: { name: string }) => {
   return link?.available ? (
     <ConnectField platform="discord" name={name} linked={link.linked?.username ?? null} actions={actions} />
   ) : null;
+};
+
+/** Edit mode's start.gg row, as Twitch's; Disconnect asks first, since tournaments run on the link. */
+const StartggField = ({ name }: { name: string }) => {
+  const link = useStartggLink();
+  const { connect, disconnect, waiting } = useStartggLinkActions();
+  const [asking, setAsking] = useState(false);
+  if (!link || !(link.available || link.linked)) {
+    return null;
+  }
+  return (
+    <>
+      <ConnectField
+        platform="startgg"
+        name={name}
+        linked={link.linked ? link.linked.name || link.linked.id : null}
+        actions={{ connect, disconnect: async () => setAsking(true), waiting }}
+      />
+      <UnlinkDialog platform={asking ? "startgg" : null} onClose={() => setAsking(false)} unlink={disconnect} />
+    </>
+  );
 };
 
 /** The profile's web page: its address (opens in the browser) and a copy button. */

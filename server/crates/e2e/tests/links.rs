@@ -154,6 +154,22 @@ async fn a_startgg_account_is_linked_by_oauth() {
         ),
         (Some("startgg"), Some("4242"), Some("Amy"), Some("user/a1b2c3"), Some(false))
     );
+    // Her profile shows it, as a connected account; it can't be typed there. An admin's lock on her
+    // socials takes it off the profile, and clearing them leaves the link alone.
+    let profile = format!("/v1/profiles/{}", amy_json.uid);
+    let on_profile = json!([{"platform": "startgg", "handle": "user/a1b2c3", "display": "Amy",
+                             "url": "https://www.start.gg/user/a1b2c3"}]);
+    assert_eq!(s.get(&profile, None).await.1["socials"], on_profile);
+    let (status, answer) = s.put("/v1/me/profile", Some(&amy), json!({"socials": {"startgg": "user/x"}})).await;
+    assert_eq!((status, answer["error"]["code"].as_str()), (400, Some("invalid_profile")), "{answer}");
+    let amy_uid: uuid::Uuid = amy_json.uid.to_string().parse().unwrap();
+    accounts::store::set_socials_locked(&s.pool, amy_uid, true).await.unwrap();
+    assert_eq!(s.get(&profile, None).await.1["socials"], json!([]));
+    let mut tx = s.pool.begin().await.unwrap();
+    assert_eq!(accounts::profile::clear_socials(&mut tx, amy_uid).await.unwrap(), vec![]);
+    tx.commit().await.unwrap();
+    accounts::store::set_socials_locked(&s.pool, amy_uid, false).await.unwrap();
+    assert_eq!(s.get(&profile, None).await.1["socials"], on_profile);
     // A player's tokens are not kept: who they are was all that was asked.
     let tokens = "SELECT access_token, refresh_token FROM platform_links WHERE name = $1";
     let stored = |name: &'static str| sqlx::query_as::<_, (String, String)>(tokens).bind(name).fetch_one(&s.pool);

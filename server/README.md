@@ -351,9 +351,9 @@ admin user rename IDENT NAME                   # the launcher's name rule; rooms
 admin user set-code IDENT CODE
 admin user lock-name IDENT [--reason TEXT]     # the player can no longer rename (403 rename_locked); never automatic
 admin user unlock-name IDENT
-admin user lock-socials IDENT [--reason TEXT]  # the player can no longer set or change their profile's socials or connect Twitch (403 socials_locked), only remove them; what they have stays
+admin user lock-socials IDENT [--reason TEXT]  # the player can no longer set or change their profile's socials or connect Twitch (403 socials_locked), only remove them; what they have stays, except that start.gg (linked for tournaments, never refused) is not shown on the profile while locked
 admin user unlock-socials IDENT
-admin user clear-socials IDENT                 # removes every social on the profile and the Twitch connection (live list within a minute); prints them, audit detail {cleared: {platform: handle}}
+admin user clear-socials IDENT                 # removes every social on the profile and the Twitch connection (live list within a minute); prints them, audit detail {cleared: {platform: handle}}; a start.gg link stays (tournaments run on it)
 admin user role IDENT user|admin               # admin may write the blog (brawlonline.net/blog/write/, docs/design/blog.md), gets the launcher's admin tools (/v1/admin/) and the Dev mark; audited
 admin user slur-scan [--apply]                 # the name filter's rules that are on over the name and code start of every account but banned ones and admins; --apply replaces the flagged ones
 admin user slur-log [--limit 50]               # every slur replacement (filter and slur-scan), newest first: typed -> stored, the account now

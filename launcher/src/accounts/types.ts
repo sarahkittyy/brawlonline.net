@@ -192,13 +192,13 @@ export type NameTag = {
   badges?: NameBadge[];
 };
 
-export type SocialPlatform = "discord" | "twitter" | "twitch" | "youtube" | "tiktok" | "instagram";
+export type SocialPlatform = "discord" | "twitter" | "twitch" | "youtube" | "tiktok" | "instagram" | "startgg";
 
 export type ProfileSocial = {
   platform: SocialPlatform;
-  /** As stored (`sarahkitty`, YouTube's `@name`). */
+  /** As stored (`sarahkitty`, YouTube's `@name`, start.gg's `user/1a2b3c4d`). */
   handle: string;
-  /** As shown (`@sarahkitty`; Discord's as it is). */
+  /** As shown (`@sarahkitty`; Discord's as it is; start.gg's gamer tag). */
   display: string;
   /** The account's page; null for Discord. */
   url: string | null;

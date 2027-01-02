@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { UserName } from "@/components/user_name/user_name";
+import { useConnections } from "@/lib/connections/use_connections";
 import { useProfileView } from "@/lib/hooks/use_profile_view";
 import type { DiscordLink, PlayerProfile, ProfileUpdate, TwitchLink } from "@/services/backend/types";
 import { useGameAssets } from "@/styles/game_theme";
@@ -295,5 +296,37 @@ describe("profile edit mode", () => {
     fireEvent.click(view.getByText("Disconnect"));
     await waitFor(() => expect(disconnectDiscord).toHaveBeenCalled());
     await view.findByTestId("discord-connect");
+  });
+
+  it("connects start.gg as the two, its page opens from the profile, and Disconnect asks first", async () => {
+    twitch = { available: false, linked: null, handle: null };
+    discord = { available: false, linked: null };
+    const none = { available: ["startgg" as const], links: [], requests: [], declined: 0 };
+    const linkStartgg = vi.fn(async () => undefined);
+    const unlink = vi.fn(async () => useConnections.setState({ links: none }));
+    useConnections.setState({ links: none, linkStartgg, unlink });
+    stored = {
+      ...base,
+      socials: [{ platform: "startgg", handle: "user/1a2b", display: "Sarah", url: "https://www.start.gg/user/1a2b" }],
+    };
+    const view = open();
+    const logo = (await view.findByTestId("profile-socials")).querySelector("button")!;
+    expect(logo.getAttribute("aria-label")).toBe("start.gg: Sarah");
+    fireEvent.click(logo);
+    expect(openExternal).toHaveBeenCalledWith("https://www.start.gg/user/1a2b");
+    fireEvent.click(view.getByTestId("profile-edit"));
+    expect(view.queryByTestId("social-input-startgg")).toBeNull();
+    fireEvent.click(await view.findByTestId("startgg-connect"));
+    await waitFor(() => expect(linkStartgg).toHaveBeenCalled());
+    // The server says the link is made.
+    const url = "https://www.start.gg/user/1a2b";
+    const linked = { platform: "startgg" as const, id: "42", name: "Sarah", slug: "user/1a2b", url, manage: false };
+    act(() => useConnections.setState({ links: { ...none, links: [{ ...linked, linkedAt: "" }] } }));
+    expect((await view.findByTestId("startgg-connected")).textContent).toContain("Sarah");
+    fireEvent.click(view.getByText("Disconnect"));
+    expect(unlink).not.toHaveBeenCalled();
+    fireEvent.click(await view.findByTestId("unlink-confirm"));
+    await waitFor(() => expect(unlink).toHaveBeenCalledWith("startgg"));
+    await view.findByTestId("startgg-connect");
   });
 });

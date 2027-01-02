@@ -70,6 +70,19 @@ describe("RatingSync", () => {
     await waitFor(() => expect(modFetch).toHaveBeenCalledTimes(2));
   });
 
+  it("reads the profile again when the account's links changed: its start.gg account shows there", async () => {
+    const fetch = vi.fn(async () => 1);
+    const Profile = () => {
+      useQuery({ queryKey: ["profile", "me"], queryFn: fetch });
+      return null;
+    };
+    renderWith(<Profile />);
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    act(() => onSocialEvent?.({ type: "link" }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    expect(fetchRankedNetplayProfile).not.toHaveBeenCalled();
+  });
+
   it("listens to nothing logged out", () => {
     account.user = null;
     renderWith(null);

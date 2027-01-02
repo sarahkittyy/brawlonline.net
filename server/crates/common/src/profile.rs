@@ -106,10 +106,13 @@ pub enum Platform {
     Youtube,
     Tiktok,
     Instagram,
+    /// Connected only (the account's start.gg link), never typed: [`Platform::TYPED`] is without it.
+    Startgg,
 }
 
 impl Platform {
-    pub const ALL: [Platform; 6] = [
+    /// The ones with a typed handle, each a column of `profiles`.
+    pub const TYPED: [Platform; 6] = [
         Platform::Discord,
         Platform::Twitter,
         Platform::Twitch,
@@ -118,7 +121,17 @@ impl Platform {
         Platform::Instagram,
     ];
 
-    /// The API's and the database column's name.
+    pub const ALL: [Platform; 7] = [
+        Platform::Discord,
+        Platform::Twitter,
+        Platform::Twitch,
+        Platform::Youtube,
+        Platform::Tiktok,
+        Platform::Instagram,
+        Platform::Startgg,
+    ];
+
+    /// The API's name, and a typed one's database column.
     pub fn key(self) -> &'static str {
         match self {
             Platform::Discord => "discord",
@@ -127,6 +140,7 @@ impl Platform {
             Platform::Youtube => "youtube",
             Platform::Tiktok => "tiktok",
             Platform::Instagram => "instagram",
+            Platform::Startgg => "startgg",
         }
     }
 
@@ -138,6 +152,7 @@ impl Platform {
             Platform::Youtube => "YouTube",
             Platform::Tiktok => "TikTok",
             Platform::Instagram => "Instagram",
+            Platform::Startgg => "start.gg",
         }
     }
 
@@ -145,7 +160,8 @@ impl Platform {
         Platform::ALL.into_iter().find(|p| p.key() == key)
     }
 
-    /// The account's page for a stored handle (see [`Platform::parse`]); Discord has none.
+    /// The account's page for a stored handle (see [`Platform::parse`]; start.gg's is the user's slug,
+    /// `user/1a2b3c4d`); Discord has none.
     pub fn url(self, handle: &str) -> Option<String> {
         match self {
             Platform::Discord => None,
@@ -154,6 +170,7 @@ impl Platform {
             Platform::Youtube => Some(format!("https://youtube.com/{handle}")),
             Platform::Tiktok => Some(format!("https://tiktok.com/@{handle}")),
             Platform::Instagram => Some(format!("https://instagram.com/{handle}")),
+            Platform::Startgg => Some(format!("https://www.start.gg/{handle}")),
         }
     }
 
@@ -161,15 +178,14 @@ impl Platform {
     /// its path.
     pub fn display(self, handle: &str) -> String {
         match self {
-            Platform::Discord => handle.to_string(),
-            Platform::Youtube => handle.to_string(),
+            Platform::Discord | Platform::Youtube | Platform::Startgg => handle.to_string(),
             _ => format!("@{handle}"),
         }
     }
 
     /// What a player typed (a username, `@username` or a link to the account) as the handle to
     /// store; `Ok(None)` for blank (the account removed). Links are only taken for the platform's
-    /// own site, so a profile never links anywhere else.
+    /// own site, so a profile never links anywhere else. start.gg's is never typed: always an error.
     pub fn parse(self, input: &str) -> Result<Option<String>, ProfileError> {
         let s = input.trim();
         if s.is_empty() {
@@ -177,7 +193,7 @@ impl Platform {
         }
         let bad = || ProfileError::Social(format!("That isn't a {} username or link.", self.name()));
         let path = match self {
-            Platform::Discord => None,
+            Platform::Discord | Platform::Startgg => None,
             Platform::Twitter => strip_site(s, &["x.com", "twitter.com"]),
             Platform::Twitch => strip_site(s, &["twitch.tv"]),
             Platform::Youtube => strip_site(s, &["youtube.com"]),
@@ -199,6 +215,7 @@ impl Platform {
         let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
         let dotted = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '.';
         let handle = match self {
+            Platform::Startgg => None,
             Platform::Discord => {
                 let name = rest.to_ascii_lowercase();
                 ok(&name, dotted, 2..=32).then_some(name)
@@ -293,6 +310,7 @@ mod tests {
         );
         assert_eq!(p(Youtube, "youtube.com/c/Sarah"), Some("c/Sarah".into()));
         assert_eq!(p(Twitch, "   "), None);
+        assert!(Startgg.parse("user/1a2b3c4d").is_err(), "connected, not typed");
         // Another site, a script, too long, wrong characters.
         assert!(Twitch.parse("https://evil.example/twitch.tv/x").is_err());
         assert!(Twitch.parse("javascript:alert(1)").is_err());

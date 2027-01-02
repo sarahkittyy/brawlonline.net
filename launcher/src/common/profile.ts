@@ -71,6 +71,8 @@ export const SOCIAL_PLATFORMS: readonly { platform: SocialPlatform; name: string
   { platform: "youtube", name: "YouTube", placeholder: "@handle or youtube.com link" },
   { platform: "tiktok", name: "TikTok", placeholder: "@username or tiktok.com link" },
   { platform: "instagram", name: "Instagram", placeholder: "username or instagram.com link" },
+  // (Connected only: nothing to type.)
+  { platform: "startgg", name: "start.gg", placeholder: "" },
 ];
 
 /**

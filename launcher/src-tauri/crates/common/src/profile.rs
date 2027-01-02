@@ -85,13 +85,14 @@ pub struct SocialPlatformInfo {
 }
 
 /// The social media a profile can link, in the order it shows them.
-pub const SOCIAL_PLATFORMS: [SocialPlatformInfo; 6] = [
+pub const SOCIAL_PLATFORMS: [SocialPlatformInfo; 7] = [
     SocialPlatformInfo { platform: "discord", name: "Discord", placeholder: "username" },
     SocialPlatformInfo { platform: "twitter", name: "X (Twitter)", placeholder: "@username or x.com link" },
     SocialPlatformInfo { platform: "twitch", name: "Twitch", placeholder: "username or twitch.tv link" },
     SocialPlatformInfo { platform: "youtube", name: "YouTube", placeholder: "@handle or youtube.com link" },
     SocialPlatformInfo { platform: "tiktok", name: "TikTok", placeholder: "@username or tiktok.com link" },
     SocialPlatformInfo { platform: "instagram", name: "Instagram", placeholder: "username or instagram.com link" },
+    SocialPlatformInfo { platform: "startgg", name: "start.gg", placeholder: "" },
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

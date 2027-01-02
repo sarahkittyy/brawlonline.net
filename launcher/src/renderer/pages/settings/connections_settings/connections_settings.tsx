@@ -3,6 +3,7 @@ import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import LinkOffRoundedIcon from "@mui/icons-material/LinkOffRounded";
 import LinkRoundedIcon from "@mui/icons-material/LinkRounded";
 import OpenInNewRoundedIcon from "@mui/icons-material/OpenInNewRounded";
+import CircularProgress from "@mui/material/CircularProgress";
 import Dialog from "@mui/material/Dialog";
 import Tooltip from "@mui/material/Tooltip";
 import { clsx } from "clsx";
@@ -11,7 +12,11 @@ import React, { useEffect, useState } from "react";
 import { ConnectionsMessages as Messages } from "@/components/connections/connections.messages";
 import styles from "@/components/connections/connections.module.css";
 import { LinkRequestDialog } from "@/components/connections/link_requests";
-import { platformName, useConnections } from "@/lib/connections/use_connections";
+import { UnlinkDialog } from "@/components/connections/unlink_dialog";
+import { SocialIcon } from "@/components/profile/social_icons";
+import { TwitchMessages } from "@/components/twitch/twitch.messages";
+import { useConnections } from "@/lib/connections/use_connections";
+import { useStartggLink, useStartggLinkActions } from "@/lib/connections/use_startgg_link";
 import { useToasts } from "@/lib/hooks/use_toasts";
 import { useTournamentsShown } from "@/lib/tournaments/use_tournaments";
 
@@ -20,8 +25,8 @@ import { SettingGroup, SettingSearchItem } from "../settings_kit";
 
 /**
  * Settings > Connections (docs/design/tournaments.md §21): the account's links to
- * start.gg and parry.gg. start.gg is linked by its own login, from the Link button. parry.gg has no login to offer:
- * it is linked by typing the connect code at a sign-up there and saying Yes to the request that follows, so its row
+ * start.gg and parry.gg. start.gg is linked by its own login, from Connect account (the profile's edit mode has it
+ * too), and has no row while the server can't connect one. parry.gg has no login to offer: it is linked by typing the connect code at a sign-up there and saying Yes to the request that follows, so its row
  * has no button to press, only how; the requests waiting for an answer are listed under it, and the ones the
  * account said No to can be asked again.
  */
@@ -31,7 +36,8 @@ export const ConnectionsGroup = React.memo(function ConnectionsGroup() {
   const ask = useConnections((s) => s.ask);
   const unlink = useConnections((s) => s.unlink);
   const resetDeclined = useConnections((s) => s.resetDeclined);
-  const linkStartgg = useConnections((s) => s.linkStartgg);
+  const startgg = useStartggLink();
+  const startggActions = useStartggLinkActions();
   const { showError } = useToasts();
   const [unlinking, setUnlinking] = useState<PlatformName | null>(null);
   const [resetting, setResetting] = useState(false);
@@ -50,12 +56,11 @@ export const ConnectionsGroup = React.memo(function ConnectionsGroup() {
     }
   };
   const linkOf = (platform: PlatformName) => links?.links.find((l) => l.platform === platform);
-  const startgg = linkOf("startgg");
   const parry = linkOf("parry");
   // parry.gg is linked through a tournament of ours alone, so its row waits until this player sees them.
   const tournamentsShown = useTournamentsShown();
   const showParry = tournamentsShown || parry != null;
-  const canLinkStartgg = links?.available.includes("startgg") ?? false;
+  const showStartgg = startgg != null && (startgg.available || startgg.linked != null);
 
   const who = (platform: PlatformName) => {
     const link = linkOf(platform);
@@ -99,28 +104,35 @@ export const ConnectionsGroup = React.memo(function ConnectionsGroup() {
   return (
     <SettingGroup title={Messages.connections()} id={SETTINGS_GROUP.connections} whole={true}>
       <div className={styles.rows} data-testid="connections-settings">
-        <SettingSearchItem className={styles.row} testId="connection-startgg">
-          <div className={styles.rowHead}>
-            <span className={styles.rowName}>start.gg</span>
-            {who("startgg")}
-            {startgg
-              ? unlinkButton("startgg")
-              : canLinkStartgg && (
-                  <button
-                    type="button"
-                    className={clsx(styles.filled, styles.small)}
-                    disabled={busy}
-                    data-testid="link-startgg"
-                    onClick={() => void run(() => linkStartgg())}
-                  >
-                    {Messages.link()}
-                  </button>
-                )}
-          </div>
-        </SettingSearchItem>
+        {showStartgg && (
+          <SettingSearchItem className={styles.row} testId="connection-startgg">
+            <div className={styles.rowHead}>
+              <span className={styles.rowIcon}>
+                <SocialIcon platform="startgg" size={18} />
+              </span>
+              <span className={styles.rowName}>start.gg</span>
+              {who("startgg")}
+              {startgg.linked ? (
+                unlinkButton("startgg")
+              ) : (
+                <button
+                  type="button"
+                  className={clsx(styles.filled, styles.small, styles.connect)}
+                  disabled={startggActions.waiting}
+                  data-testid="link-startgg"
+                  onClick={() => void startggActions.connect()}
+                >
+                  {startggActions.waiting && <CircularProgress size={11} color="inherit" />}
+                  {TwitchMessages.connectAccount()}
+                </button>
+              )}
+            </div>
+          </SettingSearchItem>
+        )}
         {showParry && (
           <SettingSearchItem className={styles.row} testId="connection-parry">
             <div className={styles.rowHead}>
+              <span className={styles.rowIcon} />
               <span className={styles.rowName}>parry.gg</span>
               {who("parry")}
               {parry ? (
@@ -171,33 +183,11 @@ export const ConnectionsGroup = React.memo(function ConnectionsGroup() {
       {/* (Settings covers the pages that have the popup: it is mounted here too.) */}
       <LinkRequestDialog />
 
-      {/* Unlinking: the careful button is the green one. */}
-      <Dialog open={unlinking != null} onClose={() => setUnlinking(null)} maxWidth="xs" fullWidth={true}>
-        <div className={styles.ask} data-testid="unlink-dialog">
-          <p className={styles.askText}>
-            {(tournamentsShown ? Messages.unlinkWarning : Messages.unlinkAsk)(platformName(unlinking ?? "startgg"))}
-          </p>
-          <div className={styles.askActions}>
-            <button type="button" className={styles.filled} onClick={() => setUnlinking(null)}>
-              {Messages.cancel()}
-            </button>
-            <button
-              type="button"
-              className={styles.outlined}
-              disabled={busy}
-              data-testid="unlink-confirm"
-              onClick={() =>
-                void run(async () => {
-                  await unlink(unlinking!);
-                  setUnlinking(null);
-                })
-              }
-            >
-              {Messages.unlink()}
-            </button>
-          </div>
-        </div>
-      </Dialog>
+      <UnlinkDialog
+        platform={unlinking}
+        onClose={() => setUnlinking(null)}
+        unlink={(platform) => (platform === "startgg" ? startggActions.disconnect() : run(() => unlink(platform)))}
+      />
 
       <Dialog open={resetting} onClose={() => setResetting(false)} maxWidth="xs" fullWidth={true}>
         <div className={styles.ask} data-testid="reset-dialog">

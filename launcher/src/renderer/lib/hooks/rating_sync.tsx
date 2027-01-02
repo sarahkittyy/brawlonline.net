@@ -9,7 +9,8 @@ import { useServices } from "@/services";
  * Mounted once (App): a Ranked set that changed the player's rating (the server's `rating` event, sent as the set
  * settles) is read again at once, so Home's rank card, its line and the profile show the new rating without a restart
  * or the card's refresh button (bug report #884). Project+'s rank is the account's (the header and Discord show it
- * too); a mod's and the profile are queries, read again where they are shown and at their next showing.
+ * too); a mod's and the profile are queries, read again where they are shown and at their next showing. The profile is
+ * also read again when the account's links change (its start.gg account shows there).
  */
 export const RatingSync = () => {
   const { backendService } = useServices();
@@ -21,6 +22,10 @@ export const RatingSync = () => {
       return;
     }
     return window.launcher.social.onEvent((event) => {
+      if (event.type === "link") {
+        void queryClient.invalidateQueries({ queryKey: ["profile", uid], refetchType: "all" });
+        return;
+      }
       if (event.type !== "rating") {
         return;
       }
