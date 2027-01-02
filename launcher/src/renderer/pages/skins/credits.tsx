@@ -26,6 +26,7 @@ export const Credits = ({ groups }: { groups: CreditGroup[] }) => {
         title={<CreditsList groups={groups} />}
         // (The word names the button, not the whole list.)
         describeChild={true}
+        disableInteractive={false}
         disableFocusListener={true}
         arrow={false}
         enterDelay={100}

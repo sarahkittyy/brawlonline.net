@@ -315,7 +315,6 @@ export const ModsView = (props: ModsViewProps) => {
       <div className={styles.head}>
         <h1 className={styles.title}>{Messages.tabLabel()}</h1>
         <Tooltip
-          disableInteractive={false}
           placement="bottom-start"
           title={
             <div className={styles.introTip}>

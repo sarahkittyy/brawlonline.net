@@ -134,6 +134,10 @@ const addOverrides = (theme: Theme, palette: ThemePalette, frames: ThemeFrames) 
       MuiTooltip: {
         defaultProps: {
           arrow: true,
+          // A tooltip closes as the pointer leaves its button and lets the pointer through: kept open under the
+          // pointer, it covered the next row of a list. One with something to click sets this to false (a mod's
+          // credits, a profile card's stream).
+          disableInteractive: true,
         },
         styleOverrides: {
           arrow: {

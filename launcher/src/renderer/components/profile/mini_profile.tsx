@@ -49,6 +49,7 @@ export const MiniProfileTooltip = ({ uid, children }: { uid: string; children: R
   return (
     <Tooltip
       disableFocusListener={controller}
+      disableInteractive={false}
       title={
         <div onClick={stopEvent} onDoubleClick={stopEvent} onContextMenu={stopEvent}>
           <MiniProfile uid={uid} game={game} />
