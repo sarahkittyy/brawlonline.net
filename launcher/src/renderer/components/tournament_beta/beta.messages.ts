@@ -4,10 +4,9 @@ export const BetaMessages = {
   privateBeta: () => "Tournaments is in private beta. Very boring stuff. Wanna test? File a bug report and ask :)",
   notInBeta: () => "This person is not in the closed tournament beta.",
   close: () => "Close",
-  // The Admin box's two lists.
-  testers: () => "Tournament beta",
-  organizers: () => "Tournament organizers (TO)",
-  to: () => "TO",
+  // The Admin box's list.
+  title: () => "Tournament beta",
+  organizer: () => "Tournament organizer (TO)",
   add: () => "Add player",
   remove: (name: string) => `Remove ${name}`,
   search: () => "Search",

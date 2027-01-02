@@ -2,8 +2,10 @@ import type { BetaLists, BetaPlayer } from "@accounts/tournament_types";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
+import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
 import IconButton from "@mui/material/IconButton";
 import TextField from "@mui/material/TextField";
+import Tooltip from "@mui/material/Tooltip";
 import { clsx } from "clsx";
 import { useEffect, useMemo, useState } from "react";
 
@@ -11,58 +13,39 @@ import { AdminPlayerPicker, PlayerPicture } from "@/components/social/admin_play
 import { errorText, tournamentApi } from "@/lib/tournaments/api";
 
 import { BetaMessages as Messages } from "./beta.messages";
-import styles from "./beta_lists.module.css";
+import styles from "./beta_list.module.css";
 
 /**
- * The closed beta of tournaments in the Admin box (docs/design/tournaments.md §12.1): who is in it, and who creates
- * tournaments there ("TOs", who are in it too). Each list is closed until it is clicked. Who is added or removed
- * hears of it at once: the server tells their launcher.
+ * The closed beta of tournaments in the Admin box (docs/design/tournaments.md §12.1): everyone in it, with a switch
+ * for who creates tournaments there ("TOs"). Closed until it is clicked. Who is added, removed or switched hears of
+ * it at once: the server tells their launcher.
  */
-export const TournamentBetaLists = () => {
-  const [lists, setLists] = useState<BetaLists | null>(null);
+export const TournamentBetaList = () => {
+  const [players, setPlayers] = useState<BetaPlayer[] | null>(null);
   const [error, setError] = useState("");
-  const take = (answer: Promise<BetaLists>) =>
-    answer.then(
-      (next) => {
-        setLists(next);
-        setError("");
-      },
-      (err) => setError(errorText(err)),
-    );
+  /** Makes the calls one after the other, and shows the list as each answers it. */
+  const run = async (...calls: Array<() => Promise<BetaLists>>) => {
+    try {
+      for (const call of calls) {
+        // (The server's testers are everyone in the beta, its organizers too.)
+        setPlayers((await call()).testers);
+      }
+      setError("");
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
   useEffect(() => {
-    void take(tournamentApi.beta());
+    void run(tournamentApi.beta);
   }, []);
-  const set = (list: keyof BetaLists, uid: string, on: boolean) => void take(tournamentApi.setBeta(list, uid, on));
-  return (
-    <div className={styles.lists}>
-      {(["testers", "organizers"] as const).map((list) => (
-        <List
-          key={list}
-          id={list}
-          title={Messages[list]()}
-          players={lists?.[list]}
-          onAdd={(uid) => set(list, uid, true)}
-          onRemove={(uid) => set(list, uid, false)}
-        />
-      ))}
-      {error && <p className={styles.error}>{error}</p>}
-    </div>
-  );
-};
+  const set = (list: keyof BetaLists, uid: string, on: boolean) => () => tournamentApi.setBeta(list, uid, on);
+  const add = (uid: string) => void run(set("testers", uid, true));
+  const remove = ({ uid, organizer }: BetaPlayer) =>
+    void run(...(organizer ? [set("organizers", uid, false)] : []), set("testers", uid, false));
+  const setOrganizer = ({ uid, tester }: BetaPlayer, on: boolean) =>
+    // One who is in the beta only as a TO stays in it: a tester first, then no TO.
+    void run(...(!on && !tester ? [set("testers", uid, true)] : []), set("organizers", uid, on));
 
-const List = ({
-  id,
-  title,
-  players,
-  onAdd,
-  onRemove,
-}: {
-  id: keyof BetaLists;
-  title: string;
-  players: BetaPlayer[] | undefined;
-  onAdd: (uid: string) => void;
-  onRemove: (uid: string) => void;
-}) => {
   const [open, setOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const [search, setSearch] = useState("");
@@ -72,11 +55,11 @@ const List = ({
     (p) => p.displayName.toLowerCase().includes(needle) || p.connectCode.toLowerCase().includes(needle),
   );
   return (
-    <section data-testid={`beta-${id}`}>
+    <section className={styles.list} data-testid="beta-list">
       <div className={styles.head}>
         <button type="button" className={styles.toggle} aria-expanded={open} onClick={() => setOpen(!open)}>
           <ChevronRightRoundedIcon className={clsx(styles.arrow, open && styles.arrowOpen)} fontSize="small" />
-          {title}
+          {Messages.title()}
           <span className={styles.count}>{players?.length ?? ""}</span>
         </button>
         <IconButton
@@ -84,7 +67,7 @@ const List = ({
           aria-label={Messages.add()}
           aria-pressed={adding}
           disabled={!players}
-          data-testid={`beta-${id}-add`}
+          data-testid="beta-add"
           onClick={() => {
             setOpen(true);
             setAdding(!(open && adding));
@@ -97,11 +80,7 @@ const List = ({
         <div className={styles.body}>
           {adding && (
             <div className={styles.find}>
-              <AdminPlayerPicker
-                testId={`beta-${id}-find`}
-                without={listed}
-                onChange={(player) => player && onAdd(player.uid)}
-              />
+              <AdminPlayerPicker testId="beta-find" without={listed} onChange={(player) => player && add(player.uid)} />
             </div>
           )}
           {players.length > 0 && (
@@ -114,7 +93,7 @@ const List = ({
               value={search}
               inputProps={{
                 "aria-label": Messages.search(),
-                "data-testid": `beta-${id}-search`,
+                "data-testid": "beta-search",
               }}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -125,23 +104,31 @@ const List = ({
                 <PlayerPicture main={player.main} />
                 <span className={styles.name}>{player.displayName}</span>
                 <span className={styles.code}>{player.connectCode}</span>
-                {player.organizer && <span className={styles.plate}>{Messages.to()}</span>}
-                {/* (A TO who is not on this list itself is taken off the other one.) */}
-                {player.tester !== false && (
+                <Tooltip title={Messages.organizer()}>
                   <IconButton
                     size="small"
-                    aria-label={Messages.remove(player.displayName)}
-                    onClick={() => onRemove(player.uid)}
+                    className={clsx(styles.organizer, player.organizer && styles.organizerOn)}
+                    aria-label={Messages.organizer()}
+                    aria-pressed={Boolean(player.organizer)}
+                    onClick={() => setOrganizer(player, !player.organizer)}
                   >
-                    <CloseRoundedIcon fontSize="small" />
+                    <EmojiEventsRoundedIcon fontSize="small" />
                   </IconButton>
-                )}
+                </Tooltip>
+                <IconButton
+                  size="small"
+                  aria-label={Messages.remove(player.displayName)}
+                  onClick={() => remove(player)}
+                >
+                  <CloseRoundedIcon fontSize="small" />
+                </IconButton>
               </li>
             ))}
             {shown.length === 0 && <li className={styles.nobody}>{Messages.nobody()}</li>}
           </ul>
         </div>
       )}
+      {error && <p className={styles.error}>{error}</p>}
     </section>
   );
 };

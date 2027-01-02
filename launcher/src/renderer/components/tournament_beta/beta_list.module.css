@@ -1,7 +1,4 @@
-.lists {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.list {
   padding: 10px 24px 16px;
   border-top: 1px solid rgb(255 255 255 / 10%);
 }
@@ -97,13 +94,19 @@
   font-size: 12px;
 }
 
-.plate {
-  padding: 1px 6px;
-  border: 1px solid rgb(255 255 255 / 22%);
-  border-radius: 8px;
-  color: var(--text-secondary);
-  font-size: 11px;
-  font-weight: 600;
+.player .organizer {
+  color: var(--text-dim);
+  opacity: 0.45;
+}
+
+.player .organizer:hover,
+.player .organizer:focus-visible {
+  opacity: 1;
+}
+
+.player .organizerOn {
+  color: var(--accent-primary);
+  opacity: 1;
 }
 
 .nobody {

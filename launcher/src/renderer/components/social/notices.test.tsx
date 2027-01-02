@@ -31,7 +31,7 @@ const beta = vi.hoisted(() => ({
     ],
     organizers: [{ uid: "u-cat", displayName: "Cat", connectCode: "CAT#1" }],
   })),
-  setBeta: vi.fn(async () => ({ testers: [], organizers: [] })),
+  setBeta: vi.fn(async (_list: string, _uid: string, _on: boolean) => ({ testers: [], organizers: [] })),
 }));
 vi.mock("@/lib/tournaments/api", () => ({ tournamentApi: beta, errorText: String }));
 vi.mock("@/lib/social/use_hand_off", () => ({ useHandOff: () => vi.fn() }));
@@ -164,35 +164,60 @@ describe("the Admin box", () => {
     expect(sendNotice).toHaveBeenCalledWith("Tournament at 8", true, undefined);
   });
 
-  it("has who is in the tournaments' beta, closed until clicked: search, add, remove", async () => {
+  /** The Admin box with the beta's list opened. */
+  const openBeta = async () => {
+    beta.setBeta.mockClear();
     show(<AdminDialog open={true} onClose={vi.fn()} />);
-    const section = within(screen.getByTestId("beta-testers"));
-    await waitFor(() => expect(section.getByText("2")).toBeTruthy());
-    expect(section.queryByText("Amy")).toBeNull();
-    fireEvent.click(section.getByText("Tournament beta"));
-    expect(section.getByTestId("beta-player-CAT#1").textContent).toContain("TO");
-    // A TO is taken off the TOs' list.
-    expect(section.queryByLabelText("Remove Cat")).toBeNull();
-    fireEvent.change(section.getByTestId("beta-testers-search"), { target: { value: "am" } });
-    expect(section.queryByText("Cat")).toBeNull();
+    const list = within(screen.getByTestId("beta-list"));
+    await waitFor(() => expect(list.getByText("2")).toBeTruthy());
+    expect(list.queryByText("Amy")).toBeNull();
+    fireEvent.click(list.getByText("Tournament beta"));
+    return list;
+  };
+  const toSwitch = (code: string) =>
+    within(screen.getByTestId(`beta-player-${code}`)).getByLabelText("Tournament organizer (TO)");
+
+  it("has who is in the tournaments' beta in one list, closed until clicked: search, add", async () => {
+    const list = await openBeta();
+    expect(toSwitch("AMY#1").getAttribute("aria-pressed")).toBe("false");
+    expect(toSwitch("CAT#1").getAttribute("aria-pressed")).toBe("true");
+    fireEvent.change(list.getByTestId("beta-search"), { target: { value: "am" } });
+    expect(list.queryByText("Cat")).toBeNull();
     // (+): one picked is added at once.
-    fireEvent.click(section.getByTestId("beta-testers-add"));
-    const find = section.getByTestId("beta-testers-find");
+    fireEvent.click(list.getByTestId("beta-add"));
+    const find = list.getByTestId("beta-find");
     fireEvent.focus(find);
     fireEvent.mouseDown(find);
     fireEvent.click(await screen.findByText("Bob"));
-    await waitFor(() => expect(beta.setBeta).toHaveBeenCalledWith("testers", "u-bob", true));
-    await waitFor(() => expect(section.getByText("Nobody")).toBeTruthy());
-    const organizers = within(screen.getByTestId("beta-organizers"));
-    expect(organizers.queryByText("Cat")).toBeNull();
+    await waitFor(() => expect(beta.setBeta.mock.calls).toEqual([["testers", "u-bob", true]]));
+    await waitFor(() => expect(list.getByText("Nobody")).toBeTruthy());
   });
 
-  it("takes a player off the beta", async () => {
-    show(<AdminDialog open={true} onClose={vi.fn()} />);
-    const section = within(screen.getByTestId("beta-testers"));
-    await waitFor(() => expect(section.getByText("2")).toBeTruthy());
-    fireEvent.click(section.getByText("Tournament beta"));
-    fireEvent.click(section.getByLabelText("Remove Amy"));
-    await waitFor(() => expect(beta.setBeta).toHaveBeenCalledWith("testers", "u-amy", false));
+  it("makes a player of the beta a TO", async () => {
+    await openBeta();
+    fireEvent.click(toSwitch("AMY#1"));
+    await waitFor(() => expect(beta.setBeta.mock.calls).toEqual([["organizers", "u-amy", true]]));
+  });
+
+  it("keeps who is a TO no more in the beta", async () => {
+    await openBeta();
+    fireEvent.click(toSwitch("CAT#1"));
+    await waitFor(() =>
+      expect(beta.setBeta.mock.calls).toEqual([
+        ["testers", "u-cat", true],
+        ["organizers", "u-cat", false],
+      ]),
+    );
+  });
+
+  it("takes a player off the beta, a TO too", async () => {
+    const list = await openBeta();
+    fireEvent.click(list.getByLabelText("Remove Cat"));
+    await waitFor(() =>
+      expect(beta.setBeta.mock.calls).toEqual([
+        ["organizers", "u-cat", false],
+        ["testers", "u-cat", false],
+      ]),
+    );
   });
 });

@@ -500,7 +500,7 @@ export type BetaPlayer = {
   main?: string;
   /** In `testers`: on that list itself. */
   tester?: boolean;
-  /** In `testers`: there as an organizer (they see tournaments without being on the testers' own list). */
+  /** In `testers`: on the organizers' list (they see tournaments without being on the testers' own). */
   organizer?: boolean;
 };
 export type BetaLists = { testers: BetaPlayer[]; organizers: BetaPlayer[] };

@@ -7,7 +7,7 @@ import TextField from "@mui/material/TextField";
 import { useState } from "react";
 
 import { TickBox } from "@/components/tick_box/tick_box";
-import { TournamentBetaLists } from "@/components/tournament_beta/beta_lists";
+import { TournamentBetaList } from "@/components/tournament_beta/beta_list";
 import { useAccount } from "@/lib/hooks/use_account";
 import { useToasts } from "@/lib/hooks/use_toasts";
 import { playSound } from "@/lib/social/sounds";
@@ -38,7 +38,7 @@ export const AdminDialog = ({ open, onClose }: { open: boolean; onClose: () => v
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth={true}>
       <div className={styles.scroll}>
         <NotifyForm draft={draft} setDraft={setDraft} onClose={onClose} />
-        <TournamentBetaLists />
+        <TournamentBetaList />
       </div>
     </Dialog>
   );

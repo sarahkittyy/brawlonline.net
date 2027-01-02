@@ -542,7 +542,7 @@ For the design agent. No wording here: the launcher's existing strings only.
 
 Tournaments are tried on prod by people who were asked, and are not there for anyone else. Two switches and two lists in the database (migration 0042: `tournament_access`, one row, and `tournament_testers`; 0079: `tournament_organizers`), read by accounts on each request (`accounts::tournaments::access`), so a change needs no restart. **The server is what keeps people out**; what the launcher leaves out is only for looks.
 
-The lists are in the launcher's Admin window, each folded up until it is clicked, with a search and a button that adds a player (`GET /v1/admin/tournaments/beta`, `PUT` / `DELETE /v1/admin/tournaments/beta/<testers|organizers>/<uid>`, admin accounts only). Who is on the organizers' list creates tournaments and is in the beta without being on the first list. All of it is in `pp-admin tournament` too (`tournaments` works as well):
+The launcher's Admin window shows both as one list of everyone in the beta, folded up until it is clicked, with a search, a button that adds a player, a switch on each player for whether they are a TO, and an X that takes them off both (`GET /v1/admin/tournaments/beta`, `PUT` / `DELETE /v1/admin/tournaments/beta/<testers|organizers>/<uid>`, admin accounts only). Who is on the organizers' list creates tournaments and is in the beta without being on the first list. All of it is in `pp-admin tournament` too (`tournaments` works as well):
 
 | Command | What |
 |---|---|
