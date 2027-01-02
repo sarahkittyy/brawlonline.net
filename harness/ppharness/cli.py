@@ -12,6 +12,7 @@ Commands (``python -m ppharness <command> -h`` for options):
   netsim    run the UDP impairment proxy (same as ``python -m ppharness.netsim``)
   bench     measure netsim accuracy (same as ``python -m ppharness.netsim_bench``)
   clean     delete leftover instance directories
+  sweep     delete finished instances' SD cards and old leftovers (runs do it themselves)
   mock      run a mock harness server
   scorecard rollback netplay health: N sessions per netsim preset, JSON + text summary
 """
@@ -28,7 +29,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import _platform, fake_dolphin, paths
+from . import _platform, fake_dolphin, paths, sweep
 from .client import HarnessClient, HarnessError
 from .instance import (DolphinInstance, InstanceConfig, InstanceError, clean_instances,
                        probe_harness_support)
@@ -257,6 +258,18 @@ def cmd_clean(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_sweep(args: argparse.Namespace) -> int:
+    cards = sweep.sweep_cards(dry_run=args.dry_run)
+    dirs = sweep.sweep_dirs(dry_run=args.dry_run)
+    would = "would remove " if args.dry_run else "removed "
+    for d, n in cards:
+        print(f"{would}the SD card of {d} ({n / 2**30:.1f} GB)")
+    for d in dirs:
+        print(f"{would}{d}")
+    print(f"{len(cards)} SD cards ({sum(n for _, n in cards) / 2**30:.1f} GB), {len(dirs)} old dirs")
+    return 0
+
+
 # --------------------------------------------------------------------------- parser
 
 
@@ -333,6 +346,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--include-kept", action="store_true",
                    help="also remove kept-* dirs that another session kept after a failure")
     p.set_defaults(func=cmd_clean)
+
+    p = sub.add_parser("sweep", help="what finished runs left: their SD cards, then old dirs "
+                                     "(every run does this by itself; sweep.py)")
+    p.add_argument("--dry-run", action="store_true")
+    p.set_defaults(func=cmd_sweep)
 
     for name, help_ in (("netsim", "UDP impairment proxy"), ("bench", "measure netsim accuracy"),
                         ("mock", "run a mock harness server"),

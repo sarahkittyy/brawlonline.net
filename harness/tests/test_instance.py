@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
@@ -11,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from ppharness import _platform
+from ppharness import _platform, sweep
 from ppharness.client import HarnessClient
 from ppharness.inifile import IniFile
 from ppharness.instance import (
@@ -64,6 +65,12 @@ def test_copy_template_links_load_and_empties_logs(template, tmp_path):
     assert not dest.exists()
     # the template's linked content survives the removal
     assert (template / "Load" / "Textures" / "pack.txt").read_text() == "texture pack"
+
+
+def test_copy_template_leaves_other_cards_behind(template, tmp_path):
+    (template / "Wii" / "sd.raw.v3.2.0").write_bytes(b"an older release's card")
+    copy_template(template, tmp_path / "copy")
+    assert sorted(p.name for p in (tmp_path / "copy" / "Wii").iterdir()) == ["sd.raw"]
 
 
 def test_fast_copy_file_large(tmp_path):
@@ -187,6 +194,7 @@ def test_kept_on_exception(make_instance):
             raise RuntimeError("test failure")
     assert inst.user_dir.exists()
     assert inst.exit_code == 0 and not inst.is_running()            # process still cleaned up
+    assert inst.log_path.exists() and not (inst.user_dir / "Wii" / "sd.raw").exists()
     remove_tree(inst.user_dir, inst.linked_dirs)
 
 
@@ -194,7 +202,7 @@ def test_keep_option(make_instance):
     inst = make_instance("keepme", keep=True)
     with inst:
         pass
-    assert inst.user_dir.exists()
+    assert (inst.user_dir / "Wii" / "sd.raw").exists()
     remove_tree(inst.user_dir, inst.linked_dirs)
 
 
@@ -293,6 +301,71 @@ def test_child_dies_with_parent(template, instances_root, fake_exe, tmp_path):
             driver.kill()
     results = clean_instances(instances_root)
     assert results and all(a == "removed" for _, a in results)
+
+
+@pytest.fixture
+def swept_root(tmp_path, monkeypatch):
+    """run/ in a folder of its own, for the sweep."""
+    monkeypatch.setattr(sweep, "default_root", lambda: tmp_path / "run" / "instances")
+    monkeypatch.setattr(sweep, "_roots_file", lambda: tmp_path / "run" / "instance-roots.txt")
+    (tmp_path / "run" / "instances").mkdir(parents=True)
+    return tmp_path / "run" / "instances"
+
+
+def _finished(d: Path, hours: float, pid: int | None = None, meta: bool = True) -> Path:
+    for sub in ("Wii", "Logs"):
+        (d / sub).mkdir(parents=True)
+    files = [d / "Wii" / "sd.raw", d / "Logs" / "dolphin.log"]
+    if meta:
+        files.append(d / "harness-instance.json")
+    for f in files:
+        f.write_text("x")
+    if meta:
+        files[-1].write_text(json.dumps({"linked_dirs": [], "pid": pid}))
+    t = time.time() - hours * 3600
+    for f in [*files, d / "Wii", d]:
+        os.utime(f, (t, t))
+    return d
+
+
+def test_sweep_takes_cards_first_and_old_dirs_later(swept_root, tmp_path):
+    def card(d: Path) -> bool:
+        return (d / "Wii" / "sd.raw").exists()
+    fresh = _finished(swept_root / "fresh-0", 1)
+    done = _finished(swept_root / "done-0", 7)
+    half_made = _finished(swept_root / "half-made-0", 7, meta=False)
+    old = _finished(swept_root / "old-0", 80)
+    a_root = swept_root / "my-runs"
+    _finished(a_root / "b-0", 80)
+    os.utime(a_root, (time.time() - 80 * 3600,) * 2)
+    marked = _finished(swept_root / "marked-0", 80)
+    (marked / "KEEP").write_text("")
+    kept = _finished(swept_root / "kept-me-0", 80)
+    elsewhere = _finished(tmp_path / "elsewhere" / "a-0", 80)
+    not_ours = _finished(tmp_path / "elsewhere" / "User", 80, meta=False)
+    (swept_root.parent / "instance-roots.txt").write_text(f"{tmp_path / 'elsewhere'}\n")
+
+    assert {d for d, _ in sweep.sweep_cards(dry_run=True)} == {done, half_made, old, elsewhere}
+    assert card(done)
+    sweep.sweep_cards()
+    assert [card(d) for d in (fresh, marked, kept, not_ours)] == [True] * 4
+    assert [card(d) for d in (done, half_made, old, elsewhere)] == [False] * 4
+    assert (done / "Logs" / "dolphin.log").exists()
+
+    t = time.time() - 80 * 3600
+    os.utime(old / "Wii", (t, t))
+    assert sweep.sweep_dirs() == [old]
+    assert not old.exists() and (a_root / "b-0").exists() and elsewhere.exists() and marked.exists()
+
+
+def test_sweep_knows_a_running_instance_from_a_reused_pid(swept_root):
+    running = _finished(swept_root / "running-0", 7)
+    meta = running / "harness-instance.json"
+    meta.write_text(json.dumps({"pid": os.getpid()}))       # written after this process started
+    assert sweep.owner_alive(running, sweep.read_meta(running))
+    reused = _finished(swept_root / "reused-0", 24 * 365, pid=os.getpid())
+    if _platform.IS_WINDOWS:
+        assert not sweep.owner_alive(reused, sweep.read_meta(reused))
 
 
 def test_disk_space_check(make_instance, monkeypatch):

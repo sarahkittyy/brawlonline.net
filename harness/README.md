@@ -70,6 +70,7 @@ That writes `Muted = False`, drops the `-C` flag and sets `PPR_HARNESS_AUDIO=1` 
 | `netsim ...` | The UDP impairment proxy (same as `python -m ppharness.netsim`). |
 | `bench [--preset P]` | Measures netsim accuracy (same as `python -m ppharness.netsim_bench`). |
 | `clean [--dry-run]` | Deletes leftover instance dirs whose process is gone. Skips dirs another session still has files open in, and unlaunched dirs younger than 10 minutes. |
+| `sweep [--dry-run]` | What finished runs left behind. Every run does this by itself at most twice an hour: a finished instance loses its 2 GB SD card 6 hours after it was last used, and the rest of it (in `run/instances`) after 3 days, as do dead servers in `run/backends`. A failed test's instance is kept without its card from the start; `--keep` keeps the card for those 6 hours. Put a file named `KEEP` in an instance dir to keep it for good. |
 | `mock [--port P]` | Runs a mock harness server (fake memory and frames). |
 | `scorecard [--presets lan,typical,bad_wifi] [--sessions N] [--duration S] [--phase menus\|match\|auto] [--json F]` | Rollback health benchmark: N two-instance rollback sessions per netsim preset with seeded random input; per side rollbacks, max depth, frames resimulated, desyncs, frames ahead over time, VI/game/GekkoNet FPS and freezes (>2 s without progress), plus a peer state comparison. Robust to a frozen side. JSON + text summary. |
 

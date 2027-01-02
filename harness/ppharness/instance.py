@@ -9,7 +9,8 @@
 
 Instance directories are ``<instances_root>/<name>-<n>``. They are deleted when the
 ``with`` block exits normally, and kept when it exits with an exception, when
-``keep=True``, when ``PPHARNESS_KEEP=1`` is set, or after ``mark_failed()``.
+``keep=True``, when ``PPHARNESS_KEEP=1`` is set, or after ``mark_failed()``. A failed one is kept
+without its 2 GB SD card unless ``keep`` is set; later runs clear old ones (sweep.py).
 """
 
 from __future__ import annotations
@@ -30,7 +31,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
-from . import _platform, paths
+from . import _platform, paths, sweep
 from .client import HarnessClient, HarnessError
 from .inifile import IniFile
 from .logtail import LogTail
@@ -162,6 +163,8 @@ def _tree_size(path: Path, skip: Iterable[str] = ()) -> int:
         if Path(root) == path:
             dirs[:] = [d for d in dirs if d.lower() not in skip_set]
         for f in files:
+            if sweep.is_card_backup(f):
+                continue
             with contextlib.suppress(OSError):
                 total += os.stat(os.path.join(root, f)).st_size
     return total
@@ -175,7 +178,8 @@ def copy_template(template: Path, dest: Path, *, link_dirs: Iterable[str] = DEFA
       Windows without symlink rights), falling back to a copy if linking fails;
     * output dirs (``Logs`` etc.) are recreated empty;
     * every file is copied with the OS fast path (CopyFileW / reflink / clonefile), which
-      matters for the 2 GB ``Wii/sd.raw``.
+      matters for the 2 GB ``Wii/sd.raw``;
+    * other cards kept beside it (``sd.raw.v3.2.0``, 2 GB more) are not copied.
     """
     link_set = {d.lower() for d in link_dirs}
     empty_set = {d.lower() for d in empty_dirs}
@@ -196,7 +200,8 @@ def copy_template(template: Path, dest: Path, *, link_dirs: Iterable[str] = DEFA
                     continue
                 except OSError as e:
                     log.warning("cannot link %s (%s); copying instead", src, e)
-            shutil.copytree(src, dst, copy_function=_copy_fn, dirs_exist_ok=True)
+            shutil.copytree(src, dst, copy_function=_copy_fn, dirs_exist_ok=True,
+                            ignore=lambda _, names: [n for n in names if sweep.is_card_backup(n)])
         else:
             _platform.fast_copy_file(src, dst)
     return linked
@@ -375,6 +380,8 @@ class DolphinInstance:
         if not self.template.is_dir():
             raise InstanceError(f"template user dir not found: {self.template}")
         self.instances_root.mkdir(parents=True, exist_ok=True)
+        sweep.remember_root(self.instances_root, self.template)
+        sweep.sweep_sometimes()
         self._check_disk_space()
         n = 0
         while True:
@@ -597,7 +604,10 @@ class DolphinInstance:
         if self.user_dir is None:
             return False
         if self.keep or not ok:
-            log.warning("keeping instance dir %s", self.user_dir)
+            if not self.keep:
+                sweep.drop_cards(self.user_dir)
+            log.warning("keeping instance dir %s%s", self.user_dir,
+                        "" if self.keep else " without its SD card (--keep keeps that too)")
             return False
         remove_tree(self.user_dir, self.linked_dirs)
         return True
@@ -773,7 +783,7 @@ def clean_instances(root: Path | None = None, *, dry_run: bool = False,
         with contextlib.suppress(OSError, ValueError):
             meta = json.loads((d / "harness-instance.json").read_text())
         pid = meta.get("pid")
-        if pid and _platform.pid_alive(int(pid)):
+        if sweep.owner_alive(d, meta):
             results.append((d, f"skipped (pid {pid} still running)"))
             continue
         if not pid and time.time() - d.stat().st_mtime < min_age_s:
