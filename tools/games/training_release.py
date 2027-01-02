@@ -160,7 +160,8 @@ def build(ref: str | None, tests: bool = True) -> dict:
             shutil.copytree(tools / "MWCC4_2", tree / "tools" / "MWCC4_2", dirs_exist_ok=True)
             shutil.copy2(tools / "elf2rel.exe", tree / "tools" / "elf2rel.exe")
         # Either way fetch-tools checks every file against its pinned SHA-256 (and fetches them if missing).
-        step(["sh", "scripts/fetch-tools.sh"], tree, env)
+        # By full path: Windows looks a program up on our own PATH, not env's, and the board's has no sh.
+        step([str(MSYS_BIN / "sh.exe"), "scripts/fetch-tools.sh"], tree, env)
         step([str(MSYS_BIN / "make.exe"), f"-j{os.cpu_count() or 4}"], tree, env)
         if tests:
             step([str(MSYS_BIN / "make.exe"), "check-host"], tree, env)
