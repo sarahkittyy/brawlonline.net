@@ -893,7 +893,7 @@ describe("SkinsPage", () => {
     expect(within(screen.getByTestId("skin-details")).queryByTestId("mod-copy")).toBeNull();
   });
 
-  it("has our own server's mods among the others: our name in place of likes, and a filter for each site", async () => {
+  it("has our own server's mods among the others: our name in place of likes", async () => {
     const ours = { ...LISTING.items[0], source: "brawlonline" as const, id: "bo3", name: "Blue Mario", page: "" };
     const url = "https://brawlonline.net/v1/mods/3/blue.zip";
     const blue = skin({ sha256: "c".repeat(64), name: "Blue Mario", source: { kind: "url", url } });
@@ -907,12 +907,39 @@ describe("SkinsPage", () => {
     expect(await within(first).findByText("Installed")).toBeTruthy();
     expect(within(second).queryByTestId("own-mark")).toBeNull();
     expect(within(second).getByTestId("listing-likes")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Brawl Online" }));
-    await waitFor(() => expect(skins.listing).toHaveBeenLastCalledWith({ ...asked({}), source: "brawlonline" }, 1));
-    fireEvent.click(screen.getByRole("button", { name: "GameBanana" }));
-    await waitFor(() => expect(skins.listing).toHaveBeenLastCalledWith({ ...asked({}), source: "gamebanana" }, 1));
-    fireEvent.click(screen.getByTestId("skins-source-all"));
+  });
+
+  it("lists the sites that are on, each a switch of its own, and keeps them", async () => {
+    const button = (name: string) => screen.getByRole("button", { name });
+    const on = () => ["Brawl Online", "GameBanana"].filter((n) => button(n).getAttribute("aria-pressed") === "true");
+    const all = () => screen.getByTestId("skins-source-all");
+    const listed = (sources: string[]) =>
+      waitFor(() => expect(skins.listing).toHaveBeenLastCalledWith({ ...asked({}), sources }, 1));
+    const page = render(<SkinsPage />);
+    await screen.findAllByTestId("listing-item");
+    expect(all().getAttribute("aria-pressed")).toBe("true");
+
+    fireEvent.click(button("GameBanana"));
+    await listed(["gamebanana"]);
+    fireEvent.click(button("Brawl Online"));
+    await listed(["gamebanana", "brawlonline"]);
+    expect(on()).toEqual(["Brawl Online", "GameBanana"]);
+    expect(all().getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(button("GameBanana"));
+    await listed(["brawlonline"]);
+
+    // Another page and back; and the next launch.
+    page.unmount();
+    render(<SkinsPage />);
+    expect(on()).toEqual(["Brawl Online"]);
+    await listed(["brawlonline"]);
+    vi.resetModules();
+    const { useSkinsView: nextLaunch } = await import("./skins_store");
+    expect(nextLaunch.getState().sources).toEqual(["brawlonline"]);
+
+    fireEvent.click(all());
     await waitFor(() => expect(skins.listing).toHaveBeenLastCalledWith(asked({}), 1));
+    expect(on()).toEqual([]);
   });
 
   it("opens the mod a link asks for, over whatever is open", async () => {

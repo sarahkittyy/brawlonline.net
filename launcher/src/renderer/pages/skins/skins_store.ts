@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { combine } from "zustand/middleware";
 
 import { PPLUS } from "./builds";
+import { SOURCES } from "./source_picker";
 
 /** How long ago Install's mods were added at most. */
 export type ListingAge = "any" | "month" | "quarter" | "year";
@@ -16,6 +17,18 @@ export type ListingFilters = typeof FIRST_FILTERS;
 export type SkinsTab = "characters" | "textures" | "music" | "stages";
 /** The Characters tab's: the player's skins, or the ones to install. */
 export type CharactersView = "downloaded" | "install";
+
+const SOURCES_KEY = "SKINS_SITES";
+
+/** The sites Install's list was narrowed to, also before the launcher was last closed. */
+const savedSources = (): ListingSource[] => {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(SOURCES_KEY) ?? "[]");
+    return Array.isArray(saved) ? SOURCES.map((s) => s.id).filter((id) => saved.includes(id)) : [];
+  } catch {
+    return [];
+  }
+};
 
 /** What the Skins page was showing, kept while the launcher runs: another page and back is the same list. */
 export const useSkinsView = create(
@@ -34,8 +47,8 @@ export const useSkinsView = create(
       sort: "popular" as ListingSort,
       /** Only the mods our own check passed, when there is a list of them. */
       verifiedOnly: true,
-      /** The only site whose mods Install lists; null: every one's. */
-      source: null as ListingSource | null,
+      /** The sites whose mods Install lists; none: every one's. Kept on this computer. */
+      sources: savedSources(),
       ...FIRST_FILTERS,
       /** The game Downloaded's switches and the music are for, and textures are brought in for (`BrawlBuild.id`). */
       build: PPLUS.id,
@@ -44,7 +57,18 @@ export const useSkinsView = create(
       /** The mod whose page a link asked for (`ListingItem.id`), until it is open. */
       openMod: null as string | null,
     },
-    (set) => ({ show: (next: Partial<SkinsView>) => set(next) }),
+    (set) => ({
+      show: (next: Partial<SkinsView>) => {
+        if (next.sources) {
+          try {
+            localStorage.setItem(SOURCES_KEY, JSON.stringify(next.sources));
+          } catch {
+            // Ignore storage errors: every site's next launch.
+          }
+        }
+        set(next);
+      },
+    }),
   ),
 );
 
@@ -58,7 +82,7 @@ type SkinsView = ListingFilters & {
   reveal: string | null;
   sort: ListingSort;
   verifiedOnly: boolean;
-  source: ListingSource | null;
+  sources: ListingSource[];
   build: string;
   openPacks: string[];
   openMod: string | null;

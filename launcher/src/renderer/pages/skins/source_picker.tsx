@@ -10,21 +10,21 @@ import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
 
 /** The sites Install's mods are from, each by its own icon. */
-const SOURCES: { id: ListingSource; name: string; icon: string }[] = [
+export const SOURCES: { id: ListingSource; name: string; icon: string }[] = [
   { id: "brawlonline", name: PRODUCT_NAME, icon: ours },
   { id: "gamebanana", name: "GameBanana", icon: gamebanana },
 ];
 
 type Props = {
-  /** null: every site's. */
-  value: ListingSource | null;
-  onChange: (source: ListingSource | null) => void;
+  /** The sites that are on; none: every site's mods are listed. */
+  value: ListingSource[];
+  onChange: (sources: ListingSource[]) => void;
 };
 
-/** Whose mods Install lists: every site's, or one's. */
+/** Whose mods Install lists: each site is on or off by itself, All turns them all off. */
 export const SourcePicker = ({ value, onChange }: Props) => (
   <div className={clsx(styles.seg, styles.sites)} role="group">
-    <button type="button" aria-pressed={value === null} onClick={() => onChange(null)} data-testid="skins-source-all">
+    <button type="button" aria-pressed={value.length === 0} onClick={() => onChange([])} data-testid="skins-source-all">
       {Messages.all()}
     </button>
     {SOURCES.map(({ id, name, icon }) => (
@@ -33,8 +33,8 @@ export const SourcePicker = ({ value, onChange }: Props) => (
           type="button"
           className={styles.site}
           aria-label={name}
-          aria-pressed={value === id}
-          onClick={() => onChange(id)}
+          aria-pressed={value.includes(id)}
+          onClick={() => onChange(value.includes(id) ? value.filter((s) => s !== id) : [...value, id])}
           data-testid={`skins-source-${id}`}
         >
           <img src={icon} alt="" />

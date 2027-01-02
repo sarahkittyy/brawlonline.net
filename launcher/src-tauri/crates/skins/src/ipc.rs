@@ -80,9 +80,9 @@ pub const SKINS_PICTURES_MADE: &str = "skins_picturesMade";
 pub const SKINS_DISK: &str = "skins_disk";
 /// `{}` → `{ success: true }`: `cache` emptied.
 pub const SKINS_CLEAR_CACHE: &str = "skins_clearCache";
-/// `{ kind, search?, page, sort, featured?, since?, source? }` → `{ page: ListingPage }`. `kind` null: every fighter's.
-/// `sort`: listing.rs ListingSort. `since`: only those added since (seconds since 1970). `source`: only this site's;
-/// absent: every one's, our own server's (own_mods.rs) before GameBanana's.
+/// `{ kind, search?, page, sort, featured?, since?, sources? }` → `{ page: ListingPage }`. `kind` null: every fighter's.
+/// `sort`: listing.rs ListingSort. `since`: only those added since (seconds since 1970). `sources`: only these
+/// sites'; none: every one's. Our own server's (own_mods.rs) come before the others.
 pub const SKINS_LISTING: &str = "skins_listing";
 /// `{ ids }` → `{ downloads: { [id]: number } }`: how often GameBanana's mods were downloaded.
 pub const SKINS_LISTING_DOWNLOADS: &str = "skins_listingDownloads";
