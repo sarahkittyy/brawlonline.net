@@ -5,6 +5,8 @@ export const RankedFormatMessages = {
   oneVsOne: () => "1v1",
   ffa: () => "FFA",
   twos: () => "2v2",
+  /** A replay of a game played with no online match. */
+  offline: () => "Offline",
   teams: () => "Teams",
   room: () => "Room",
   won: () => "Won",

@@ -917,10 +917,10 @@ void hash128(const void* data,unsigned n,unsigned char* out) {
     for(unsigned k=0;k<8;++k) { out[k]=(unsigned char)(h.high64>>(56-8*k)); out[8+k]=(unsigned char)(h.low64>>(56-8*k)); }
 }
 #endif
-void inspectSetup(const unsigned char* mm,const unsigned char* rules,unsigned persistent) {
-    if(!mm || !rules) return;
-    const unsigned char* pads=(const unsigned char*)0x805b7480;
-    unsigned char key[133];
+// The PC's SetupKey (GameplaySession.cpp) of this match with these controls (an ipPadConfig), to `out`: its length, 0 if the
+// Code Menu cannot be read. `key`: its fixed part as a free-for-all without stock control has it.
+__attribute__((noinline)) unsigned setupKey(const unsigned char* mm,const unsigned char* rules,const unsigned char* pads,
+                                            unsigned char (&key)[133],unsigned char* out) {
     memcpy(key,mm+8,32);
     for(unsigned i=0;i<4;++i) {
         const auto* p=mm+0x98+0x5c*i;
@@ -928,8 +928,7 @@ void inspectSetup(const unsigned char* mm,const unsigned char* rules,unsigned pe
         memcpy(key+34+4*i,p+4,2);
     }
     memcpy(key+48,pads,48);
-    // Match the desktop's SetupKey. Fold the active Wii layout into the
-    // corresponding unused GC slot, preserving the fixed 48-byte key.
+    // Fold the active Wii layout into the corresponding unused GC slot, preserving the fixed 48-byte key.
     for(unsigned pad=0;pad<4;++pad) {
         for(unsigned slot=0;slot<4;++slot) {
             if(pads[0xb5+slot]!=pad+4) continue;
@@ -945,24 +944,29 @@ void inspectSetup(const unsigned char* mm,const unsigned char* rules,unsigned pe
     MenuKey::normalizeSingles(key);
     key[116]=mm[0x29]&32;
     memcpy(key+117,mm+0x30,16);
+    const unsigned head=SetupKey::write(key,mm,rules[5]==2,out);
+    const int size=MenuKey::read((const unsigned char*)0x804e0000,out+head,1024);
+    return size>0?head+size:0;
+}
+void inspectSetup(const unsigned char* mm,const unsigned char* rules,unsigned persistent) {
+    if(!mm || !rules) return;
+    unsigned char key[133];
+    static unsigned char buffer[SetupKey::Most+1024+5];
+    const unsigned size=setupKey(mm,rules,(const unsigned char*)0x805b7480,key,buffer);
     char hex[267];
     for(unsigned i=0;i<266;++i)
         hex[i]="0123456789abcdef"[(key[i/2]>>(i%2?0:4))&15];
     hex[266]=0;
     OSReport("[BO-Wii] setup prefix=%s\n",hex);
-    static unsigned char buffer[SetupKey::Most+1024+5];
-    const unsigned head=SetupKey::write(key,mm,rules[5]==2,buffer);
-    unsigned char* values=buffer+head;
-    int size=MenuKey::read((const unsigned char*)0x804e0000,values,1024);
-    if(size>0) {
+    if(size) {
         // Default 120-frame start, countdown input version 2, big endian.
         const unsigned char suffix[]={0,0,0,120,2};
-        memcpy(values+size,suffix,5);
-        auto hash=XXH3_64bits(buffer,head+size+5);
+        memcpy(buffer+size,suffix,5);
+        auto hash=XXH3_64bits(buffer,size+5);
         if(!room.barrier.local.atS) {
             OSReport("[BO-Wii] frame one persistent=%u\n",persistent);
 #ifdef WII_PLAYER
-            if(roomsCode::meshOn()) { if(roomsCode::api->meshBarrier(unsigned(hash>>32),unsigned(hash))) replays.start(buffer,head+size,unsigned(hash>>32),unsigned(hash)); return; }   // 3 or 4 fighters: no heap for rollback
+            if(roomsCode::meshOn()) { if(roomsCode::api->meshBarrier(unsigned(hash>>32),unsigned(hash))) replays.start(buffer,size,unsigned(hash>>32),unsigned(hash)); return; }   // 3 or 4 fighters: no heap for rollback
 #endif
 #ifdef WII_ROLLBACK
             if(rb::match.force!=1) rb::load(); // while both sides still load: a file read here is nobody's wait
@@ -1002,7 +1006,7 @@ void inspectSetup(const unsigned char* mm,const unsigned char* rules,unsigned pe
                     if(barrier.countdown && !barrier.mismatch) {
                         boDriveGame=1; countdownPads();
 #ifdef WII_PLAYER
-                        replays.start(buffer,head+size,unsigned(hash>>32),unsigned(hash));
+                        replays.start(buffer,size,unsigned(hash>>32),unsigned(hash));
 #endif
                     }
                     SAY("[BO-Wii] countdown=%u\n",barrier.countdown);
@@ -1011,15 +1015,15 @@ void inspectSetup(const unsigned char* mm,const unsigned char* rules,unsigned pe
         }
         OSReport("[BO-Wii] setup hash=%08x%08x\n",unsigned(hash>>32),unsigned(hash));
     }
-    OSReport("[BO-Wii] code bytes=%d\n",size);
-    for(int i=0;i<size;i+=96) {
-        int n=size-i<96?size-i:96;
-        for(int j=0;j<n;++j) {
-            hex[j*2]="0123456789abcdef"[values[i+j]>>4];
-            hex[j*2+1]="0123456789abcdef"[values[i+j]&15];
+    OSReport("[BO-Wii] code bytes=%u\n",size);
+    for(unsigned i=0;i<size;i+=96) {
+        const unsigned n=size-i<96?size-i:96;
+        for(unsigned j=0;j<n;++j) {
+            hex[j*2]="0123456789abcdef"[buffer[i+j]>>4];
+            hex[j*2+1]="0123456789abcdef"[buffer[i+j]&15];
         }
         hex[n*2]=0;
-        OSReport("[BO-Wii] code offset=%d data=%s\n",i,hex);
+        OSReport("[BO-Wii] code offset=%u data=%s\n",i,hex);
     }
 }
 bool traceDesktop() { return cfg.version>=19; }
@@ -1086,6 +1090,18 @@ void stagingStage(unsigned char* init) {
         init[19],init[20],*(volatile unsigned*)file,*(volatile unsigned short*)(file+0x14),
         file[0x16],file[0x17],file[-0x7e]);
 }
+#ifdef WII_PLAYER
+// An offline match that is recorded starts as an online one does (offline_replay.inc): playback makes the same start.
+void offlineStage(const unsigned (&seeds)[3]) {
+    startMemory::prepare(memStart);
+    startMemory::begin(memStart);
+    *(volatile unsigned*)0x805a00bc=seeds[0];
+    *(volatile unsigned*)0x805a0424=seeds[1];
+    *(volatile unsigned*)0x8059ff58=seeds[2];
+    const unsigned global=*(volatile unsigned*)0x805a00e0,mm=*(volatile unsigned*)(global+8);
+    pinSubstage((volatile unsigned char*)0x8053ef80,(unsigned char*)mm+8,seeds[0],false);
+}
+#endif
 void stagingInit(unsigned char* init) {
     if(cfg.version<19 || !menu.inRoom) return;
     // Seed before scene creation as well as taking the validated host

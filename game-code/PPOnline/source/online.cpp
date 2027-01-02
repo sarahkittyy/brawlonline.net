@@ -26,6 +26,7 @@ class CoreApi;
 #include "wii/chat_api.h"
 #include "wii/rooms_api.h"
 #include "wii/rb_api.h"
+#include "wii/offline_replay.h"
 #include "wii/game_log.h"
 #include "room_rules.h"
 #ifdef WII_CHAT_DEMO
@@ -540,10 +541,33 @@ namespace Online {
         OSReport("[BO-Wii] CSE scene guard active\n");
     }
 #endif
+#ifdef WII_PLAYER
+    // gfSceneManager's part of each step of the game: a late console runs several of them after one look at the
+    // controllers, and the replay of an offline match has a frame for each (wii/offline_replay.inc).
+    static int (*s_origStep)(void*);
+    static int hkStep(void* scenes)
+    {
+        wii::offline::step();
+        return s_origStep(scenes);
+    }
+    // The last thing of a step, after its tasks.
+    static void (*s_origStepEnd)(void*);
+    static void hkStepEnd(void* scenes)
+    {
+        s_origStepEnd(scenes);
+        wii::offline::made();
+    }
+#endif
     void install(CoreApi* api)
     {
 #ifdef WII_NATIVE
         guardSoundScene();
+#endif
+#ifdef WII_PLAYER
+        if(*(volatile u32*)0x8002d1a0==0x9421ffe0 && *(volatile u32*)0x8002d32c==0x9421ffe0) {
+            api->syReplaceFunc(0x8002d1a0,reinterpret_cast<void*>(hkStep),(void**)&s_origStep);
+            api->syReplaceFunc(0x8002d32c,reinterpret_cast<void*>(hkStepEnd),(void**)&s_origStepEnd);
+        }
 #endif
 #if defined(WII_STAGING) || defined(WII_PLAYER)
         if(*(volatile u32*)0x800171b4==0x3b200001)

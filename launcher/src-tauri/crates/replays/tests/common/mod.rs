@@ -260,6 +260,19 @@ pub struct Frame {
 /// `l_cancel`: with the L-cancel counters' block (a file from before 2026-11-08 has none);
 /// `hit_blocks`: with the stop and collision hit modules (not with `l_cancel`).
 pub fn encode_with(frames: &[Frame], recorder_port: i64, l_cancel: bool, hit_blocks: bool) -> Vec<u8> {
+    let info = format!(
+        concat!(
+            r#"{{"players":[{{"port":1,"displayName":"Alice","connectCode":"ALIC#1","characterId":2,"costume":0,"teamId":null}},"#,
+            r#"{{"port":2,"displayName":"Bob","connectCode":"BOB#2","characterId":22,"costume":1,"teamId":null}}],"#,
+            r#""recorder":{{"port":{}}},"isTeams":false,"stageId":2}}"#
+        ),
+        recorder_port
+    );
+    encode_info(frames, &info, l_cancel, hit_blocks)
+}
+
+/// A file with this INFO.
+pub fn encode_info(frames: &[Frame], info: &str, l_cancel: bool, hit_blocks: bool) -> Vec<u8> {
     let blocks = if l_cancel {
         format!("{BLOCKS},{L_CANCEL_BLOCK}")
     } else if hit_blocks {
@@ -278,14 +291,6 @@ pub fn encode_with(frames: &[Frame], recorder_port: i64, l_cancel: bool, hit_blo
     out[..8].copy_from_slice(&MAGIC);
     out[8..10].copy_from_slice(&1u16.to_le_bytes());
     out[12..16].copy_from_slice(&32u32.to_le_bytes());
-    let info = format!(
-        concat!(
-            r#"{{"players":[{{"port":1,"displayName":"Alice","connectCode":"ALIC#1","characterId":2,"costume":0,"teamId":null}},"#,
-            r#"{{"port":2,"displayName":"Bob","connectCode":"BOB#2","characterId":22,"costume":1,"teamId":null}}],"#,
-            r#""recorder":{{"port":{}}},"isTeams":false,"stageId":2}}"#
-        ),
-        recorder_port
-    );
     out.extend(chunk("INFO", info.as_bytes(), false));
     out.extend(chunk("FTSP", format!(r#"{{"bytes":{block},"blocks":[{blocks}]}}"#).as_bytes(), false));
     for (index, rows) in frames.chunks(60).enumerate() {

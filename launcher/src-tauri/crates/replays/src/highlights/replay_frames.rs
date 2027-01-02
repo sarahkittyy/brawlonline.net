@@ -104,6 +104,8 @@ pub struct TimelinePlayer {
     pub costume: i64,
     pub team_id: Option<i64>,
     pub entry_id: u32,
+    /// On the computer that recorded it: the recorder, and every player of an offline game who is no CPU.
+    pub local: bool,
 }
 
 /// The recording player's buttons after the match's last frame (the AFTR chunk).
@@ -503,6 +505,8 @@ pub fn decode_timeline(data: &[u8]) -> Result<Timeline, ReplayFramesError> {
         }
     }
     let empty = Json::Object(Vec::new());
+    let recorder_port = integer_in(info.get("recorder").obj().get("port"), 1.0, PORTS as f64);
+    let offline = info.get("mode").as_str() == Some("offline");
     let players: Vec<TimelinePlayer> = recorded
         .iter()
         .enumerate()
@@ -510,15 +514,21 @@ pub fn decode_timeline(data: &[u8]) -> Result<Timeline, ReplayFramesError> {
             let port = *port0 as i64 + 1;
             let meta = info_players.get(&port).copied().unwrap_or(&empty);
             let display_name = str_max(meta.get("displayName"), 32);
+            let cpu = integer_in(meta.get("cpu"), 0.0, 255.0).is_some();
             TimelinePlayer {
                 index,
                 port,
-                display_name: if display_name.is_empty() { format!("P{port}") } else { display_name },
+                display_name: match display_name.is_empty() {
+                    true if cpu => "CPU".into(),
+                    true => format!("P{port}"),
+                    false => display_name,
+                },
                 connect_code: str_max(meta.get("connectCode"), 16),
                 character_id: integer_in(meta.get("characterId"), 0.0, 255.0).unwrap_or(0xff),
                 costume: integer_in(meta.get("costume"), 0.0, 255.0).unwrap_or(0),
                 team_id: integer_in(meta.get("teamId"), 0.0, 2.0),
                 entry_id: entry_id(&cols[index].entry),
+                local: if offline { !cpu } else { Some(port) == recorder_port },
             }
         })
         .collect();
@@ -527,7 +537,7 @@ pub fn decode_timeline(data: &[u8]) -> Result<Timeline, ReplayFramesError> {
         first_frame,
         frames,
         players,
-        recorder_port: integer_in(info.get("recorder").obj().get("port"), 1.0, PORTS as f64),
+        recorder_port,
         is_teams: matches!(info.get("isTeams"), Json::Bool(true)),
         stage_id: integer_in(info.get("stageId"), 0.0, 65535.0),
         game_build: build_of(info.get("build").obj().get("gameBuild")),

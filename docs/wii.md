@@ -398,7 +398,7 @@ with this. A mod whose stages ask for uneven numbers gains the same.
 Every online game is kept as a `.brep` in `Brawl Online Replays` on the SD card, named and built as the PC client's
 (docs/design/replays.md): the same game id, setup and inputs, so it plays back in the launcher once copied into its
 replay folder. Off: the app's Preferences, Save Replays (`plugins/bo-noreplay.bin` on the card). Not with the game on USB
-(its driver drops writes), and not for offline games. `source/wii/replay_tape.cpp` is the format, `replay.cpp` the
+(its driver drops writes). `source/wii/replay_tape.cpp` is the format, `replay.cpp` the
 console's side; both are in the plugin (the heap of the two blocks has 4 KB to spare).
 
 - **In the match** only the pads of a frame that is final are looked at, once: never a guessed frame, nor one played again
@@ -407,6 +407,11 @@ console's side; both are in the plugin (the heap of the two blocks has 4 KB to s
   compression and no checksum of its own; the state's checksums are the ones made for the opponent anyway.
 - **The memory** is one block of the Network heap, taken when both sides have loaded: up to 257 KB for two players and
   about 500 KB for four, always leaving 128 KB. 8 minutes fit. When it is full the replay ends there (`complete` false).
+- **Offline games** (2027-01-01, bug report #1278) are kept too: every match of the game's own Versus and Special Versus
+  (not P+'s All-Star), with "Offline" in its name and P1 to P4 for its players (docs/design/replays.md, "Offline games").
+  The game runs as it does without them, also when it is late: a frame of the file is one of the game's own steps
+  (`hkStep` and `hkStepEnd` in `online.cpp`, `offline_replay.inc`), of which a late console does several for one picture. No account is
+  needed. The same memory, switch and limits as an online game's.
 - **After the match**, once it has left the screen, a thread below the game's priority turns it into the file and writes it in
   pieces of 16 KB, giving the game's own reads their turn in between. If it is still writing when the next match begins,
   that match goes without a replay instead of waiting.

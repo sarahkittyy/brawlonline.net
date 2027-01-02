@@ -37,7 +37,7 @@ export const GameProfile = ({ file, stats, onPlay }: GameProfileProps) => {
   const iconOf = useRecordingCharacterIcon(file.game.gameBuild);
   const playerInfo: PlayerDisplayInfo[] = file.game.players.map((p) => ({
     characterIcon: iconOf(p.characterId, p.characterColor),
-    name: p.displayName || p.tag || `Player ${p.playerIndex + 1}`,
+    name: p.displayName || p.tag || (p.type === 1 ? "CPU" : `P${p.port}`),
   }));
 
   const playerStats: PlayerStatSummary[] = file.game.players.map((_p, i) =>

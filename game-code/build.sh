@@ -29,10 +29,10 @@ fi
 BUDGET=600000
 # A console's plugin lives in Brawl's own Network heap (1,325,056 bytes) with no pool and no REX. What it leaves there goes
 # to costume files (unpack.cpp finds other heaps for those that do not fit) and to a match's replay (replay.cpp: 260 KB for
-# two players, 500 KB for four, less if there is less).
-if [ "${WII_NATIVE:-0}" = 1 ]; then BUDGET=640000; fi
+# two players, 500 KB for four, less if there is less). 640,000 until offline matches got replays too (2027-01-01).
+if [ "${WII_NATIVE:-0}" = 1 ]; then BUDGET=644000; fi
 # The test builds carry their own tools (bench.cpp, a local server's log): up to 8 KB no player's console has.
-if [ "${WII_NATIVE:-0}" = 1 ] && [ "${WII_LOCAL:-0}${WII_BENCH:-0}" != 00 ]; then BUDGET=648192; fi
+if [ "${WII_NATIVE:-0}" = 1 ] && [ "${WII_LOCAL:-0}${WII_BENCH:-0}" != 00 ]; then BUDGET=652192; fi
 if [ "$1" = "all" ]; then
   $MK -s -C PPOnline clean
   $MK -s -C PPOnlineLoader clean

@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{chunk, encode, encode_with, game, game_holding, game_pressing, Frame, TempDir, ENTRY_IDS, L_R_Z};
+use common::{chunk, encode, encode_info, encode_with, game, game_holding, game_pressing, Frame, TempDir, ENTRY_IDS, L_R_Z};
 use ppo_replays::highlights::analyze_replay::{analyze_replay, analyze_timeline, AnalyzeOptions, ClipPlayers};
 use ppo_replays::highlights::detect_highlights::{find_conversions, is_highlight, Conversion, DetectOptions};
 use ppo_replays::highlights::lrz_clips::{find_lrz_clips, longest_lrz_hold, LrzClip, CLIP_AFTER, CLIP_BEFORE, HOLD_FRAMES};
@@ -190,6 +190,22 @@ fn counts_only_the_recording_players_l_r_z_by_default() {
     assert_eq!(all.clips.iter().map(|c| c.port).collect::<Vec<_>>(), vec![1]);
     // (Replays > Highlights > My Highlights: the recorder's.)
     assert_eq!(all.recorder_port, Some(Some(2)));
+}
+
+/// An offline game has no recorder (bug report #1278): any of its players may press the hotkey, not a CPU.
+#[test]
+fn counts_every_offline_players_l_r_z_but_a_cpus() {
+    let clips = |cpu: &str| {
+        let info = format!(
+            r#"{{"mode":"offline","players":[{{"port":1,"displayName":""{cpu}}},{{"port":2,"displayName":"","cpu":50}}],"isTeams":false,"stageId":2}}"#
+        );
+        let t = decode(&encode_info(&game_holding(&[1, 2, 3, 4], 40), &info, false, false));
+        let found = analyze_timeline(&t, &options(true, true));
+        assert_eq!(found.recorder_port, Some(None));
+        (found.clips.len(), t.players.iter().map(|p| p.display_name.clone()).collect::<Vec<_>>())
+    };
+    assert_eq!(clips(""), (1, vec!["P1".into(), "CPU".into()]));
+    assert_eq!(clips(r#","cpu":0"#), (0, vec!["CPU".into(), "CPU".into()]));
 }
 
 #[test]

@@ -91,7 +91,7 @@ export function formatPosition(position: number | null | undefined, total: numbe
 }
 
 /** The mode as the history shows it; a room's game by how the room played (`roomMode`). */
-export function modeLabel(mode: MatchHistoryItem["mode"], roomMode?: RoomMode): string {
+export function modeLabel(mode: MatchHistoryItem["mode"] | "offline", roomMode?: RoomMode): string {
   switch (mode) {
     case "ranked":
       return Messages.ranked();
@@ -99,6 +99,8 @@ export function modeLabel(mode: MatchHistoryItem["mode"], roomMode?: RoomMode): 
       return Messages.direct();
     case "twos":
       return Messages.twos();
+    case "offline":
+      return Messages.offline();
     case "room":
       return roomMode === "ffa" ? Messages.ffa() : roomMode === "teams" ? Messages.teams() : Messages.oneVsOne();
     default:

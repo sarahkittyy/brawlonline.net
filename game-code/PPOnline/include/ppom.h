@@ -132,7 +132,10 @@ namespace PPOM {
         CODE_RESULTS_SCREEN = 1 << 3,       // [Online] ResultsScreen: Brawl's results screen after this player's online matches (online_match.cpp showResults)
     };
 
-    enum Mode { MODE_RANKED = 0, MODE_UNRANKED = 1, MODE_DIRECT = 2, MODE_TEAMS = 3, MODE_TWOS = 5, MODE_PAIR = 6 };
+    enum Mode { MODE_RANKED = 0, MODE_UNRANKED = 1, MODE_DIRECT = 2, MODE_TEAMS = 3, MODE_TWOS = 5, MODE_PAIR = 6,
+                // A replay of an offline match: the match is set up from SESSION and then plays as offline, with
+                // nothing of an online match in it (online_match.cpp setupMatch).
+                MODE_OFFLINE = 7 };
 
     // mmState values = Slippi's ProcessState (SlippiMatchmaking.h).
     enum MmState {
@@ -888,7 +891,8 @@ namespace PPOM {
         // reserved before, 0 from a core without it, from a server that leaves it on, and when a player
         // of the match has an older build.
         u8 noMaxAura;     // +0x2A
-        u8 _reserved[0x15];
+        u8 standardCamera;   // +0x2B, MODE_OFFLINE: the match was framed for a 4:3 screen
+        u8 _reserved[0x14];
     };                    // 0x40
 
     struct Session {
@@ -1124,7 +1128,11 @@ namespace PPOM {
                                          // (SKIN_PICS_OWN | kind << 8 | its slot), 0 none
         u32 picsHave[SESSION_PLAYERS];   // +0x234 Dolphin: the key whose pictures file is in that
                                          // port's buffer, 0 none
-    };                        // 0x244
+        // The stage's clock (stage_clock.cpp). A plugin with these plays offline matches' replays.
+        u32 stageTimeWanted[2];   // +0x244 Dolphin: the time (OSGetTime, 64 bits) an offline replay's stage
+                                  // is told, 0 none
+        u32 stageTime[2];         // +0x24C game: the time an offline match's stage was told, 0 never asked
+    };                        // 0x254
 
     // Offsets are from the header's own address.
     struct Header {

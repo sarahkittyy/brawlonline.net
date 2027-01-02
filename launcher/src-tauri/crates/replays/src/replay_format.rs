@@ -94,13 +94,16 @@ pub struct ReplayPlayer {
     pub character_id: i64,
     pub costume: i64,
     pub team_id: Option<i64>,
+    /// An offline game's CPU: its strength, as the game has it (0-255).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cpu: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReplayMeta {
     pub start_time: Option<String>,
-    /// "ranked" | "unranked" | "direct" | "teams" | "room" | "twos" | "unknown"
+    /// "ranked" | "unranked" | "direct" | "teams" | "room" | "twos" | "offline" | "unknown"
     pub mode: String,
     pub match_id: String,
     pub game_index: i64,
@@ -317,6 +320,7 @@ fn parse_meta(info: &Json) -> ReplayMeta {
             character_id: num(o.get("characterId"), 0.0, 255.0).unwrap_or(0xff),
             costume: num(o.get("costume"), 0.0, 255.0).unwrap_or(0),
             team_id: num(o.get("teamId"), 0.0, 2.0),
+            cpu: num(o.get("cpu"), 0.0, 255.0),
         });
     }
     players.sort_by_key(|p| p.port);
@@ -598,7 +602,8 @@ pub fn to_slippi_shapes(h: &ReplayHeaderInfo) -> SlippiShapes {
                 character_id: p.character_id,
                 character_color: p.costume,
                 start_stocks: m.stocks,
-                kind: 0,
+                // (Slippi's: 0 a player, 1 a CPU.)
+                kind: i64::from(p.cpu.is_some()),
                 team_id: p.team_id,
                 controller_fix: None,
                 nametag: String::new(),

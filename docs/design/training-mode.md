@@ -149,6 +149,12 @@ With the launcher's card, that is one list instead:
   starts `Project+:`, `build.pplus` is the release). The practiced replay is always among them. It keeps 32 MiB
   of the card free (a quarter of what is free, when less); only the practiced replay is refused for room ("Training
   Mode's SD card is full."). What it wrote is in `<folder>/replays.json`: it deletes only those files.
+- **Pauses are left out of the card's copy** (2027-01-01, `without_pauses.rs`). The pack finds a replay's frame by the
+  game's own frame counter, which stands still in a pause while the replay's frames go on: a replay with a pause in it
+  (one of an offline game, Direct or a room) stopped there. The copy lacks those frames and START, its sizes are in
+  `<folder>/replay-sizes.json`, and Play from here's frame is counted without them. The player's own file stays whole.
+- **Offline games** (bug report #1278) are in the list as P1 to P4 and CPU; the pack puts the recorded match setup over
+  its own (`brep_core.h` `applyOfflineSetup`), CPUs and their levels included, and they can be taken over like any other.
 - **List mode.** `/Project+/replays/brawlonline.txt` on the card (`LIST_MARKER_PATH`) turns it on (fork
   `autoplay.h` `listMode`). Replays goes straight to a list of `/Project+/replays` only, without Brawl's Vault strip:
   each row is the players' Brawl Online names (`players[].displayName`), the length and the date the game started

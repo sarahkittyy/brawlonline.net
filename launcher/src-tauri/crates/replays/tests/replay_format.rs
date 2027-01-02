@@ -99,6 +99,26 @@ fn reads_the_metadata_and_the_result() {
     assert_eq!(s.metadata.last_frame, Some(5000 + 120 - 123));
 }
 
+/// An offline game (bug report #1278): nobody's account, no match, a CPU as Slippi's shapes name one.
+#[test]
+fn reads_an_offline_game_with_a_cpu() {
+    let mut offline = info();
+    offline["mode"] = json!("offline");
+    offline["matchId"] = json!("");
+    offline["players"] = json!([
+        { "port": 1, "uid": "", "displayName": "", "connectCode": "", "characterId": 7, "costume": 0, "teamId": null },
+        { "port": 3, "uid": "", "displayName": "", "connectCode": "", "characterId": 0x13, "costume": 1, "teamId": null, "cpu": 60 },
+    ]);
+    offline.as_object_mut().unwrap().remove("recorder");
+    let h = parse(&replay_with(true, Some(offline))).unwrap();
+    assert_eq!(h.meta.mode, "offline");
+    assert_eq!(h.meta.recorder_port, None);
+    assert_eq!(h.meta.players.iter().map(|p| p.cpu).collect::<Vec<_>>(), [None, Some(60)]);
+    let s = to_slippi_shapes(&h).settings;
+    assert_eq!(s.match_info.session_id, None);
+    assert_eq!(s.players.iter().map(|p| (p.port, p.kind)).collect::<Vec<_>>(), [(1, 0), (3, 1)]);
+}
+
 #[test]
 fn reads_a_game_in_progress_or_cut_short_by_a_crash_metadata_no_result() {
     let b = replay_with(false, None);
@@ -158,7 +178,8 @@ fn bounds_what_a_hostile_file_can_make_it_do() {
             connect_code: "".into(),
             character_id: 0xff,
             costume: 0,
-            team_id: None
+            team_id: None,
+            cpu: None
         }]
     );
 }

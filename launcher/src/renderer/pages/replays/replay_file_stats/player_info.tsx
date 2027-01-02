@@ -58,7 +58,7 @@ export const PlayerInfo = ({
   gameBuild,
 }: PlayerInfoProps) => {
   const port = playerIndex + 1;
-  const backupName = type === 1 ? "CPU" : `Player ${port}`;
+  const backupName = type === 1 ? "CPU" : `P${port}`;
   const charIcon = useRecordingCharacterIcon(gameBuild)(characterId, characterColor);
   const uid = useUidForCode(connectCode);
   const name = displayName || tag || backupName;

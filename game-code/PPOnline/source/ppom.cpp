@@ -56,7 +56,8 @@ namespace PPOM {
                   __builtin_offsetof(Layout, hazards) == 0xF8 && __builtin_offsetof(Layout, sssHint) == 0xFC &&
                   __builtin_offsetof(Layout, autoLCancel) == 0x108 && __builtin_offsetof(Layout, cardRects) == 0x10C &&
                   __builtin_offsetof(Header, layoutOff) == 0x1C, "layout");
-    static_assert(sizeof(Skins) == 0x244 && sizeof(SkinSlot) == 8 && __builtin_offsetof(Skins, ownSlot) == 0x15 &&
+    static_assert(sizeof(Skins) == 0x254 && sizeof(SkinSlot) == 8 && __builtin_offsetof(Skins, ownSlot) == 0x15 &&
+                  __builtin_offsetof(Skins, stageTimeWanted) == 0x244 && __builtin_offsetof(Skins, stageTime) == 0x24C &&
                   __builtin_offsetof(Skins, panels) == 4 && __builtin_offsetof(Skins, ports) == 8 &&
                   __builtin_offsetof(Skins, map) == 0x20 && __builtin_offsetof(Skins, roomCpu) == 0x1C &&
                   __builtin_offsetof(Skins, picsBase) == 0x220 && __builtin_offsetof(Skins, picsWant) == 0x224 &&

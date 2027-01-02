@@ -57,11 +57,11 @@ void ReplayTape::sum(unsigned after,unsigned value) {
 
 // ---- the file
 unsigned replayCrc(unsigned crc,const void* data,unsigned n) {
-    static unsigned table[256];
-    if(!table[1]) for(unsigned i=0;i<256;++i) { unsigned v=i; for(unsigned j=0;j<8;++j) v=v>>1^(v&1?0xedb88320u:0); table[i]=v; }
+    static const unsigned table[16]={0,0x1db71064,0x3b6e20c8,0x26d930ac,0x76dc4190,0x6b6b51f4,0x4db26158,0x5005713c,   // of half a byte
+        0xedb88320,0xf00f9344,0xd6d6a3e8,0xcb61b38c,0x9b64c2b0,0x86d3d2d4,0xa00ae278,0xbdbdf21c};
     const Byte* p=(const Byte*)data;
     crc=~crc;
-    while(n--) crc=crc>>8^table[(crc^*p++)&255];
+    while(n--) { crc^=*p++; crc=crc>>4^table[crc&15]; crc=crc>>4^table[crc&15]; }
     return ~crc;
 }
 // Named functions, not lambdas: the console's compiler gives two lambdas of one function that take the same types one name,

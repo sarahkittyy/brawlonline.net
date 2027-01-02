@@ -733,6 +733,31 @@ mod project_punch {
         out
     }
 
+    /// A whole replay of one player whose frames have the checksums `sums` (equal ones: the game stood still).
+    fn whole_brep(sums: &[u32]) -> Vec<u8> {
+        let chunk = |kind: &[u8; 4], raw: &[u8]| {
+            let mut out = kind.to_vec();
+            for v in [0, raw.len() as u32, raw.len() as u32, crc32fast::hash(raw)] {
+                out.extend_from_slice(&v.to_le_bytes());
+            }
+            out.extend_from_slice(raw);
+            out
+        };
+        let mut out = vec![0x89, b'B', b'R', b'P', 0x0D, 0x0A, 0x1A, 0x0A, 1, 0, 0, 0, 32, 0, 0, 0];
+        out.extend_from_slice(&[0u8; 16]);
+        out.extend(chunk(b"INFO", json!({ "build": { "gameBuild": "Project+:x", "pplus": "v3.2.1", "sim": 4 }, "players": [] }).to_string().as_bytes()));
+        let mut frames = [0u32.to_le_bytes().to_vec(), (sums.len() as u16).to_le_bytes().to_vec(), vec![1, 0], vec![0u8; sums.len() * 0x40]].concat();
+        frames.extend(sums.iter().flat_map(|s| s.to_le_bytes()));
+        frames.extend_from_slice(&[0, 0]);
+        out.extend(chunk(b"FRMS", &frames));
+        let at = out.len() as u32;
+        out.extend(chunk(b"ENDG", json!({ "lastFrame": sums.len() - 1 }).to_string().as_bytes()));
+        let trailer = [b"BRPT".to_vec(), at.to_le_bytes().to_vec(), (sums.len() as u32 - 1).to_le_bytes().to_vec()].concat();
+        out.extend_from_slice(&trailer);
+        out.extend_from_slice(&crc32fast::hash(&trailer).to_le_bytes());
+        out
+    }
+
     #[test]
     fn reads_a_replays_project_plus_release_and_leaves_out_mods_replays() {
         let c = ctx();
@@ -840,6 +865,30 @@ mod project_punch {
         let empty = format!("{}{S}empty.brep", c.dir);
         std::fs::write(&empty, b"").unwrap();
         assert!(pp.card_for_play(Some(empty), None).await.unwrap_err().message.contains("empty"));
+    }
+
+    // The pack counts a replay's frames by the game's own counter, which stands still in a pause.
+    #[tokio::test]
+    async fn a_replay_with_a_pause_goes_onto_the_card_without_it() {
+        let c = ctx();
+        let pp = c.make();
+        pp.install().await.unwrap();
+        let card = pp.card_image();
+        let whole = whole_brep(&[1, 2, 2, 2, 3, 4]);
+        let file = save_replay(&c, "2027-01", "paused.brep", whole.clone());
+        let (cut, _) = ppo_project_punch::without_pauses::without_pauses(&whole).unwrap();
+        pp.card_for_play(None, None).await.unwrap();
+        let there = "/Project+/replays/paused.brep";
+        assert_eq!(read_on_card(&card, there), Some(cut.clone()));
+        assert_eq!(std::fs::read(&file).unwrap(), whole);
+        // Play from here: the frame as the copy counts it.
+        pp.card_for_play(Some(file.clone()), Some(PracticeStart { frame: 5, port: 1 })).await.unwrap();
+        assert_eq!(read_on_card(&card, AUTOPLAY_AT_PATH), Some(b"3 1\n".to_vec()));
+        assert_eq!(read_on_card(&card, there), Some(cut.clone()));
+        // A card whose copy is not ours (one an older launcher wrote, pause and all) gets ours.
+        write_on_card(&card, &[(there, whole.clone())]);
+        pp.card_for_play(None, None).await.unwrap();
+        assert_eq!(read_on_card(&card, there), Some(cut));
     }
 
     #[tokio::test]

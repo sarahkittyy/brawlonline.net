@@ -29,6 +29,7 @@
 #include <picojson.h>
 
 #include "Common/CommonTypes.h"
+#include "BrawlOnline/Rollback/OfflineMatch.h"
 
 namespace Core
 {
@@ -93,6 +94,11 @@ u32 SessionAddress();
 u32 SessionSize();
 // Where the plugin says which song it drew last (ppom.h songPicked, a u32), 0 without one.
 u32 SongPickedAddress();
+// Where the plugin says what time it told the match's stage (ppom.h Skins.stageTime, a u64), 0 without one.
+u32 StageTimeAddress();
+// SESSION for an offline match's replay, as the plugin's own version has it: who plays what on which
+// stage, by the plain rules of it. Playback puts the match's own setup over what comes of it.
+std::vector<u8> OfflineSession(const Gprb::OfflineMatch::Setup& setup, bool special);
 
 // From the frame-end HLE hook (CPU thread), every game frame.
 void OnFrameEnd(const Core::CPUThreadGuard& guard);

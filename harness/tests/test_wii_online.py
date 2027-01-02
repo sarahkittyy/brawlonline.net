@@ -217,16 +217,19 @@ def link() -> tuple[NetSim | None, dict[str, dict[str, Any]]]:
 
 def boot_wii(dolphin: Callable[..., DolphinInstance], name: str, user: OnlineUser, video: str, test: str,
              low_lag: bool = True, signed_in: bool = True, env: dict[str, str] | None = None,
-             wide: bool = True, files: dict[str, bytes] | None = None, extension: str = "") -> WiiGame:
-    """`extension`: a Wii Remote with that plugged in beside the GameCube controller (wiimote_input)."""
-    cfg = InstanceConfig(cpu_thread=False, video_backend=video, standard_controllers=(0,),
+             wide: bool = True, files: dict[str, bytes] | None = None, extension: str = "",
+             ports: tuple[int, ...] = (0,), clock: float = 1) -> WiiGame:
+    """`extension`: a Wii Remote with that plugged in beside the GameCube controller (wiimote_input). `ports`: the GameCube
+    controllers. `clock`: the CPU's speed, below 1 for a console that is late."""
+    cfg = InstanceConfig(cpu_thread=False, video_backend=video, standard_controllers=ports,
                          wiimote_ini={"Wiimote1": {"Source": 1, "Extension": extension}} if extension else {},
                          # Debugging turns the JIT's call/return shortcut off: a protection fault inside a function
                          # leaves its stack uneven, and Dolphin then crashed in the console's self-test.
                          config_args=["Dolphin.Interface.UsePanicHandlers=False",
                                       "Dolphin.Interface.DebugModeEnabled=True",
                                       *([] if wide else ["SYSCONF.IPL.AR=0"])],
-                         dolphin_ini={"Online": {"UseDevServer": True, "MatchmakingPort": 1, "LoadFastForward": False}})
+                         dolphin_ini={"Online": {"UseDevServer": True, "MatchmakingPort": 1, "LoadFastForward": False},
+                                      **({"Core": {"OverclockEnable": True, "Overclock": clock}} if clock != 1 else {})})
     inst = dolphin(name, config=cfg, boot="offline", client_timeout=60.0,
                    env={"PPR_PLAIN_WII": "1", **(env or {})})
     d = inst.create()

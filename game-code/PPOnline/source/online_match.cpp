@@ -58,6 +58,7 @@ extern "C" {
 #include <OS/OSError.h>
 #ifdef WII_PLAYER
 #include "wii/rooms_api.h"
+#include "wii/offline_replay.h"
 #define OSReport(...) ((void)0)
 #endif
 namespace wii { void observeStocks(unsigned,int); bool trialRunning(); bool traceDesktop(); void stagingStage(unsigned char*); void stagingInit(unsigned char*); void stagingMatch(unsigned,const unsigned char*,const unsigned char*); void stagingResult(unsigned,unsigned,int,int,unsigned,unsigned); }
@@ -267,6 +268,30 @@ namespace OnlineMatch {
     // them (board card 2484: the menus and the character select were the 16:9 ones pressed into a
     // 4:3 picture from the first match to the game's end). The next match's setup makes the camera
     // 16:9 again before anything of the match is made, as it does for a set's first game.
+    // The replay of an offline match (PPOM MODE_OFFLINE). Its match is set up as any replay's, and then
+    // nothing of an online match is in it: g_onlineCss is off while it runs, so the pause, the HUD, the
+    // stage's clock, the skins' files and the rest are as in the match that was recorded.
+#ifdef WII_PLAYER
+    enum { s_offlineReplay = 0 };            // (a console plays no replays)
+    static void offlineReplayOver() {}
+#else
+    static bool s_offlineReplay = false;
+    static bool s_offlineStandard = false;   // ... and this machine's camera is 4:3 for it
+
+    // (before anything the sequence does next)
+    static void offlineReplayOver()
+    {
+        if (!s_offlineReplay) return;
+        s_offlineReplay = false;
+        g_onlineCss = 1;
+        if (!s_offlineStandard) return;
+        s_offlineStandard = false;
+        ((SetCameraAspectFn)CAMERA_ASPECT)(((GetCameraManagerFn)CAMERA_MANAGER)(), 0);
+        u8* record = gg(0x24);
+        if (record) record[RECORD_SCREEN] |= SCREEN_WIDE;
+    }
+#endif
+
     static void restoreStandardCamera()
     {
         if (!s_standardCamera) return;
@@ -831,7 +856,14 @@ namespace OnlineMatch {
         // A 4:3 camera is put back once the match is over (restoreStandardCamera).
         void* camera = ((GetCameraManagerFn)CAMERA_MANAGER)();
         if (*(const float*)((const u8*)camera + MANAGER_ASPECT) < 1.5f) s_standardCamera = true;
+#ifdef WII_PLAYER
         ((SetCameraAspectFn)CAMERA_ASPECT)(camera, 0);
+#else
+        const bool standard = se.mode == PPOM::MODE_OFFLINE && se.special.standardCamera;
+        s_offlineStandard = standard && !s_standardCamera;
+        ((SetCameraAspectFn)CAMERA_ASPECT)(camera, standard ? 1 : 0);
+        if (standard && gg(0x24)) gg(0x24)[RECORD_SCREEN] &= (u8)~SCREEN_WIDE;
+#endif
 #ifdef WII_NATIVE
         drawForTv((u8*)camera);
 #endif
@@ -950,6 +982,10 @@ namespace OnlineMatch {
         memset(s_startFrames, 0, sizeof(s_startFrames));
         memset(s_pairStartFrames, 0, sizeof(s_pairStartFrames));
         TrainingRoom::pairReset();
+#ifndef WII_PLAYER
+        s_offlineReplay = se.mode == PPOM::MODE_OFFLINE;
+        if (s_offlineReplay) g_onlineCss = 0;
+#endif
         return true;
     }
 
@@ -1028,6 +1064,7 @@ namespace OnlineMatch {
 
     int onSelStage(u8* seq)
     {
+        offlineReplayOver();
         // The CSS left for the waiting room, but the search's match was set up and armed while the
         // CSS was still fading out (OnlineMenu::tickConnected): that match, and no room (bug report
         // #628). The room's state 5 would have been taken by onSetup's match anyway, and the
@@ -1080,6 +1117,7 @@ namespace OnlineMatch {
 
     int afterSelStage(u8* seq)
     {
+        offlineReplayOver();
         if (!g_onlineCss || !g_onlinePickStage) return 0;
         g_onlinePickStage = 0;
         u8* mgr = sceneManager();
@@ -1120,6 +1158,7 @@ namespace OnlineMatch {
 
     int onSetup(u8* seq)
     {
+        offlineReplayOver();
         if (!g_onlineCss || !g_onlineMatchGame) return 0;
         return setupMatch(seq) ? 1 : 0;
     }
@@ -1216,6 +1255,7 @@ namespace OnlineMatch {
 
     int afterMatch(u8* seq)
     {
+        offlineReplayOver();
         if (!g_onlineCss || !g_onlineMatchGame) return 0;
         PPOM::g_block.debug.scratch[10] = (PPOM::g_block.debug.scratch[10] & ~0xFF) | 10;
         const PPOM::Session& se = PPOM::g_block.session;
@@ -1759,6 +1799,14 @@ namespace OnlineMatch {
 #endif
         return flags;
     }
+#ifdef WII_PLAYER
+    // A player has quit the match (GameplayRollback.cpp IsQuitRequested).
+    bool quitAsked()
+    {
+        const u8* oi = operatorInfo();
+        return oi && (oi[0x11B] & 0x30) != 0;
+    }
+#endif
     // The match is over: its result, from the state of this loop top.
     void reportEnd()
     {
@@ -1815,7 +1863,7 @@ namespace OnlineMatch {
         // only reaches the controllers, never the game.
         const PPOM::Local& me = PPOM::g_block.local;
         const u8 mePort = OnlineMenu::nobodyPlaysHere() ? 0xFF : me.localPort;
-        Online::setRumblePorts(g_onlineCss && g_onlineMatchGame, mePort < 4 ? s_portPad[mePort] : 0xFF,
+        Online::setRumblePorts((g_onlineCss || s_offlineReplay) && g_onlineMatchGame, mePort < 4 ? s_portPad[mePort] : 0xFF,
                                me.lockPad);
 #ifdef WII_PLAYER
         // On console PPOnline lives in Network. In local Versus the pause
@@ -1838,7 +1886,7 @@ namespace OnlineMatch {
         // This player quit a 3-4 player match (pponline_pauseResult) and Dolphin has ended the
         // session for this machine (LOCAL, set only after the session ended): the match ends here
         // as the quit's own end does (no "GAME!", no contest), then the CSS. The others play on.
-        if (g_onlineCss && g_onlineMatchGame && PPOM::g_block.local.quitLeft) {
+        if ((g_onlineCss || s_offlineReplay) && g_onlineMatchGame && PPOM::g_block.local.quitLeft) {
             u8* oi = operatorInfo();
             if (oi && !(oi[0x11B] & 0x40)) {
                 oi[0x11B] |= 0x70;   // quit (0x30, as L+R+A+START) and stop now (0x40)
@@ -1863,7 +1911,7 @@ namespace OnlineMatch {
         if (s_discFrames >= 0) return;   // counted in onFrameDrawn
         const PPOM::Local& lo = PPOM::g_block.local;
         if (!test) {
-            if (!g_onlineCss || !g_onlineMatchGame || !(lo.disconnected || lo.desynced)) return;
+            if (!(g_onlineCss || s_offlineReplay) || !g_onlineMatchGame || !(lo.disconnected || lo.desynced)) return;
         }
         dbg.cfg &= ~(u32)PPOM::CFG_TEST_DISCONNECT;
         // Slippi (design 5.6): the error sound, DISCONNECTED in red at the top, the game ends as
@@ -2641,6 +2689,9 @@ namespace OnlineMatch {
     {
         u8* mm=gg(0x08);
         if(mm && g_onlineCss && g_onlineMatchGame) wii::stagingStage(mm+8);
+#ifdef WII_PLAYER
+        else wii::offline::stage();
+#endif
         return s_stageConstructor(self,name,kind);
     }
 #endif

@@ -86,6 +86,7 @@ fn timeline_of(frames: usize, players: usize) -> Timeline {
                 costume: 0,
                 team_id: None,
                 entry_id: 0x10000 + i as u32,
+                local: i == 0,
             })
             .collect(),
         recorder_port: Some(1),

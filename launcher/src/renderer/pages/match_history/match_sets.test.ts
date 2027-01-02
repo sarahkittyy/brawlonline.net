@@ -16,6 +16,7 @@ import {
   mergeSets,
   modeOfFile,
   myPort,
+  nameOf,
   sessionsOf,
   viewerOf,
   winsByPlayer,
@@ -252,6 +253,7 @@ describe("local sets", () => {
     expect(modeOfFile("2026-12-17 0227 Ranked G2 - a vs b.brep")).toBe("ranked");
     expect(modeOfFile("2026-12-17 0227 2v2 G1 - a vs b.brep")).toBe("twos");
     expect(modeOfFile("2026-12-17 0227 Spectated Room G3 - a vs b.brep")).toBe("room");
+    expect(modeOfFile("2026-12-17 0227 Offline - P1 (Mario) vs CPU (Fox).brep")).toBe("offline");
     expect(modeOfFile("Game 1.brep")).toBeUndefined();
   });
 
@@ -346,6 +348,49 @@ describe("the character filter", () => {
   });
 });
 
+describe("offline games (bug report #1278)", () => {
+  /** A game of no match: P1 against a second player or a CPU on port 2. */
+  const offline = (time: string, p1Wins: boolean, cpu: boolean): FileResult => {
+    const g = game(undefined, 1, p1Wins, time);
+    const at = time.replace(/\D/g, "").slice(8, 12);
+    const nobody = { connectCode: "", displayName: "", userId: undefined };
+    return {
+      ...g,
+      fileName: `2027-01-01 ${at} Offline - a vs b.brep`,
+      fullPath: `C:/r/${time}.brep`,
+      game: {
+        ...g.game,
+        players: [player(1, "", p1Wins, nobody), player(2, "", !p1Wins, { ...nobody, type: cpu ? 1 : 0 })],
+      },
+    };
+  };
+  const games = [
+    offline("2027-01-01T22:00:00Z", true, false),
+    offline("2027-01-01T22:05:00Z", false, false),
+    offline("2027-01-01T22:08:00Z", true, false),
+    offline("2027-01-01T22:12:00Z", true, true),
+    offline("2027-01-01T23:12:00Z", true, true),
+  ];
+
+  it("names the players P1 to P4 and CPU", () => {
+    expect(games[0].game.players.map(nameOf)).toEqual(["P1", "P2"]);
+    expect(games[3].game.players.map(nameOf)).toEqual(["P1", "CPU"]);
+  });
+
+  it("are one set while the same players play on, with each one's wins", () => {
+    const sets = localSets(games);
+    expect(sets.map((s) => s.length)).toEqual([1, 1, 3]);
+    expect(winsByPlayer(sets[2]).map(({ player: p, wins }) => [nameOf(p), wins])).toEqual([
+      ["P1", 2],
+      ["P2", 1],
+    ]);
+  });
+
+  it("are not asked of the server", () => {
+    expect(matchIdsOf(games, "all")).toEqual([]);
+  });
+});
+
 describe("localGamesFilters", () => {
   /** Whether SQLite's LIKE (case-insensitive) finds the text search's pattern in a file name, as textSearch asks it. */
   const nameMatches = (filter: ReturnType<typeof localGamesFilters>[number], fileName: string) => {
@@ -360,8 +405,8 @@ describe("localGamesFilters", () => {
   };
 
   it("lists spectated games alone in the Spectated tab and none of them in the player's own (bug report #855)", () => {
-    const [only] = localGamesFilters([], [], true);
-    const [none] = localGamesFilters([], [], false);
+    const [only] = localGamesFilters([], [], "spectated");
+    const [none] = localGamesFilters([], [], "own");
     expect(only).toMatchObject({ type: "textSearch", searchFileNameOnly: true, negate: false });
     expect(none).toMatchObject({ type: "textSearch", searchFileNameOnly: true, negate: true });
     expect(nameMatches(only, "2026-12-17 2349 Spectated Unranked G6 - epicRAMEN vs noxd.brep")).toBe(true);
@@ -372,13 +417,27 @@ describe("localGamesFilters", () => {
     expect(nameMatches(only, "Game_20231201T120000.brep")).toBe(false);
   });
 
+  it("lists offline games alone in the Offline tab, and among the player's own (bug report #1278)", () => {
+    const [only] = localGamesFilters([], [], "offline");
+    const [own] = localGamesFilters([], [], "own");
+    expect(only).toMatchObject({ type: "textSearch", searchFileNameOnly: true, negate: false });
+    const offline = "2027-01-01 2349 Offline - P1 (Mario) vs CPU (Fox).brep";
+    expect(nameMatches(only, offline)).toBe(true);
+    expect(nameMatches(own, offline)).toBe(false);
+    expect(nameMatches(only, "2026-12-17 0227 Room G4 - Offline - a (Mario) vs b (Wario).brep")).toBe(false);
+  });
+
   it("logged out lists every game here, and keeps the match and player filters", () => {
     expect(localGamesFilters([], [], undefined)).toEqual([]);
     expect(localGamesFilters(["m1"], ["A#1"], undefined)).toEqual([
       { type: "session", sessionIds: ["m1"], negate: true },
       { type: "player", connectCode: "A#1" },
     ]);
-    expect(localGamesFilters(["m1"], ["A#1"], true).map((f) => f.type)).toEqual(["session", "player", "textSearch"]);
+    expect(localGamesFilters(["m1"], ["A#1"], "spectated").map((f) => f.type)).toEqual([
+      "session",
+      "player",
+      "textSearch",
+    ]);
   });
 });
 

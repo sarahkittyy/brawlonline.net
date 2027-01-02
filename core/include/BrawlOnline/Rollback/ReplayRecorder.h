@@ -1,10 +1,10 @@
 // Copyright 2026 Dolphin Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Recording online games into replay files (docs/design/replays.md §5).
+// Recording games into replay files (docs/design/replays.md §5).
 //
-// Every player records the games they play (Direct, Unranked, Ranked, rooms; 2-4 players) into
-// their own replay folder. The gameplay session calls in on the CPU thread with its mutex held:
+// Every player records the games they play (Direct, Unranked, Ranked, rooms; 2-4 players; offline
+// Versus and Special Versus) into their own replay folder. The gameplay session calls in on the CPU thread with its mutex held:
 // - Begin at the barrier, once the host's values are applied: the match setup and everything
 //   playback needs to rebuild the match from a fresh boot (the SETP JSON, built by the session);
 // - OnPass for every pass: the frame's input (a later pass of the same frame overwrites it, so
@@ -95,6 +95,10 @@ struct MatchMeta
   // A tournament set's room: streamed and listed whatever the player's setting, as the
   // tournament's sets are always watchable.
   bool tournament = false;
+  // A game of the game's own Versus menus, with nobody's name: the players are P1-P4, and a CPU has its
+  // level as the game keeps it (0-100), -1 a player.
+  bool offline = false;
+  std::array<int, PORTS> cpu{-1, -1, -1, -1};
   std::array<PlayerMeta, PORTS> players{};
   picojson::object rules;  // MatchRules::ToJson, {} when the server sent none
 };
@@ -179,6 +183,8 @@ struct EndInfo
   } perf;
 };
 
+// Whether games are saved to files ([Online] SaveReplays), offline ones too.
+bool Saving();
 // Whether this match's games are recorded: saved ([Online] SaveReplays) or streamed (Streamed).
 // The settings (and ReplayDir, ReplayMonthlyFolders) are read at Begin.
 bool Enabled(const MatchMeta& meta);

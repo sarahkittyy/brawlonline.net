@@ -156,7 +156,11 @@ void playerTick(unsigned ms) {
         liveAuth=0;
         player={profile.uid,profile.key,profile.code,profile.name,WII_VERSION,"0.1.0-wii",profile.game};
     }
-    if(!player.uid) return;
+    if(!player.uid) {
+        // Offline matches are kept without an account too.
+        if(menu.signedOut && roomsCode::api) { player.version=WII_VERSION; replays.begin(player); }
+        return;
+    }
     // The block signs in: at once when it is there, never when it is refused.
     static bool begun,chatting;
     static unsigned since;

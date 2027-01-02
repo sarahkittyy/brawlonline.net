@@ -321,6 +321,7 @@ fn mode_label(mode: &str) -> String {
         "teams" => "Teams".into(),
         "room" => "Room".into(),
         "twos" => "2v2".into(),
+        "offline" => "Offline".into(),
         "constructor" => "function Object() { [native code] }".into(),
         "__proto__" => "[object Object]".into(),
         "hasOwnProperty" | "isPrototypeOf" | "propertyIsEnumerable" | "toString" | "valueOf" | "toLocaleString" | "__defineGetter__"

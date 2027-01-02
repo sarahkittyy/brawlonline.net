@@ -293,7 +293,17 @@ describe("the Tournaments list", () => {
       cleanup();
       return names;
     };
-    expect(options()).toEqual(["All", "Ranked", "Unranked", "Rooms", "Tournaments", "2v2", "Spectated", "Favorites"]);
+    expect(options()).toEqual([
+      "All",
+      "Ranked",
+      "Unranked",
+      "Rooms",
+      "Tournaments",
+      "2v2",
+      "Offline",
+      "Spectated",
+      "Favorites",
+    ]);
     expect(options(WITHOUT_TOURNAMENTS)).not.toContain("Tournaments");
   });
 });

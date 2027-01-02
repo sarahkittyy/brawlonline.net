@@ -134,7 +134,7 @@ pub fn analyze_timeline(t: &Timeline, options: &AnalyzeOptions) -> ReplayHighlig
     };
     let clip_players: Vec<usize> = match options.clip_players {
         ClipPlayers::All => t.players.iter().map(|p| p.index).collect(),
-        ClipPlayers::Local => t.players.iter().filter(|p| Some(p.port) == t.recorder_port).map(|p| p.index).collect(),
+        ClipPlayers::Local => t.players.iter().filter(|p| p.local).map(|p| p.index).collect(),
     };
     let clips = if options.clips {
         find_lrz_clips(t, &clip_players, options.clip_buttons)

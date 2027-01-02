@@ -777,6 +777,8 @@ struct PlaybackView
   std::array<std::string, MAX_LOBBY_PLAYERS> skins{};  // the recorded setup's LobbyPlayer::skin
   u32 song = 0;                // the song the recording player heard (SETP "song"), 0 unknown, or a
                                // game being watched, which has the watcher's own music
+  bool offline = false;        // an offline game's replay
+  u64 stage_clock = 0;         // ... and the time its stage was told (ppom.h Skins.stageTime)
 };
 PlaybackView GetPlaybackView();
 // For the harness and the launcher: phase, frame, last frame, desync, error.

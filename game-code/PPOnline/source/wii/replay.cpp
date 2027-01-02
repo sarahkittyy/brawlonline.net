@@ -6,8 +6,17 @@
 #include "wii/rooms_api.h"
 #include "wii/rb_stats.h"
 #include "wii/network.h"
+#include "wii/offline_replay.h"
+#include "wii/menu_key.h"
+#include "wii/rb_check.h"
 #include <OS/OSThread.h>
+extern "C" { extern unsigned char g_onlineCss; }
+namespace OnlineMatch { unsigned endFlags(bool,bool&); bool quitAsked(); }
 namespace wii {
+void offlineStage(const unsigned (&seeds)[3]);  // staging.cpp
+namespace offline { void listPauses(JsonOut& o); }  // offline_replay.inc
+unsigned setupKey(const unsigned char* mm,const unsigned char* rules,const unsigned char* pads,unsigned char (&key)[133],unsigned char* out);
+namespace rb { void waitForFiles(bool first); } // rb_load.cpp
 #include "json_out.inc"
 extern const MatchPort matchPort;             // staging.cpp
 void hash128(const void* data,unsigned n,unsigned char* out);
@@ -22,7 +31,7 @@ enum : unsigned {
 };
 enum State : unsigned char { NoTape,Recording,Ended,Saving };
 struct Recorder {
-    bool ranked;
+    bool ranked,offline;
     bool on;                                  // switched on, and the card can be written
     State state;
     bool seen;                                // the match was on the screen
@@ -167,6 +176,102 @@ Mode modeOf(const GameTicket* t,const PPOM::Session& s) {
     default: return s.mode==PPOM::MODE_UNRANKED?Mode{"unranked","Unranked"}:Mode{"direct","Direct"};
     }
 }
+// The memory for a match of these ports, and its tape. False: this game goes without a replay.
+bool take(unsigned ports) {
+    r.players=0;
+    for(unsigned p=0;p<4;++p) r.players+=ports>>p&1;
+    const unsigned work=(ReplayTape::WorkFor(r.players)+31)&~31u,threadBytes=(sizeof(OSThread)+31)&~31u;
+    const unsigned fixed=threadBytes+StackBytes+PieceBytes+EndBytes+work;
+    void* const pool=(void*)((const volatile unsigned*)0x80494958)[4*NetworkHeap+1];
+    const unsigned free=pool?((unsigned(*)(void*))0x8002606c)(pool):0;
+    if(free<Keep+fixed) return false;
+    unsigned tape=(free-Keep-fixed)&~31u;
+    if(tape>PerPlayer*r.players) tape=PerPlayer*r.players;
+    if(tape<LeastPerPlayer*r.players) return false;
+    r.memory=(unsigned char*)((void*(*)(int,unsigned))0x800249e4)(NetworkHeap,fixed+tape);
+    if(!r.memory) return false;
+    unsigned char* at=r.memory;
+    r.thread=(OSThread*)at; at+=threadBytes;
+    r.stack=at; at+=StackBytes;
+    r.piece=at; at+=PieceBytes;
+    r.end=(char*)at; at+=EndBytes;
+    r.work=at; at+=work;
+    r.tape.begin(at,tape,ports);
+    r.seen=r.offline=r.ranked=false; r.spent=r.most=0; r.begunAt=0;
+    return true;
+}
+void startTime(JsonOut& o,const Clock& now) {
+    // The console's clock has no time zone: without one the time is whoever's reads it.
+    char when[24]; Line w(when,sizeof when);
+    w.num(now.year).add("-"); two(w,now.month); w.add("-"); two(w,now.day); w.add("T");
+    two(w,now.hour); w.add(":"); two(w,now.minute); w.add(":"); two(w,now.second);
+    o.key("startTime").text(when);
+}
+// "/Brawl Online Replays/2026-10-12 1403 "
+void fileStart(Line& f,const Clock& now) {
+    f.add("/Brawl Online Replays/").num(now.year).add("-"); two(f,now.month); f.add("-"); two(f,now.day); f.add(" ");
+    two(f,now.hour); two(f,now.minute); f.add(" ");
+}
+void buildAndStart(JsonOut& o) {
+    char version[40]; Line v(version,sizeof version); v.add("Wii ").add(r.user->version);
+    o.key("build").open('{').key("dolphin").text(version);
+    o.raw(",\"sim\":4,\"game\":\"RSBE01\",\"revision\":2,\"pplus\":\"v3.2.1\"},\"session\":{\"startFrame\":120}}");
+    // Every text is filled up to a whole word: the frames behind them are read and written by words.
+    while(o.n&3) o.put(' ');
+}
+void playerText(JsonOut& o,const unsigned char* mm,unsigned p,const char* uid,const char* name,const char* code) {
+    const unsigned char* pl=mm+0x98+0x5c*p;
+    o.open('{').num("port",p+1).key("uid").text(uid).key("displayName").text(name).key("connectCode").text(code);
+    o.num("characterId",pl[0]).key("character").text(roomsCode::api->characterName(pl[0])).num("costume",pl[5]);
+    if(pl[1]==1) o.num("cpu",pl[0x1f]);
+    o.key("teamId");
+    if(mm[0x13]) o.num(pl[11]); else o.null();
+    o.close('}');
+}
+// The end of the file's name: "Alice (Fox) vs Bob (Marth).brep", offline "P1 (Fox) vs CPU (Marth).brep", teams with " + ".
+void fighters(Line& f,const unsigned char* mm,unsigned ports) {
+    bool any=false;
+    for(unsigned side=0;side<4;++side) {
+        bool mate=false;
+        for(unsigned p=0;p<4;++p) {
+            const unsigned char* pl=mm+0x98+0x5c*p;
+            if(!(ports>>p&1) || (mm[0x13]?pl[11]&3u:p)!=side) continue;
+            f.add(mate?" + ":any?" vs ":"");
+            any=mate=true;
+            if(!r.offline) {
+                char name[52];
+                utf8(name,sizeof name,PPOM::g_block.session.players[p].name,PPOM::NAME_LEN);
+                fileName(f,name,p);
+            } else if(pl[1]) f.add("CPU");
+            else f.add("P").num(p+1);
+            f.add(" (").add(roomsCode::api->characterName(pl[0])).add(")");
+        }
+    }
+    Line(r.path+f.n,sizeof r.path-f.n).add(".brep");
+}
+bool tasks(JsonOut& o,const StartData& d) {
+    o.key("tasks").open('[');
+    unsigned c=0;
+    for(unsigned list=0;list<71;++list) {
+        o.open('[');
+        for(;;) {
+            if(c>=d.used) return false;
+            unsigned k=(unsigned char)d.names[c++];
+            if(k==255) break;
+            if(k>48 || c+k>d.used) return false;
+            o.sep(); o.put('"'); while(k--) o.put(d.names[c++]); o.put('"');       // checked when they came (setup.cpp)
+        }
+        o.close(']');
+    }
+    o.close(']');
+    return true;
+}
+void sync(JsonOut& o,const StartData& d) {
+    o.key("sync").open('{').key("game_frame"); hex(o,d.frame,24);
+    o.num("app",d.app).num("serial",d.serial).key("rng").open('[').num(d.rng[0]).num(d.rng[1]).num(d.rng[2]).close(']');
+    if(d.positions) { o.key("start_pos").open('['); for(unsigned x:d.points) o.num(x); o.close(']'); }
+    o.close('}');
+}
 const unsigned char* modeMelee() {
     const unsigned global=word(0x805a00e0);
     if(global<0x80004000 || (global&3)) return nullptr;
@@ -196,27 +301,8 @@ void Replays::start(const unsigned char* key,unsigned n,unsigned hi,unsigned lo)
     if(many) { ports=0; for(unsigned p=0;p<4;++p) ports|=unsigned(mesh.setup.port[p].present)<<p; }
     const unsigned local=many?mesh.local:l.match.localPort-1,decider=many?mesh.host:l.match.host?local:1-local;
     if(local>3 || !(ports>>local&1)) return;
-    r.players=0;
-    for(unsigned p=0;p<4;++p) r.players+=ports>>p&1;
-    const unsigned work=(ReplayTape::WorkFor(r.players)+31)&~31u,threadBytes=(sizeof(OSThread)+31)&~31u;
-    const unsigned fixed=threadBytes+StackBytes+PieceBytes+EndBytes+work;
-    void* const pool=(void*)((const volatile unsigned*)0x80494958)[4*NetworkHeap+1];
-    const unsigned free=pool?((unsigned(*)(void*))0x8002606c)(pool):0;
-    if(free<Keep+fixed) return;
-    unsigned tape=(free-Keep-fixed)&~31u;
-    if(tape>PerPlayer*r.players) tape=PerPlayer*r.players;
-    if(tape<LeastPerPlayer*r.players) return;
-    r.memory=(unsigned char*)((void*(*)(int,unsigned))0x800249e4)(NetworkHeap,fixed+tape);
-    if(!r.memory) return;
-    unsigned char* at=r.memory;
-    r.thread=(OSThread*)at; at+=threadBytes;
-    r.stack=at; at+=StackBytes;
-    r.piece=at; at+=PieceBytes;
-    r.end=(char*)at; at+=EndBytes;
-    r.work=at; at+=work;
-    r.tape.begin(at,tape,ports);
+    if(!take(ports)) return;
     r.ranked=ticket && ticket->mode==SearchRanked;
-    r.seen=false; r.spent=r.most=0; r.begunAt=0;
 
     const Mode mode=modeOf(ticket,s);
     const unsigned game=s.game?s.game:l.index+1;
@@ -226,31 +312,21 @@ void Replays::start(const unsigned char* key,unsigned n,unsigned hi,unsigned lo)
     {
         unsigned room; char* to=r.tape.text(room);
         JsonOut o(to,room);
-        char when[24]; Line w(when,sizeof when);
-        w.num(now.year).add("-"); two(w,now.month); w.add("-"); two(w,now.day); w.add("T");
-        two(w,now.hour); w.add(":"); two(w,now.minute); w.add(":"); two(w,now.second);
-        // The console's clock has no time zone: without one the time is whoever's reads it.
-        o.open('{').key("v").num(1).key("startTime").text(when).key("mode").text(mode.key).key("matchId").text(match);
-        o.key("gameIndex").num(game).key("sessionGame").num(l.index+1).key("isTeams").flag(s.teams!=0);
-        o.key("stageId").num(l.agreed.setup.stage).key("asl").num(l.agreed.setup.asl).key("players").open('[');
+        o.open('{').num("v",1);
+        startTime(o,now);
+        o.key("mode").text(mode.key).key("matchId").text(match);
+        o.num("gameIndex",game).num("sessionGame",l.index+1).key("isTeams").flag(s.teams!=0);
+        o.num("stageId",l.agreed.setup.stage).num("asl",l.agreed.setup.asl).key("players").open('[');
         for(unsigned p=0;p<4;++p) {
             if(!(ports>>p&1)) continue;
-            const unsigned char* pl=mm+0x98+0x5c*p;
             utf8(name,sizeof name,s.players[p].name,PPOM::NAME_LEN);
             utf8(code,sizeof code,s.players[p].code,PPOM::CODE_LEN);
             // Direct and Unranked are not told who the other player is beyond their name and code.
             const char* uid=p==local?r.user->uid:ticket?ticket->player[p].uid:"";
-            o.open('{').key("port").num(p+1).key("uid").text(uid).key("displayName").text(name).key("connectCode").text(code);
-            o.key("characterId").num(pl[0]).key("character").text(roomsCode::api->characterName(pl[0])).key("costume").num(pl[5]).key("teamId");
-            if(s.teams) o.num(pl[11]); else o.null();
-            o.close('}');
+            playerText(o,mm,p,uid,name,code);
         }
-        o.close(']').key("recorder").open('{').key("port").num(local+1).key("role").text(decider==local?"host":"joiner").close('}');
-        char version[40]; Line v(version,sizeof version); v.add("Wii ").add(r.user->version);
-        o.key("build").open('{').key("dolphin").text(version).key("sim").num(4).key("game").text("RSBE01").key("revision").num(2).key("pplus").text("v3.2.1").close('}');
-        o.key("session").open('{').key("startFrame").num(120).close('}').close('}');
-        // Every text is filled up to a whole word: the frames behind them are read and written by words.
-        while(o.n&3) o.put(' ');
+        o.close(']').key("recorder").open('{').num("port",local+1).key("role").text(decider==local?"host":"joiner").close('}');
+        buildAndStart(o);
         if(!o.ok()) return drop();
         r.tape.keep(o.n);
     }
@@ -259,32 +335,18 @@ void Replays::start(const unsigned char* key,unsigned n,unsigned hi,unsigned lo)
         const unsigned char* init=many?mesh.init:l.match.host?l.init:l.agreed.init;
         unsigned room; char* to=r.tape.text(room);
         JsonOut o(to,room);
-        o.open('{').key("v").num(1).key("sim").num(4).key("start_frame").num(120).key("match_index").num(l.index);
-        o.key("seed").num(l.agreed.seed).key("init"); hex(o,init,32);
+        o.open('{').num("v",1).num("sim",4).num("start_frame",120).num("match_index",l.index);
+        o.num("seed",l.agreed.seed).key("init"); hex(o,init,32);
         o.key("setup_key"); hex(o,key,n);
         const unsigned hash[2]={hi,lo};
         o.key("setup_hash"); hex(o,hash,8);
-        o.key("ports").num(ports).key("local_slot").num(local).key("host_slot").num(decider);
-        o.key("sync").open('{').key("game_frame"); hex(o,d.frame,24);
-        o.key("app").num(d.app).key("serial").num(d.serial).key("rng").open('[').num(d.rng[0]).num(d.rng[1]).num(d.rng[2]).close(']');
-        if(d.positions) { o.key("start_pos").open('['); for(unsigned x:d.points) o.num(x); o.close(']'); }
-        o.close('}').key("tasks").open('[');
-        unsigned c=0;
-        for(unsigned list=0;list<71;++list) {
-            o.open('[');
-            for(;;) {
-                if(c>=d.used) return drop();
-                unsigned k=(unsigned char)d.names[c++];
-                if(k==255) break;
-                if(k>48 || c+k>d.used) return drop();
-                o.sep(); o.put('"'); while(k--) o.put(d.names[c++]); o.put('"');       // checked when they came (setup.cpp)
-            }
-            o.close(']');
-        }
-        o.close(']').key("sync_task_order").flag(true).key("gone").flag(r.players>2);
+        o.num("ports",ports).num("local_slot",local).num("host_slot",decider);
+        sync(o,d);
+        if(!tasks(o,d)) return drop();
+        o.key("sync_task_order").flag(true).key("gone").flag(r.players>2);
         o.key("holds").open('['); for(unsigned h:d.holds) o.num(d.haveHolds?h:0); o.close(']');
         // Playback compares only these: the frames f with (f+1) divisible by it.
-        o.key("sums_every").num(ReplayTape::Every);
+        o.num("sums_every",ReplayTape::Every);
         o.key("session"); hex(o,&s,sizeof s);
         o.close('}');
         while(o.n&3) o.put(' ');
@@ -304,22 +366,9 @@ void Replays::start(const unsigned char* key,unsigned n,unsigned hi,unsigned lo)
     }
     // "2026-10-12 1403 Ranked G2 - Alice (Fox) vs Bob (Marth).brep"
     Line f(r.path,sizeof r.path-8);
-    f.add("/Brawl Online Replays/").num(now.year).add("-"); two(f,now.month); f.add("-"); two(f,now.day); f.add(" ");
-    two(f,now.hour); two(f,now.minute); f.add(" ").add(mode.label).add(" G").num(game).add(" - ");
-    bool any=false;
-    for(unsigned side=0;side<(s.teams?3u:4u);++side) {
-        bool mate=false;
-        for(unsigned p=0;p<4;++p) {
-            const unsigned char* pl=mm+0x98+0x5c*p;
-            if(!(ports>>p&1) || (s.teams?pl[11]:p)!=side) continue;
-            f.add(mate?" + ":any?" vs ":"");
-            any=mate=true;
-            utf8(name,sizeof name,s.players[p].name,PPOM::NAME_LEN);
-            fileName(f,name,p);
-            f.add(" (").add(roomsCode::api->characterName(pl[0])).add(")");
-        }
-    }
-    Line(r.path+f.n,sizeof r.path-f.n).add(".brep");
+    fileStart(f,now);
+    f.add(mode.label).add(" G").num(game).add(" - ");
+    fighters(f,mm,ports);
     r.state=Recording;
 }
 void Replays::frame(unsigned f,const void* pads,unsigned gone) {
@@ -353,8 +402,12 @@ void finish(const char* method,const GameEnd64* e,int gameSet) {
         if(e->place[p]) o.key("place").num(e->place[p]);
         o.key("isWinner").flag(e->winner==p).close('}');
     }
-    const rb::Match& m=*matchPort.rb->match;
-    o.close(']').key("rollbacks").num(m.rollbacks).key("maxRollback").num(m.deepest).key("desyncs").num(m.desyncs);
+    o.close(']');
+    if(r.offline) offline::listPauses(o);
+    else {
+        const rb::Match& m=*matchPort.rb->match;
+        o.key("rollbacks").num(m.rollbacks).key("maxRollback").num(m.deepest).key("desyncs").num(m.desyncs);
+    }
     // What the recording itself cost, for docs/wii.md: nanoseconds a frame, the longest one, KB of memory used, and the
     // milliseconds and KB of the file written before this one.
     o.key("recorder").open('{').key("ns").num(r.spent*33/2/t.frames).key("nsMost").num(r.most*33/2);
@@ -364,6 +417,7 @@ void finish(const char* method,const GameEnd64* e,int gameSet) {
     r.state=Ended;
 }
 }
+#include "offline_replay.inc"
 void Replays::end(unsigned game,bool timedOut) {
     if(r.state!=Recording) return;
     const PPOM::Session& s=PPOM::g_block.session;
@@ -386,6 +440,7 @@ void Replays::tick(unsigned ms) {
         if(!r.begunAt) r.begunAt=ms|1;
         r.seen=r.seen || playing;
         if(playing || (!r.seen && ms-r.begunAt<5000)) return;
+        if(r.offline) { offlineGone(); return; }
         // The match is gone and nobody said how it ended.
         finish(local.desynced || room.peerDesync?"desync":local.quitLeft?"quit-left":"disconnect",nullptr,-1);
         return;

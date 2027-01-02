@@ -23,5 +23,6 @@ pub mod ipc;
 pub mod project_punch;
 pub mod setup;
 pub mod types;
+pub mod without_pauses;
 
 pub use error::{PpError, PpResult};

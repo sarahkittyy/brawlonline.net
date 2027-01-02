@@ -82,6 +82,7 @@ add_library(brawl_online_core STATIC
   src/Rollback/GameplaySession.cpp
   src/Rollback/InputEquivalence.cpp
   src/Rollback/LoopWatch.cpp
+  src/Rollback/OfflineMatch.cpp
   src/Rollback/PeerData.cpp
   src/Rollback/ReplayFile.cpp
   src/Rollback/ReplayRecorder.cpp

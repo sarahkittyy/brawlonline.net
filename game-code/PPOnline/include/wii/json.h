@@ -39,6 +39,7 @@ struct JsonOut {
     JsonOut& close(char c) { put(c); comma=true; return *this; }
     JsonOut& text(const char* utf8);
     JsonOut& num(long long v);
+    __attribute__((noinline)) JsonOut& num(const char* k,unsigned v) { return key(k).num(v); }   // one small call for both
     JsonOut& flag(bool b) { sep(); raw(b?"true":"false"); return *this; }
     JsonOut& null() { sep(); raw("null"); return *this; }
     bool ok() { if(bad || !cap) { if(cap) out[0]=0; n=0; return false; } out[n]=0; return true; }

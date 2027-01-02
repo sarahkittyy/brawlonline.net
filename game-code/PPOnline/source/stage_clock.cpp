@@ -13,7 +13,8 @@
 // OSGetTime (0x801E1B34) is replaced: called from a stage module (st_*.rel, whose code range is
 // noted as it loads) while an online match is set up or runs (also a replay's and a watched
 // game's), it returns STAGE_TIME, the same on every machine and in every replay; any other caller,
-// and every stage offline, gets the console's clock as before. The caller is told by the return
+// and every stage offline, gets the console's clock as before (an offline match's replay tells its stage
+// the time the match's was told). The caller is told by the return
 // address (OSGetTime saves no LR and the replacement is entered by a plain branch, so LR is still
 // the caller's).
 //
@@ -27,6 +28,7 @@
 // K.K. Slider). Online they are at 12:30 too: Smashville shows its daytime to everyone, where each
 // player used to see their own hour.
 #include <string.h>
+#include "ppom.h"
 #include "stage_clock.h"
 
 extern "C" {
@@ -46,8 +48,7 @@ namespace StageClock {
     static const s64 TIMER_CLOCK = 243000000 / 4;   // OS_TIMER_CLOCK (Wii: the 243 MHz bus / 4)
     static const s64 STAGE_DAYS = 366 + 31 + 28 + 31 + 30 + 31 + 12;   // 2000-01-01 to 2001-06-13
     static const s64 STAGE_TIME = (STAGE_DAYS * 86400 + 12 * 3600 + 30 * 60) * TIMER_CLOCK;
-    // (hkGetTime loads it as two halves)
-    static_assert(STAGE_TIME == 0x0009DFCD9ADF2180LL, "hkGetTime's STAGE_TIME");
+    static_assert(STAGE_TIME == 0x0009DFCD9ADF2180LL, "the replays recorded with it");
 
     static const u32 OS_GET_TIME = 0x801E1B34;
     // gfModuleInfo +0x1A: the module's name as it was asked for ("st_fancyruins.rel"; the name
@@ -85,12 +86,32 @@ namespace StageClock {
             ppstageclock_textEnd = end;
             ppstageclock_textStart = start;
         }
+        PPOM::g_block.skins.stageTime[0] = PPOM::g_block.skins.stageTime[1] = 0;
     }
 
-    // OSGetTime's replacement. Naked, using only r3-r5, cr0 and ctr: OSGetTime itself changes
-    // r3-r5 and cr0, and hand-written callers (P+'s codes) may count on the rest. LR is the
-    // caller's return address. The stage's time returns straight to the caller; anything else
-    // goes on to the original (its trampoline, which returns to the caller).
+    // What a stage module is told. Offline the console's clock, the match's first answer kept for the
+    // match's replay (ppom.h stageTime), which tells its stage the same.
+    extern "C" __attribute__((used)) s64 ppstageclock_forStage()
+    {
+        if (g_onlineCss && g_onlineMatchGame) return STAGE_TIME;
+        PPOM::Skins& sk = PPOM::g_block.skins;
+#ifndef WII_PLAYER
+        if (sk.stageTimeWanted[0] | sk.stageTimeWanted[1]) {
+            return ((s64)sk.stageTimeWanted[0] << 32) | sk.stageTimeWanted[1];
+        }
+#endif
+        const s64 now = ppstageclock_origGetTime();
+        if (!(sk.stageTime[0] | sk.stageTime[1])) {
+            sk.stageTime[0] = (u32)(now >> 32);
+            sk.stageTime[1] = (u32)now;
+        }
+        return now;
+    }
+
+    // OSGetTime's replacement. Naked, using only r4, r5 and cr0: OSGetTime itself changes r3-r5 and
+    // cr0, and hand-written callers (P+'s codes) may count on the rest. LR is the caller's return
+    // address. A stage's call goes on to ppstageclock_forStage, a plain function (the stage modules are
+    // compiled code); any other to the original (its trampoline). Both return to the caller.
     __attribute__((naked)) static void hkGetTime()
     {
         asm volatile(
@@ -103,19 +124,7 @@ namespace StageClock {
             "lwz 4, ppstageclock_textEnd@l(4)\n\t"
             "cmplw 5, 4\n\t"
             "bge 1f\n\t"
-            "lis 4, g_onlineCss@ha\n\t"
-            "lbz 4, g_onlineCss@l(4)\n\t"
-            "cmpwi 4, 0\n\t"
-            "beq 1f\n\t"
-            "lis 4, g_onlineMatchGame@ha\n\t"
-            "lbz 4, g_onlineMatchGame@l(4)\n\t"
-            "cmpwi 4, 0\n\t"
-            "beq 1f\n\t"
-            "lis 3, 0x0009\n\t"        // STAGE_TIME 0x0009DFCD_9ADF2180
-            "ori 3, 3, 0xDFCD\n\t"
-            "lis 4, 0x9ADF\n\t"
-            "ori 4, 4, 0x2180\n\t"
-            "blr\n\t"
+            "b ppstageclock_forStage\n\t"
             "1:\n\t"
             "lis 5, ppstageclock_origGetTime@ha\n\t"
             "lwz 5, ppstageclock_origGetTime@l(5)\n\t"

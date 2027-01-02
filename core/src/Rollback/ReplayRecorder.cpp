@@ -208,7 +208,7 @@ constexpr s64 CLIP_LOCKOUT = 5 * 60;
 struct ClipWatch
 {
   u16 buttons = 0;  // 0: off (no hotkey, or a game not saved)
-  int port = -1;    // the recording player's, 0-3
+  u32 ports = 0;    // the recording player's; of an offline game every player's (not a CPU's)
   s64 last = -1;    // the newest frame looked at
   u32 run = 0;
   s64 locked_until = -1;
@@ -237,6 +237,8 @@ std::string s_last_path;
 
 const char* ModeName(const MatchMeta& m)
 {
+  if (m.offline)
+    return "offline";
   if (m.room)
     return "room";
   switch (m.mode)
@@ -258,6 +260,8 @@ const char* ModeName(const MatchMeta& m)
 
 const char* ModeLabel(const MatchMeta& m)
 {
+  if (m.offline)
+    return "Offline";
   if (m.room)
     return "Room";
   switch (m.mode)
@@ -304,7 +308,7 @@ std::string PlayerLabel(const BeginInfo& info, int port)
 {
   std::string name = FileNamePart(info.meta.players[port].name, 16);
   if (name.empty())
-    name = fmt::format("P{}", port + 1);
+    name = info.meta.cpu[port] >= 0 ? "CPU" : fmt::format("P{}", port + 1);
   return fmt::format("{} ({})", name, Online::GameSetup::CharacterName(info.char_kind[port]));
 }
 
@@ -345,6 +349,8 @@ std::string FileStem(const BeginInfo& info)
   std::string who;
   for (const auto& s : sides)
     who += (who.empty() ? "" : " vs ") + s;
+  if (info.meta.offline)
+    return fmt::format("{} {} - {}", when, ModeLabel(info.meta), who);
   return fmt::format("{} {} G{} - {}", when, ModeLabel(info.meta), std::max<u32>(info.game, 1), who);
 }
 
@@ -411,16 +417,22 @@ std::string InfoJson(const BeginInfo& info)
     p["characterId"] = picojson::value(static_cast<double>(info.char_kind[port]));
     p["character"] = picojson::value(Online::GameSetup::CharacterName(info.char_kind[port]));
     p["costume"] = picojson::value(static_cast<double>(info.costume[port]));
+    if (info.meta.cpu[port] >= 0)
+      p["cpu"] = picojson::value(static_cast<double>(info.meta.cpu[port]));
     p["teamId"] = info.teams ? picojson::value(static_cast<double>(info.team[port])) : picojson::value();
     players.emplace_back(p);
   }
   o["players"] = picojson::value(players);
   if (!info.meta.rules.empty())
     o["rules"] = picojson::value(info.meta.rules);
-  picojson::object recorder;
-  recorder["port"] = picojson::value(static_cast<double>(info.local_port + 1));
-  recorder["role"] = picojson::value(info.host ? "host" : "joiner");
-  o["recorder"] = picojson::value(recorder);
+  // (Nobody's of an offline game's players is the account's: none of them is "mine" in the launcher.)
+  if (!info.meta.offline)
+  {
+    picojson::object recorder;
+    recorder["port"] = picojson::value(static_cast<double>(info.local_port + 1));
+    recorder["role"] = picojson::value(info.host ? "host" : "joiner");
+    o["recorder"] = picojson::value(recorder);
+  }
   picojson::object build;
   build["dolphin"] = picojson::value(Common::GetScmDescStr());
   build["sim"] = picojson::value(static_cast<double>(info.sim_version));
@@ -710,7 +722,8 @@ bool Begin(Core::System& system, const BeginInfo& info)
     Abort();
   const std::string info_json = InfoJson(info);
   // The launcher's Discord activity shows this game (game-status.json `game`), recorded or not.
-  Online::Rooms::SetGame(info_json);
+  if (!info.meta.offline)
+    Online::Rooms::SetGame(info_json);
   const bool save = Saving();
   const bool stream = Streamed(info.meta);
   if (!save && !stream)
@@ -741,7 +754,12 @@ bool Begin(Core::System& system, const BeginInfo& info)
   if (save && info.local_port >= 0 && info.local_port < PORTS && ((s_rec.ports >> info.local_port) & 1))
   {
     s_clip.buttons = static_cast<u16>(Config::Get(Config::ONLINE_CLIP_HOTKEY) & 0xFFFF);
-    s_clip.port = info.local_port;
+    s_clip.ports = 1u << info.local_port;
+    for (int p = 0; p < PORTS && info.meta.offline; ++p)
+    {
+      if (((s_rec.ports >> p) & 1) && info.meta.cpu[p] < 0)
+        s_clip.ports |= 1u << p;
+    }
   }
   s_rec.out = std::make_shared<Output>();
   s_rec.out->path = path;
@@ -825,11 +843,18 @@ void OnPass(s64 frame, const Slots& slots)
   }
   r.pads = slots;
   r.input = true;
-  if (s_clip.port >= 0)
+  if (s_clip.ports)
   {
     // gfPadStatus +0x0, a big-endian u32: the buttons are its low two bytes.
-    const size_t at = static_cast<size_t>(s_clip.port) * PAD_SIZE;
-    WatchClip(frame, static_cast<u16>((slots[at + 2] << 8) | slots[at + 3]));
+    u16 down = 0;
+    for (int p = 0; p < PORTS; ++p)
+    {
+      const size_t at = static_cast<size_t>(p) * PAD_SIZE;
+      const u16 b = static_cast<u16>((slots[at + 2] << 8) | slots[at + 3]);
+      if (((s_clip.ports >> p) & 1) && (b & s_clip.buttons) == s_clip.buttons)
+        down = b;
+    }
+    WatchClip(frame, down);
   }
   if (s_rec.next_emit < 0)
   {

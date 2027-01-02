@@ -89,7 +89,7 @@ import {
 } from "./list_view";
 import { MatchHistoryPageMessages as Messages } from "./match_history_page.messages";
 import styles from "./match_history_page.module.css";
-import type { MatchSet, Me } from "./match_sets";
+import type { LocalList, MatchSet, Me } from "./match_sets";
 import {
   gameRecord,
   gamesByMatch,
@@ -101,6 +101,7 @@ import {
   matchIdsOf,
   mergeSets,
   modeOfFile,
+  nameOf,
   playerKey,
   roomRunsOf,
   sameTeams,
@@ -163,7 +164,8 @@ export const MatchHistoryPage = React.memo(function MatchHistoryPage() {
       </div>
       <div className={styles.filters}>
         <ListModeSelect value={mode} onChange={setMode} only={modes} />
-        {uid ? <PlayerFilter value={players} onChange={setPlayers} /> : null}
+        {/* (Nobody in an offline game is an account.) */}
+        {uid && mode !== "offline" ? <PlayerFilter value={players} onChange={setPlayers} /> : null}
         <FighterPicker value={character} onChange={setCharacter} />
         {jump && (
           <Chip
@@ -185,6 +187,8 @@ export const MatchHistoryPage = React.memo(function MatchHistoryPage() {
       </div>
       {mode === "favorites" ? (
         <FavoriteSets me={me} myUid={uid} players={uid ? players : undefined} character={character} />
+      ) : mode === "offline" ? (
+        <OfflineSets me={me} myUid={uid} character={character} />
       ) : mode === "spectated" ? (
         <SpectatedSets me={me} myUid={uid} players={uid ? players : undefined} character={character} />
       ) : !uid ? (
@@ -308,7 +312,7 @@ const MatchHistory = ({
     withLocal || mode === "rooms" || mode === "tournaments",
     items.map((m) => m.matchId),
     codes,
-    false,
+    "own",
     character,
     day,
   );
@@ -380,11 +384,25 @@ const EveryLocalSet = ({ me, character }: LocalListProps) => {
   );
 };
 
+/** The offline games here (bug report #1278). */
+const OfflineSets = ({ me, myUid, character }: LocalListProps) => {
+  const jump = useListView((store) => store.jump);
+  return (
+    <LocalSets
+      me={me}
+      myUid={myUid}
+      games={useLocalOnlyGames(true, [], [], "offline", character, jump?.day)}
+      listId={`offline:${character}:${jump?.id}`}
+      empty={ReplayBrowserMessages.noSlpFilesFound()}
+    />
+  );
+};
+
 /** The spectated games here, with every tagged player. */
 const SpectatedSets = ({ me, myUid, players, character }: LocalListProps) => {
   const codes = useCodes(players);
   const jump = useListView((store) => store.jump);
-  const games = useLocalOnlyGames(true, [], codes, true, character, jump?.day);
+  const games = useLocalOnlyGames(true, [], codes, "spectated", character, jump?.day);
   return (
     <LocalSets
       me={me}
@@ -608,7 +626,7 @@ const usePickedGames = (
       // (Indexes the folders, as the lookup by match does.)
       await replayService.findReplaysForMatches([], folders);
       const filters = [
-        ...localGamesFilters([], codes, false),
+        ...localGamesFilters([], codes, "own"),
         ...(character !== null ? [characterFilter(character)] : []),
         ...(day ? [day] : []),
       ];
@@ -632,25 +650,25 @@ const withTheirMatches = async (replayService: ReplayService, games: FileResult[
 
 /**
  * The games here of no listed server match (all of them when `known` is empty) that every player of `codes` played in,
- * newest first: the spectated ones alone, none of them or both (`spectated` true, false, undefined; localGamesFilters).
+ * newest first: those of a `list`, or every one (localGamesFilters).
  * With a `character`, the matches it was played in; with a `day`, the matches of it.
  */
 const useLocalOnlyGames = (
   enabled: boolean,
   known: string[],
   codes: readonly string[] = [],
-  spectated?: boolean,
+  list?: LocalList,
   character: number | null = null,
   day: DateFilter | null = null,
 ): FileResult[] => {
   const { replayService } = useServices();
   const folders = useReplayFolders();
   const { data } = useQuery({
-    queryKey: ["localOnlyGames", known, codes, spectated, character, day, folders],
+    queryKey: ["localOnlyGames", known, codes, list, character, day, folders],
     queryFn: async () => {
       // (Indexes the folders, as the lookup by match does.)
       await replayService.findReplaysForMatches([], folders);
-      const filters = localGamesFilters(known, codes, spectated);
+      const filters = localGamesFilters(known, codes, list);
       if (day) {
         return withTheirMatches(replayService, await replayService.listGames([...filters, day], MOST_GAMES));
       }
@@ -1206,7 +1224,7 @@ const LocalSet = ({
 const LocalPlayer = ({ build, player, wins }: { build: string | undefined; player: PlayerInfo; wins?: number }) => (
   <div className={styles.player}>
     <FighterIcon build={build} player={player} />
-    <span className={styles.playerName}>{player.displayName || player.tag || player.connectCode}</span>
+    <span className={styles.playerName}>{nameOf(player)}</span>
     {wins != null && <span className={styles.small}>{Messages.twosWins(wins)}</span>}
   </div>
 );
@@ -1586,7 +1604,7 @@ const SetGame = ({
             {i > 0 && <span className={styles.dim}>vs</span>}
             <span className={styles.gameSide}>
               {side.map((p) => {
-                const name = p.displayName || p.tag || p.connectCode || "";
+                const name = nameOf(p);
                 return (
                   <Tooltip key={p.port} title={name}>
                     <span className={styles.gameFighter}>

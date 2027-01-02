@@ -23,6 +23,7 @@
 
 use crate::error::{io, PpError, PpResult};
 use crate::types::*;
+use crate::without_pauses::without_pauses;
 use futures::future::BoxFuture;
 use ppo_brawl_assets::fat32::FatImage;
 use ppo_brawl_assets::fat32_writer::Fat32Volume;
@@ -37,6 +38,7 @@ use ppo_dolphin_install::pplus_builds::pplus_build_name;
 use ppo_dolphin_install::stream_zip::StreamZip;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -85,6 +87,9 @@ const RECENT_BYTES: u64 = 96 * 1024 * 1024;
 pub const CARD_RESERVE: u64 = 8 * 1024 * 1024;
 /// The card files the launcher wrote there (`<folder>/replays.json`): the ones it may delete again.
 const SYNCED_NAME: &str = "replays.json";
+/// Beside it (`<folder>/replay-sizes.json`): each card file's size here and there. A replay with a pause in it goes onto the
+/// card without the pause (`without_pauses`), so its size there says nothing by itself.
+const SIZES_NAME: &str = "replay-sizes.json";
 const MAX_REPLAY: u64 = 16 * 1024 * 1024;
 
 const CARD_NAME: &str = "sd.raw";
@@ -722,10 +727,18 @@ impl ProjectPunch {
         let synced_file = node_path::join(&[&self.0.opts.root, SYNCED_NAME]);
         let synced: Vec<String> = tokio::fs::read(&synced_file).await.ok().and_then(|t| serde_json::from_slice(&t).ok()).unwrap_or_default();
         let request = practiced.as_ref().map(|(p, _)| format!("{p}\n")).unwrap_or_default();
-        let start = start.filter(|_| practiced.is_some()).map(|s| format!("{} {}\n", s.frame, s.port)).unwrap_or_default();
+        let start = practiced.as_ref().and_then(|(_, local)| Some((start?, local.clone())));
+        let sizes_file = node_path::join(&[&self.0.opts.root, SIZES_NAME]);
+        let mut sizes: BTreeMap<String, (u64, u64)> = tokio::fs::read(&sizes_file).await.ok().and_then(|t| serde_json::from_slice(&t).ok()).unwrap_or_default();
         let must = practiced.as_ref().map(|(p, _)| p.clone());
-        let (names, logs, on_card) = change_card(self.card_image(), move |vol| {
+        let (names, logs, on_card, sizes) = change_card(self.card_image(), move |vol| {
             let (mut written, _, mut logs) = patch_codesets(vol)?;
+            // (The frame counted as in the copy on the card.)
+            let start = start.map(|(s, local)| {
+                let frame = std::fs::read(&local).ok().and_then(|data| without_pauses(&data)).map_or(s.frame, |(_, pauses)| pauses.frame_without(s.frame));
+                format!("{frame} {}\n", s.port)
+            });
+            let start = start.unwrap_or_default();
             let cluster = vol.cluster_size().max(1) as u64;
             let on_disk = |size: u64| size.div_ceil(cluster) * cluster;
             let free_bytes = |vol: &Fat32Volume| u64::from(vol.free_clusters()) * cluster;
@@ -737,7 +750,7 @@ impl ProjectPunch {
                     room += on_disk(u64::from(e.size));
                 }
             }
-            let mut kept: Vec<(String, String, u64)> = Vec::new();
+            let mut kept: Vec<(String, String, u64, bool)> = Vec::new();
             for (sd, local) in &wanted {
                 let size = std::fs::metadata(local).map(|m| m.len()).unwrap_or(0);
                 if size == 0 || size > MAX_REPLAY {
@@ -755,17 +768,26 @@ impl ProjectPunch {
                     break;
                 }
                 room -= size_on_card;
-                kept.push((sd.clone(), local.clone(), size));
+                kept.push((sd.clone(), local.clone(), size, theirs));
             }
-            for p in synced.iter().filter(|p| !kept.iter().any(|(k, _, _)| k.eq_ignore_ascii_case(p))) {
+            for p in synced.iter().filter(|p| !kept.iter().any(|(k, ..)| k.eq_ignore_ascii_case(p))) {
                 vol.delete(p)?;
             }
             let mut on_card = Vec::new();
-            for (sd, local, size) in &kept {
-                if !vol.lookup(sd)?.is_some_and(|e| !e.is_directory && u64::from(e.size) == *size) {
-                    let data = std::fs::read(local).map_err(|e| io(&e, "open", local))?;
-                    vol.write_file(sd, &data)?;
-                    written.push((sd.clone(), data));
+            sizes.retain(|sd, _| kept.iter().any(|(k, ..)| k == sd));
+            for (sd, local, size, theirs) in &kept {
+                let there = vol.lookup(sd)?.filter(|e| !e.is_directory).map(|e| u64::from(e.size));
+                let ours = sizes.get(sd).filter(|s| s.0 == *size).map(|s| s.1);
+                if !theirs && (there.is_none() || there != ours) {
+                    let mut data = std::fs::read(local).map_err(|e| io(&e, "open", local))?;
+                    if let Some((cut, _)) = without_pauses(&data) {
+                        data = cut;
+                    }
+                    sizes.insert(sd.clone(), (*size, data.len() as u64));
+                    if there != Some(data.len() as u64) {
+                        vol.write_file(sd, &data)?;
+                        written.push((sd.clone(), data));
+                    }
                 }
                 on_card.push(sd.clone());
             }
@@ -778,7 +800,7 @@ impl ProjectPunch {
                 }
             }
             let names: Vec<String> = written.iter().map(|w| w.0.clone()).collect();
-            Ok((written, (names, logs, on_card)))
+            Ok((written, (names, logs, on_card, sizes)))
         })
         .await?;
         for l in logs {
@@ -786,6 +808,8 @@ impl ProjectPunch {
         }
         let text = serde_json::to_string(&on_card).unwrap_or_default();
         tokio::fs::write(&synced_file, text).await.map_err(|e| io(&e, "open", &synced_file))?;
+        // (Without it every replay is read again next time, nothing more.)
+        let _ = tokio::fs::write(&sizes_file, serde_json::to_string(&sizes).unwrap_or_default()).await;
         let (replays, files): (Vec<String>, Vec<String>) = names.into_iter().partition(|n| n.to_lowercase().ends_with(".brep"));
         if !files.is_empty() || !replays.is_empty() {
             self.log(format!("{NAME}: wrote {} and {} replays on its card ({} there)", if files.is_empty() { "no file".to_owned() } else { files.join(", ") }, replays.len(), on_card.len()));

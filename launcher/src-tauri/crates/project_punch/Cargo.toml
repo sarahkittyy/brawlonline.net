@@ -24,6 +24,8 @@ tokio.workspace = true
 sha2 = "0.11"
 # A replay's INFO chunk (recent_replays).
 flate2 = { version = "1", features = ["zlib-rs"] }
+# The chunks of a replay written without its pauses (without_pauses).
+crc32fast = "1"
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }

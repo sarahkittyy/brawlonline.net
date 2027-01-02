@@ -6,7 +6,7 @@ Requirement: every match saved locally and playable back, with a UI, likely part
 
 ## 0. What was built (2026-10-12)
 
-Decisions the user made for it (2026-10-12): the file stores, besides the inputs, **raw fighter memory** every frame (decoded later, for stats such as L-cancel %, favourite moves, shielding, matchups); playback runs in a **separate playback User folder** (Slippi's way: the same Dolphin executable, its own graphics settings and window, so a replay can play while Play is open); **descriptive file names** with the `.brep` extension; replays from a build that simulates differently are refused with "Play anyway" (§6.5, unchanged). Offline games are not recorded.
+Decisions the user made for it (2026-10-12): the file stores, besides the inputs, **raw fighter memory** every frame (decoded later, for stats such as L-cancel %, favourite moves, shielding, matchups); playback runs in a **separate playback User folder** (Slippi's way: the same Dolphin executable, its own graphics settings and window, so a replay can play while Play is open); **descriptive file names** with the `.brep` extension; replays from a build that simulates differently are refused with "Play anyway" (§6.5, unchanged). Offline Versus games are recorded too since 2027-01-01 ("Offline games" below).
 
 | Part | Where | What it does |
 |---|---|---|
@@ -24,6 +24,21 @@ Decisions the user made for it (2026-10-12): the file stores, besides the inputs
 | Tests | `harness/tests/test_replay.py`, the launcher's `replay_format` tests | A Direct game between two Dolphins: both files have the same game id, inputs and confirmed checksums, the fighters' positions move in `FTRM`; a fresh Dolphin plays each to the end with no checksum differing; on the second, a pause, steps both ways, jumps both ways, a seek to the start, holding at the end and a step back there, still with no checksum differing. A 3-player room game (Fox, Wolf, Toon Link): the three files have the same game id and result, and player 2's plays back on a fresh Dolphin, from the Direct CSS, to its end with no checksum differing. `ReplayFileTest.cpp` (Dolphin unit tests) and the launcher test cover the reader with damaged, cut and hostile files. `harness/tests/test_replay_stats.py` (2026-11-08): a two-machine session where Fox plays `flows`' "lcancel" mode (short-hop nairs, an L press before every other landing) against a still Marth; in both machines' files the `lCancel` landings grow by one on exactly the frames Fox enters `Landing_Attack_Air` and the L-cancelled ones on the pressed landings only (a 33,600-frame run: 260 landings, 130 L-cancelled, Marth 0), and both files hold the same fighter memory. |
 
 Not done yet: Unranked, Ranked and 4-player games are recorded and played by the same code but have no harness test of their own yet; the launcher's playback start (comm file, playback User folder) has not been run end to end outside the harness.
+
+### Offline games (2027-01-01, bug report #1278)
+
+Every match of the game's own Versus and Special Versus menus is recorded too, on the PC (every build and mod the plugin runs on) and on a Wii. Training, events, tournaments of the game, the single-player modes and the waiting room are not. The file is an online game's with these differences:
+
+- **`INFO`**: `mode` is `offline`, there is no match id, and a player has no uid, name or code, only their port: the launcher, the overlay and the file name show **P1 to P4**, and a computer player (`cpu`, its level 0-100 as the game keeps it) as CPU. File name: `2026-10-12 1403 Offline - P1 (Fox) vs CPU (Marth).brep`. In Replays the list says **Offline** where the mode stands, and "Offline" is one of its modes to filter by. An offline game counts for no profile, rank or history.
+- **Nothing of the match is changed while it is played.** An online match has its input put in by the session; here each frame's pads are read back from where the game took them (`gfPadSystem + 0x244`, the pads its last `updateGame` took from the slots: the fighters act on a press with these, and the "game pads" at `+0x444` are the same one frame later), from each player's own controller, a GameCube one or a Wii Remote. What playback needs beyond that is set before the match loads, where no player can see it: the random numbers from a seed of the file, the free memory cleared, the object serial counter at the value an online match starts with.
+- **`SETP`** has `offline`: the match setup as the game's own menus made it (`gmGlobalModeMelee`, the set rules, the controls), P+'s alternate costumes, the alternate stage's buttons, whether the match was framed for a 4:3 screen, the clock the stage was told, and the countdown's pads, one list per port of `[frames, pad, ...]` (the whole pad, or only its sticks and triggers when the rest is the last one's). `cd` has the countdown's buttons as an online game's file has them, for the Training Mode pack. `SIM_VERSION` is 4.
+- **Playback** starts the match from the online character select like any other file's, from a SESSION made out of `offline` (`GameBridge::OfflineSession`, mode `MODE_OFFLINE` = 7), and puts the recorded setup over the match before it loads: CPUs with their level, handicaps, items, every rule. Nothing of it is copied as it is, since a replay can come from a stranger: `OfflineMatch::Merge*` takes the fields it knows, each in the range the game's own menus can give. The order of the game's tasks is the recorded one with the online character select's own task where it is here (`OfflineTaskOrder`). Seeking, clips, highlights, rendering to video and "Play from here" work as in an online game's file.
+- **The end.** A game set is followed for 19 frames as online, a sudden death belongs to its match, and a match given up (L+R+A+START) has no winner.
+- **Pauses.** An offline match can be paused, and a pause is frames of the file in which the game stands still: each has the checksum of the one before (it covers the game's own frame counter). A Wii's file has a checksum every eighth frame only, so its `ENDG` lists them: `pauses`, `[first frame, frames]` each. The Training Mode pack counts by that frame counter and stopped at a pause, so the launcher writes a copy without those frames and without START onto its card (`project_punch/src/without_pauses.rs`).
+- **Auto L-Cancel** and input assist are in the first player's setup, +0x4D (`docs/game-code.md`): a mod may have them on by itself, as Cobalt has.
+- **Settings > Replays** is the same switch for both.
+
+Code: `OfflineMatch.{h,cpp}` (the setup in the file), `GameplaySession.cpp` "Offline games", `game-code/PPOnline/source/wii/offline_replay.inc` (the Wii's), `brep_core.h` `applyOfflineSetup` in the Training Mode pack. Tests: `OfflineMatchTest.cpp`, `harness/tests/test_offline_replay.py` (two players with a pause, a player against CPUs with items, a team battle, CPUs to a time-out: each file played back by a fresh Dolphin with every checksum compared), `test_wii_offline_replay.py` (the Wii plugin's files, played back by the PC's).
 
 Path prefixes used below:
 - `GS` = `dolphin/Source/Core/Core/Rollback/GameplaySession.cpp`
@@ -106,7 +121,7 @@ The pass log proves the key property: replaying a peer's inputs reproduces that 
 | Unranked | yes | R1 | Same session path, `sqNetAnyOkiraku` with mode Unranked (`docs/game-code.md:152`) |
 | Ranked | yes | R1 for recording, R4 for upload | Same path once Ranked exists (`docs/game-code.md:482`) |
 | Teams (4 players) | yes | after Teams exists | The format holds 4 ports from day one. The session runs 2 players today (`GameplayOnlineBackend.cpp:37-39`) |
-| Offline Versus | optional | R4 | Not driven by `Gprb::Session` today, so it has neither anchored input nor sync values (2.3). Needs a local session mode and a playback path for arbitrary rules, items, CPUs and up to 4 players (section 10, open question 2) |
+| Offline Versus | yes, since 2027-01-01 | R4 | §0, "Offline games" |
 
 A recording starts at the barrier and covers one game. Games of a set are separate files linked by match id and game number.
 
@@ -562,7 +577,7 @@ Pause and step at the loop top, keyframe store, seek and fast-forward, rewind ri
 
 ### R4: later
 
-Ranked upload and server re-simulation; Teams (4 ports); offline Versus (a local session mode plus a playback setup path for any rules); optional pass-log chunk for rollback-faithful playback and bug reports; spectating via `mirror`; an old-build archive only if needed.
+Ranked upload and server re-simulation; Teams (4 ports); optional pass-log chunk for rollback-faithful playback and bug reports; spectating via `mirror`; an old-build archive only if needed.
 
 ## 11. Test plan (existing harness)
 
@@ -592,7 +607,7 @@ Not run now (shared, CPU-bound machine). In order:
 ## 13. Open questions
 
 1. **Extension.** `.rep` is also StarCraft's. Switch to `.brep` before anything ships (the launcher's association and filter change in two places)?
-2. **Offline Versus.** In scope? It needs a local session mode (offline lag would then slow the game instead of skipping frames, as online) and a setup path for any rules, items, CPUs and 4 players.
+2. ~~**Offline Versus.**~~ Built 2027-01-01 without a local session mode: the game keeps its own input (§0, "Offline games").
 3. **Keyframe budget.** Default 1 GB and 10 s? Is a short hitch every 10 s acceptable in playback?
 4. ~~**Old builds.**~~ Decided 2026-10-09: refuse with "Play anyway", no archive in the launcher (old P+ releases are archived online). See 6.5.
 5. **Player-state fields.** Combos and punishes need hitstun, shield and last attacker; their offsets are not mapped (`docs/brawl-memory-map.md` has damage, stocks, position, facing, status, motion). Worth the reverse engineering for R3?

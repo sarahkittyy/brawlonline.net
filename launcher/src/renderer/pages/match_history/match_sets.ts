@@ -70,25 +70,32 @@ export function gamesByMatch(games: readonly FileResult[]): Map<string, FileResu
  */
 const SPECTATED_NAME = "-__ ____ Spectated ";
 
+/** An offline game's file name, the same way ("2026-12-17 0227 Offline - P1 (Mario) vs CPU (Fox)"). */
+const OFFLINE_NAME = "-__ ____ Offline - ";
+
 /** Whether a file is listed as a spectated game (SPECTATED_NAME). */
 export const isSpectatedFile = (fileName: string): boolean => /-.. .... Spectated /i.test(fileName);
 
+/** Which of the games here a tab lists (localGamesFilters). */
+export type LocalList = "own" | "spectated" | "offline";
+
 /**
  * The filters of the games here listed besides the server's sets (bug report #855): of no match in `known`, with every
- * player of `codes`, and spectated games alone (`spectated` true: the Spectated tab), none of them (false: the player's
- * own tabs) or both (undefined: logged out, the page is every game here).
+ * player of `codes`, and spectated or offline games alone (their tabs), none of the spectated ones ("own": the
+ * player's own tabs) or every one (undefined: logged out, the page is every game here).
  */
 export function localGamesFilters(
   known: readonly string[],
   codes: readonly string[],
-  spectated: boolean | undefined,
+  list: LocalList | undefined,
 ): ReplayFilter[] {
+  const name = list === "offline" ? OFFLINE_NAME : SPECTATED_NAME;
   return [
     ...(known.length > 0 ? [{ type: "session" as const, sessionIds: [...known], negate: true }] : []),
     ...codes.map((connectCode) => ({ type: "player" as const, connectCode })),
-    ...(spectated === undefined
+    ...(list === undefined
       ? []
-      : [{ type: "textSearch" as const, query: SPECTATED_NAME, searchFileNameOnly: true, negate: !spectated }]),
+      : [{ type: "textSearch" as const, query: name, searchFileNameOnly: true, negate: list === "own" }]),
   ];
 }
 
@@ -105,11 +112,14 @@ export function matchesWithCharacter(games: readonly FileResult[], character: nu
 
 /**
  * The match ids of these games, each once in their order, for the server's sets of a tab: a game whose file's name
- * says another mode is left out (one that says none may be any).
+ * says another mode is left out (one that says none may be any), and an offline game, which the server has no match of.
  */
 export function matchIdsOf(games: readonly FileResult[], filter: MatchHistoryFilter): string[] {
   const inTab = (g: FileResult) => {
     const mode = modeOfFile(g.fileName);
+    if (mode === "offline") {
+      return false;
+    }
     // (A tournament's set is a room's game to its file.)
     const rooms = filter === "tournaments" ? filter : "rooms";
     const tab = mode === "room" ? rooms : mode === "direct" ? "unranked" : mode;
@@ -118,8 +128,11 @@ export function matchIdsOf(games: readonly FileResult[], filter: MatchHistoryFil
   return [...new Set(games.filter(inTab).map((g) => g.game.sessionId ?? ""))].filter(Boolean);
 }
 
-/** The mode a replay's file name gives ("2026-12-17 0227 Room G42 - ..."), in the server's names. */
-export function modeOfFile(fileName: string): MatchHistoryItem["mode"] | undefined {
+/** The mode a replay's file name gives ("2026-12-17 0227 Room G42 - ..."), in the server's names, or offline. */
+export function modeOfFile(fileName: string): MatchHistoryItem["mode"] | "offline" | undefined {
+  if (/^\d{4}-\d{2}-\d{2} \d{4} Offline - /.test(fileName)) {
+    return "offline";
+  }
   const words = /^\d{4}-\d{2}-\d{2} \d{4} (?:Spectated )?(Room|Ranked|Unranked|Direct|2v2) G\d+/.exec(fileName);
   switch (words?.[1]) {
     case "Room":
@@ -139,17 +152,21 @@ export function modeOfFile(fileName: string): MatchHistoryItem["mode"] | undefin
 
 /** Who a player in a replay is from game to game (a room's slots change between games). */
 export const playerKey = (p: PlayerInfo): string =>
-  p.userId || p.connectCode || p.displayName || p.tag || `port:${p.port}`;
+  p.userId || p.connectCode || p.displayName || p.tag || `${p.type === 1 ? "cpu" : "port"}:${p.port}`;
+
+/** A player's name as a replay has it: an offline game's players are P1 to P4, or CPUs. */
+export const nameOf = (p: PlayerInfo): string =>
+  p.displayName || p.tag || p.connectCode || (p.type === 1 ? "CPU" : `P${p.port}`);
 
 const playersOf = (game: FileResult): string => game.game.players.map(playerKey).sort().join("|");
 
-/** A room's games further apart than this are two runs. */
+/** A room's games (or offline ones) further apart than this are two runs. */
 export const LOCAL_RUN_GAP_MS = 20 * 60 * 1000;
 
 /**
  * The sets of games of no server match, newest first, each oldest game first: a match id's games, and a room's games
  * in a row with the same players as one (each room game is a match of its own, as the server's room runs are,
- * room_runs.ts); of a tournament's games (`played`), each set's.
+ * room_runs.ts), offline games the same way; of a tournament's games (`played`), each set's.
  */
 export function localSets(games: readonly FileResult[], played: PlayedSets = NO_PLAYED_SETS): FileResult[][] {
   const setOf = (game: FileResult) => {
@@ -158,13 +175,14 @@ export function localSets(games: readonly FileResult[], played: PlayedSets = NO_
   };
   const groups = [...gamesByMatch(games).values()].sort((a, b) => startOf(a[0]) - startOf(b[0]));
   const out: FileResult[][] = [];
-  let lastIsRun = false;
+  let lastRun: "room" | "offline" | undefined;
   for (const group of groups) {
-    const roomGame = group.length === 1 && modeOfFile(group[0].fileName) === "room";
+    const mode = group.length === 1 ? modeOfFile(group[0].fileName) : undefined;
+    const run = mode === "room" || mode === "offline" ? mode : undefined;
     const last = out[out.length - 1];
     if (
-      roomGame &&
-      lastIsRun &&
+      run &&
+      run === lastRun &&
       setOf(last[0]) === setOf(group[0]) &&
       playersOf(last[0]) === playersOf(group[0]) &&
       startOf(group[0]) - startOf(last[last.length - 1]) < LOCAL_RUN_GAP_MS
@@ -173,7 +191,7 @@ export function localSets(games: readonly FileResult[], played: PlayedSets = NO_
     } else {
       out.push([...group]);
     }
-    lastIsRun = roomGame;
+    lastRun = run;
   }
   return out.reverse();
 }
