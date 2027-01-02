@@ -1,9 +1,10 @@
-//! Test mode only (staging; docs/staging.md "Tournaments"): a staging seeder's accounts, for the
-//! sidebar's one-click switch, and another launcher opened as one of them, beside this one, so one
-//! person is several players at once, each in a window of their own.
+//! Test mode only (staging; docs/staging.md "Being someone else"): every account of the staging
+//! server, for the sidebar's one-click switch, and another launcher opened as one of them, beside
+//! this one, so one person is several players at once, each in a window of their own.
 //!
-//! - `PPO_TEST_ACCOUNTS`: the file tools/staging/seed_tournaments.py writes, accounts that share one
-//!   password; the page has it as `bootstrap.testAccounts`.
+//! - `PPO_TEST_ACCOUNTS`: the file tools/staging/staging.py writes (`write_test_accounts`), each
+//!   account with a session of its own, or else the password most of them share; the page has it,
+//!   without the sessions, as `bootstrap.testAccounts`.
 //! - `PPO_TEST_LOGIN` (`{"email", "password"}`): the account a launcher opened from another one's
 //!   list logs in as at its start (renderer/initialize_app.ts); the page has it as
 //!   `bootstrap.testLogin`.
@@ -24,6 +25,9 @@ pub struct TestAccount {
     pub name: String,
     pub code: String,
     pub note: String,
+    /// The account's id and a session token for it: no password is needed. None in a list without them.
+    #[serde(skip)]
+    pub session: Option<(String, String)>,
 }
 
 /// `PPO_TEST_ACCOUNTS`' file.
@@ -64,6 +68,7 @@ pub fn parse_test_accounts(text: &str) -> Option<TestAccounts> {
                 name: a.get("name")?.as_str()?.to_string(),
                 code: text("code"),
                 note: text("note"),
+                session: Some((text("uid"), text("token"))).filter(|(uid, token)| !uid.is_empty() && !token.is_empty()),
             })
         })
         .collect();
@@ -221,17 +226,45 @@ pub fn share_project_plus(from: &str, to: &str) -> std::io::Result<bool> {
     Ok(true)
 }
 
-/// Opens another launcher as one of the seeder's accounts. The account has its own profile folder
+/// Logs a profile in to an account with its session, as `staging.py win run` does (LOGIN_SCRIPT
+/// there): Settings' accounts hold that one alone, and sessions.json its token as `plain:`. A
+/// profile that has a session of the account already is left alone.
+fn log_in_with_session(profile: &Path, account: &TestAccount, now_ms: f64) -> std::io::Result<()> {
+    let Some((uid, token)) = &account.session else {
+        return Ok(());
+    };
+    let read = |path: &Path| std::fs::read_to_string(path).ok().and_then(|text| serde_json::from_str::<Value>(&text).ok());
+    let sessions = profile.join("sessions.json");
+    if read(&sessions).is_some_and(|s| s["sessions"][uid].is_string()) {
+        return Ok(());
+    }
+    let settings_path = profile.join(ppo_settings::settings_file::FILE_NAME);
+    let mut settings = read(&settings_path).and_then(|v| v.as_object().cloned()).unwrap_or_default();
+    settings.insert(
+        "accounts".into(),
+        serde_json::json!({ "activeId": uid, "list": [{
+            "id": uid, "email": account.email, "displayName": account.name, "displayPicture": "",
+            "lastActive": ppo_common::js_json::date_to_iso_string(now_ms),
+        }] }),
+    );
+    std::fs::write(&settings_path, serde_json::to_string_pretty(&Value::Object(settings)).expect("settings are JSON"))?;
+    let text = serde_json::json!({ "version": 1, "sessions": { uid: format!("plain:{token}") } });
+    std::fs::write(&sessions, serde_json::to_string_pretty(&text).expect("sessions are JSON"))
+}
+
+/// Opens another launcher as one of the test accounts. The account has its own profile folder
 /// next to this launcher's (acct-<name>, in `PPO_TEST_PROFILES` when set). A new one starts from
 /// this profile's settings without its logins and with a replay folder of its own, its extracted
 /// game assets and its disc check, and gets the Project+ this profile has installed (the card as a
 /// hard link), so its launcher downloads, verifies and extracts nothing; when this profile has none,
 /// P+'s kept release zip is linked in instead (`PPO_TEST_PPLUS_ZIP`), and only the download is
-/// saved. The new launcher logs in by itself (`PPO_TEST_LOGIN`). A launcher already open on that
+/// saved. The new launcher is logged in by the account's session ([`log_in_with_session`]), or logs
+/// in by itself with the shared password (`PPO_TEST_LOGIN`). A launcher already open on that
 /// profile comes to the front instead (`wants_single_instance`).
 pub fn open_test_account(email: &str, user_data: &Path, exe: &Path, argv: &[String], packaged: bool) -> Result<(), String> {
-    let accounts = read_test_accounts(true).filter(|a| a.accounts.iter().any(|a| a.email == email));
-    let Some(accounts) = accounts else {
+    let accounts = read_test_accounts(true);
+    let found = accounts.as_ref().and_then(|list| Some((list, list.accounts.iter().find(|a| a.email == email)?)));
+    let Some((accounts, account)) = found else {
         return Err("That is not one of the test accounts.".into());
     };
     let profiles = env("PPO_TEST_PROFILES").map(PathBuf::from).unwrap_or_else(|| user_data.parent().unwrap_or(user_data).to_path_buf());
@@ -295,6 +328,9 @@ pub fn open_test_account(email: &str, user_data: &Path, exe: &Path, argv: &[Stri
             log::warn!("test account {email}: P+'s zip not linked (it will be downloaded): {err}");
         }
     }
+    if let Err(err) = log_in_with_session(&profile, account, ppo_common::js::date_now()) {
+        log::warn!("test account {email}: its session not written: {err}");
+    }
     let login = serde_json::json!({ "email": email, "password": accounts.password }).to_string();
     let mut command = std::process::Command::new(exe);
     if !packaged {
@@ -330,10 +366,37 @@ mod tests {
         let accounts = parse_test_accounts(text).unwrap();
         assert_eq!(accounts.password, "pw");
         assert_eq!(accounts.accounts.len(), 2);
-        assert_eq!(accounts.accounts[0], TestAccount { email: "a@x".into(), name: "A".into(), code: "12".into(), note: "TO".into() });
+        assert_eq!(accounts.accounts[0], TestAccount { email: "a@x".into(), name: "A".into(), code: "12".into(), note: "TO".into(), session: None });
         assert_eq!(accounts.accounts[1].code, "");
         assert!(parse_test_accounts(r#"{"accounts":[]}"#).is_none());
         assert!(parse_test_accounts("nope").is_none());
+    }
+
+    #[test]
+    fn logs_in_with_the_accounts_session() {
+        let text = r#"{"password":"pw","accounts":[{"uid":"u1","email":"a@x","name":"A","token":"t1"},{"uid":"u2","email":"b@x","name":"B"}]}"#;
+        let list = parse_test_accounts(text).unwrap();
+        // The page gets no sessions.
+        assert!(!serde_json::to_string(&list).unwrap().contains("t1"));
+        assert_eq!(list.accounts[1].session, None);
+        let profile = std::env::temp_dir().join(format!("ppo-test-session-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&profile);
+        fs_stat::create_dir_all(&profile).unwrap();
+        let read = |name: &str| serde_json::from_str::<Value>(&std::fs::read_to_string(profile.join(name)).unwrap()).unwrap();
+        let settings = ppo_settings::settings_file::FILE_NAME;
+        std::fs::write(profile.join(settings), r#"{"settings":{"isoPath":"x"}}"#).unwrap();
+        log_in_with_session(&profile, &list.accounts[1], 0.0).unwrap();
+        assert!(!fs_stat::exists(profile.join("sessions.json")));
+        log_in_with_session(&profile, &list.accounts[0], 0.0).unwrap();
+        assert_eq!(read("sessions.json"), serde_json::json!({ "version": 1, "sessions": { "u1": "plain:t1" } }));
+        assert_eq!(read(settings)["settings"]["isoPath"], "x");
+        assert_eq!(read(settings)["accounts"]["activeId"], "u1");
+        assert_eq!(read(settings)["accounts"]["list"][0]["lastActive"], "1970-01-01T00:00:00.000Z");
+        // Logged in already: what the launcher keeps there stays.
+        std::fs::write(profile.join("sessions.json"), r#"{"version":1,"sessions":{"u1":"enc:own"}}"#).unwrap();
+        log_in_with_session(&profile, &list.accounts[0], 0.0).unwrap();
+        assert_eq!(read("sessions.json")["sessions"]["u1"], "enc:own");
+        let _ = std::fs::remove_dir_all(&profile);
     }
 
     #[test]

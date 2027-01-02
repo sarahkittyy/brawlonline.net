@@ -385,7 +385,10 @@ set it is for). Leave the flag out (when nothing else is using the PC) for a Dol
 branch.
 
 **Being someone else.** In a staging launcher the sidebar has one more button, bottom left beside the fold
-arrow (test mode only, never in a release): the seeder's accounts, searchable, one click each. A click
+arrow (test mode only, never in a release): every account of the stage's server, searchable, one click
+each: yours and the clients' first, then the seeded ones, the fake players last. `server up`, each `win run` /
+`mac run` and the seeders write the list (`<stage>/tournament-accounts.json`) from the database, so an account
+signed up since is there at the next start. Each has a session of its own in it, so no password is asked for. A click
 opens **another launcher** as that account, beside the one clicked in, so every player has a window
 (`launcher/src-tauri/app/src/test_accounts.rs`). Each account has a profile of its own next to the first
 (`run/staging-tournaments/win/profiles/acct-<name>`), made on the first click from the clicked

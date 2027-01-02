@@ -13,9 +13,9 @@ import { useToasts } from "@/lib/hooks/use_toasts";
 import styles from "./sidebar.module.css";
 
 /**
- * Test mode only (staging; never a released launcher): the accounts a staging seeder made
- * (`PPO_TEST_ACCOUNTS`, tools/staging/seed_tournaments.py), each one click away, so one person can be many players
- * (docs/staging.md "Tournaments"). A click opens another launcher as that account, beside this one, in a profile of
+ * Test mode only (staging; never a released launcher): every account of the staging server
+ * (`PPO_TEST_ACCOUNTS`, tools/staging/staging.py), each one click away, so one person can be many players
+ * (docs/staging.md "Being someone else"). A click opens another launcher as that account, beside this one, in a profile of
  * its own (main/test_instance.ts), so every player has a window.
  */
 export const TestAccounts = React.memo(function TestAccounts() {

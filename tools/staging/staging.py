@@ -124,6 +124,8 @@ PIDS = STAGE / "pids.json"
 FAKE_STATE = STAGE / "fake-state.json"
 # The stand-in for start.gg and parry.gg (fake_platforms.py): what it answers, and its process.
 FAKE_PLATFORMS = STAGE / "fake-platforms.json"
+# The launcher's "Switch account" list (write_test_accounts).
+TEST_ACCOUNTS = STAGE / "tournament-accounts.json"
 FAKE_PLATFORMS_PID = STAGE / "fake-platforms.pid"
 SRC = STAGE / "src"
 CARGO_TARGET = STAGE / "cargo-target"
@@ -783,6 +785,7 @@ def server_up(args: argparse.Namespace) -> None:
             time.sleep(0.2)
     games_up(cfg)
     site_up(cfg)
+    write_test_accounts(cfg)
     server_status(args)
 
 
@@ -875,9 +878,10 @@ def server_seed_tournaments(args: argparse.Namespace) -> None:
     psql = [str(PG_BIN / f"psql{EXE}"), "-h", "127.0.0.1", "-p", str(cfg["pg_port"]), "-U", "pp", "-d", "brawl_staging"]
     env = dict(os.environ, PGPASSWORD=cfg["pg_password"], PGCONNECT_TIMEOUT="10",
                STAGING_PSQL=json.dumps(psql), STAGING_ACCOUNTS=f"http://127.0.0.1:{cfg['accounts_port']}",
-               STAGING_ACCOUNTS_FILE=str(STAGE / "tournament-accounts.json"))
+               STAGING_ACCOUNTS_FILE=str(TEST_ACCOUNTS))
     run([sys.executable, str(ROOT / "tools" / "staging" / "seed_tournaments.py"),
          *(["--remove"] if args.remove else []), *(["--me", args.me] if args.me else [])], env=env)
+    write_test_accounts(cfg)
 
 
 def server_seed_connections(args: argparse.Namespace) -> None:
@@ -889,10 +893,11 @@ def server_seed_connections(args: argparse.Namespace) -> None:
     psql = [str(PG_BIN / f"psql{EXE}"), "-h", "127.0.0.1", "-p", str(cfg["pg_port"]), "-U", "pp", "-d", "brawl_staging"]
     env = dict(os.environ, PGPASSWORD=cfg["pg_password"], PGCONNECT_TIMEOUT="10",
                STAGING_PSQL=json.dumps(psql), STAGING_ACCOUNTS=f"http://127.0.0.1:{cfg['accounts_port']}",
-               STAGING_ACCOUNTS_FILE=str(STAGE / "tournament-accounts.json"),
+               STAGING_ACCOUNTS_FILE=str(TEST_ACCOUNTS),
                STAGING_FAKE_PLATFORMS=str(FAKE_PLATFORMS))
     run([sys.executable, str(ROOT / "tools" / "staging" / "seed_connections.py"),
          *(["--remove"] if args.remove else []), *(["--me", args.me] if args.me else [])], env=env)
+    write_test_accounts(cfg)
 
 
 def server_platforms(args: argparse.Namespace) -> None:
@@ -923,10 +928,11 @@ def server_seed_linked(args: argparse.Namespace) -> None:
     psql = [str(PG_BIN / f"psql{EXE}"), "-h", "127.0.0.1", "-p", str(cfg["pg_port"]), "-U", "pp", "-d", "brawl_staging"]
     env = dict(os.environ, PGPASSWORD=cfg["pg_password"], PGCONNECT_TIMEOUT="10",
                STAGING_PSQL=json.dumps(psql), STAGING_ACCOUNTS=f"http://127.0.0.1:{cfg['accounts_port']}",
-               STAGING_ACCOUNTS_FILE=str(STAGE / "tournament-accounts.json"))
+               STAGING_ACCOUNTS_FILE=str(TEST_ACCOUNTS))
     run([sys.executable, str(ROOT / "tools" / "staging" / "seed_linked.py"),
          *(["--remove"] if args.remove else []), *(["--reset"] if args.reset else []),
          *(["--me", args.me] if args.me else [])], env=env)
+    write_test_accounts(cfg)
 
 
 def server_reset_db(args: argparse.Namespace) -> None:
@@ -957,10 +963,10 @@ def client_env(cfg: dict, profile: Path) -> dict[str, str]:
         "PPO_MM_HOST": u["mm_host"],
         "PPO_UPDATES_URL": u["updates"],
         "PPO_DOLPHIN_EXTRA_ARGS": json.dumps(dolphin_args),
-        # `server seed-tournaments` writes its accounts here: the launcher's sidebar (test mode) opens
+        # Every account of the stage (write_test_accounts): the launcher's sidebar (test mode) opens
         # another launcher as any of them with one click, each in a profile of its own beside this
         # one (acct-<name>; launcher src-tauri/app/src/test_accounts.rs). No file, no button.
-        "PPO_TEST_ACCOUNTS": str(STAGE / "tournament-accounts.json"),
+        "PPO_TEST_ACCOUNTS": str(TEST_ACCOUNTS),
         # Other Games' built-in games come from the stage's store (the site has none in staging).
         **({"PPO_GAMES_CATALOG": u["games"]} if u["games"] else {}),
     }
@@ -1095,6 +1101,38 @@ json.dump(d, open(f, "w", encoding="utf-8"), indent=2)
 json.dump({"version": 1, "sessions": {a["uid"]: "plain:" + a["token"]}},
           open(os.path.join(p, "sessions.json"), "w", encoding="utf-8"), indent=2)
 """
+
+
+def write_test_accounts(cfg: dict) -> None:
+    """TEST_ACCOUNTS: every account of the staging database, for the launcher's "Switch account" button
+    (sidebar, test mode; docs/staging.md "Being someone else"). `server up`, each `run` and the seeders
+    write it. The seeders' notes are kept. Each account has a session of its own here, the same one
+    every time, so that an account whose password nobody knows is one click too."""
+    try:
+        old = json.loads(TEST_ACCOUNTS.read_text(encoding="utf-8")) if TEST_ACCOUNTS.exists() else {}
+        notes = {a["email"]: a["note"] for a in old.get("accounts", []) if a.get("note")}
+        # Sarah's and the clients' own first, then the seeded ones, the made-up players last.
+        rows = json.loads(psql(cfg, f"""
+WITH u AS (
+    SELECT uid, email, display_name, connect_code, created_at,
+           encode(sha256(convert_to({sql_str('switch-account:' + cfg['pg_password'] + ':')} || uid, 'UTF8')), 'hex') AS token,
+           CASE WHEN {FAKE_ACCOUNTS} THEN 2 WHEN email ~ '^[tcl]-.*@staging[.]test$' THEN 1 ELSE 0 END AS part
+      FROM users WHERE email NOT LIKE '%-template@staging.test'
+), s AS (
+    INSERT INTO sessions (token_hash, uid, expires_at, user_agent)
+    SELECT sha256(convert_to(token, 'UTF8')), uid, now() + interval '30 days', 'staging switch account' FROM u
+    ON CONFLICT (token_hash) DO UPDATE SET expires_at = excluded.expires_at
+)
+SELECT coalesce(json_agg(json_build_object('uid', uid, 'email', email, 'name', display_name,
+                                           'code', coalesce(connect_code, ''), 'token', token)
+                         ORDER BY part, created_at DESC, email), '[]') FROM u;"""))
+    except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as e:
+        say(f"warning: the launcher's Switch account list is as it was ({e})")
+        return
+    accounts = [dict(a, note=notes.get(a["email"], "")) for a in rows]
+    tmp = TEST_ACCOUNTS.with_suffix(".tmp")
+    tmp.write_text(json.dumps({**old, "password": ACCOUNT_PASSWORD, "accounts": accounts}, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp, TEST_ACCOUNTS)
 
 
 def login_payload(login: dict) -> str:
@@ -1985,7 +2023,8 @@ def win_run(args: argparse.Namespace) -> None:
         # launcher reads as unset (its default). The update feed stays dead: a staging build must
         # not update itself to the release. Log in by hand with a real account.
         env = dict(os.environ, PPO_TEST_MODE="1", PPO_USER_DATA_DIR=str(profile), PPO_UPDATES_URL=urls(cfg)["updates"])
-        for k in ("PPO_ACCOUNTS_URL", "PPO_WEBSITE_URL", "PPO_MM_HOST", "PPO_DOLPHIN_EXTRA_ARGS", "PPO_GAMES_CATALOG"):
+        for k in ("PPO_ACCOUNTS_URL", "PPO_WEBSITE_URL", "PPO_MM_HOST", "PPO_DOLPHIN_EXTRA_ARGS", "PPO_GAMES_CATALOG",
+                  "PPO_TEST_ACCOUNTS"):
             env[k] = " "
         tag = emissary_release()
         if tag:
@@ -2006,6 +2045,7 @@ def win_run(args: argparse.Namespace) -> None:
     if login:
         subprocess.run([sys.executable, "-c", LOGIN_SCRIPT, str(profile), login_payload(login)], check=True)
         say(f"logged in to {account} ({login['email']})")
+    write_test_accounts(cfg)  # after the login, which makes the client's account the first time
     env = dict(os.environ, **win_client_env(cfg, profile))
     if args.controls:
         set_win_controls(profile, args.controls)
@@ -2388,7 +2428,9 @@ def mac_run(args: argparse.Namespace) -> None:
     if os.environ.get("PPO_REMOTE_DEBUGGING_PORT"):
         # DevTools on the Mac's launcher (127.0.0.1 there), as `win run` passes its environment on.
         env["PPO_REMOTE_DEBUGGING_PORT"] = os.environ["PPO_REMOTE_DEBUGGING_PORT"]
-    envs = " ".join(f"--env {shlex.quote(f'{k}={v}')}" for k, v in env.items() if k != "PPO_USER_DATA_DIR")
+    test_accounts = f"{MAC_HOME}/{TEST_ACCOUNTS.name}"  # the Mac's copy, written below
+    envs = " ".join(f"--env {shlex.quote(f'{k}={v}')}" for k, v in env.items()
+                    if k not in ("PPO_USER_DATA_DIR", "PPO_TEST_ACCOUNTS")) + f' --env "PPO_TEST_ACCOUNTS={test_accounts}"'
     # The P+ release the Mac's build pins (its src/ is the commit it was built from).
     rs = subprocess.run([*mac_target(cfg), f'cat "{MAC_HOME}/src/{PPLUS_RELEASE_RS.as_posix()}"'],
                         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60).stdout
@@ -2437,6 +2479,12 @@ def mac_run(args: argparse.Namespace) -> None:
         script = base64.b64encode(LOGIN_SCRIPT.encode()).decode()
         signin = f'echo {script} | base64 -D | /usr/bin/python3 - "{profile}" {login_payload(login)}\n'
         say(f"logged in to {account} ({login['email']})")
+    write_test_accounts(cfg)
+    if TEST_ACCOUNTS.exists():  # over stdin: too long for a command line
+        sent = subprocess.run([*mac_target(cfg), f'mkdir -p "{MAC_HOME}"; umask 077; cat > "{test_accounts}"'],
+                              input=TEST_ACCOUNTS.read_bytes(), capture_output=True, timeout=60)
+        if sent.returncode != 0:
+            say("warning: the Switch account list did not get to the Mac")
     mac(cfg, f'[ -d "{MAC_APP}" ] || {{ echo "no macOS staging build yet: mac build" >&2; exit 1; }}; '
              f'mkdir -p "{profile}"; {mac_seed_pplus(rel, profile) if rel else ""}{mac_share_games(profile)}'
              f'{controls}{engine}{signin}'
