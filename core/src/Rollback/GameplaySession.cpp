@@ -221,6 +221,13 @@ struct RecoveryList
   std::vector<u32> crcs;  // 0: no record of that frame
 };
 
+// An IPv4 socket of the session: its handle is needed for the voice mark and the network picked.
+class MarkableUdpSocket : public sf::UdpSocket
+{
+public:
+  using sf::Socket::getNativeHandle;
+};
+
 // One other player of the session, by in-game port (State::peers). Everything here that came
 // from the network was checked on receipt (HandleControl, PeerData.h).
 struct PeerView
@@ -244,6 +251,18 @@ struct PeerView
   Clock::time_point rx4{}, rx6{}, path_note_at{}, good4_since{};
   bool hears4 = false, hears6 = false;
   u32 path_switches = 0;
+  // A spare port (UpdateSpare). Ours for this player: its port (0: none open), when it was opened,
+  // when we last asked the player to send there, whether its packets come there (ours leave from
+  // there then), and how many were opened. And the player's own: the port it asked us to send to
+  // (0: none), since when, whether its packets from us come there (nothing goes to `port` then),
+  // and the last one that did not work.
+  u16 spare_port = 0;
+  Clock::time_point spare_since{}, spare_asked{};
+  bool on_spare = false;
+  u32 spares = 0;
+  u16 moved_port = 0, moved_failed = 0;
+  Clock::time_point moved_since{};
+  bool moved = false;
   // It left the session (a "leave" message, silence, or GekkoNet dropped it). In a match of 3-4
   // players the others play on (it is gone from the agreed frame on); otherwise the session ends.
   bool left = false;
@@ -412,6 +431,9 @@ struct State
   std::unique_ptr<sf::UdpSocket> socket;
   // IPv6 beside it (ConnectOptions::local_ip6), if this match has IPv6.
   std::unique_ptr<UdpSocket6> socket6;
+  // The spare ports, by player (PeerView::spare_port, UpdateSpare). Bound and closed by the
+  // network thread, under the mutex.
+  std::array<MarkableUdpSocket, MAX_LOBBY_PLAYERS> spare;
   // The IPv4 socket's voice mark (UdpSocket6 marks itself) and Windows' Wi-Fi media streaming
   // mode, from Connect to CloseNetwork (Online/MatchQoS.h).
   std::optional<Online::MatchQoS::Marking> qos4;
@@ -2123,8 +2145,11 @@ int SlotOf(const sf::IpAddress& from, u16 from_port)
 {
   int found = -1;
   ForEachPeer([&](int slot, const PeerView& p) {
-    if (p.confirmed && p.ip && *p.ip == from && p.port == from_port)
+    if (p.confirmed && p.ip && *p.ip == from &&
+        (p.port == from_port || (p.moved_port != 0 && p.moved_port == from_port)))
+    {
       found = slot;
+    }
     if (p.ip6 && *p.ip6 == from && p.port6 == from_port)
       found = slot;
   });
@@ -2157,6 +2182,23 @@ bool TestIpv4Dropped()
     exists = File::Exists(file);
   }
   return exists.load();
+}
+
+// Tests: PPR_GPRB_TEST_DROP_IN4_FILE=<path>: while that file exists, nothing that comes to the
+// session's IPv4 port is taken, and what it sends still goes out (UpdateSpare). Network thread.
+bool TestIn4Dropped()
+{
+  static const char* file = std::getenv("PPR_GPRB_TEST_DROP_IN4_FILE");
+  if (!file)
+    return false;
+  static Clock::time_point checked{};
+  static bool exists = false;
+  if (const auto now = Clock::now(); now - checked >= std::chrono::milliseconds(100))
+  {
+    checked = now;
+    exists = File::Exists(file);
+  }
+  return exists;
 }
 
 // Tests: PPR_GPRB_TEST_BLOCK_PORTS=<in-game ports 1-4, e.g. "4" or "2,4">: nothing the session
@@ -2221,6 +2263,26 @@ sf::Socket::Status SendTo(const void* data, std::size_t size, const sf::IpAddres
   return s.socket->send(data, size, to, port);
 }
 
+// A datagram to player `slot` over IPv4 (under s.mutex): from our spare port once its packets come
+// there, to the port it asked for, and to its first one too until it says ours come (UpdateSpare).
+sf::Socket::Status SendTo4(int slot, const void* data, std::size_t size)
+{
+  const PeerView& p = s.peers[slot];
+  const auto send = [&](u16 port) {
+    if (!p.on_spare || p.spare_port == 0)
+      return SendTo(data, size, *p.ip, port);
+    if (TestPortBlocked(*p.ip, port) || TestIpv4Dropped())
+      return sf::Socket::Status::Done;
+    return s.spare[slot].send(data, size, *p.ip, port);
+  };
+  if (p.moved_port == 0)
+    return send(p.port);
+  const sf::Socket::Status st = send(p.moved_port);
+  if (!p.moved)
+    (void)send(p.port);
+  return st;
+}
+
 // Datagrams sent to each player (GekkoNet's 'G' and 'B', the rest), those the socket did not
 // take, and the last such status (sf::Socket::Status): a long wait logs them (LogPeerWait). Any
 // thread sends.
@@ -2235,12 +2297,13 @@ void SendRaw(int slot, const std::vector<u8>& data)
 {
   if (!s.socket || slot < 0 || slot >= MAX_LOBBY_PLAYERS)
     return;
+  std::lock_guard<std::recursive_timed_mutex> lk(s.mutex);
   const PeerView& p = s.peers[slot];
   const bool six = p.via6 && p.ip6 && s.socket6;
   if (!p.expected || (!six && (!p.ip || p.port == 0)))
     return;
   const sf::Socket::Status st = six ? s.socket6->Send(data.data(), data.size(), *p.ip6, p.port6) :
-                                      SendTo(data.data(), data.size(), *p.ip, p.port);
+                                      SendTo4(slot, data.data(), data.size());
   TxCounts& tx = s_tx[slot];
   ++(!data.empty() && (data[0] == 'G' || data[0] == 'B') ? tx.gekko : tx.other);
   if (st != sf::Socket::Status::Done)
@@ -2257,7 +2320,7 @@ void UpdateSuggestPeers()
   std::vector<Suggest::Peer> to;
   ForEachPeer([&](int, const PeerView& p) {
     if (p.suggestions && !p.left && p.expected && p.ip && p.port != 0)
-      to.push_back({*p.ip, p.port});
+      to.push_back({*p.ip, p.moved_port != 0 ? p.moved_port : p.port});
   });
   Suggest::SetPeers(std::move(to));
 }
@@ -4390,6 +4453,152 @@ void UpdatePaths(Clock::time_point now)
   });
 }
 
+// ---- A spare port -------------------------------------------------------------------------------
+// A router can stop passing what comes to the game's port in the middle of a match while what the
+// game sends still goes out (bug reports #1215 and #1244: 10-24 s into a match, the server and the
+// next match fine; in two weeks of speed reports a third of the matches that ended in 7 s of
+// silence were silent one way only). The router's entry for the port is what broke, so a new port
+// works. A player not heard from for SPARE_QUIET is asked, over the way that still works, to send
+// to another port of ours: an 'N' message with its number, every SPARE_ASK_EVERY, from our port,
+// and from the new one, which opens our router for the player. The player sends to both ports
+// until our 'N' says its packets come on the new one, and to that alone from then on; ours leave
+// from there too. Both keep their address, and only an address that is the player's already can
+// ask, so nobody else can move a match.
+// A new port that brings nothing within SPARE_TRY (a router that changes ports, both ways dead, an
+// older build, which ignores 'N') is given up, and both are as before. The player is gone after
+// GekkoNet's 7.2 s as ever, so a second port is tried at most.
+constexpr u8 SPARE_DATAGRAM = 'N';
+constexpr std::size_t SPARE_SIZE = 4;  // 'N', the port (big endian), 1: yours come there
+constexpr auto SPARE_QUIET = std::chrono::milliseconds(1000);
+constexpr auto SPARE_ASK_EVERY = std::chrono::milliseconds(100);
+constexpr auto SPARE_KEEP_EVERY = std::chrono::milliseconds(1000);  // once its packets come there
+constexpr auto SPARE_TRY = std::chrono::milliseconds(3000);
+constexpr u32 SPARES_MAX = 20;  // a session
+
+void CloseSpare(int slot, sf::SocketSelector& selector)
+{
+  PeerView& p = s.peers[slot];
+  if (p.spare_port == 0)
+    return;
+  selector.remove(s.spare[slot]);
+  s.spare[slot].unbind();
+  p.spare_port = 0;
+  p.on_spare = false;
+}
+
+// 'N' from our port and the spare one.
+void AskForSpare(int slot, Clock::time_point now)
+{
+  PeerView& p = s.peers[slot];
+  p.spare_asked = now;
+  const u8 ask[SPARE_SIZE] = {SPARE_DATAGRAM, static_cast<u8>(p.spare_port >> 8),
+                              static_cast<u8>(p.spare_port & 0xFF),
+                              static_cast<u8>(p.on_spare ? 1 : 0)};
+  const u16 to = p.moved_port != 0 ? p.moved_port : p.port;
+  (void)SendTo(ask, sizeof(ask), *p.ip, to);
+  if (!TestPortBlocked(*p.ip, to) && !TestIpv4Dropped())
+    (void)s.spare[slot].send(ask, sizeof(ask), *p.ip, to);
+}
+
+// Network thread, under s.mutex.
+void UpdateSpare(Clock::time_point now, sf::SocketSelector& selector)
+{
+  if (s.peer_left || s.phase == Phase::Ended || s.phase == Phase::Error)
+    return;  // the session is over: nothing to save
+  ForEachPeer([&](int slot, PeerView& p) {
+    if (p.left)
+    {
+      CloseSpare(slot, selector);
+      return;
+    }
+    if (!p.seen || !p.confirmed || !p.ip || p.port == 0 || p.via6)
+      return;
+    if (p.moved_port != 0 && !p.moved && now - p.moved_since >= SPARE_TRY)
+    {
+      INFO_LOG_FMT(BRAWLBACK, "gprb: P{} does not hear us on its port {}; only its first one again",
+                   slot + 1, p.moved_port);
+      p.moved_failed = p.moved_port;
+      p.moved_port = 0;
+      UpdateSuggestPeers();
+    }
+    const bool quiet = now - p.last_packet >= SPARE_QUIET;
+    if (p.spare_port != 0 && !p.on_spare && now - p.spare_since >= SPARE_TRY)
+    {
+      INFO_LOG_FMT(BRAWLBACK, "gprb: nothing from P{} on our port {}: closed", slot + 1,
+                   p.spare_port);
+      CloseSpare(slot, selector);
+    }
+    // The spare port went quiet as the first one did: another.
+    if (p.on_spare && quiet)
+      CloseSpare(slot, selector);
+    if (p.spare_port == 0)
+    {
+      if (!quiet || p.spares >= SPARES_MAX)
+        return;
+      MarkableUdpSocket& sock = s.spare[slot];
+      sock.setBlocking(false);
+      ++p.spares;
+      if (sock.bind(sf::Socket::AnyPort) != sf::Socket::Status::Done)
+        return;
+      if (s.net_opts.adapter)
+      {
+        (void)Common::NetworkAdapter::SendFrom(
+            static_cast<Common::NetworkAdapter::NativeSocket>(sock.getNativeHandle()),
+            *s.net_opts.adapter);
+      }
+      selector.add(sock);
+      p.spare_port = sock.getLocalPort();
+      p.spare_since = now;
+      WARN_LOG_FMT(BRAWLBACK, "gprb: nothing from P{} for {} ms: asking it to send to our port {}",
+                   slot + 1,
+                   std::chrono::duration_cast<std::chrono::milliseconds>(now - p.last_packet).count(),
+                   p.spare_port);
+      AskForSpare(slot, now);
+      return;
+    }
+    if (now - p.spare_asked >= (p.on_spare && now - p.spare_since >= SPARE_TRY ? SPARE_KEEP_EVERY :
+                                                                                 SPARE_ASK_EVERY))
+      AskForSpare(slot, now);
+  });
+}
+
+// A datagram of player `slot` came to our spare port (network thread, under s.mutex).
+void OnSparePacket(int slot, Clock::time_point now)
+{
+  PeerView& p = s.peers[slot];
+  if (p.on_spare)
+    return;
+  p.on_spare = true;
+  INFO_LOG_FMT(BRAWLBACK, "gprb: P{}'s packets come on our port {}, {} ms after it was opened",
+               slot + 1, p.spare_port,
+               std::chrono::duration_cast<std::chrono::milliseconds>(now - p.spare_since).count());
+  AskForSpare(slot, now);
+}
+
+// Player `slot` asks for its packets on another port of its own (under s.mutex).
+void OnSpareAsked(int slot, const u8* data)
+{
+  PeerView& p = s.peers[slot];
+  const u16 port = static_cast<u16>((data[1] << 8) | data[2]);
+  if (port < 1024 || port == p.port || port == p.moved_failed)
+    return;
+  if (port != p.moved_port)
+  {
+    WARN_LOG_FMT(BRAWLBACK, "gprb: P{} does not hear us on its port {}: our packets go to its port "
+                            "{} too",
+                 slot + 1, p.moved_port != 0 ? p.moved_port : p.port, port);
+    p.moved_port = port;
+    p.moved = false;
+    p.moved_since = Clock::now();
+    UpdateSuggestPeers();
+  }
+  if ((data[3] & 1) && !p.moved)
+  {
+    p.moved = true;
+    INFO_LOG_FMT(BRAWLBACK, "gprb: P{} hears us on its port {}", slot + 1, port);
+  }
+}
+
 // ---- The loop watch -----------------------------------------------------------------------------
 // A network session whose frames stop coming. EmissaryRecomp against Dolphin, 2026-11-18: after the
 // start barrier the recomp ran one frame in 10.3 s, its GekkoNet sent nothing (the peer dropped it
@@ -4596,28 +4805,43 @@ void NetThread()
     WatchLoop();
     if (selector.wait(sf::milliseconds(5)))
     {
-      // IPv4's datagrams, then IPv6's (Rollback/UdpSocket6.h).
+      // IPv4's datagrams, then IPv6's (Rollback/UdpSocket6.h), then the spare ports' (UpdateSpare;
+      // only this thread opens and closes them).
       bool six = false;
+      int spare = -1;
+      const auto next_spare = [&spare] {
+        for (++spare; spare < MAX_LOBBY_PLAYERS; ++spare)
+        {
+          if (s.peers[spare].spare_port != 0)
+            return true;
+        }
+        return false;
+      };
       while (true)
       {
         std::size_t received = 0;
         std::optional<sf::IpAddress> from;
         unsigned short from_port = 0;
-        if ((six ? s.socket6->Receive(buf.data(), buf.size(), received, from, from_port) :
+        if ((spare >= 0 ?
+                 s.spare[spare].receive(buf.data(), buf.size(), received, from, from_port) :
+             six ? s.socket6->Receive(buf.data(), buf.size(), received, from, from_port) :
                    s.socket->receive(buf.data(), buf.size(), received, from, from_port)) !=
                 sf::Socket::Status::Done ||
             !from)
         {
-          if (!six && s.socket6)
+          if (!six && spare < 0 && s.socket6)
           {
             six = true;
             continue;
           }
+          six = false;
+          if (next_spare())
+            continue;
           break;
         }
         if (received == 0)
           continue;
-        if (!six && TestIpv4Dropped())
+        if (!six && (TestIpv4Dropped() || (spare < 0 && TestIn4Dropped())))
           continue;
         // Only control packets may come from an address that is not a peer's yet
         // (HandleControl decides); everything else must come from a peer.
@@ -4632,6 +4856,8 @@ void NetThread()
             PeerView& from_peer = s.peers[slot];
             from_peer.last_packet = Clock::now();
             (six ? from_peer.rx6 : from_peer.rx4) = from_peer.last_packet;
+            if (spare == slot)
+              OnSparePacket(slot, from_peer.last_packet);
             ++(buf[0] == 'G' || buf[0] == 'B' ? from_peer.rx_gekko : from_peer.rx_other);
             if (buf[0] == 'F')
               ++from_peer.rx_pieces;
@@ -4703,7 +4929,16 @@ void NetThread()
         {
           // ping: answer with the same payload
           buf[0] = 'Q';
-          (void)SendTo(buf.data(), received, *from, from_port);
+          std::lock_guard<std::recursive_timed_mutex> lk(s.mutex);
+          if (six)
+            (void)SendTo(buf.data(), received, *from, from_port);
+          else
+            (void)SendTo4(slot, buf.data(), received);
+        }
+        else if (buf[0] == SPARE_DATAGRAM && received == SPARE_SIZE && known)
+        {
+          std::lock_guard<std::recursive_timed_mutex> lk(s.mutex);
+          OnSpareAsked(slot, buf.data());
         }
         else if (buf[0] == 'K' && received == 2 && known)
         {
@@ -4801,6 +5036,7 @@ void NetThread()
         }
       });
       CheckMarking(now);
+      UpdateSpare(now, selector);
       // A player never heard from at all: its own connect to another player failed, so it never
       // started a session. Everyone gives up (the leave below tells the others at once) rather
       // than waiting on the CSS for good.
@@ -4925,6 +5161,13 @@ void CloseNetwork()
       s.socket->unbind();
     s.socket.reset();
     s.socket6.reset();
+    for (MarkableUdpSocket& sock : s.spare)
+      sock.unbind();
+    for (PeerView& p : s.peers)
+    {
+      p.spare_port = 0;
+      p.on_spare = false;
+    }
   }
   std::lock_guard lk(s.gekko_rx_mutex);
   s.gekko_rx.clear();
@@ -10778,12 +11021,6 @@ std::optional<std::string> ArmSyncTest(const SyncTestOptions& options)
 }
 
 // SFML keeps a socket's handle protected; the match's IPv4 socket is marked by it.
-class MarkableUdpSocket : public sf::UdpSocket
-{
-public:
-  using sf::Socket::getNativeHandle;
-};
-
 std::optional<std::string> Connect(const ConnectOptions& options)
 {
   std::lock_guard<std::recursive_timed_mutex> lk(s.mutex);
@@ -12170,6 +12407,8 @@ picojson::value Status()
       p["address"] = picojson::value(q.ip ? EndpointText(*q.ip, q.port) : std::string());
       p["address6"] = picojson::value(q.ip6 ? EndpointText(*q.ip6, q.port6) : std::string());
       p["path"] = picojson::value(q.via6 && q.ip6 ? "ipv6" : "ipv4");
+      p["spare_port"] = picojson::value(static_cast<double>(q.on_spare ? q.spare_port : 0));
+      p["moved_port"] = picojson::value(static_cast<double>(q.moved ? q.moved_port : 0));
       p["path_switches"] = picojson::value(static_cast<double>(q.path_switches));
       p["handle"] = picojson::value(static_cast<double>(q.handle));
       p["gekko_dropped"] = picojson::value(q.gekko_dropped);

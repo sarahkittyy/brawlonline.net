@@ -389,3 +389,41 @@ def test_match_moves_to_ipv6_when_ipv4_goes_quiet(backend6: OnlineBackend,
         assert _peer(g)["path_switches"] == 2, _peer(g)
         assert "works both ways again; its packets go over IPv4" in _log(g.inst)
         g.c.mm_cancel()
+
+
+@pytest.mark.gpu
+def test_match_goes_on_over_a_spare_port(backend4: OnlineBackend,
+                                         dolphin: Callable[..., DolphinInstance],
+                                         gpu_backend: str, tmp_path: Any) -> None:
+    """A router stops passing what comes to one player's port in the middle of the match, and what
+    the player sends still goes out (PPR_GPRB_TEST_DROP_IN4_FILE; bug reports #1215, #1244: the
+    match ended after 7 s). Within about a second the player asks the other for its packets on
+    another port and the match plays on; the same again once that player's router is well: the
+    spare port stays in use."""
+    from test_online_game import _connected_direct
+    cut = tmp_path / "drop-in4"
+    a, b, _, _ = _connected_direct(backend4, dolphin, gpu_backend, "spare-port", ("wes", "xena"),
+                                   env=({"PPR_GPRB_TEST_DROP_IN4_FILE": str(cut)}, None))
+    _running((a, b), 300)
+    assert all(_peer(g)["spare_port"] == 0 and _peer(g)["moved_port"] == 0 for g in (a, b))
+    assert all("our port" not in _log(g.inst) for g in (a, b))
+    t0 = time.monotonic()
+    cut.write_text("x")
+    _wait(lambda: _peer(a)["spare_port"] and _peer(b)["moved_port"], 10, "the spare port in use")
+    took = time.monotonic() - t0
+    print(f"on the spare port after {took:.1f} s")
+    assert 0.9 < took < 4   # a second of silence first
+    port = _peer(a)["spare_port"]
+    assert _peer(b)["moved_port"] == port
+    _running((a, b), 600)   # ten seconds of match, past the 7.2 s that ended it
+    cut.unlink()
+    _running((a, b), 300)
+    assert _peer(a)["spare_port"] == port and _peer(b)["moved_port"] == port
+    for g in (a, b):
+        log = _log(g.inst)
+        assert "peer timed out" not in log and "nothing from P1 for 7" not in log
+        assert "went quiet" not in log
+    assert "asking it to send to our port" in _log(a.inst)
+    assert "asking it to send to our port" not in _log(b.inst)
+    for g in (a, b):
+        g.c.mm_cancel()
