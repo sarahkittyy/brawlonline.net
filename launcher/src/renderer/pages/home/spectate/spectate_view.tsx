@@ -727,6 +727,7 @@ const LivePlayerName = ({ player }: { player: LivePlayer }) => {
         <Tooltip title={TwitchMessages.account(stream.login)} disableInteractive={true}>
           <span
             className={styles.twitchMark}
+            data-own-click=""
             data-testid="twitch-live"
             onClick={(e) => {
               e.stopPropagation();
@@ -1090,6 +1091,14 @@ const FeaturedGame = ({
       onWatch(game);
     }
   };
+  // A double click anywhere on it watches, as on a row; not one on what has a click of its own (Watch, the card's
+  // picture, a tournament's name, Twitch's logo) or in a player's hover card, a portal whose clicks React bubbles.
+  const onDoubleClick = (e: React.MouseEvent<HTMLElement>) => {
+    const target = e.target as Element;
+    if (e.currentTarget.contains(target) && !target.closest("button, [role=link], [data-own-click]")) {
+      watch();
+    }
+  };
   const watchButton = (
     <Button
       variant="contained"
@@ -1115,11 +1124,13 @@ const FeaturedGame = ({
         data-testid="featured-game"
         data-stream={game.id}
         onPointerDown={onPointerDown}
+        onDoubleClick={onDoubleClick}
       >
         {/* The picture watches too, as a stream's does (the button in it is the keyboard's and the controller's). */}
         <div
           className={clsx(styles.cardPicture, !busy && !watching && styles.cardWatchable)}
           onClick={watch}
+          data-own-click=""
           data-testid="featured-picture"
         >
           {stageIcon ? (
@@ -1146,6 +1157,7 @@ const FeaturedGame = ({
       data-testid="featured-game"
       data-stream={game.id}
       onPointerDown={onPointerDown}
+      onDoubleClick={onDoubleClick}
     >
       {stageIcon ? (
         <img className={styles.featuredStage} src={stageIcon} alt="" />

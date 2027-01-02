@@ -218,6 +218,8 @@ The ballpark: CPU, RAM and disk allow **thousands** of concurrent games, far bey
   mode. It is filled while any is ticked, is remembered on the computer as the games are, and Auto play picks only from
   it; the featured game stays as it is. One small button, because the bar has no room for more on one line at a middle
   width.
+- **Double click** (board card, 2027-01-02): one anywhere on the featured game watches it, as its Watch button does (the
+  list's rows watch at the first click).
 - **Stock icons of a mod's game:** P+'s icon when P+ has the character (game-stage-tables.md, Characters), else the
   game's picture in a circle (as the hover card's game) in its place.
 - **A stage without a picture:** stage pictures come off the player's own copy of the game (P+'s game assets, a mod's

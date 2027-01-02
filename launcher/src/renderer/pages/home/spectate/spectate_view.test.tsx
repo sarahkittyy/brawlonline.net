@@ -257,6 +257,31 @@ describe("SpectateView", () => {
     expect(onWatch).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    ["the wide box", []],
+    ["the card beside the streams", [stream("zed", 3)]],
+  ])("watches the top game by a double click anywhere on it, once: %s", (_, streams) => {
+    const top = game("dddddddddddd", "2026-10-14T02:01:00Z");
+    const onWatch = vi.fn();
+    const options = { showFeatured: true, onWatch, streams };
+    const { unmount } = view({ kind: "ready", games: [top] }, options);
+    fireEvent.click(screen.getByTestId("featured-players"));
+    expect(onWatch).not.toHaveBeenCalled();
+    fireEvent.doubleClick(screen.getByTestId("featured-players"));
+    expect(onWatch).toHaveBeenCalledTimes(1);
+    expect(onWatch).toHaveBeenCalledWith(top);
+    // Watch watches by its click: the double click adds nothing.
+    fireEvent.doubleClick(screen.getByTestId("featured-watch"));
+    expect(onWatch).toHaveBeenCalledTimes(1);
+    unmount();
+    view(
+      { kind: "ready", games: [top] },
+      { ...options, watching: { status: "watching", stream: top.id, waitingForGame: false } },
+    );
+    fireEvent.doubleClick(screen.getByTestId("featured-players"));
+    expect(onWatch).toHaveBeenCalledTimes(1);
+  });
+
   it("shows the top game's ranks and characters, mirrored on one line and all alike when wrapped", () => {
     const top = game("dddddddddddd", "2026-10-14T02:01:00Z", {
       players: [
