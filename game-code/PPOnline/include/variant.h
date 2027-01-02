@@ -47,7 +47,7 @@
 #ifndef PPON_STRIKE_HINT
 #define PPON_STRIKE_HINT 1
 #endif
-// What only the PC's launcher can turn on (Settings > Game): potato mode (potato.cpp), no screen shake and the red
+// The player's own settings (the launcher's Settings > Game, the Wii app's Preferences): potato mode (potato.cpp), no screen shake and the red
 // flash on a missed L-cancel (screen_shake.cpp, red_flash.cpp).
 #ifndef PPON_LAUNCHER_LOOKS
 #define PPON_LAUNCHER_LOOKS 1

@@ -48,10 +48,11 @@ class Pair:
     """A Wii and a PC, both on Ranked's character select."""
 
     def __init__(self, backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu: str, test: str,
-                 names: tuple[str, str], pc_env: dict[str, str] | None = None) -> None:
+                 names: tuple[str, str], pc_env: dict[str, str] | None = None,
+                 files: dict[str, bytes] | None = None) -> None:
         self.backend = backend
         self.uw, self.up = (backend.create_user(n, n.upper()[:4]) for n in names)
-        self.wii: WiiGame = boot_wii(dolphin, "wii", self.uw, gpu, test)
+        self.wii: WiiGame = boot_wii(dolphin, "wii", self.uw, gpu, test, files=files)
         self.pc = T._boot(dolphin, "wii-pc", backend, self.up, gpu, test, "gameplay", env=pc_env)
         T._both(self.wii.to_main_menu, self.pc.to_main_menu)
         T._both(self.wii.to_online_page, self.pc.to_online_page)
@@ -211,7 +212,11 @@ def test_wii_ranked_opponent_disappears(backend: OnlineBackend, dolphin: Callabl
 
     def asked() -> Any:
         assert not stopped(p.wii), stopped(p.wii)
-        r = backend._http("GET", f"/v1/ranked/result?matchId={p.match_id}&uid={p.uw.uid}")
+        try:
+            r = backend._http("GET", f"/v1/ranked/result?matchId={p.match_id}&uid={p.uw.uid}")
+        except OSError as e:                  # one connection on this PC that got no answer: asked again
+            print("no answer:", e)
+            return None
         return r if r["status"] != "ASSIGNED" else None
     try:
         r = _wait(asked, 240, "the set settled")

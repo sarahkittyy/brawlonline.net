@@ -397,7 +397,7 @@ with this. A mod whose stages ask for uneven numbers gains the same.
 
 Every online game is kept as a `.brep` in `Brawl Online Replays` on the SD card, named and built as the PC client's
 (docs/design/replays.md): the same game id, setup and inputs, so it plays back in the launcher once copied into its
-replay folder. Off: the app's Options, Save replays (`plugins/bo-noreplay.bin` on the card). Not with the game on USB
+replay folder. Off: the app's Preferences, Save Replays (`plugins/bo-noreplay.bin` on the card). Not with the game on USB
 (its driver drops writes), and not for offline games. `source/wii/replay_tape.cpp` is the format, `replay.cpp` the
 console's side; both are in the plugin (the heap of the two blocks has 4 KB to spare).
 
@@ -506,7 +506,7 @@ of the downloads works, and Make SD card onto the drive.
 - With Project+ on an SD card too, the SD card's is played, unless Options > Sources says USB.
 - The same files copied to an SD card: the app puts Project+'s own loader and codes back.
 - The game can't write to the drive: no replays, no `bo-log.txt`, and a sign-in in the game lasts until a restart (one in the app
-  is kept). There is no room for the lag codes. Options leaves out Less input lag and Save replays.
+  is kept). There is no room for the lag codes. Preferences leaves out Less Input Lag and Save Replays.
 - Seen on a real Wii: one start with these two files, put there by hand (Seimy, bug reports #1252 and #1254, 2027-01-01, app 3
   and game 3, Wii Lite, split .wbfs). No online match yet. Before that, builds up to December 19 stopped at a black screen:
   a read of the drive never came back while Brawl was read from it too. Dolphin can't show that.
@@ -607,7 +607,35 @@ Pictures without a server: a build with `WII_CHAT_DEMO=1` has a made-up player "
 that line over the picture, which a console can't. A new number every second: the round trip the console measures
 all through the match, plus one frame, for the PC's number has a frame of polling in it. With 3 or 4 players it is the slowest connection's.
 It starts 56 of 640 units from the side: a tube TV that hides more than that cuts the word, not the number.
-Off: the app's Options, Show ping (`plugins/bo-noping.bin` on the card).
+Off: the app's Preferences, Show Ping (`plugins/bo-noping.bin` on the card).
+
+## Preferences
+
+Options > Preferences in the app (`wii/app/preferences.h`) is one scrolling list of what the PC's launcher has in Settings and
+a console can have too. They are kept on the card and read by the game once, at its main menu: a change counts from the next Play.
+
+| Row | The launcher's | Kept in | In the game |
+| --- | --- | --- | --- |
+| Pause Behavior | the same | `bo-prefs.bin` hold | `LOCAL.codes` bit 2; below |
+| Results Screen | the same | results | `LOCAL.codes` bit 3 (docs/game-code.md, Results screen) |
+| Waiting Room, CPU Character | the same | cpu, cpuKind | `SKINS.roomCpu`, `roomCpuKind` (`training_room.cpp`) |
+| Chat | Disable Chat | noChat | the chat's block is not loaded, and the server is told: nobody's lines come |
+| Ranked Opponent's Name | Ranked Opponent: Blind | blind | "????" in the lines and on the stage select, "[Hidden]" under the damage. The replay has the name |
+| Show Ping | - | `bo-noping.bin` | `match_hud.cpp` |
+| Save Replays | the same | `bo-noreplay.bin` | `replay.cpp` |
+| Potato Mode | the same | potato | `LOCAL.potato` (`potato.cpp`) |
+| Screen Shake, Red Flash on Missed L-Cancel | the same | noShake, redFlash | `LOCAL.codes` bits 0 and 1 |
+| Less Input Lag | - | `lag.bin` in the app's folder | the app's codes (Input delay, above) |
+
+- `plugins/bo-prefs.bin` is 32 bytes, `include/wii/prefs.h`, the same header for the app and the plugin. 0 is the default of every
+  byte; a new setting takes the next spare one. Dolphin writes `LOCAL` and `SKINS` on a PC, `source/wii/prefs.cpp` here.
+- Hold is Project+'s own "Hold Start to Pause" for a GameCube controller. That code is in the GameCube pads' read only, so a
+  Classic Controller's or Wii Remote's START is held back by `prefs::holdStart`: 50 frames, and a tap goes on from a pause.
+- The results screen can last half a minute, and no inputs come during it: once a match is decided the other players' pongs count
+  as a sign of life (`Lobby::over`, `MeshRoom::over`), or the console took them for gone after 7.2 s. A room has its next game
+  at once. The others are not told that this player is on the results screen, as a PC tells them.
+- Left out: the input delay (the console picks it), and music on or off, which Brawl has itself (Options > Sound).
+- Tests: `harness/tests/test_wii_preferences.py`.
 
 ## The room's tags
 

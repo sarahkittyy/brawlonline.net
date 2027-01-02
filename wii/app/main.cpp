@@ -24,8 +24,6 @@ static constexpr unsigned Build=CHECK_BUILD;
 static const char* root="sd:/apps/brawl-wii-check";
 alignas(32) static Byte reply[wire::Max+52];
 static bool writeExact(const char* path,const Byte* data,unsigned n);
-static constexpr const char* noReplays="sd:/Project+/pf/plugins/bo-noreplay.bin";
-static constexpr const char* noPing="sd:/Project+/pf/plugins/bo-noping.bin";
 #include "trace.h"
 #ifdef BENCH
 namespace bench { static volatile bool wanted=false; }   // the PC asked for the game (bench.h)
@@ -235,6 +233,7 @@ static bool packOnUsb=false;                     // the chosen Project+: the gam
 static unsigned haveApp=Build,haveGame=~0u;      // what the update check has to beat; ~0: no plugin of ours to replace
 static char modeLine[64];
 #include "report.h"
+#include "preferences.h"
 static const char *checkSelection(bool usb) {
     const char *mount=start::mountFor(usb,usbAsSd,cardMoved);
     if(!mount || !start::plan.loader[0]) return start::plan.issue;
@@ -351,6 +350,7 @@ static void findMedia() {
         }
     }
     readAccount(packDrive);
+    preferences::load();
     if(problem) {
         start::plan.issue=problem;
     } else if(game!=sources::Disc && scan.copies>1) start::plan.issue="Multiple copies on selected Brawl drive.";
@@ -515,10 +515,8 @@ static bool checkScreen(bool sd,bool first) {
         ui::nav.enabled[ui::Account]=canReport && signin::drive && !ui::restart && !attemptedWrite;
         ui::nav.enabled[ui::Retry]=ui::refresh;
         ui::nav.enabled[ui::Report]=ui::nav.enabled[ui::Bug]=canReport;
-        ui::nav.enabled[ui::LessLag]=canReport && !packOnUsb;
+        ui::nav.enabled[ui::Preferences]=canReport && (preferences::offered() || !packOnUsb);
         ui::nav.enabled[ui::Channel]=canReport && wiichannel::offered;
-        ui::nav.enabled[ui::ShowPing]=canReport && access("sd:/Project+/pf/plugins",F_OK)==0;
-        ui::nav.enabled[ui::SaveReplays]=ui::nav.enabled[ui::ShowPing] && !packOnUsb;
         ui::nav.visible=!attemptedWrite && !ui::restart && canReport;
         // Not signed in: the home screen opens on Sign in (owner 2026-12-20), once per screen.
         if(focusSignIn && ui::nav.visible && ui::nav.enabled[ui::SignIn] && !ui::nav.advanced) ui::nav.focus=ui::SignIn;
@@ -758,22 +756,10 @@ static bool checkScreen(bool sd,bool first) {
                     VIDEO_WaitVSync();
                     continue;
                 }
-                if(ui::nav.focus==ui::LessLag) {
-                    const bool ok=writeExact("lag.bin",(const Byte*)(ui::lessLag?"OFF1":"ON 1"),4);
-                    if(ok) ui::lessLag=!ui::lessLag;
-                    snprintf(ui::report,sizeof ui::report,"%s",ok?"Saved. Used the next time you press Play.":"Could not save. Check the SD card.");
-                    finish();
-                    VIDEO_WaitVSync();
-                    continue;
-                }
-                if(ui::nav.focus==ui::SaveReplays || ui::nav.focus==ui::ShowPing) {
-                    // The plugin looks for these files at the main menu (game-code, wii/replay.cpp).
-                    const bool ping=ui::nav.focus==ui::ShowPing;
-                    bool& on=ping?ui::showPing:ui::saveReplays;
-                    const char* const offFile=ping?noPing:noReplays;
-                    const bool ok=on?writeExact(offFile,(const Byte*)"OFF1",4):!remove(offFile);
-                    if(ok) on=!on;
-                    snprintf(ui::report,sizeof ui::report,"%s",ok?"Saved. Used the next time you press Play.":"Could not save. Check the SD card.");
+                if(ui::nav.focus==ui::Preferences) {
+                    ui::nav.visible=false;
+                    ui::report[0]=0;
+                    preferences::run();
                     finish();
                     VIDEO_WaitVSync();
                     continue;
@@ -947,8 +933,6 @@ void Startup::run() {
         // On unless the card says off: each of the two downloads brings this file (tools/wii/release.py).
         Byte lag[4];
         ui::lessLag=!readExact("lag.bin",lag,4) || memcmp(lag,"OFF1",4);
-        ui::saveReplays=access(noReplays,F_OK)!=0;
-        ui::showPing=access(noPing,F_OK)!=0;
         entropy::start();
         report::keep();
         trace::mark("settings");

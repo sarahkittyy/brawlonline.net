@@ -71,6 +71,7 @@ struct GameReport {
     const char* text;
     unsigned char unreachable;                // failed: slots (bits) that could not be reached
     bool active,inMatch,afterMatch,setupReady,quitLeft;
+    bool results;                             // on the results screen: the game is over for the room, nobody waits for it
     bool set,setDone;                         // the session plays a best-of set; it is decided
     unsigned char unheard;                    // the session ended with these ports never heard
     unsigned char wins[4],pickers;

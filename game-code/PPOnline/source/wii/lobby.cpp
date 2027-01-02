@@ -382,6 +382,7 @@ RoomState Lobby::step(unsigned now) {
                 for(unsigned j=1;j<9;++j) if(probe.bytes[j]!=b[j]) same=false;
                 if(same) {
                     probe.pending=false;
+                    if(over) heard=now;
                     const unsigned sample=Transport::took(*q,now-probe.when);
                     if(timing.pong(sample,probe.when+sample)) {     // when it came, not when we got to it
                         lastRtt=sample;

@@ -45,6 +45,7 @@ struct MeshRoom {
     GsMessage steps; TeamSteps team_;
     Pointer pointer;                          // ours on the stage select
     MeshSetup setup; bool configured,seeded,haveInit,haveStart,inputsActive;
+    bool over;                                // Lobby::over
     bool behind;                              // Lobby::behind
     unsigned seed,seeds[3];
     Byte init[32];

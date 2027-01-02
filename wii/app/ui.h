@@ -68,7 +68,7 @@ static Yuv sample(int x,int y) {
 static char sources[96],pc[100],game[100],startInfo[100];
 static bool restart=false,refresh=false,usbAutoMiss=false;
 static bool verified=false,homebrewWarning=false;
-static bool lessLag=true,saveReplays=true,showPing=true,details=false,allowDetails=false;
+static bool lessLag=true,details=false,allowDetails=false;
 static const char *boot="Launcher / loader";
 static const char *sdInfo="",*usbInfo="",*loader="",*autoInfo="";
 static Navigation nav;
@@ -282,8 +282,7 @@ static void show(const char* action,bool done=false) {
         else if(pc[0]) centre(note,pc,205);
         footer="Up / Down   Move       A   Select       HOME / START   Exit";
     } else if(nav.visible) {
-        const char *const titles[]={"Game info","Updates","SD test","USB Play","Sources",lessLag?"Less input lag: On":"Less input lag: Off",saveReplays?"Save replays: On":"Save replays: Off",
-            showPing?"Show ping: On":"Show ping: Off","Add to Wii Menu","Report a problem","Account","Exit"};
+        const char *const titles[]={"Game info","Updates","SD test","USB Play","Preferences","Sources","Add to Wii Menu","Report a problem","Account","Exit"};
         static_assert(sizeof titles/sizeof *titles==PageCount-Summary,"one title per option");
         int shownRows=0;
         for(int i=Summary;i<PageCount;++i) shownRows+=nav.enabled[i];
@@ -300,9 +299,7 @@ static void show(const char* action,bool done=false) {
         const char *hint=nav.focus==Summary?"View drives and launcher details":
             nav.focus==Retry?"Check for updates":
             nav.focus==Sources?savedMethod:
-            nav.focus==LessLag?"Project+ on SD only. Turn it off if the picture misbehaves.":
-            nav.focus==SaveReplays?"Online games go to Brawl Online Replays on the SD card":
-            nav.focus==ShowPing?"At the top left during an online match":
+            nav.focus==Preferences?"Pausing, chat, replays, the picture and more":
             nav.focus==Channel?"Start Brawl Online without opening Homebrew Channel":
             nav.focus==Report?"Tell us about a bug. Your logs are sent with it.":
             nav.focus==Account?(linked[0]?"Sign out of Brawl Online on this Wii":"Sign in to Brawl Online on this Wii"):

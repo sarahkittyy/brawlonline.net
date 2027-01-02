@@ -5,6 +5,7 @@ struct Identity {
     const char *version, *engineVersion, *game;
     // Optional lower-case hex Ed25519 public key. Never include the private seed.
     const char *chatKey = nullptr;
+    bool blind = false;                       // Ranked shows no name of the opponent (prefs.h)
 };
 enum Request { Hello, Unranked, Direct, RoomGame, Ranked, Twos };
 // A search that goes on after a match that did not happen (Ranked, 2v2): who to avoid, and which.

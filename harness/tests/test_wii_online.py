@@ -217,8 +217,10 @@ def link() -> tuple[NetSim | None, dict[str, dict[str, Any]]]:
 
 def boot_wii(dolphin: Callable[..., DolphinInstance], name: str, user: OnlineUser, video: str, test: str,
              low_lag: bool = True, signed_in: bool = True, env: dict[str, str] | None = None,
-             wide: bool = True, files: dict[str, bytes] | None = None) -> WiiGame:
+             wide: bool = True, files: dict[str, bytes] | None = None, extension: str = "") -> WiiGame:
+    """`extension`: a Wii Remote with that plugged in beside the GameCube controller (wiimote_input)."""
     cfg = InstanceConfig(cpu_thread=False, video_backend=video, standard_controllers=(0,),
+                         wiimote_ini={"Wiimote1": {"Source": 1, "Extension": extension}} if extension else {},
                          # Debugging turns the JIT's call/return shortcut off: a protection fault inside a function
                          # leaves its stack uneven, and Dolphin then crashed in the console's self-test.
                          config_args=["Dolphin.Interface.UsePanicHandlers=False",

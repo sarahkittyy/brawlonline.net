@@ -80,8 +80,6 @@ endif
 CXXFLAGS += -DWII_PLAYER=1
 # A console plays Project+ alone: without the parts for REX, Raturdays, Brawl Minus and the like (include/variant.h).
 CXXFLAGS += -DPPON_OLD_STAGE_SELECT=0 -DPPON_MOVED_ROSTER=0 -DPPON_MODELS_BY_NAME=0 -DPPON_WORD_BUTTONS=0 -DPPON_RESTORE_ONLINE=0 -DPPON_REBUILD_RULES=0 -DPPON_OTHER_FONTS=0 -DPPON_STRIKE_HINT=0
-# What the PC's launcher alone can turn on.
-CXXFLAGS += -DPPON_LAUNCHER_LOOKS=0
 ifeq ($(WII_CHAT_DEMO),1)
 CXXFLAGS += -DWII_CHAT_DEMO=1
 endif

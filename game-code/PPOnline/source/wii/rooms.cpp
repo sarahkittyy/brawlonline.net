@@ -606,7 +606,7 @@ void Rooms64::supervise(unsigned ms) {
     if(over && !rg.ended) { rg.ended=true; rg.matchEnded=ms; }
     if(rg.sawMatch && !g.inMatch && g.active && !rg.hasPickers) { rg.hasPickers=true; rg.pickers=g.pickers; }
     if(g.quitLeft && !rg.hasPickers) { rg.hasPickers=true; rg.pickers=0; }
-    const bool sceneLeft=screenNow==0?rg.ended && ms-rg.matchEnded>5000:screenNow!=5;
+    const bool sceneLeft=g.results || (screenNow==0?rg.ended && ms-rg.matchEnded>5000:screenNow!=5);
     if(over && sceneLeft && g.active && (g.set?!g.setDone:g.setupReady)) {
         // The set goes on in this session, or the same game is run back at once.
         ++rg.games;

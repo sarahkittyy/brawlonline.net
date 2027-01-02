@@ -75,6 +75,7 @@ void MeshGame::face() {
 RoomState MeshGame::step(unsigned ms) {
     if(out) return lobby->state=BothLocked;   // until the game has left its match
     if(!s.net || s.net->state()!=Playing) return lobby->state=Silent;
+    s.over=*port->finished;
     s.step(ms);
     face();
     return lobby->state;

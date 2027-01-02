@@ -32,7 +32,7 @@ void NetGame::rankedBegin(unsigned ms) {
     s.firstGame=1; s.memberCount=1;
     s.ports[1]=s.members[1][0]=1;
     s.on=ticket.localPort<2;
-    ping.begin(ticket.player[other].name,ms);
+    ping.begin(id->blind?BlindName:ticket.player[other].name,ms);
     quality=Quality{};
     ranked.pongs=room.pongs;
     ranked.inSet=true;
@@ -223,7 +223,7 @@ bool NetGame::rankedCommand(const PPOM::Request& q,PPOM::Response& r,unsigned ms
     if(connected) {
         m.mmState=PPOM::MM_CONNECTION_SUCCESS; m.role=room.match.host?1:2; m.sessionPhase=3;
         const TicketPlayer& p=ticket.player[1-(ticket.localPort&1)];
-        toUnits(m.peerName,PPOM::NAME_LEN,p.name); toUnits(m.peerCode,PPOM::CODE_LEN,p.code);
+        toUnits(m.peerName,PPOM::NAME_LEN,id->blind?BlindName:p.name); toUnits(m.peerCode,PPOM::CODE_LEN,p.code);
     } else if(begun && !menu.needsClose && (t==Draining || t==Matched || t==Punching || t==Settling || t==RawReady)) m.mmState=PPOM::MM_OPPONENT_CONNECTING;
     else m.mmState=PPOM::MM_MATCHMAKING;
     return true;

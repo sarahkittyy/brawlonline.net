@@ -21,6 +21,7 @@ const char* characterName(unsigned kind) {
     const char* n=kind<sizeof characters/sizeof *characters?characters[kind]:nullptr;
     return n?n:"a character";
 }
+void SetPlay::callOther(const char* name) { copyText(names[1-local][0],sizeof names[0][0],name); }
 void SetPlay::begin(const GameTicket& t,unsigned host) {
     wipe(this,sizeof *this);
     if(!t.set.on || t.set.memberCount<1 || t.set.memberCount>2 || t.localPort>3) return;

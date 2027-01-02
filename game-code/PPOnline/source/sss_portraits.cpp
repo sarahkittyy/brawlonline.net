@@ -562,8 +562,9 @@ namespace SssPortraits {
         }
     }
 
-#ifdef WII_NATIVE   // (a Wii refuses Ranked: no badges, their memory for the match)
-    u8 hiddenNames() { return 0; }
+#ifdef WII_NATIVE   // (no badges on a Wii, their memory for the match)
+    static u8 s_hiddenNames = 0;
+    u8 hiddenNames() { return s_hiddenNames; }
     static void deleteBadgeModel() {}
 #else
     // ---- The rank badges (card 2177) ---------------------------------------------------------
@@ -785,9 +786,9 @@ namespace SssPortraits {
                 if (s_pv[k].present == 1 && b >= 1 && b <= RoomBar::RANK_BADGES)
                     g_sssPortraits.badge[s_pv[k].local ? 0 : 1] = b;
             }
+#endif
             s_hiddenNames = st->hiddenNames & 0x0F;
             g_sssPortraits.hiddenNames = s_hiddenNames;
-#endif
             s_havePreview = true;
             s_task = NULL;
             start();

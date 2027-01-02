@@ -287,6 +287,7 @@ void MeshRoom::step(unsigned now) {
                     for(unsigned i=1;equal && i<9;++i) equal=p.bytes[i]==b[i];
                     if(!equal) continue;
                     p.waiting&=~(1u<<port);
+                    if(over) o.heard=now;             // lobby.h
                     const unsigned sample=Transport::took(*q,now-p.when);
                     if(o.timing.pong(sample,p.when+sample)) { o.rtt=o.timing.measured?unsigned(o.timing.controlMs):sample; o.measured=true; }
                     break;

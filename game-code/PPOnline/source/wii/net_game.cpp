@@ -123,7 +123,8 @@ GameReport NetGame::report() {
     g.failed=failed; g.text=errorText; g.unreachable=failed?Byte(unreachablePorts()):0;
     g.active=connected && menu.inRoom && !menu.needsClose;
     g.inMatch=g.active && armed==room.index+1 && room.barrier.local.atS && !finished;
-    g.afterMatch=finished && screen==PPOM::SCREEN_MATCH;
+    g.results=PPOM::g_block.local.results!=0;
+    g.afterMatch=finished && screen==PPOM::SCREEN_MATCH && !g.results;
     g.setupReady=armed==room.index+1 && !finished;
     g.pickers=pickers;
     for(unsigned i=0;i<4;++i) g.wins[i]=wins[i];
@@ -281,7 +282,9 @@ void NetGame::stepAnswer(PPOM::Response& r,unsigned ms) {
         auto& p=g.pv[g.pvCount];
         p.present=1; p.charKind=held[i].lock.kind; p.costume=shownCostume(held[i].lock.css,held[i].costume);
         p.local=i==ticket.localPort;
-        toUnits(p.name,PPOM::NAME_LEN,ticket.player[i].name);
+        const bool hide=kind==NetRanked && id->blind && !p.local;
+        toUnits(p.name,PPOM::NAME_LEN,hide?BlindName:ticket.player[i].name);
+        if(hide) g.hiddenNames|=Byte(1u<<i);  // "[Hidden]" under their damage (match_hud.cpp)
         g.pvPort[g.pvCount++]=Byte(i+1);
     }
     if(v.page.count<=sizeof g.page) { g.nPage=v.page.count; for(unsigned i=0;i<v.page.count;++i) g.page[i]=v.page.id[i]; }
@@ -337,6 +340,7 @@ bool NetGame::matchTick(unsigned ms) {
         if(!poolStages.count) for(Byte s:DefaultStages) poolStages.add(s);
         if(kind==NetRanked) rankedBegin(ms);
         set.begin(ticket,start.host-1u);
+        if(kind==NetRanked && id->blind) set.callOther(BlindName);
         set.together=kind==NetRanked;
         if(set.on) localLog("set: best of %u from game %u\n",set.format.bestOf,set.setGame(1));
         localLog("connected: P%u of %u, host %u\n",ticket.localPort+1,ticket.count,unsigned(ticket.host));

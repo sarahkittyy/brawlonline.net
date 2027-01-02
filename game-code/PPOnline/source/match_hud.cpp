@@ -314,7 +314,7 @@ namespace MatchHud {
     // frame of polling in it, the round trip measured here has not (as wii/delay.h and net_ranked.cpp add it).
     // With 3 or 4 players the slowest connection's. On the left, so a tube TV that hides
     // more of the picture than PING_LEFT takes from the word, not from the number (at the right, 44 units in, a
-    // real one still cut the number). Off with the app's Show ping.
+    // real one still cut the number). Off with the app's Show Ping.
     static const float PING_LEFT = 56.0f, PING_TOP = 26.0f;
     static const u32 PING_FRAMES = 60, PING_FRAME_MS = 17;
     static u32 s_pingShown = 0, s_pingAge = PING_FRAMES;   // ms (0: nothing measured), frames drawn since

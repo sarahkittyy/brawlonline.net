@@ -6,6 +6,7 @@
 #include "wii/rooms_api.h"
 #include "wii/chat_api.h"
 #include "wii/replay.h"
+#include "wii/prefs.h"
 #include "wii/game_log.h"
 #include "online.h"
 #include "skins.h"
@@ -136,6 +137,7 @@ void playerTick(unsigned ms) {
 #endif
         suggest::readSwitch();
         Skins::readCard();
+        prefs::read();
         if(!readProfile()) {
             localLog("missing profile\n");
             liveAuth=1;
@@ -159,11 +161,15 @@ void playerTick(unsigned ms) {
     static bool begun,chatting;
     static unsigned since;
     if(!since && roomsCode::api) since=ms?ms:1;   // from here on, not from boot: the menu is later than 2 s and the key was never waited for
-    if(!chatting && Online::inScene("muMenuMain")) chatting=chat::start(player.uid,player.playKey);
+    // Disable Chat: its block is not even loaded, but for the sign-in screen, which is in it.
+    const bool noChat=prefs::on.noChat;
+    if(noChat) chat::disable(true);
+    else if(!chatting && Online::inScene("muMenuMain")) chatting=chat::start(player.uid,player.playKey);
     if(!begun) chat::tick(ms,false);          // the key is made in here; from the sign-in on the room block does it (net_game.cpp chatTick)
     player.chatKey=chat::chatKey();
+    player.blind=prefs::on.blind;
     // hello carries the chat key, made about 140 ms after the start. Without one nobody waits longer than 2 s: no chat then, the rest plays.
-    if(roomsCode::api && !begun && (player.chatKey || ms-since>2000)) { begun=true; roomsCode::api->begin(player); replays.begin(player); }
+    if(roomsCode::api && !begun && (player.chatKey || noChat || ms-since>2000)) { begun=true; roomsCode::api->begin(player); replays.begin(player); }
     if(socket && socket->state()==Failed && !menu.inRoom) {
         menu.detach();
         if(!stopUdp()) return;

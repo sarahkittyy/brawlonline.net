@@ -34,6 +34,7 @@ struct SetPlay {
     void publish(Byte game,GsMessage& m) const;
     void publish(Byte game,TeamSteps& m) const;
     bool teams() const { return on && count>1; }
+    void callOther(const char* name);                               // the lines' name for the other player
     int result(Byte winnerPort,unsigned stage);                     // a side, 0xfe a draw, -1 neither
     void notCounted() { if(on) { --firstGame; reported=false; } }   // a quit game is played again
     bool takeReport(const SetWorld& w,StepReport64& r);             // true: something new for mm

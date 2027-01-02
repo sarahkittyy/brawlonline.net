@@ -12,6 +12,7 @@
 #ifdef WII_PLAYER
 #include "wii/rooms_api.h"
 #include "wii/replay.h"
+#include "wii/prefs.h"
 #include "wii/network.h"
 #endif
 #include "wii/rb_check.h"
@@ -683,6 +684,7 @@ extern "C" void boRestorePads() {
         asm volatile("mftb %0":"=r"(s.at));
 #ifdef WII_PLAYER
         memcpy(s.pad.data,(void*)(0x805bad00+64*padIndex),64);
+        if(usingClassic()) prefs::holdStart(s.pad.data);
 #else
         memcpy(s.pad.data,(void*)(usingClassic()?0x805bae00:0x805bad00),64);
 #endif
@@ -1838,6 +1840,7 @@ void gameTick(unsigned ms) {
 #endif
     lobbyHints=suggest::enabled()?hint:nullptr;
     clockMs=ms;
+    room.over=desktopFinished;
     asm volatile("mftb %0":"=r"(clockAt));
 #ifdef WII_RB_TEST
     if(rbTestLive()) return;

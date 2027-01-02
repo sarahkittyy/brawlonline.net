@@ -10,6 +10,7 @@ enum : int { KindCount=sizeof kinds/sizeof *kinds, Sessions=4, LogMax=64*1024, R
 static const char gameLog[]="Project+/pf/plugins/bo-log.txt";   // the game's (game-code, wii/game_log.cpp)
 static bool crashed=false;                       // the game's last run ended in a crash
 static const char* drive() { return signin::drive?signin::drive:"sd"; }
+static const char* options();                    // preferences.h
 
 // The game's log is from its last run only, and the next one writes over it: kept as logs/game-1.txt, the ones before move up.
 static void keep() {
@@ -75,7 +76,7 @@ static void addCard(Zip& zip) {
     if(!usbAsSd) { usbdrive::about(line,sizeof line); say("USB drive",line); }
     say("drives",ui::sources); say("Project+",start::plan.issue?start::plan.issue:ui::startInfo); say("loader",start::plan.loader);
     say("game files",ui::game); say("updates",ui::pc);
-    snprintf(line,sizeof line,"less lag %d, replays %d, ping %d",ui::lessLag,ui::saveReplays,ui::showPing); say("options",line);
+    say("options",options());
     snprintf(line,sizeof line,"state %d, start %d, link up at %u ms",online::state,online::why,online::linkAt); say("network",line);
     struct statvfs v{};
     if(!statvfs("sd:/",&v)) {

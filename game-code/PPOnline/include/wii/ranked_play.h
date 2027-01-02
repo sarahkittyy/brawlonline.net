@@ -5,6 +5,7 @@
 // (PeerData.cpp, UpdateMatchQuality) and the reports to the accounts service (Ranked.cpp), which go through mm
 // (docs/rooms-protocol.md, "Accounts calls"). No game address and no network here.
 namespace wii {
+const char BlindName[]="????";                // Ranked Opponent: Blind (prefs.h), as the PC's Ranked.h
 struct PingCheck {
     enum : unsigned { AskMs=180,Samples=8,MeasureMs=3000,GiveUpMs=8000,AnswerSeconds=15,WaitSeconds=15,LingerMs=1500,
         CancelMs=1000,StuckMs=15000 };
