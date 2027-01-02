@@ -68,7 +68,12 @@ A PC runs the game several times faster than the screen and saves its whole stat
 - **Memory decides the cost.** The CPU reads the second memory (MEM2) at some 140 MB/s, and saving a frame copies
   about 220 pages. So `l2Features` switches on what the game leaves off in the L2 cache (64-byte fetches, a second
   castout buffer, a second miss under way), as libogc's `L2Enhance` does. That happens once, when the module is loaded
-  at the main menu, and it makes the whole game faster. Pages are copied by the CPU or by the locked cache's DMA:
+  at the main menu, and it makes the whole game faster. The game counts on 32-byte fetches in one place, though: a
+  skeleton worked out in the locked cache goes to memory by DMA, past the caches, and a 64-byte fetch of what lies beside
+  it brings its old last matrix back. That is the one a fighter's shield hangs on, so shields were drawn the size of a
+  fist, or jumped between small and big, in some matches, offline too. `dropEnds` takes those lines out again right
+  before each such DMA. (Dolphin has no second cache and never shows this.) Pages are copied by the CPU or by the locked
+  cache's DMA:
   `measure` checks and times both at the session's first match and takes the faster one that is right. The caches' work
   for all pages comes first and the copies after it: between two copies the same work waits for the bus and takes four
   times as long.

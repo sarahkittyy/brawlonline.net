@@ -427,7 +427,31 @@ static U readSpeed(U a) {
     const U ticks=now()-t;
     return Bytes*61/(ticks|!ticks);   // MB/s
 }
+// What the 64-byte fetches do to the game. It works a skeleton out in the locked cache: the matrices' lines go out of the
+// caches, and the DMA puts the new ones into memory only. Its first and last line may be half of 64 bytes whose other half
+// is something else's. When that was read in between, the old matrices came back into the second cache with it, and the
+// processor went on with them. The last matrix of a fighter is the one the shield hangs on (Mario 285 bones, Link 308,
+// Marth 333), 7 times its size while it is up, and its size on the screen comes from the rows in that line: shields
+// the size of a fist, or jumping between small and big, for as long as the match's memory lies like that, in every mode.
+// So those two lines go out once more right before the DMA. (A session does that for every line, boRbLcStore. View
+// matrices are read by the GPU alone.)
+static void dropEnds() {
+    enum : U { At=0x8015d8c0u,To=0x801d7a38u,Room=0x800009c0u }; // LCStoreData's only way in; behind SkinStub (rb_replay.cpp)
+    const U code[6]={
+        0x7cc32a14,  // add r6,r3,r5
+        0x38c6ffff,  // addi r6,r6,-1
+        0x7c0018ac,  // dcbf 0,r3
+        0x7c0030ac,  // dcbf 0,r6
+        0x7c0004ac,  // sync
+        0x48000000u|((To-Room-20)&0x3fffffcu)};
+    if(*(const volatile U*)At!=(0x48000000u|(To-At))) return; // there already, or another game's code
+    for(U i=0;i<6;++i) ((volatile U*)Room)[i]=code[i];
+    DCFlushRange((const void*)Room,24); ICInvalidateRange((const void*)Room,24);
+    *(volatile U*)At=0x48000000u|((Room-At)&0x3fffffcu);
+    DCFlushRange((const void*)At,4); ICInvalidateRange((const void*)At,4);
+}
 void l2Features() {
+    dropEnds();
     U hid4; asm volatile("mfspr %0,1011":"=r"(hid4));
     if(!(hid4&0x80000000u) || (hid4&0x24200000u)) return;
     const U level=irqOff();
