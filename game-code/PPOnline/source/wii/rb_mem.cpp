@@ -741,6 +741,19 @@ const U fixed[][2]={
     {0x805baf04,0x700},{0x805bb608,0x238},{0x805bb860,0x20},{0x805bbfc0,0x4c8},{0x805bf860,0x5760},
     {0x805ca1c0,0xa0},{0x807824d4,4},{0x935f0000,0x2200}};
 bool borrowed(U heap);
+// The Wii Remotes' driver (Broadcom's, in the SDK) has two pools of buffers in the WiiPad heap, 84 of its 90 KB, and hands
+// them out from the radio's interrupts at any time; who has which, and where each list of free ones begins and ends, is in
+// its own memory (0x804fd448 on), which is not in the set. Put back alone, the buffers' links end that list early: the next
+// one asked for is at address 0, and the console stops, often minutes later (bug #1300). The rest of the heap is the game's
+// own, its queue of pads among it, and has to go back.
+bool cutRemotePools() {
+    enum : U { Starts=0x80525eb8u,Ends=0x80525edcu,Fixed=5,Pools=9 }; // the first five pools are in the driver's own memory
+    for(U i=Fixed;i<Pools;++i) {
+        const U lo=((const volatile U*)Starts)[i],hi=((const volatile U*)Ends)[i];
+        if(lo<hi && gameMemory(lo,hi-lo) && !cut(lo,hi)) return false;
+    }
+    return true;
+}
 bool collect() {
     s.ranges=0;
     auto table=(const volatile U*)0x80494958;
@@ -772,7 +785,7 @@ bool collect() {
     // applied to a different call frame can overwrite its return address.
     // Keep the object in the set and leave the active stack below it alone.
     if(s.packed && !cut(0x805b4e80,0x805b4fd8)) return false;
-    return cut(0x80611f40,0x80611f60) && cut(0x805b7660,0x805b7680) && cut(0x804a3e90,0x804a4408) &&
+    return cutRemotePools() && cut(0x80611f40,0x80611f60) && cut(0x805b7660,0x805b7680) && cut(0x804a3e90,0x804a4408) &&
            cut(0x805b5034,0x805b5054);
 }
 void mark() {

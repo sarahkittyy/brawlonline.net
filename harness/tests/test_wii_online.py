@@ -17,6 +17,7 @@ and takes PPHARNESS_WII_SECONDS, _BURN_MS, _WAITING and _LINK (below).
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -327,13 +328,55 @@ def play(pc: T.Game, wii: WiiGame, seconds: float, burn_ms: float = 0) -> dict[s
             "samples": samples}
 
 
+def remote_pools(wii: WiiGame) -> dict[int, tuple[int, int]]:
+    """The Wii Remote driver's two pools in the WiiPad heap: how many buffers are free by its count, and in its list
+    (rb_mem.cpp, cutRemotePools). Bug #1300: a rollback put the buffers back without the list, and the console stopped."""
+    heap, size = struct.unpack(">2I", wii.c.read_mem(0x80494958 + 7 * 16 + 4, 8))
+    wii.c.pause()                       # a list read while the game runs has no end now and then
+    try:
+        table, mem = wii.c.read_mem(0x80525E28, 16 * 9), wii.c.read_mem(heap, size)
+    finally:
+        wii.c.resume()
+    out = {}
+    for k in (5, 6):
+        at, _last, _size, total, taken = struct.unpack_from(">2I3H", table, 16 * k)
+        n = 0
+        while heap <= at < heap + size and n <= total:
+            n, at = n + 1, struct.unpack_from(">I", mem, at - heap)[0]
+        assert total, "the driver's pools are not where they were"
+        out[k] = (total - taken, n)
+    return out
+
+
+@contextlib.contextmanager
+def busy_remote(wii: WiiGame) -> Iterator[None]:
+    """The Classic Controller out of the Wii Remote and in again all the time: the game writes to it, as for rumble."""
+    stop = threading.Event()
+
+    def run() -> None:
+        k = 0
+        while not stop.wait(0.25):
+            k += 1
+            try:
+                wii.c.wiimote_input(0, extension="none" if k & 1 else "classic")
+            except HarnessError:
+                return
+    t = threading.Thread(target=run)
+    t.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        t.join()
+
+
 @pytest.mark.parametrize("low_lag", [True, False], ids=["low-lag", "stock"])
 def test_wii_direct(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str,
                     low_lag: bool) -> None:
     """A Wii and a PC in Direct: they meet by connect code, play the same match, every confirmed frame is the same."""
     test = f"wii-direct-{'low-lag' if low_lag else 'stock'}"
     ua, ub = backend.create_user("Wendy", "WEND"), backend.create_user("Percy", "PERC")
-    wii = boot_wii(dolphin, "wii", ua, gpu_backend, test, low_lag)
+    wii = boot_wii(dolphin, "wii", ua, gpu_backend, test, low_lag, extension="Classic")
     sim, ini = link()
     pc = T._boot(dolphin, "wii-pc", backend, ub, gpu_backend, test, "gameplay", dolphin_ini=ini)
     T._both(wii.to_main_menu, pc.to_main_menu)
@@ -357,8 +400,10 @@ def test_wii_direct(backend: OnlineBackend, dolphin: Callable[..., DolphinInstan
         stands(wii, pc)
         wii.shot("05-no-match")
         raise
-    rep = play(pc, wii, float(os.environ.get("PPHARNESS_WII_SECONDS", "60")),
-               float(os.environ.get("PPHARNESS_WII_BURN_MS", "0")))
+    with busy_remote(wii):
+        rep = play(pc, wii, float(os.environ.get("PPHARNESS_WII_SECONDS", "60")),
+                   float(os.environ.get("PPHARNESS_WII_BURN_MS", "0")))
+    rep["remote pools"] = pools = remote_pools(wii)
     wii.shot("05-match")
     pc.shot("05-match")
     if sim:
@@ -368,6 +413,7 @@ def test_wii_direct(backend: OnlineBackend, dolphin: Callable[..., DolphinInstan
     (wii.out / "report.json").write_text(json.dumps(rep, indent=1))
     print(json.dumps(rep, indent=1))
     m, (at, pc_at) = rep["wii"], rep["elapsed"]
+    assert all(free == listed for free, listed in pools.values()), ("the Wii Remote driver's buffers", pools)
     if rep["pc"]["phase"] == "running":
         assert at > 600 and abs(at - pc_at) < 120, rep["elapsed"]
     else:                                   # the match is over: both ended it at the same frame
