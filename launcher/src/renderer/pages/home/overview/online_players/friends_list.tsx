@@ -30,6 +30,7 @@ import { ensureWatchGame } from "@/lib/spectate/watch_game";
 import { useTwitchStreamMap } from "@/lib/twitch/use_twitch";
 import { useServices } from "@/services";
 
+import { countryLabel } from "./country_filter";
 import { MainSlot } from "./main_slot";
 import styles from "./online_players.module.css";
 
@@ -54,11 +55,12 @@ const matches = (p: SocialPlayer, needle: string) =>
  * Home's Friends tab (docs/design/friends.md): requests to the player first (accept / decline),
  * then the friends online with what they are doing (a room the player can see, with JOIN; a game
  * others can watch, with WATCH), then the offline ones (folding), then the player's own requests
- * waiting for an answer (Cancel). The search box filters it; a code that is no friend's offers a
- * request. Left click: a chat tab; right click: the player's menu.
+ * waiting for an answer (Cancel). The search box and its flag filter it; a code that is no friend's
+ * offers a request. Left click: a chat tab; right click: the player's menu.
  */
 export const FriendsList = ({
   needle,
+  country,
   rawQuery,
   hasStockIcons,
   rooms,
@@ -66,6 +68,8 @@ export const FriendsList = ({
   onMenu,
 }: {
   needle: string;
+  /** The country picked beside the search box: only the friends with its flag. */
+  country: string | null;
   rawQuery: string;
   hasStockIcons: boolean;
   rooms: RoomList | undefined;
@@ -93,15 +97,17 @@ export const FriendsList = ({
       friendsOffline.push(f);
     }
   }
-  const shownOnline = friendsOnline.filter((p) => matches(p, needle));
-  const shownOffline = friendsOffline.filter((p) => matches(p, needle));
-  const incoming = needle === "" ? lists.incoming.filter((p) => !ignored.includes(p.uid)) : [];
-  const outgoing = needle === "" ? lists.outgoing : [];
-  const offlineListed = offlineOpen || needle !== "" ? shownOffline : [];
+  const filtering = needle !== "" || country !== null;
+  const shows = (p: SocialPlayer) => matches(p, needle) && (!country || p.country === country);
+  const shownOnline = friendsOnline.filter(shows);
+  const shownOffline = friendsOffline.filter(shows);
+  const incoming = !filtering ? lists.incoming.filter((p) => !ignored.includes(p.uid)) : [];
+  const outgoing = !filtering ? lists.outgoing : [];
+  const offlineListed = offlineOpen || filtering ? shownOffline : [];
   // The rows drawn, a step at a time as the list is scrolled down, in the sections' order (requests, online, offline,
   // sent); from the top again for another search.
   const total = incoming.length + shownOnline.length + offlineListed.length + outgoing.length;
-  const rows = useRowsShown(total, { reset: needle });
+  const rows = useRowsShown(total, { reset: `${country}:${needle}` });
   let left = rows.shown;
   const upTo = <T,>(list: T[]): T[] => {
     const part = list.slice(0, left);
@@ -118,15 +124,16 @@ export const FriendsList = ({
   if (!lists.loaded) {
     return <p className={styles.notice}>{Messages.connecting()}</p>;
   }
-  if (needle === "" && lists.friends.length + incoming.length + outgoing.length === 0) {
+  if (!filtering && lists.friends.length + incoming.length + outgoing.length === 0) {
     return null;
   }
-  if (needle !== "" && shownOnline.length + shownOffline.length === 0) {
+  if (filtering && shownOnline.length + shownOffline.length === 0) {
     const code = rawQuery.trim();
     return (
       <div className={styles.notice} data-testid="friends-no-match">
-        {Messages.noFriendMatch(code)}
-        {CODE.test(code) && (
+        {Messages.noFriendMatch([code, country && countryLabel(country)].filter(Boolean).join(", "))}
+        {/* (Not for a friend the flag alone leaves out.) */}
+        {CODE.test(code) && !lists.friends.some((p) => matches(p, needle)) && (
           <div>
             <Button
               size="small"
@@ -247,11 +254,11 @@ export const FriendsList = ({
           <button
             type="button"
             className={styles.sectionToggle}
-            aria-expanded={offlineOpen || needle !== ""}
+            aria-expanded={offlineOpen || filtering}
             data-testid="friends-offline-toggle"
             onClick={() => setOfflineOpen(!offlineOpen)}
           >
-            {offlineOpen || needle !== "" ? (
+            {offlineOpen || filtering ? (
               <ArrowDropDownRoundedIcon style={{ fontSize: 16 }} />
             ) : (
               <ArrowRightRoundedIcon style={{ fontSize: 16 }} />

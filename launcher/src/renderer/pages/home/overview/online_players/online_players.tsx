@@ -31,6 +31,7 @@ import { useServices } from "@/services";
 import type { AdminPlayer } from "@/services/backend/types";
 
 import { ContentBlock } from "../content_block/content_block";
+import { CountryFilter, countryLabel } from "./country_filter";
 import { FriendsList } from "./friends_list";
 import { MainSlot } from "./main_slot";
 import styles from "./online_players.module.css";
@@ -64,7 +65,13 @@ const matches = (p: SocialPlayer, needle: string) =>
  * An admin account's offline players, after the online ones (the server's most recently seen, or those the search
  * finds among every account); none for anyone else.
  */
-function useOfflinePlayers(enabled: boolean, needle: string, online: SocialPlayer[], ownUid?: string) {
+function useOfflinePlayers(
+  enabled: boolean,
+  needle: string,
+  country: string | null,
+  online: SocialPlayer[],
+  ownUid?: string,
+) {
   const isAdmin = useIsAdmin();
   const { backendService } = useServices();
   const refresh = useAdminRefresh((s) => s.count);
@@ -102,8 +109,8 @@ function useOfflinePlayers(enabled: boolean, needle: string, online: SocialPlaye
     return data
       .filter((p) => p.uid !== ownUid && !onlineUids.has(p.uid))
       .map(({ banned, ...p }) => ({ player: p as SocialPlayer, banned }))
-      .filter(({ player }) => matches(player, needle));
-  }, [on, data, online, ownUid, needle]);
+      .filter(({ player }) => matches(player, needle) && (!country || player.country === country));
+  }, [on, data, online, ownUid, needle, country]);
 }
 
 /**
@@ -122,7 +129,7 @@ function useOfflinePlayers(enabled: boolean, needle: string, online: SocialPlaye
  * Friends: FriendsList. Its person+ button opens a box for a friend's code under the header.
  *
  * The magnifier opens a search box under the header that filters the tab's list by name or code
- * as you type (Esc or the X closes it).
+ * as you type, and a flag beside it that filters it by country too (Esc or the X closes both).
  */
 export const OnlinePlayers = React.memo(function OnlinePlayers({
   trailing,
@@ -138,6 +145,7 @@ export const OnlinePlayers = React.memo(function OnlinePlayers({
   const message = useSocial((s) => s.state.message);
   const online = useSocial((s) => s.state.online);
   const ignored = useSocial((s) => s.state.ignored);
+  const friends = useSocial((s) => s.state.friends.friends);
   const incoming = useSocial((s) => s.state.friends.incoming.filter((p) => !s.state.ignored.includes(p.uid)).length);
   const openTab = useSocial((s) => s.openTab);
   const friendUids = useFriendUids();
@@ -148,6 +156,9 @@ export const OnlinePlayers = React.memo(function OnlinePlayers({
   const [searching, setSearching] = useState(false);
   const [adding, setAdding] = useState(false);
   const [query, setQuery] = useState("");
+  // The flag picked beside the search box: only the players with it (bug report #1285).
+  const [country, setCountry] = useState<string | null>(null);
+  const [countriesOpen, setCountriesOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const { query: rooms } = useRoomList();
 
@@ -156,20 +167,30 @@ export const OnlinePlayers = React.memo(function OnlinePlayers({
   const live = useFriendsLiveGames(ready && friendsTab);
   const needle = query.trim().toLowerCase();
   const shown = useMemo(() => {
-    const list = needle === "" ? online : online.filter((p) => matches(p, needle));
+    const list =
+      needle === "" && !country
+        ? online
+        : online.filter((p) => matches(p, needle) && (!country || p.country === country));
     // Friends first, each part in the list's own (random) order.
     return [...list.filter((p) => friendUids.has(p.uid)), ...list.filter((p) => !friendUids.has(p.uid))];
-  }, [online, needle, friendUids]);
-  const offline = useOfflinePlayers(ready && !friendsTab, needle, online, user?.uid);
+  }, [online, needle, country, friendUids]);
+  const offline = useOfflinePlayers(ready && !friendsTab, needle, country, online, user?.uid);
+  const friendsListed = useMemo(() => {
+    // An online friend as the online list has them, as the Friends tab shows them.
+    const now = new Map(online.map((p) => [p.uid, p]));
+    return friends.map((f): SocialPlayer => now.get(f.uid) ?? f);
+  }, [friends, online]);
   const friendsOnline = online.filter((p) => friendUids.has(p.uid)).length;
   // The rows drawn: a step at a time as the list is scrolled down (with hundreds online, every row was drawn on every
   // page), from the top again for another search or tab.
-  const rows = useRowsShown(shown.length + offline.length, { reset: `${tab}:${needle}` });
+  const rows = useRowsShown(shown.length + offline.length, { reset: `${tab}:${country}:${needle}` });
   const offlineShown = Math.max(0, rows.shown - shown.length);
 
   const closeSearch = () => {
     setSearching(false);
     setQuery("");
+    setCountry(null);
+    setCountriesOpen(false);
     inputRef.current?.blur();
   };
 
@@ -288,11 +309,20 @@ export const OnlinePlayers = React.memo(function OnlinePlayers({
             closeSearch();
           }
         }}
-        onBlur={() => {
-          if (query.trim() === "") {
+        onBlur={(e) => {
+          // (Not for the flag beside it, nor its menu.)
+          const toFlag = countriesOpen || e.currentTarget.parentElement?.contains(e.relatedTarget);
+          if (query.trim() === "" && !country && !toFlag) {
             setSearching(false);
           }
         }}
+      />
+      <CountryFilter
+        players={friendsTab ? friendsListed : online}
+        picked={country}
+        onPick={setCountry}
+        open={countriesOpen}
+        onOpenChange={setCountriesOpen}
       />
     </div>
   ) : friendsTab && adding ? (
@@ -320,6 +350,7 @@ export const OnlinePlayers = React.memo(function OnlinePlayers({
       return (
         <FriendsList
           needle={needle}
+          country={country}
           rawQuery={query}
           hasStockIcons={hasStockIcons}
           rooms={rooms.data}
@@ -332,7 +363,11 @@ export const OnlinePlayers = React.memo(function OnlinePlayers({
       return <p className={styles.notice}>{Messages.nobodyOnline()}</p>;
     }
     if (shown.length === 0 && offline.length === 0) {
-      return <p className={styles.notice}>{Messages.noOnlineMatch(query.trim())}</p>;
+      return (
+        <p className={styles.notice}>
+          {Messages.noOnlineMatch([query.trim(), country && countryLabel(country)].filter(Boolean).join(", "))}
+        </p>
+      );
     }
     return (
       <ul className={styles.list} data-testid="online-players">

@@ -111,6 +111,85 @@ describe("OnlinePlayers flags", () => {
   });
 });
 
+describe("OnlinePlayers country filter (bug report #1285)", () => {
+  const online: SocialPlayer[] = [
+    { uid: "a", displayName: "Lucas", connectCode: "LUCA#5", country: "se" },
+    { uid: "b", displayName: "Ness", connectCode: "NESS#44" },
+    { uid: "h", displayName: "Hana", connectCode: "HANA#1", country: "jp" },
+    { uid: "k", displayName: "Kenji", connectCode: "KENJ#2", country: "jp" },
+  ];
+  const names = () => ["Lucas", "Ness", "Hana", "Kenji", "Aki", "Zed"].filter((n) => screen.queryByText(n));
+  const openMenu = () => {
+    if (!screen.queryByTestId("online-search")) {
+      fireEvent.click(screen.getByTestId("online-search-toggle"));
+    }
+    fireEvent.click(screen.getByTestId("country-filter"));
+  };
+  const rows = () => screen.getAllByRole("menuitemradio").map((r) => r.textContent);
+
+  it("lists the countries online by name with their players, and shows only the picked one's", () => {
+    renderList(false, [], online);
+    openMenu();
+    expect(rows()).toEqual(["Japan2", "Sweden1"]);
+    fireEvent.click(screen.getByTestId("country-filter-jp"));
+    expect(names()).toEqual(["Hana", "Kenji"]);
+    // On top of the typed name.
+    fireEvent.change(screen.getByTestId("online-search"), { target: { value: "ken" } });
+    expect(names()).toEqual(["Kenji"]);
+    fireEvent.change(screen.getByTestId("online-search"), { target: { value: "lucas" } });
+    expect(screen.getByText('Nobody online matches "lucas, Japan".')).toBeTruthy();
+  });
+
+  it("lists everyone again after Reset, the same country again, or closing the search", () => {
+    renderList(false, [], online);
+    for (const undo of [
+      () => (openMenu(), fireEvent.click(screen.getByTestId("country-reset"))),
+      () => (openMenu(), fireEvent.click(screen.getByTestId("country-filter-se"))),
+      () => fireEvent.click(screen.getByTestId("online-search-toggle")),
+    ]) {
+      openMenu();
+      fireEvent.click(screen.getByTestId("country-filter-se"));
+      expect(names()).toEqual(["Lucas"]);
+      undo();
+      expect(names()).toEqual(["Lucas", "Ness", "Hana", "Kenji"]);
+    }
+  });
+
+  it("keeps the search open with no name typed while the flag or its menu has the focus", () => {
+    renderList(false, [], online);
+    fireEvent.click(screen.getByTestId("online-search-toggle"));
+    fireEvent.blur(screen.getByTestId("online-search"), { relatedTarget: screen.getByTestId("country-filter") });
+    openMenu();
+    fireEvent.blur(screen.getByTestId("online-search"), { relatedTarget: screen.getByTestId("country-filter-jp") });
+    fireEvent.click(screen.getByTestId("country-filter-jp"));
+    fireEvent.blur(screen.getByTestId("online-search"));
+    expect(screen.getByTestId("online-search")).toBeTruthy();
+    expect(names()).toEqual(["Hana", "Kenji"]);
+  });
+
+  it("filters the Friends tab too, offline friends with it", () => {
+    renderList(
+      false,
+      [
+        { uid: "a", displayName: "Lucas", connectCode: "LUCA#5", country: "se" },
+        { uid: "h", displayName: "Hana", connectCode: "HANA#1", country: "jp" },
+        { uid: "y", displayName: "Aki", connectCode: "AKI#7", country: "jp" },
+        { uid: "z", displayName: "Zed", connectCode: "ZED#9" },
+      ] as SocialState["friends"]["friends"],
+      online,
+    );
+    fireEvent.click(screen.getByRole("tab", { name: /friends/i }));
+    openMenu();
+    expect(rows()).toEqual(["Japan2", "Sweden1"]);
+    fireEvent.click(screen.getByTestId("country-filter-jp"));
+    expect(names()).toEqual(["Hana", "Aki"]);
+    // A friend's code the flag leaves out: no friend request is offered for it.
+    fireEvent.change(screen.getByTestId("online-search"), { target: { value: "zed#9" } });
+    expect(screen.getByTestId("friends-no-match")).toBeTruthy();
+    expect(screen.queryByTestId("friends-search-request")).toBeNull();
+  });
+});
+
 describe("OnlinePlayers on an admin account", () => {
   const offline = [
     { uid: "a", displayName: "Lucas", connectCode: "LUCA#5", banned: false },
