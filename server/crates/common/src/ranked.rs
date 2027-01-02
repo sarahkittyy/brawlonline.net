@@ -466,15 +466,20 @@ pub const COOLDOWN_FAULTS: i64 = 3;
 pub const COOLDOWN_WINDOW: Duration = Duration::hours(24);
 pub const COOLDOWN: Duration = Duration::hours(1);
 
-/// How far before and after a set's first abort or "opponent left" mm's record of a player's
-/// connection trouble ([`NetTrouble`]) counts. An abort comes once its debt has built up (20 s at
-/// a steady 52 frames a second, longer with healthy intervals between), an "opponent left" about
-/// 7 s after the link went; the reports reach the server a moment later.
+/// How far before and after a set's first abort mm's record of a player's connection trouble
+/// ([`NetTrouble`]) counts. An abort comes once its debt has built up (20 s at a steady 52 frames
+/// a second, longer with healthy intervals between); the reports reach the server a moment later.
 pub const TROUBLE_BEFORE: Duration = Duration::seconds(90);
 pub const TROUBLE_AFTER: Duration = Duration::seconds(10);
 /// The least trouble on a player's connection in that window that blames them (a short blip on a
 /// Wi-Fi is nobody's doing); the other player's must be at most a quarter of it.
 pub const TROUBLE_MIN: Duration = Duration::seconds(2);
+/// How far before a set's first "opponent left" a silence of a player's game counts as the link
+/// going: the games say so about 7 s after it went. Only a silence does, no jump of the round
+/// trip, and none that was long over (board card 3039, 2027-01-02: one game stood still on the
+/// results screen until its session gave up, and the other player lost the set for a ping jump of
+/// 3 s, 40 s earlier).
+pub const LINK_LOST_BEFORE: Duration = Duration::seconds(20);
 
 /// A client's report that the set ended early.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -542,6 +547,8 @@ pub struct NetTrouble {
     pub player: Uuid,
     pub from: DateTime<Utc>,
     pub to: DateTime<Utc>,
+    /// Nothing came from their game at all; else only their round trip jumped.
+    pub silence: bool,
 }
 
 /// What mm saw of a set's games (`ranked_presence`, `ranked_game_results`): Ranked games are
@@ -586,15 +593,32 @@ impl Seen {
         self.stalled.iter().any(|(p, since)| *p == player && *since <= at)
     }
 
-    /// The one player of `players` whose connection mm saw in trouble around `at`
-    /// ([`TROUBLE_BEFORE`], [`TROUBLE_AFTER`]): [`TROUBLE_MIN`] of it or more, and the other
-    /// player's at most a quarter of theirs. None otherwise: both had trouble, or neither much.
+    /// The one player of `players` whose connection mm saw in trouble around an abort at `at`
+    /// ([`TROUBLE_BEFORE`], [`TROUBLE_AFTER`]).
     fn troubled_alone(&self, players: [Uuid; 2], at: DateTime<Utc>) -> Option<usize> {
-        let (lo, hi) = (at - TROUBLE_BEFORE, at + TROUBLE_AFTER);
+        self.alone(players, at - TROUBLE_BEFORE, at + TROUBLE_AFTER, |_| true)
+    }
+
+    /// The one player of `players` whose game went silent as the link between the two was lost,
+    /// the first "opponent left" coming at `at` ([`LINK_LOST_BEFORE`], [`TROUBLE_AFTER`]).
+    fn silent_alone(&self, players: [Uuid; 2], at: DateTime<Utc>) -> Option<usize> {
+        self.alone(players, at - LINK_LOST_BEFORE, at + TROUBLE_AFTER, |t| t.silence)
+    }
+
+    /// The one player of `players` with trouble that `counts` from `lo` to `hi`: [`TROUBLE_MIN`]
+    /// of it or more, and the other player's at most a quarter of theirs. None otherwise: both
+    /// had trouble, or neither much.
+    fn alone(
+        &self,
+        players: [Uuid; 2],
+        lo: DateTime<Utc>,
+        hi: DateTime<Utc>,
+        counts: impl Fn(&NetTrouble) -> bool,
+    ) -> Option<usize> {
         let length = |p: Uuid| -> Duration {
             self.trouble
                 .iter()
-                .filter(|t| t.player == p && t.from < hi && t.to > lo)
+                .filter(|t| t.player == p && t.from < hi && t.to > lo && counts(t))
                 .map(|t| t.to.min(hi) - t.from.max(lo))
                 .fold(Duration::zero(), |sum, d| sum + d)
         };
@@ -698,7 +722,8 @@ impl Outcome {
 ///   whose opponent reports [`Leave::OpponentLeft`] and who does not report the same within
 ///   `report_grace` abandoned it (their game crashed or was closed). Both reporting
 ///   `OpponentLeft` is a broken connection: void as `TERMINATED`, unless mm saw only one
-///   player's own connection go then ([`NetTrouble`]): the set ended on that player's end. An
+///   player's own connection go then (a silence, [`LINK_LOST_BEFORE`]; a jump of the round trip
+///   ends no connection): the set ended on that player's end. An
 ///   `OpponentLeft` about a player whose game is still connected to mm and running blames nobody
 ///   (it may be untrue) unless mm saw that player's connection go; the set is orphaned if
 ///   nothing more comes. One about a player whose game had stopped running before it was made
@@ -823,8 +848,6 @@ pub fn resolve(
     let ended = leaves.iter().filter(|l| l.kind != Leave::Left);
     let trouble_at = ended.clone().map(|l| l.at).min();
     let early = ended.clone().any(|l| l.early != Some(false));
-    // The one player whose connection mm saw in trouble then.
-    let troubled = trouble_at.and_then(|at| seen.troubled_alone(players, at));
     // The set ended on player `p`'s own end: their loss, or early in the set a void; it counts
     // toward their cooldown either way.
     let on_end = |p: usize, fault: Fault, reason: &str| {
@@ -850,7 +873,7 @@ pub fn resolve(
             (true, false) => Some(0),
             (false, true) => Some(1),
             (true, true) => None,
-            (false, false) => troubled,
+            (false, false) => trouble_at.and_then(|at| seen.troubled_alone(players, at)),
         };
         if let Some(p) = at_fault {
             return on_end(p, Fault::MatchQuality, MATCH_QUALITY_LOW);
@@ -890,10 +913,11 @@ pub fn resolve(
         [None, None] => {}
     }
     // A player whose connection mm saw go (and the other's not) lost the link on their own end.
-    let lost_link = |p: usize| (troubled == Some(p)).then_some(Fault::Connection);
+    let silent = trouble_at.and_then(|at| seen.silent_alone(players, at));
+    let lost_link = |p: usize| (silent == Some(p)).then_some(Fault::Connection);
     match opp_left {
         [Some(_), Some(_)] => {
-            return match troubled {
+            return match silent {
                 Some(p) => on_end(p, Fault::Connection, CONNECTION_BROKE),
                 None => Outcome::Void { status: "TERMINATED", reason: CONNECTION_BROKE.into(), wins, fault: None },
             };
@@ -906,10 +930,10 @@ pub fn resolve(
         // mm connection up): abandoned at once.
         [Some(r), None] if seen.stalled_by(players[1], r.at) => return abandon(1, None),
         [None, Some(r)] if seen.stalled_by(players[0], r.at) => return abandon(0, None),
-        [Some(_), None] if seen.online(players[1]) && troubled == Some(1) => {
+        [Some(_), None] if seen.online(players[1]) && silent == Some(1) => {
             return on_end(1, Fault::Connection, CONNECTION_BROKE);
         }
-        [None, Some(_)] if seen.online(players[0]) && troubled == Some(0) => {
+        [None, Some(_)] if seen.online(players[0]) && silent == Some(0) => {
             return on_end(0, Fault::Connection, CONNECTION_BROKE);
         }
         [Some(_), None] if seen.online(players[1]) => {}
@@ -1457,12 +1481,20 @@ mod tests {
             self.leaves.push(r);
             self
         }
-        /// mm saw player `p`'s connection in trouble from second `from` to `to`.
+        /// mm heard nothing from player `p`'s game from second `from` to `to`.
         fn trouble(&mut self, p: usize, from: i64, to: i64) -> &mut Self {
+            self.net(p, from, to, true)
+        }
+        /// Player `p`'s round trip to mm jumped from second `from` to `to`.
+        fn lag(&mut self, p: usize, from: i64, to: i64) -> &mut Self {
+            self.net(p, from, to, false)
+        }
+        fn net(&mut self, p: usize, from: i64, to: i64, silence: bool) -> &mut Self {
             let t = NetTrouble {
                 player: self.p[p],
                 from: self.t0 + Duration::seconds(from),
                 to: self.t0 + Duration::seconds(to),
+                silence,
             };
             self.seen.trouble.push(t);
             self
@@ -2001,6 +2033,42 @@ mod tests {
             s.at_sec(407),
             Outcome::Void { status: "TERMINATED", reason: CONNECTION_BROKE.into(), wins: [0, 0], fault: None }
         );
+    }
+
+    /// Board card 3039, 2027-01-02: player 1's game stood still on the results screen after game 1
+    /// until its session gave up, while player 0's was already at game 2's stage select. Player 0
+    /// lost the set: their round trip had jumped for 3 s, 40 s before the end.
+    #[test]
+    fn a_ping_jump_or_an_old_silence_does_not_lose_a_broken_connection() {
+        let broke = |wins| Outcome::Void { status: "TERMINATED", reason: CONNECTION_BROKE.into(), wins, fault: None };
+        let end = |s: &mut Set| {
+            s.report(0, Leave::OpponentLeft, None, false, 440).report(1, Leave::OpponentLeft, None, false, 440);
+            s.at_sec(440)
+        };
+        let set = || {
+            let mut s = Set::new();
+            s.online(0, true).online(1, true).both(1, Some(0), 5);
+            s
+        };
+        // Without the jump it was nobody's doing, and so it is with it.
+        assert_eq!(end(&mut set()), broke([1, 0]));
+        assert_eq!(end(set().lag(0, 397, 400)), broke([1, 0]));
+        // Nor does a jump right at the end, or a silence long over.
+        assert_eq!(end(set().lag(0, 430, 440)), broke([1, 0]));
+        assert_eq!(end(set().trouble(0, 380, 400)), broke([1, 0]));
+        // A jump of one player's does not hide the other's silence.
+        assert_eq!(end(set().lag(0, 430, 440).trouble(1, 433, 440)).fault(), Some(set().p[1]));
+        // One report, the other game connected: still nobody.
+        let mut s = set();
+        s.lag(0, 397, 400).report(1, Leave::OpponentLeft, None, false, 440);
+        assert_eq!(s.at_sec(600).fault(), None);
+        // A game aborted for its match quality still counts the jump.
+        let mut s = set();
+        s.lag(0, 397, 400);
+        for p in 0..2 {
+            s.report(p, Leave::MatchQuality, Some(Cause::Link), false, 440);
+        }
+        assert_eq!(s.at_sec(440).fault(), Some(s.p[0]));
     }
 
     #[test]

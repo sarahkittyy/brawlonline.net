@@ -361,8 +361,8 @@ async fn seen(tx: &mut Transaction<'_, Postgres>, match_id: &str) -> sqlx::Resul
             .bind(match_id)
             .fetch_all(&mut **tx)
             .await?;
-    let trouble: Vec<(Uuid, DateTime<Utc>, DateTime<Utc>)> =
-        sqlx::query_as("SELECT uid, started_at, ended_at FROM ranked_net_events WHERE match_id = $1")
+    let trouble: Vec<(Uuid, DateTime<Utc>, DateTime<Utc>, bool)> =
+        sqlx::query_as("SELECT uid, started_at, ended_at, kind = 'silence' FROM ranked_net_events WHERE match_id = $1")
             .bind(match_id)
             .fetch_all(&mut **tx)
             .await?;
@@ -373,7 +373,10 @@ async fn seen(tx: &mut Transaction<'_, Postgres>, match_id: &str) -> sqlx::Resul
             .into_iter()
             .map(|(g, player, winner)| SeenGame { game_index: g.max(0) as u32, player, winner })
             .collect(),
-        trouble: trouble.into_iter().map(|(player, from, to)| NetTrouble { player, from, to }).collect(),
+        trouble: trouble
+            .into_iter()
+            .map(|(player, from, to, silence)| NetTrouble { player, from, to, silence })
+            .collect(),
     })
 }
 

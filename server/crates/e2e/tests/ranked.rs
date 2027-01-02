@@ -427,8 +427,21 @@ async fn a_set_ended_on_ones_own_end_is_their_loss_and_three_are_a_cooldown() {
     assert_eq!(s["reason"], format!("abandoned by {}: connection lost", b.uid));
     assert_eq!(fault(&stack, &id).await, Some(uid(b)));
 
-    // In game 1's first seconds: void, nobody rated, still counted against him.
+    // Hugo's round trip jumped 40 s before the connection broke (board card 3039): nobody's doing.
     let before = (rank(&stack, a).await, rank(&stack, b).await);
+    let id = direct_set(&stack, a, b, 4).await;
+    both(&stack, a, b, &id, 1, b).await;
+    let lag = common::db::NetEventKind::Lag;
+    let t = chrono::Utc::now() - chrono::Duration::seconds(40);
+    let from = t - chrono::Duration::seconds(3);
+    common::db::record_ranked_net_event(&stack.pool, &id, uid(b), lag, from, t, Some(112), Some(9)).await.unwrap();
+    leave_with(&stack, a, &id, "opponent_left", None, false).await;
+    let s = leave_with(&stack, b, &id, "opponent_left", None, false).await;
+    assert_eq!(s["status"], "TERMINATED", "{s}");
+    assert_eq!((rank(&stack, a).await, rank(&stack, b).await), before);
+    assert_eq!(fault(&stack, &id).await, None);
+
+    // In game 1's first seconds: void, nobody rated, still counted against him.
     let id = direct_set(&stack, a, b, 3).await;
     let s = leave_with(&stack, b, &id, "match_quality", Some("self"), true).await;
     assert_eq!(s["status"], "TERMINATED", "{s}");
