@@ -539,12 +539,40 @@
   gap: 4px;
 }
 
+.flagSections {
+  max-height: 280px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.flagSection {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgb(255 255 255 / 10%);
+}
+
+.flagSection:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.flagSectionLabel {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  padding: 0 4px;
+}
+
 .flagGrid {
   display: grid;
   grid-template-columns: repeat(10, 36px);
   gap: 3px;
-  max-height: 260px;
-  overflow-y: auto;
 }
 
 /* A choice: no outline until picked; picked a bright rounded square; the primary main gold, with a star. */
