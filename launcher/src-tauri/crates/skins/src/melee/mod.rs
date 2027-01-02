@@ -11,6 +11,7 @@ mod hang;
 mod material;
 mod maths;
 mod model;
+mod props;
 #[cfg(test)]
 mod tests;
 
@@ -18,7 +19,7 @@ use crate::brres_edit::{apart, of_subs, read_group, NewSub};
 use costume_render::parts::StillPart;
 use dat::{Dat, Layer, Material, Part};
 use fighters::{As, MeleeFighter};
-pub use find::{costumes, is_costume, who, Costume, MAX_FILE};
+pub use find::{costumes, is_costume, who, whose, Costume, MAX_FILE};
 use model::{Mesh, Stock, Texture};
 use crate::extra_slots::Image;
 use crate::texture_encode::{encode, scaled};
@@ -27,13 +28,16 @@ use ppo_brawl_assets::formats::gx::gx_format;
 use std::collections::HashMap;
 
 /// Counted up when the same file becomes another costume than before: those kept are made again.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 /// The turn of a part that is there for its depth alone.
 const DEPTH_ALONE: u8 = 10;
-/// The bones that show what is the game's own: Fox's and Falco's blasters, Ness's bat.
+/// The bones that show what Melee has in files of its own: Fox's and Falco's blasters at their sides, Ness's bat. They
+/// stay Project+'s, unless the skin has its own.
 const STAYS: [&str; 2] = ["BlasterM", "NormalBatM"];
 /// The Metal Box's texture, which is the game's own.
 const STEEL: &str = "metal00";
+/// What the names of a model's steel materials end with.
+const STEEL_COPY: &str = "_ExtMtl";
 const MODELS: &[u8] = b"3DModels(NW4R)";
 const TEXTURES: &[u8] = b"Textures(NW4R)";
 
@@ -90,6 +94,15 @@ pub struct Source<'a> {
     pub file: &'a [u8],
     pub fighter: &'a MeleeFighter,
     pub colour: &'a str,
+    /// The fighter's own file, when the skin has one: what the fighter holds and throws, and Mr. Game & Watch's colours.
+    /// Without a costume `file` is it too: Project+'s own body, in those colours.
+    pub props: Option<&'a [u8]>,
+}
+
+/// What a fighter's own file has in the places of the tables' props, as `tables.txt` knows Melee's own by.
+pub fn prints(file: &[u8]) -> Vec<(usize, String)> {
+    let Ok(dat) = Dat::open(file) else { return Vec::new() };
+    (0..16).filter_map(|i| Some((i, format!("{:08x}", dat.prop(i).ok()??.print)))).collect()
 }
 
 /// What the new costume has in it so far.
@@ -118,46 +131,60 @@ pub fn convert_to_fit(sources: &[Source], stock: &[u8], fits: impl Fn(&[u8]) -> 
 pub fn convert(sources: &[Source], stock: &[u8], side: u32) -> Result<Converted, String> {
     let mut entries = entries(stock)?;
     let mut out = Converted { arc: Vec::new(), triangles: 0, bones_matched: 0, notes: Vec::new() };
-    let mut files: Vec<NewSub> = Vec::new();
-    let mut replaced = Vec::new();
     let of_textures = |e: &Entry| folders(&e.data).is_ok_and(|f| f.iter().any(|f| f.0 == TEXTURES) && f.iter().all(|f| f.0 != MODELS));
+    let mut files = props::Files { has_bodys: entries.iter().any(of_textures), ..Default::default() };
+    let mut replaced = Vec::new();
     let old = match entries.iter().find(|e| of_textures(e)) {
         Some(e) => apart(&e.data).ok_or_else(bad)?,
         None => Vec::new(),
     };
     let mut others: Vec<Vec<u8>> = Vec::new();
     for source in sources {
+        let own_file = source.props.map(Dat::open).transpose()?;
+        let things = props::Things::read(source.fighter, own_file.as_ref())?;
+        out.notes.extend(things.notes.iter().cloned());
+        let alone = source.props == Some(source.file);
+        let mut colours = Colours::of(source, things.colours);
         // (The bodies come first, before shadows and what a fighter throws.)
         let body = if source.fighter.code == "Nn" { 1 } else { 0 };
         let models = entries.iter().enumerate().filter_map(|(i, e)| Some((i, folders(&e.data).ok()?.iter().find(|f| f.0 == MODELS)?.1.first()?.clone())));
         let (at, (name, model)) = models.clone().nth(body).ok_or_else(bad)?;
+        if alone {
+            props::put(&things, &mut entries, source.fighter.name, side, &colours, &mut files, &mut replaced, &mut out)?;
+            props::paint(&mut entries, &colours);
+            continue;
+        }
         let kept = Stock::read(&entries[at].data, model, name)?;
         // What Melee has in files of its own, and Project+ in the costume's.
-        let own: Vec<_> = STAYS.iter().flat_map(|bone| costume_render::parts::shown_by(&entries[at].data, model, bone)).collect();
+        let own: Vec<_> = STAYS.iter().filter(|_| things.changed.is_empty()).flat_map(|bone| costume_render::parts::shown_by(&entries[at].data, model, bone)).collect();
         let homes = source.fighter.shown.iter().filter_map(|(bone, ..)| Some((*bone, Home::of(&costume_render::parts::shown_by(&entries[at].data, model, bone))?))).collect();
         others.extend(own.iter().map(|p| p.texture.clone().into_bytes()));
         let has_palette = |name: &str| old.iter().any(|t| t.0 == name.as_bytes() && t.2.is_some());
-        let (brres, textures) = body_of(source, &kept, (&own, &has_palette, &homes), files.len(), side, &mut out)?;
+        let (brres, textures) = body_of(source, &kept, (&own, &has_palette, &homes), &things, &mut colours, files.count(), side, &mut out)?;
         entries[at].data = brres;
-        files.extend(textures);
+        files.of_body.extend(textures);
         replaced.push(at);
+        props::put(&things, &mut entries, source.fighter.name, side, &colours, &mut files, &mut replaced, &mut out)?;
+        props::paint(&mut entries, &colours);
     }
 
     // The textures of the bodies they were of are left out; what other models of the costume use stays.
     others.extend(entries.iter().enumerate().filter(|(i, _)| !replaced.contains(i)).flat_map(|(_, e)| used_textures(&e.data).unwrap_or_default()));
     match entries.iter().position(of_textures) {
         Some(place) => {
-            files.extend(old.into_iter().filter(|t| others.contains(&t.0)));
-            entries[place].data = of_subs(&files);
+            files.of_body.extend(old.into_iter().filter(|t| others.contains(&t.0)));
+            entries[place].data = of_subs(&files.of_body);
         }
         // (Mr. Game & Watch has none.)
+        None if files.of_body.is_empty() => {}
         None => {
-            let place = replaced[0] + 1;
-            let mut header = entries[replaced[0]].header;
+            let body = entries.iter().position(|e| folders(&e.data).is_ok_and(|f| f.iter().any(|f| f.0 == MODELS))).ok_or_else(bad)?;
+            let (place, mut header) = (body + 1, entries[body].header);
             header[..2].copy_from_slice(&3u16.to_be_bytes());
-            entries.insert(place, Entry { header, data: of_subs(&files) });
+            entries.insert(place, Entry { header, data: of_subs(&files.of_body) });
         }
     }
+    files.insert(&mut entries);
 
     out.arc = stock[..0x40].to_vec();
     out.arc[6..8].copy_from_slice(&(entries.len() as u16).to_be_bytes());
@@ -202,17 +229,155 @@ fn smaller(tex: &[u8], palette: Option<&[u8]>, most: u32) -> Option<Vec<u8>> {
     Some(build_tex0(format, w as u16, h as u16, &encode(format, &image)?))
 }
 
-/// Melee's colour for a plain Mr. Game & Watch, which is in the game and not in the costume.
-fn flat_colour(costume: &str) -> [u8; 4] {
-    match costume {
-        "Re" => [0x6E, 0, 0, 255],
-        "Bu" => [0, 0, 0x6E, 255],
-        "Gr" => [0, 0x6E, 0, 255],
-        _ => [0, 0, 0, 255],
+/// The colours of Mr. Game & Watch and of the line around him, which Melee has in his own file and not in the costume's.
+pub(crate) struct Colours {
+    figure: [u8; 4],
+    line: [u8; 4],
+    /// What his file says of the line is so much of it that no picture on it is seen.
+    covers: bool,
+    /// His own file says them. Else they are Melee's own, or a guess by how the costume is made.
+    told: bool,
+    /// The costume has pictures, and no file says what goes with them.
+    unknown: bool,
+}
+
+impl Colours {
+    fn of(source: &Source, told: Option<dat::FlatColours>) -> Colours {
+        let number = ["Nr", "Re", "Bu", "Gr"].iter().position(|c| *c == source.colour).unwrap_or(0);
+        let (figures, over) = told.unwrap_or((find::FLAT, find::FLAT_LINE));
+        let [r, g, b, _] = figures[number];
+        let (figure, much) = ([r, g, b, 255], u32::from(over[3]));
+        let mixed = |k: usize| ((u32::from(figure[k]) * (255 - much) + u32::from(over[k]) * much) / 255) as u8;
+        Colours { figure, line: [mixed(0), mixed(1), mixed(2), 255], covers: told.is_some() && much >= 0x80, told: told.is_some(), unknown: false }
+    }
+
+    /// What the costume itself shows of them, when no file tells.
+    fn guess(&mut self, fighter: &MeleeFighter, parts: &[&Part]) {
+        let is = |kind: As, p: &Part| fighter.shown.iter().any(|s| s.1 == kind && s.2.contains(&p.number));
+        if self.told {
+            return;
+        }
+        self.unknown = parts.iter().any(|p| is(As::Figure, p) && !p.material.layers.is_empty());
+        // (Where the light falls on them, Melee turns the two around: Greg Heffley is white with black lines.)
+        let turned = |kind| parts.iter().any(|p| is(kind, p) && p.material.mode & material::LIT != 0);
+        if turned(As::Figure) {
+            self.figure = [255; 4];
+        }
+        if self.unknown || turned(As::Line) {
+            self.line = [0, 0, 0, 255];
+        }
+    }
+
+    /// The material of a flat figure without light on a larger one, which is the line around it: the line first, and the
+    /// figure over it wherever the two are. (Both are seen from either side, whichever one the author made.)
+    fn on(&self, material: &mut Material, kind: As, turn: u8) {
+        if kind == As::Line && self.covers {
+            material.layers.clear();
+        }
+        material.diffuse = match (material.layers.is_empty(), kind == As::Line) {
+            (false, _) => if self.told { self.figure } else { [255; 4] },
+            (true, true) => self.line,
+            (true, false) => self.figure,
+        };
+        material.mode &= !(material::LIT | material::POINT_COLOURS);
+        if kind == As::Line {
+            material.mode |= material::NO_DEPTH;
+        }
+        if turn == DEPTH_ALONE {
+            material.mode &= !material::NO_DEPTH;
+            material.pixels = Some(material::DEPTH_ALONE);
+            material.layers.clear();
+        }
     }
 }
 
-/// One body: its BRRES and its textures, which are numbered from `first`.
+/// The turns a part is drawn at. (Lines first. They leave no depth, or they'd cut through the figure; so once more at the
+/// end, as depth alone, for what the game draws after him. Project+'s own numbers.)
+fn turns(kind: As) -> &'static [u8] {
+    match kind {
+        As::Itself | As::Fitted => &[0],
+        As::Figure => &[5],
+        As::Line => &[1, DEPTH_ALONE],
+    }
+}
+
+/// The textures of one file's parts: which of the painter's each is.
+type Taken = HashMap<dat::Texture, Option<usize>>;
+
+/// Makes the materials and textures of one model.
+struct Painter<'a> {
+    short: &'a str,
+    /// The textures of the costume before this model's.
+    first: usize,
+    side: u32,
+    textures: Textures,
+    looks: Vec<(String, material::Look)>,
+    look_of: HashMap<Vec<u8>, usize>,
+}
+
+impl<'a> Painter<'a> {
+    fn new(short: &'a str, first: usize, side: u32) -> Painter<'a> {
+        Painter { short, first, side, textures: Textures::default(), looks: Vec::new(), look_of: HashMap::new() }
+    }
+
+    fn take<'p>(&mut self, dat: &Dat, parts: impl Iterator<Item = &'p Part>, notes: &mut Vec<String>) -> Taken {
+        let mut taken = Taken::new();
+        for l in parts.flat_map(|p| &p.material.layers) {
+            if taken.contains_key(&l.texture) {
+                continue;
+            }
+            let t = &l.texture;
+            let made = dat.pixels(t).ok().map(|(pixels, palette)| {
+                let name = format!("Fit{}Melee{:02}", self.short, self.first + self.textures.files.len());
+                let palette = palette.zip(t.palette).map(|(colours, (format, _, _))| {
+                    let colours: Vec<u16> = colours.chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect();
+                    build_plt0(format, &colours)
+                });
+                let whole = build_tex0(t.format, t.width, t.height, pixels);
+                let (image, palette) = smaller(&whole, palette.as_deref(), self.side).map_or((whole, palette), |image| (image, None));
+                self.textures.of_model.push(Texture { name: name.clone(), has_palette: palette.is_some() });
+                self.textures.files.push((name.into_bytes(), Some(image), palette));
+                self.textures.of_model.len() - 1
+            });
+            if made.is_none() {
+                notes.push("a texture couldn't be read and was left out".into());
+            }
+            taken.insert(t.clone(), made);
+        }
+        taken
+    }
+
+    #[expect(clippy::too_many_arguments, reason = "what one mesh is made of")]
+    fn mesh(&mut self, taken: &Taken, material: &Material, part: &Part, cull: u32, points: Vec<hang::Hung>, shown_by: usize, turn: u8) -> Mesh {
+        let look = material::look(material, cull, |l| taken.get(&l.texture).copied().flatten());
+        // (Coordinates of the second set, where a texture goes by them: GX_TG_TEX1.)
+        let uvs = look.uvs.iter().map(|l| part.points.iter().map(|p| placed(l, p.uv[usize::from(l.source == 5)])).collect()).collect();
+        let mut key = look.record();
+        key.extend_from_slice(&look.shader);
+        look.refs.iter().for_each(|r| key.extend_from_slice(&(r.texture as u32).to_be_bytes()));
+        let next = self.looks.len();
+        let number = *self.look_of.entry(key).or_insert(next);
+        if number == next {
+            self.looks.push((format!("Fit{}Melee{next}", self.short), look));
+        }
+        let colours = part.points.iter().map(|p| material::point_colour(material, p.colour)).collect();
+        Mesh { look: number, shown_by, turn, points, colours, uvs, triangles: part.triangles.clone() }
+    }
+
+    /// The model and the textures. `steel`: with the copies of its materials the Metal Box shows.
+    fn model(mut self, kept: &Stock, meshes: Vec<Mesh>, steel: bool, triangles: &mut usize) -> Result<(Vec<u8>, Vec<NewSub>), String> {
+        let meshes = joined(meshes);
+        if steel {
+            let number = self.textures.of_model.len();
+            self.textures.of_model.push(Texture { name: STEEL.into(), has_palette: false });
+            let steels: Vec<_> = self.looks.iter().map(|(name, l)| (format!("{name}{STEEL_COPY}"), material::steel(l, number))).collect();
+            self.looks.extend(steels);
+        }
+        *triangles += meshes.iter().map(|m| m.triangles.len()).sum::<usize>();
+        Ok((model::write(kept, &meshes, &self.looks, &self.textures.of_model)?, self.textures.files))
+    }
+}
+
 /// What of Project+'s model the new one goes by: the parts that stay, which textures have a palette, and the places of those
 /// Melee's are put in.
 type Own<'a> = (&'a [StillPart], &'a dyn Fn(&str) -> bool, &'a HashMap<&'static str, Home>);
@@ -257,7 +422,9 @@ fn reach(ends: [[f32; 3]; 2], to: [f32; 3]) -> [[f32; 3]; 2] {
     [std::array::from_fn(|k| ends[0][k].min(to[k])), std::array::from_fn(|k| ends[1][k].max(to[k]))]
 }
 
-fn body_of(source: &Source, kept: &Stock, (own, has_palette, homes): Own, first: usize, side: u32, out: &mut Converted) -> Result<(Vec<u8>, Vec<NewSub>), String> {
+/// One body: its BRRES and its textures, which are numbered from `first`.
+#[expect(clippy::too_many_arguments, reason = "what one body is made of")]
+fn body_of(source: &Source, kept: &Stock, (own, has_palette, homes): Own, things: &props::Things, colours: &mut Colours, first: usize, side: u32, out: &mut Converted) -> Result<(Vec<u8>, Vec<NewSub>), String> {
     let (dat, fighter) = (Dat::open(source.file)?, source.fighter);
     let body = dat.body()?;
     let hanger = hang::Hanger::new(fighter, &body.joints, &kept.bones)?;
@@ -268,53 +435,18 @@ fn body_of(source: &Source, kept: &Stock, (own, has_palette, homes): Own, first:
     if parts.is_empty() {
         return Err("The Melee costume shows nothing.".into());
     }
+    colours.guess(fighter, &parts);
 
-    let short = fighter.name;
-    let mut textures = Textures::default();
-    let mut texture_of: HashMap<dat::Texture, Option<usize>> = HashMap::new();
-    for l in parts.iter().flat_map(|p| &p.material.layers) {
-        if texture_of.contains_key(&l.texture) {
-            continue;
-        }
-        let t = &l.texture;
-        let made = dat.pixels(t).ok().map(|(pixels, palette)| {
-            let name = format!("Fit{short}Melee{:02}", first + textures.files.len());
-            let palette = palette.zip(t.palette).map(|(colours, (format, _, _))| {
-                let colours: Vec<u16> = colours.chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect();
-                build_plt0(format, &colours)
-            });
-            let whole = build_tex0(t.format, t.width, t.height, pixels);
-            let (image, palette) = smaller(&whole, palette.as_deref(), side).map_or((whole, palette), |image| (image, None));
-            textures.of_model.push(Texture { name: name.clone(), has_palette: palette.is_some() });
-            textures.files.push((name.into_bytes(), Some(image), palette));
-            textures.files.len() - 1
-        });
-        if made.is_none() {
-            out.notes.push("a texture couldn't be read and was left out".into());
-        }
-        texture_of.insert(t.clone(), made);
-    }
-    let steel = textures.of_model.len();
-    textures.of_model.push(Texture { name: STEEL.into(), has_palette: false });
-
-    let has_pictures = fighter.shown.iter().any(|(_, kind, objects)| *kind == As::Figure && parts.iter().any(|p| objects.contains(&p.number) && !p.material.layers.is_empty()));
-    let mut looks: Vec<(String, material::Look)> = Vec::new();
-    let mut look_of: HashMap<Vec<u8>, usize> = HashMap::new();
-    let mut meshes = Vec::new();
-    // Each part with what shows it. (Lines first. They leave no depth, or they'd cut through the figure; so once more at
-    // the end, as depth alone, for what the game draws after him.)
+    let mut painter = Painter::new(fighter.name, first, side);
+    let taken = painter.take(&dat, parts.iter().copied(), &mut out.notes);
+    // Each part with what shows it.
     let bone = |name: &str| kept.bones.iter().position(|b| b.name == name);
     let mut drawn: Vec<(&Part, As, usize, u8)> = Vec::new();
     for &part in &parts {
         let before = drawn.len();
         for (shown_by, kind, _) in fighter.shown.iter().filter(|s| s.2.contains(&part.number)) {
             let Some(shown_by) = bone(shown_by) else { continue };
-            // (Project+'s own numbers.)
-            match kind {
-                As::Itself | As::Fitted => drawn.push((part, *kind, shown_by, 0)),
-                As::Figure => drawn.push((part, *kind, shown_by, 5)),
-                As::Line => drawn.extend([1, DEPTH_ALONE].map(|turn| (part, *kind, shown_by, turn))),
-            }
+            drawn.extend(turns(*kind).iter().map(|&turn| (part, *kind, shown_by, turn)));
         }
         if drawn.len() == before {
             drawn.push((part, As::Itself, 0, 0));
@@ -332,63 +464,33 @@ fn body_of(source: &Source, kept: &Stock, (own, has_palette, homes): Own, first:
             hung[i] = all.drain(..drawn[i].0.points.len()).collect();
         }
     }
-    let mut hung = hung.into_iter();
-    for (part, kind, shown_by, turn) in drawn {
-        let mut material = part.material.clone();
+    let mut meshes = Vec::new();
+    for ((part, kind, shown_by, turn), points) in drawn.into_iter().zip(hung) {
+        let (mut material, mut cull) = (part.material.clone(), part.cull);
         if matches!(kind, As::Figure | As::Line) {
-            // A flat figure without light on a larger one, which is the line around it: the line first, and the figure over
-            // it wherever the two are. The figure is its costume's colour with a pale line, unless it has pictures on it:
-            // then those, and black.
-            // (Where the light falls on them, Melee turns the two around: Greg Heffley is white with black lines.)
-            let turned = material.mode & material::LIT != 0;
-            material.diffuse = match (material.layers.is_empty(), kind == As::Line) {
-                (false, _) => [255; 4],
-                (true, true) if has_pictures || turned => [0, 0, 0, 255],
-                (true, false) if turned => [255; 4],
-                (true, true) => [0xB4, 0xB4, 0xB4, 255],
-                (true, false) => flat_colour(source.colour),
-            };
-            material.mode &= !(material::LIT | material::POINT_COLOURS);
-            if kind == As::Line {
-                material.mode |= material::NO_DEPTH;
-            }
-            if turn == DEPTH_ALONE {
-                material.mode &= !material::NO_DEPTH;
-                material.pixels = Some(material::DEPTH_ALONE);
-                material.layers.clear();
+            colours.on(&mut material, kind, turn);
+            // Plain shapes show from both sides, whichever way he faces; a picture's own side is meant.
+            if material.layers.is_empty() {
+                cull = 0;
             }
         }
-        let look = material::look(&material, part.cull, |l| texture_of.get(&l.texture).copied().flatten());
-        // (Coordinates of the second set, where a texture goes by them: GX_TG_TEX1.)
-        let uvs = look.uvs.iter().map(|l| part.points.iter().map(|p| placed(l, p.uv[usize::from(l.source == 5)])).collect()).collect();
-        let mut key = look.record();
-        key.extend_from_slice(&look.shader);
-        look.refs.iter().for_each(|r| key.extend_from_slice(&(r.texture as u32).to_be_bytes()));
-        let next = looks.len();
-        let number = *look_of.entry(key).or_insert(next);
-        if number == next {
-            looks.push((format!("Fit{short}Melee{next}"), look));
-        }
-        meshes.push(Mesh {
-            look: number,
-            shown_by,
-            turn,
-            points: hung.next().unwrap_or_default(),
-            colours: part.points.iter().map(|p| material::point_colour(&material, p.colour)).collect(),
-            uvs,
-            triangles: part.triangles.clone(),
-        });
+        meshes.push(painter.mesh(&taken, &material, part, cull, points, shown_by, turn));
+    }
+    for (prop, of) in things.changed.iter().filter(|(p, _)| p.model == "-") {
+        meshes.extend(props::pieces(&mut painter, things, prop, of, None, kept, colours, out));
     }
     for part in own {
+        let textures = &mut painter.textures;
         let texture = textures.of_model.iter().position(|t| t.name == part.texture).unwrap_or_else(|| {
             textures.of_model.push(Texture { name: part.texture.clone(), has_palette: has_palette(&part.texture) });
             textures.of_model.len() - 1
         });
         let material = Material::pictured(part.wrap);
         let look = material::look(&material, 2, |_| Some(texture));
-        looks.push((format!("Fit{short}Own{}", looks.len()), look));
+        let number = painter.looks.len();
+        painter.looks.push((format!("Fit{}Own{number}", fighter.name), look));
         meshes.push(Mesh {
-            look: looks.len() - 1,
+            look: number,
             shown_by: part.shown_by,
             turn: 0,
             colours: part.points.iter().map(|_| material::point_colour(&material, [255; 4])).collect(),
@@ -397,11 +499,7 @@ fn body_of(source: &Source, kept: &Stock, (own, has_palette, homes): Own, first:
             triangles: part.triangles.clone(),
         });
     }
-    let meshes = joined(meshes);
-    let steels: Vec<_> = looks.iter().map(|(name, l)| (format!("{name}_ExtMtl"), material::steel(l, steel))).collect();
-    looks.extend(steels);
-    out.triangles += meshes.iter().map(|m| m.triangles.len()).sum::<usize>();
-    Ok((model::write(kept, &meshes, &looks, &textures.of_model)?, textures.files))
+    painter.model(kept, meshes, true, &mut out.triangles)
 }
 
 /// Parts of one look as one: fewer things to draw. Those seen through keep their order.

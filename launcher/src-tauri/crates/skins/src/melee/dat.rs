@@ -177,6 +177,18 @@ pub struct Body {
     pub notes: Vec<String>,
 }
 
+/// Mr. Game & Watch's: each of his four costumes', and that of the line around him.
+pub type FlatColours = ([[u8; 4]; 4], [u8; 4]);
+
+/// A thing a fighter holds or throws.
+pub struct Prop {
+    pub body: Body,
+    /// Mr. Game & Watch's: the joints of the figure, and of the line around it.
+    pub lists: Option<[Vec<usize>; 2]>,
+    /// Of how it looks, to know Melee's own by.
+    pub print: u32,
+}
+
 struct Attribute {
     kind: u32,
     /// 1: in the list itself; 2 and 3: a one or two byte number of an array's.
@@ -195,13 +207,70 @@ impl Dat<'_> {
     pub fn body(&self) -> Result<Body> {
         let of = |end: &str| self.roots.iter().find(|(n, _)| n.ends_with(end) && !n.contains("matanim"));
         let root = of("_Share_joint").or_else(|| of("_joint")).ok_or("There is no Melee costume in the file.")?.1;
+        // Jigglypuff's file has her hat beside her: joints of its own.
+        self.model(root, self.roots.iter().find(|(n, at)| n.contains("Hat") && n.ends_with("_joint") && !n.contains("matanim") && *at != root).map(|r| r.1))
+    }
+
+    /// Where the fighter's own file (`PlGw.dat`) has what the fighter is; none in a costume's.
+    fn fighter(&self) -> Option<usize> {
+        self.roots.iter().find(|(n, _)| n.starts_with("ftData")).map(|r| r.1)
+    }
+
+    /// Of the fighter's own file: a thing the fighter holds or throws, by its number there.
+    pub fn prop(&self, number: usize) -> Result<Option<Prop>> {
+        let Some(items) = self.fighter().map(|f| self.pointer(f + 0x48)).transpose()?.flatten() else { return Ok(None) };
+        let Some(item) = self.pointer(items + 4 * number)? else { return Ok(None) };
+        let Some(root) = self.pointer(item + 0x10)?.map(|m| self.pointer(m)).transpose()?.flatten() else { return Ok(None) };
+        // (Mr. Game & Watch's begin with the joints of the figure and those of the line around it.)
+        let lists = match self.pointer(item + 4)?.map(|own| self.pointer(own)).transpose()?.flatten() {
+            Some(p) if self.is_flat() => Some([self.list(p)?, self.list(p + 8)?]),
+            _ => None,
+        };
+        let body = self.model(root, None)?;
+        Ok(Some(Prop { print: self.print(&body, lists.is_some()), body, lists }))
+    }
+
+    /// Of a thing's shape and pictures, and its colours unless the fighter's are put on it.
+    fn print(&self, body: &Body, painted: bool) -> u32 {
+        let mut print = 0x811C_9DC5_u32;
+        let mut add = |v: u32| print = (print ^ v).wrapping_mul(0x0100_0193);
+        for p in &body.parts {
+            p.points.iter().flat_map(|q| q.place).for_each(|v| add((v * 64.0).round() as i32 as u32));
+            p.triangles.iter().flatten().for_each(|&v| add(v));
+            if !painted {
+                add(u32::from_be_bytes(p.material.diffuse));
+            }
+            for (pixels, palette) in p.material.layers.iter().filter_map(|l| self.pixels(&l.texture).ok()) {
+                pixels.iter().chain(palette.unwrap_or_default()).for_each(|&b| add(u32::from(b)));
+            }
+        }
+        print
+    }
+
+    fn list(&self, at: usize) -> Result<Vec<usize>> {
+        let count = usize::from(self.u16(at)?);
+        Ok(self.pointer(at + 4)?.map(|p| self.bytes(p, count)).transpose()?.unwrap_or_default().iter().map(|&b| usize::from(b)).collect())
+    }
+
+    fn is_flat(&self) -> bool {
+        self.roots.iter().any(|(n, _)| n == "ftDataGamewatch")
+    }
+
+    /// Of Mr. Game & Watch's own file: the colour of each of his costumes, and that of the line around him, whose alpha
+    /// is how much of it there is.
+    pub fn flat_colours(&self) -> Result<Option<FlatColours>> {
+        let Some(own) = self.fighter().filter(|_| self.is_flat()).map(|f| self.pointer(f + 4)).transpose()?.flatten() else { return Ok(None) };
+        let b = self.bytes(own + 4, 20)?;
+        let colour = |i: usize| [b[4 * i], b[4 * i + 1], b[4 * i + 2], b[4 * i + 3]];
+        Ok(Some(([0, 1, 2, 3].map(colour), colour(4))))
+    }
+
+    fn model(&self, root: usize, mut hat: Option<usize>) -> Result<Body> {
         let mut joints: Vec<Joint> = Vec::new();
         let mut objects = Vec::new();
         let mut number_of = HashMap::new();
         // (Children before brothers, as the game numbers them.)
         let mut left = vec![(root, None::<usize>)];
-        // Jigglypuff's file has her hat beside her: joints of its own.
-        let mut hat = self.roots.iter().find(|(n, at)| n.contains("Hat") && n.ends_with("_joint") && !n.contains("matanim") && *at != root).map(|r| r.1);
         let mut own_objects = None;
         loop {
             let Some((at, parent)) = left.pop() else {

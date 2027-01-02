@@ -24,6 +24,7 @@ animated again.
 | `fighters.rs`, `tables.txt` | Per fighter: each joint's part, and which objects are hidden or shown at times. Numbers alone, made by a script of the game's own files. |
 | `hang.rs` | Moves each joint's share of the mesh to the bone of its name, turned along the limb and stretched to its length. |
 | `material.rs` | Melee's layers of textures, light and see-through parts as Brawl's shaders; and each one's steel copy for the Metal Box. |
+| `props.rs` | What a fighter holds or throws, from the fighter's own file (`PlGw.dat`) a skin may bring. |
 | `model.rs` | Writes the model file around Project+'s bones. |
 | `find.rs` | Finds the costumes in an archive by what is in them, pairs Popo with Nana, and names the variants. |
 
@@ -34,11 +35,34 @@ What the real skins needed beyond the plain case:
 - Parts Melee hides by a table: the far-away copy, the metal copy, Samus's ball, Yoshi's egg, Peach's racket and pan. Those that
   Brawl shows at times hang from the bone that shows them there.
 - Swords, shields and hammers hang from Project+'s own weapon bone, which its animations move, not from the hand.
-- Mr. Game & Watch: a flat figure over a larger line, drawn by order and without depth; his props are matched to Brawl's.
-- Fox's and Falco's blasters and Ness's bat are files of their own in Melee: Project+'s stay.
+- Mr. Game & Watch: a flat figure over a larger line, drawn by order and without depth.
 - Jigglypuff's hat is a second skeleton beside her: the game puts it on joint 6, whatever place the file gives it.
 - A part that is wholly see-through is one the author hid: it is left out.
 - A costume with more textures than the game has memory for gets smaller ones (512, 256, then 128).
+
+### What a fighter holds or throws
+
+Melee has it in the fighter's own file (`Pl<Fighter>.dat`), and many skins bring that one along. Project+ has Mr. Game &
+Watch's things, Fox's and Falco's blasters and Ness's bat in the *costume's* file, as models of their own beside the body
+(`WpnGameWatchRescue`, `WpnFoxBlaster`). So a skin has its own there too, and it is as safe online as the body: these are looks,
+and what a thing hits and how it flies is in files no costume has.
+
+- `tables.txt` says for each thing which of Project+'s models it is, and where each joint's piece goes on that model's
+  bones. Brawl's shapes are Melee's piece for piece, so most go as they are. Project+'s bones stay and only the mesh is new.
+- It also has a print of Melee's own shape. A thing with that shape and without pictures isn't the author's: Project+'s stays.
+- Which joints are Mr. Game & Watch's figure and which the line is a list in his file, not in the material.
+- His colours are in his file as well, one for each costume and one for the line, whose alpha is how much of it there is over the
+  figure's. The body, the things the skin brings and the ones it doesn't all get them: Project+ colours its own by an animation
+  (`AnmClr`) with a picture for each costume, and every picture gets the skin's colour.
+- Food: Project+ has three kinds Melee doesn't. A skin's own food takes their place, or its bananas would come with steaks
+  among them. What only Brawl has (his fish tank, the octopus) stays and gets the colours.
+- Textures: a thing finds only those of its own group (byte 8 of its entry's header), so they go in a texture entry of that
+  group. Fox's blaster is the exception: it uses the body's.
+- A fighter's file goes with the costume in its folder, or is the only one of that fighter. One without a costume is a skin too:
+  Project+'s own costume in its colours (many of Mr. Game & Watch's are that alone), or with its blaster.
+- With a blaster of its own, a skin has none in the holster, as in Melee.
+- He is flat and turns around by being mirrored, so his plain pieces are drawn from both sides: some skins have them one-sided,
+  and lost their colour facing one way. A piece with a picture keeps the author's side.
 
 The pictures (portrait, battle portrait, stock icon) are drawn from the new costume (skins-library.md §5.1). The ones a Melee
 skin ships with are of another size and another pose, and aren't used. For these, the body is told from the other models
@@ -48,8 +72,9 @@ in the file by name (`Shd`: a shadow; `Wpn`: a weapon): a very plain body has fe
 
 - Blinking, hurt and other faces: a converted skin keeps one face.
 - Parts that change their shape (few have any).
-- Effects and projectiles of the skin's own, such as Mr. Game & Watch's other props in `PlGw.dat`: in Melee they are in the
-  fighter's file and not the costume's. Changing that file changes the fighter for every player.
+- Things Project+ has in a file of the fighter's and not of the costume's: Dr. Mario's pills, Peach's turnips, Yoshi's eggs as
+  he throws them, Sheik's needles. Such a file is the same for every player of that fighter.
+- Effects, sounds and moves.
 - Cloth and tails follow the part they hang from; they don't swing by themselves.
 - Pichu: Project+ has none.
 - One with more triangles than fit in a costume (1 of 348 tried) is refused, with the reason in the log.
@@ -71,5 +96,8 @@ in the file by name (`Shd`: a shadow; `Wpn`: a weapon): a very plain body has fe
 pictures were compared with the site's own. In the game: photos of every kind of move in an offline match with Samus, Fox,
 Mr. Game & Watch, Jigglypuff, Kirby, Bowser, Marth, the Ice Climbers, Link, Peach and Yoshi, and an online match as Captain
 Falcon without a desync.
+
+The 50 skins of the site that bring a fighter's file make 126 costumes, all of which pass the online check. In the game: ten
+moves of Mr. Game & Watch with five of them, facing both ways, and the pistol, Uzi and sword of a Fox, a Falco and a Ness.
 
 Not tried yet: the steel look of the Metal Box, a real Wii, and EmissaryRecomp.

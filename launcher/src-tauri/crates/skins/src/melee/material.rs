@@ -10,6 +10,8 @@ pub const SHADER_SIZE: usize = 0x200;
 
 const SEE_THROUGH: u32 = 1 << 30;
 pub const NO_DEPTH: u32 = 1 << 29;
+/// It is drawn over what is there, however near that is.
+pub const OVER_ALL: u32 = 1 << 27;
 pub const LIT: u32 = 1 << 2;
 /// Its colour is the points' (bit 1) or its own (bit 0), or both.
 pub const POINT_COLOURS: u32 = 1 << 1;

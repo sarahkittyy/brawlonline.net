@@ -93,6 +93,38 @@ fn made(root: &str, far: f32, hat: bool) -> Vec<u8> {
     out
 }
 
+/// `dat` as the fighter's own file: it holds the same six joints as its thing of number `number`, whose first two joints
+/// are the figure's and the line's. `colours`: Mr. Game & Watch's four, and the line's.
+fn own_file(root: &str, number: usize, far: f32, colours: [u32; 5]) -> Vec<u8> {
+    let costume = dat("x", far);
+    let word = |at: usize| u32::from_be_bytes(costume[at..at + 4].try_into().unwrap()) as usize;
+    let (size, count) = (word(4), word(8));
+    let mut data = costume[32..32 + size].to_vec();
+    let mut pointers: Vec<u32> = (0..count).map(|i| word(32 + size + 4 * i) as u32).collect();
+    let fighter = data.len();
+    let (own, items, item, model, lists, list, joints) = (fighter + 0x50, fighter + 0x70, fighter + 0xB0, fighter + 0xD0, fighter + 0xD8, fighter + 0xE0, fighter + 0xF0);
+    data.resize(fighter + 0xF4, 0);
+    let mut put = |at: usize, v: u32| data[at..at + 4].copy_from_slice(&v.to_be_bytes());
+    colours.into_iter().enumerate().for_each(|(i, c)| put(own + 4 + 4 * i, c));
+    put(list, 1 << 16);
+    put(list + 8, 1 << 16);
+    put(joints, 0x0001_0000);
+    let links = [(fighter + 4, own), (fighter + 0x48, items), (items + 4 * number, item), (item + 4, lists), (item + 0x10, model), (model, 0), (lists, list), (list + 4, joints), (list + 12, joints + 1)];
+    for (at, to) in links {
+        pointers.push(at as u32);
+        put(at, to as u32);
+    }
+    let size = 32 + data.len() + 4 * pointers.len() + 8 + root.len() + 1;
+    let mut out = [size as u32, data.len() as u32, pointers.len() as u32, 1, 0, 0, 0, 0].map(u32::to_be_bytes).concat();
+    out.extend(data);
+    out.extend(pointers.into_iter().chain([fighter as u32, 0]).flat_map(u32::to_be_bytes));
+    out.extend(root.bytes().chain([0]));
+    out
+}
+
+const FLAT: [u32; 5] = [0xFF, 0x6E00_00FF, 0x6EFF, 0x6E_00FF, 0xFFFF_FF80];
+const GREG: [u32; 5] = [0xFFFF_FFFF, 0xFFFF_FFFF, 0xFFFF_FFFF, 0xFFFF_FFFF, 0xFF];
+
 fn file(path: &str, data: Vec<u8>) -> ArchiveFile {
     ArchiveFile { path: path.into(), data }
 }
@@ -203,4 +235,68 @@ fn without_a_card_it_isnt_added() {
     let got = Library::open(&dir).add(skins, None, SkinSource::File, "Mario").unwrap();
     assert!(got.added.is_empty() && got.refused.len() == 1);
     let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn the_fighters_own_file_goes_with_its_costume() {
+    let costume = |path: &str, far| file(path, dat("PlyGamewatch5K_Share_joint", far));
+    let own = |path: &str, far| file(path, own_file("ftDataGamewatch", 8, far, GREG));
+    let with = |files| costumes(files).into_iter().map(|(.., path, _, c)| (path, c.props().map(<[u8]>::len))).collect::<Vec<_>>();
+    let len = own("", 1.0).data.len();
+    // (The one beside it; another folder's only when there is no other.)
+    assert_eq!(with(vec![costume("a/PlGwNr.dat", 1.0), own("b/PlGw.dat", 1.0)]), [("a/PlGwNr.dat".into(), Some(len))]);
+    let two = vec![costume("a/PlGwNr.dat", 1.0), own("b/PlGw.dat", 1.0), own("c/PlGw.dat", 2.0)];
+    assert_eq!(with(two), [("a/PlGwNr.dat".into(), None)]);
+    let other = vec![file("PlFxNr.dat", dat("PlyFox5K_Share_joint", 1.0)), own("PlGw.dat", 1.0)];
+    assert_eq!(costumes(other).iter().map(|c| (c.0.name, c.4.props().is_some())).collect::<Vec<_>>(), [("Fox", false), ("GameWatch", true)]);
+}
+
+#[test]
+fn mr_game_and_watchs_file_alone_is_his_colours() {
+    let own = |colours| file("PlGw.dat", own_file("ftDataGamewatch", 8, 1.0, colours));
+    let names = |colours| found(vec![own(colours)]).into_iter().map(|f| f.1).collect::<Vec<_>>();
+    assert_eq!(names([0xFF, 0x1122_33FF, 0x1122_33FF, 0x6E_00FF, 0xFFFF_FF80]), [""]);
+    assert_eq!(names([0xFF, 0x1122_33FF, 0x4422_33FF, 0x6E_00FF, 0xFFFF_FF80]), ["Red", "Blue"]);
+    assert_eq!(names(GREG), [""]);
+    // (With Melee's colours, one for what it has for him to hold.)
+    assert_eq!(names(FLAT), [""]);
+    assert!(is_costume(&own(GREG).data) && is_costume(&own(FLAT).data));
+    // A fighter of whom nothing in it is a costume's.
+    assert!(!is_costume(&own_file("ftDataMario", 1, 1.0, FLAT)));
+}
+
+#[test]
+fn what_he_throws_is_the_skins() {
+    let names = ["TopN", "SausageAM", "SausageBM"];
+    let bones: Vec<Bone> = names.into_iter().zip([-1, 0, 0]).map(|(name, parent)| Bone { name, parent, x: 0.0 }).collect();
+    let card = arc(&[(2, brres(&bones, 9, 0)), (2, brres(&bones, 9, 0))]);
+    let own = own_file("ftDataGamewatch", 8, 3.0, GREG);
+    let made = |print: Option<u32>| {
+        let mut fighter = fighters::by_code("Gw").unwrap();
+        fighter.props.retain(|p| p.number == 8);
+        let prop = &mut fighter.props[0];
+        // (The fixtures' models have one name, and its triangle is on the first joint.)
+        (prop.model, prop.also, prop.print, prop.pieces[0].joints) = ("Model", Vec::new(), print.unwrap_or(prop.print), Some([0, 1]));
+        convert(&[Source { file: &own, fighter: &fighter, colour: "Nr", props: Some(&own) }], &card, u32::MAX).unwrap()
+    };
+    let triangles = |arc: &[u8]| entries(arc).unwrap().iter().map(|e| e.data.len()).collect::<Vec<_>>();
+    let (new, same) = (made(None), made(Some(u32::from_str_radix(&prints(&own)[0].1, 16).unwrap())));
+    assert!(new.triangles > 0 && triangles(&new.arc) != triangles(&card));
+    // One that is Melee's own stays Project+'s.
+    assert_eq!((same.triangles, triangles(&same.arc)), (0, triangles(&card)));
+}
+
+#[test]
+fn a_damaged_own_file_is_refused() {
+    let whole = own_file("ftDataGamewatch", 8, 1.0, GREG);
+    let card = crate::costume_check::unpack(&Tall.file(0, 0).unwrap()).unwrap();
+    for at in (0..whole.len() - 16).step_by(3) {
+        for v in [0, 0x7F, 0xFF] {
+            let mut bad = whole.clone();
+            bad[at] = v;
+            for (fighter, _, _, file, costume) in costumes(vec![file("PlGw.dat", bad)]) {
+                let _ = costume.convert(&file, &card, fighter.cosmetic);
+            }
+        }
+    }
 }

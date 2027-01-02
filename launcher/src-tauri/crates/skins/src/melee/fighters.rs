@@ -20,6 +20,30 @@ pub enum As {
     Line,
 }
 
+/// A piece of a prop: on which bone of Project+'s model it goes, and how.
+pub struct Piece {
+    /// Its joints, as the figure and as the line; none: every joint there is.
+    pub joints: Option<[usize; 2]>,
+    pub bone: &'static str,
+    /// It goes by where it stands in Melee's model; else by its joint's own axes.
+    pub stands: bool,
+    /// From there to the bone's axes.
+    pub to: [f32; 12],
+}
+
+/// What a fighter holds or throws that Project+ has in the costume's file, and Melee in the fighter's own (`PlGw.dat`).
+pub struct PropOf {
+    /// Its number in Melee's file.
+    pub number: usize,
+    /// Project+'s model of it; `-`: it is part of the body's.
+    pub model: &'static str,
+    /// Of Melee's own one: a skin with that has nothing of its own there.
+    pub print: u32,
+    pub pieces: Vec<Piece>,
+    /// Other models of Project+'s it takes the place of, whole, each on one bone: food Melee doesn't have.
+    pub also: Vec<(&'static str, &'static str)>,
+}
+
 pub struct MeleeFighter {
     /// As in Melee's file names (`PlFxNr.dat`: Fx).
     pub code: &'static str,
@@ -32,6 +56,7 @@ pub struct MeleeFighter {
     pub shown: Vec<(&'static str, As, Vec<usize>)>,
     /// Joints only Melee moves, and how far they turn about their first axis when the fighter stands.
     pub turns: Vec<(usize, f32)>,
+    pub props: Vec<PropOf>,
 }
 
 impl MeleeFighter {
@@ -72,16 +97,29 @@ pub fn by_code(code: &str) -> Option<MeleeFighter> {
         v.chunks_exact(2).filter_map(|v| Some((v[0].parse().ok()?, v[1].parse().ok()?))).collect::<Vec<_>>()
     });
     let turns = turns.collect();
-    let shown = lines.map_while(|l| {
-        let (kind, rest) = l.split_once(' ')?;
-        let kind = match kind {
-            "show" => As::Itself,
-            "fit" => As::Fitted,
-            "fill" => As::Figure,
-            "line" => As::Line,
-            _ => return None,
-        };
-        rest.split_once(" /").map(|(bone, v)| (bone, kind, numbers(v)))
+    let kinds = [("show ", As::Itself), ("fit ", As::Fitted), ("fill ", As::Figure), ("line ", As::Line)];
+    let kind_of = |l: &str| kinds.iter().find_map(|(word, kind)| Some((*kind, l.strip_prefix(word)?.len())));
+    let shown = std::iter::from_fn(|| lines.next_if(|l| kind_of(l).is_some())).filter_map(|l| {
+        let (kind, rest) = kind_of(l)?;
+        l[l.len() - rest..].split_once(" /").map(|(bone, v)| (bone, kind, numbers(v)))
     });
-    Some(MeleeFighter { code, name, joints, hidden, turns, shown: shown.collect() })
+    let shown = shown.collect();
+    let mut props: Vec<PropOf> = Vec::new();
+    for l in lines {
+        let words: Vec<&'static str> = l.split_whitespace().collect();
+        match (words[..].split_first()?, props.last_mut()) {
+            ((&"prop", [number, model, print]), _) => {
+                props.push(PropOf { number: number.parse().ok()?, model, print: u32::from_str_radix(print, 16).ok()?, pieces: Vec::new(), also: Vec::new() });
+            }
+            ((&"on", [figure, line, bone, rest @ ..]), Some(prop)) => {
+                let stands = rest.first() == Some(&"stands");
+                let to: Vec<f32> = rest.iter().skip(usize::from(stands)).filter_map(|n| n.parse().ok()).collect();
+                let to = to.try_into().unwrap_or([1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0]);
+                prop.pieces.push(Piece { joints: figure.parse().ok().zip(line.parse().ok()).map(|(f, l)| [f, l]), bone, stands, to });
+            }
+            ((&"also", [model, bone]), Some(prop)) => prop.also.push((model, bone)),
+            _ => break,
+        }
+    }
+    Some(MeleeFighter { code, name, joints, hidden, turns, shown, props })
 }

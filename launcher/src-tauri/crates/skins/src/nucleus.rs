@@ -141,6 +141,12 @@ impl Post {
     /// The costumes in it: how many, and the first fighter of ours among them.
     fn costumes(&self) -> (usize, Vec<&'static str>) {
         let files: Vec<&PostFile> = self.files.iter().flatten().filter(|f| f.file_type.as_deref() == Some("character_dat")).collect();
+        if files.is_empty() {
+            // Only the fighter's own file, which is no costume to the site: Mr. Game & Watch in other colours, a blaster.
+            let own = |f: &PostFile| f.filename.as_ref().and_then(|n| crate::melee::whose(n));
+            let ours: Vec<&str> = self.files.iter().flatten().filter_map(own).collect();
+            return (ours.len(), ours);
+        }
         let ours = files.iter().filter_map(|f| FIGHTERS_THERE.iter().find(|n| Some(n.0) == f.character.as_deref())).map(|n| n.1).collect();
         (files.len(), ours)
     }
@@ -366,6 +372,21 @@ mod tests {
         assert!(of(json!([])).is_empty());
         assert!(of(json!(null)).is_empty());
         assert_eq!(of(json!([costume("Pichu"), costume("Fox")]))[0].checked, Some(Standing::Partly));
+    }
+
+    /// Mr. Game & Watch in other colours and a blaster are the fighter's own file, which the site has no word for.
+    #[test]
+    fn a_fighters_own_file_is_listed_when_it_can_be_a_skin() {
+        let of = |names: &[&str]| {
+            let files: Vec<_> = names.iter().map(|n| json!({ "filename": n, "file_type": "other", "character": null })).collect();
+            read_part(posts(json!(files)), &ListingQuery::default()).0.first().and_then(|i| i.kind)
+        };
+        let kind = |name: &str| FIGHTERS.iter().find(|f| f.name == name).map(|f| f.kind);
+        assert_eq!(of(&["a/notes.txt", "a/PlGw[brawl].dat"]), kind("GameWatch"));
+        assert_eq!(of(&["UziPlFc.dat"]), kind("Falco"));
+        for none in ["PlMr.dat", "PlNs.dat", "PlFxGr (IfAll).dat", "PlGw.png", "Pl.dat", "PlGw"] {
+            assert_eq!(of(&[none]), None, "{none}");
+        }
     }
 
     #[test]
