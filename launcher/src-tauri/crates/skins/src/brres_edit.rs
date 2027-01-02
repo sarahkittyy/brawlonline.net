@@ -164,12 +164,12 @@ fn name_at(buf: &[u8], at: usize) -> Result<Vec<u8>, String> {
 
 /// An index group as read: (name, absolute sub-file offset) per entry.
 /// A BRRES index group: each entry's name and where its data is.
-type Group = Vec<(Vec<u8>, usize)>;
+pub(crate) type Group = Vec<(Vec<u8>, usize)>;
 
 /// A texture for `new_brres`: its name, TEX0 and PLT0 (for C8). (In the game's files a palette can be alone.)
 type NewSub = (Vec<u8>, Option<Vec<u8>>, Option<Vec<u8>>);
 
-fn read_group(buf: &[u8], at: usize) -> Result<Group, String> {
+pub(crate) fn read_group(buf: &[u8], at: usize) -> Result<Group, String> {
     let count = rd32(buf, at + 4)?;
     if !(0..=100_000).contains(&count) {
         return Err(err("a group"));
@@ -189,12 +189,12 @@ fn read_group(buf: &[u8], at: usize) -> Result<Group, String> {
     Ok(out)
 }
 
-fn group_size(count: usize) -> usize {
+pub(crate) fn group_size(count: usize) -> usize {
     8 + (count + 1) * 16
 }
 
 /// Writes an index group at `at` of `out`: entries (name position, data position), both absolute.
-fn write_group(out: &mut [u8], at: usize, entries: &[(Vec<u8>, usize, usize)]) {
+pub(crate) fn write_group(out: &mut [u8], at: usize, entries: &[(Vec<u8>, usize, usize)]) {
     let names: Vec<&[u8]> = entries.iter().map(|e| e.0.as_slice()).collect();
     let tree = dict_tree(&names);
     put_u32be(out, group_size(entries.len()) as u32, at);

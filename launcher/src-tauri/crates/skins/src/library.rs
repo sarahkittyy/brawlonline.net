@@ -73,9 +73,10 @@ pub struct SkinChecks {
 
 /// Bumped when the checks change (1: skin_check's per-fighter memory limits; 2: the memory a built model
 /// takes, the scaling rule and the bones' order, and skins fitted to a stock costume by more than float
-/// noise, align.rs): skins checked under older rules are checked again ([`Library::recheck`]), and the list
-/// of checked mods is made again (crates/check_mods).
-pub const CHECK_RULES: u32 = 2;
+/// noise, align.rs; 3: a body that lacks only the stock costume's last bones is given them, align.rs): skins
+/// checked under older rules are checked again ([`Library::recheck`]), and the list of checked mods is made
+/// again (crates/check_mods).
+pub const CHECK_RULES: u32 = 3;
 
 impl SkinChecks {
     /// It may be enabled: the game loads it and it fits (offline; [`SkinChecks::online`] says whether

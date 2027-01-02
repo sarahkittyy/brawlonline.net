@@ -854,6 +854,11 @@ file, and the strict check runs on it again. Fitting writes the stock costume's:
   leave 1/2.54 there.
 - **scaling rule**: skins of Sonic, Marth, Donkey Kong and others often have rule 0 where Project+ has Maya's (2). In
   an animation that scales a bone the bones after it would stand elsewhere, and so would their hitboxes.
+- **last bones**: where the skin's body has exactly the stock costume's first bones and only lacks the last ones, they
+  are added (rules 3). Project+ gave Game & Watch five at the end (`HeadFront`, `Entry1` to `Entry4`), and every skin of
+  him was made before that, so all were offline only. Nothing of the skin hangs on them: what Project+ draws on them
+  (part of his entrance) isn't seen. They are written behind the file's names, so nothing of the skin moves; a model
+  with another file behind it in its BRRES is left alone. A bone missing in the middle isn't added.
 - **models**: one the stock costume lacks is left out (the water pump `WpnMarioPump`, which Project+'s Mario hasn't).
   A shadow with other bones becomes the stock costume's shadow, and so does the misc data.
 
@@ -861,7 +866,7 @@ file, and the strict check runs on it again. Fitting writes the stock costume's:
 the mesh was made for them. Until rules 2 the stock costume's were written over them, which tore the mesh of skins whose
 matrices differ (two Mario skins seen beside their originals in a match; some 20 mods have such matrices).
 
-A moved face bone, bones of other names or another number of them stay offline only.
+A moved face bone, bones of other names, more of them or one missing in the middle stay offline only.
 
 **Another costume to stand for** (`pack::prepare_for_card`). A skin whose skeleton isn't the costume's its file is named
 after is tried with the fighter's others, those of the same team colour first: Wario's classic outfit and biker jacket
@@ -1024,6 +1029,11 @@ Every fighter skin on GameBanana, 1,211 mods with 3,677 usable costumes:
 
 - Rules 2 count a built model's memory and fit more skins (§10.3, §11.1). Two verified mods became unusable: with their
   models built, a Zelda and a Peach leave 8 to 12 KB of the fighter's memory.
+- Rules 3 (2 January 2027) add a body's missing last bones (§10.3): 21 more mods play online, all five of Game & Watch's
+  that have a costume in their file and the rest mostly Pikachu's. 764 of 1,207 verified, 44 partly, 222 offline only.
+  Only the 286 mods with an offline-only costume were looked at again, since the rule can change no other's verdict. Online
+  games with a Game & Watch pack (as an extra costume, and in the place of his file 00) and a Raichu: about 7,300 frames
+  compared each, no mismatches.
 - Offline only, in a sample taken by mod: about two thirds have a bone moved, renamed or in another place, a quarter another
   number of bones, the rest other models.
 - Unusable: mostly mods without a costume of a fighter the game has (added characters, alternate forms, texture-only), the

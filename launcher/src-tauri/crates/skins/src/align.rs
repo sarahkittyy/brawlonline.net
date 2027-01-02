@@ -11,6 +11,9 @@
 //!   in the same places: float noise, -0.0 for 0.0, 360 for 0 degrees, recomputed flags, a turn
 //!   written another way, a bone at rest a hair away. The bind matrices stay the skin's: its mesh was
 //!   made for them, and with the stock costume's it tears;
+//! - the last bones of the stock costume's body, where the skin's has all before them and not these, are
+//!   added (Project+ gave Game & Watch five; skins made for Brawl's or Project M's haven't them). Nothing of
+//!   the skin hangs on them: what Project+ draws on them isn't seen;
 //! - a model the stock costume lacks is left out (Mario's water pump, which Project+'s Mario hasn't);
 //! - the shadow's model is the stock costume's where its bones are other ones, and so is the misc data;
 //! - where the caller asks ([`Missing::Add`]), a model only the stock costume has is added.
@@ -18,6 +21,7 @@
 //! What it can't put right without the skin looking wrong (a moved face bone, another model's bones, a
 //! model of another scale) is left as it is, and stays offline only.
 
+use crate::brres_edit::{group_size, read_group, write_group};
 use skin_check::{is_shadow, Costume, Model, Refusal};
 use std::ops::Deref;
 
@@ -109,6 +113,8 @@ pub struct Fit {
     pub dropped: Vec<String>,
     pub replaced: Vec<String>,
     pub added: Vec<String>,
+    /// Bones added to the body's model.
+    pub given: usize,
 }
 
 fn u32_at(b: &[u8], at: usize) -> Option<u32> {
@@ -307,9 +313,173 @@ fn counterpart(skin: &Costume, m: &Model, stock: &Costume) -> Option<usize> {
     })
 }
 
+/// A bone's record (BrawlLib's MDL0Bone): what of it is written here, and its size.
+const BONE: usize = 0xD0;
+const BONE_NUMBER: usize = 0x0C;
+const BONE_MATRIX: usize = 0x10;
+const BONE_VALUES: usize = 0x20;
+const BONE_PARENT: usize = 0x5C;
+const BONE_CHILD: usize = 0x60;
+const BONE_NEXT: usize = 0x64;
+const BONE_BEFORE: usize = 0x68;
+const BONE_BIND: usize = 0x70;
+/// Seen, where no animation says otherwise.
+const BONE_SEEN: u32 = 0x100;
+
+fn set(b: &mut [u8], at: usize, v: u32) -> Option<()> {
+    b.get_mut(at..at + 4)?.copy_from_slice(&v.to_be_bytes());
+    Some(())
+}
+
+/// Where `to` is from `from`, as the files write it.
+fn from_to(from: usize, to: usize) -> u32 {
+    (to as i64 - from as i64) as i32 as u32
+}
+
+fn aligned(b: &mut Vec<u8>, to: usize) -> usize {
+    b.resize(b.len().next_multiple_of(to), 0);
+    b.len()
+}
+
+/// `raw`, the entry of a body's model, whose bones are the first of `stock`, with the others of `stock` after
+/// them. What grows with them (the list of matrices, the order the bones are placed in, the bones' group) is
+/// written again behind the file's names, and the model made to reach there, so nothing else of it moves. None
+/// where another file lies behind the model, or it is built another way than the game's.
+fn with_last_bones(raw: &[u8], stock: &[Record]) -> Option<Vec<u8>> {
+    let places = places(raw)?;
+    let [place] = places.as_slice() else { return None };
+    let size = usize::try_from(i32_at(raw, 4)?).ok()?;
+    let mut b = raw.get(HEAD..HEAD + size)?.to_vec();
+    let info = place.info - HEAD;
+    let m = info - skin_check::MDL0_INFO;
+    let root = usize::from(u16::from_be_bytes(b.get(0x0C..0x0E)?.try_into().ok()?));
+    for folder in group(&b, root + 8)? {
+        if group(&b, folder)?.iter().any(|&f| f > m) {
+            return None;
+        }
+    }
+    let mut bones: Vec<usize> = place.bones.iter().map(|at| at - HEAD).collect();
+    let had = bones.len();
+    let new = stock.get(had..).filter(|n| !n.is_empty())?;
+
+    // The bone each matrix is (-1: a blend of some).
+    let matrices = u32_at(&b, info + 0x1C)?;
+    let list = info + usize::try_from(i32_at(&b, info + 0x24)?).ok()?;
+    if u32_at(&b, list)? != matrices || matrices > 0xFFFF - new.len() as u32 {
+        return None;
+    }
+    let mut matrix_bones = b.get(list + 4..list + 4 + matrices as usize * 4)?.to_vec();
+    (had..stock.len()).for_each(|n| matrix_bones.extend_from_slice(&(n as u32).to_be_bytes()));
+    let at = aligned(&mut b, 0x20);
+    b.extend_from_slice(&(matrices + new.len() as u32).to_be_bytes());
+    b.extend_from_slice(&matrix_bones);
+    set(&mut b, info + 0x1C, matrices + new.len() as u32)?;
+    set(&mut b, info + 0x24, from_to(info, at))?;
+
+    // The bones, each its parent's last child. (No vertex hangs on them: the bind matrices are the parent's.)
+    for (i, r) in new.iter().enumerate() {
+        let parent = *bones.get(usize::try_from(r.parent).ok()?)?;
+        let name = aligned(&mut b, 4) + 4;
+        b.extend_from_slice(&(r.name.len() as u32).to_be_bytes());
+        b.extend_from_slice(r.name);
+        b.push(0);
+        let at = aligned(&mut b, 0x20);
+        b.resize(at + BONE, 0);
+        set(&mut b, at, BONE as u32)?;
+        set(&mut b, at + 4, from_to(at, m))?;
+        set(&mut b, at + 8, from_to(at, name))?;
+        set(&mut b, at + BONE_NUMBER, (had + i) as u32)?;
+        set(&mut b, at + BONE_MATRIX, matrices + i as u32)?;
+        set(&mut b, at + 0x14, BONE_SEEN | r.flags & 0xFF)?;
+        set(&mut b, at + 0x18, r.billboard)?;
+        b[at + BONE_VALUES..at + BONE_VALUES + r.values.len()].copy_from_slice(r.values);
+        b.copy_within(parent + BONE_BIND..parent + BONE, at + BONE_BIND);
+        set(&mut b, at + BONE_PARENT, from_to(at, parent))?;
+        let last = (0..bones.len()).rev().map(|k| bones[k]).find(|&k| {
+            let of = i32_at(&b, k + BONE_PARENT).unwrap_or(0);
+            of != 0 && k as i64 + i64::from(of) == parent as i64 && i32_at(&b, k + BONE_NEXT) == Some(0)
+        });
+        match last {
+            Some(k) => {
+                set(&mut b, k + BONE_NEXT, from_to(k, at))?;
+                set(&mut b, at + BONE_BEFORE, from_to(at, k))?;
+            }
+            None if i32_at(&b, parent + BONE_CHILD)? == 0 => set(&mut b, parent + BONE_CHILD, from_to(parent, at))?,
+            None => return None,
+        }
+        bones.push(at);
+    }
+
+    // The order they are placed in: each from its parent's matrix.
+    let definitions = m + usize::try_from(i32_at(&b, m + 0x10)?).ok()?;
+    let (k, (_, tree)) = read_group(&b, definitions).ok()?.into_iter().enumerate().find(|(_, (name, _))| name == b"NodeTree")?;
+    let mut end = tree;
+    while *b.get(end)? != 1 {
+        end += if b[end] == 2 { 5 } else { 1 };
+    }
+    let mut order = b[tree..end].to_vec();
+    for (i, r) in new.iter().enumerate() {
+        let from = u32_at(&b, bones[r.parent as usize] + BONE_MATRIX)?;
+        order.push(2);
+        order.extend_from_slice(&((had + i) as u16).to_be_bytes());
+        order.extend_from_slice(&(from as u16).to_be_bytes());
+    }
+    order.push(1);
+    let at = b.len();
+    b.extend_from_slice(&order);
+    set(&mut b, definitions + 8 + (k + 1) * 16 + 12, from_to(definitions, at))?;
+
+    // Their group.
+    let named: Vec<(Vec<u8>, usize, usize)> = bones
+        .iter()
+        .zip(stock)
+        .map(|(&at, r)| Some((r.name.to_vec(), usize::try_from(at as i64 + i64::from(i32_at(&b, at + 8)?)).ok()?, at)))
+        .collect::<Option<_>>()?;
+    let at = aligned(&mut b, 4);
+    b.resize(at + group_size(named.len()), 0);
+    write_group(&mut b, at, &named);
+    set(&mut b, m + 0x14, from_to(m, at))?;
+
+    let len = aligned(&mut b, 0x20);
+    set(&mut b, m + 4, (len - m) as u32)?;
+    set(&mut b, 8, len as u32)?;
+    let mut out = raw[..HEAD].to_vec();
+    set(&mut out, 4, len as u32)?;
+    out.extend_from_slice(&b);
+    Some(out)
+}
+
+/// `arc` with the last bones of the stock costume's body, where the skin's has all before them and not these, and
+/// how many they are.
+fn completed(arc: &[u8], skin: &Costume, stock: &StockCostume) -> Option<(Vec<u8>, Costume, usize)> {
+    let body = skin.models.first()?;
+    let theirs = &stock.models[counterpart(skin, body, stock)?];
+    if is_shadow(&body.name) || body.bones >= theirs.bones {
+        return None;
+    }
+    let (rs, rt) = (records(&body.skeleton)?, records(&theirs.skeleton)?);
+    if rs.iter().zip(&rt).any(|(a, b)| a.name != b.name || a.parent != b.parent) {
+        return None;
+    }
+    let mut entries = split(arc)?;
+    entries[body.entry].raw = with_last_bones(&entries[body.entry].raw, &rt)?;
+    let arc = joined(arc, &entries);
+    let costume = skin_check::check_unpacked(&arc).ok()?;
+    Some((arc, costume, rt.len() - rs.len()))
+}
+
 /// `arc` (a costume's archive, unpacked), fitted to `stock` (this file's top); `skin`: the same file,
 /// checked. None: it can't be, or nothing differs.
 pub fn fit(arc: &[u8], skin: &Costume, stock: &StockCostume, missing: Missing) -> Option<Fit> {
+    let out = match completed(arc, skin, stock) {
+        Some((whole, costume, given)) => Fit { given, ..of_same_bones(&whole, &costume, stock, missing)? },
+        None => of_same_bones(arc, skin, stock, missing)?,
+    };
+    (out.arc != arc).then_some(out)
+}
+
+/// [`fit`], of a body with as many bones as the stock costume's; also when nothing differs.
+fn of_same_bones(arc: &[u8], skin: &Costume, stock: &StockCostume, missing: Missing) -> Option<Fit> {
     let mut entries = split(arc)?;
     let mut out = Fit::default();
     // The stock costume's entry each of the skin's stands for, and those to leave out.
@@ -404,7 +574,7 @@ pub fn fit(arc: &[u8], skin: &Costume, stock: &StockCostume, missing: Missing) -
     out.arc = joined(arc, &kept);
     // (What was written is what was meant: the checks have the last word.)
     let fits = skin_check::check_unpacked(&out.arc).is_ok_and(|c| skin_check::same_skeletons(&c, stock).is_ok());
-    (fits && out.arc != arc).then_some(out)
+    fits.then_some(out)
 }
 
 #[cfg(test)]
@@ -518,6 +688,64 @@ mod tests {
         let other = parts(bones(2), false);
         let a = fitted(&other, &without, Missing::Refuse).unwrap();
         assert_eq!((a.replaced, a.arc), (vec!["MyShd".to_owned()], without));
+    }
+
+    /// A costume of `bones` as the game's are built: a matrix a bone, and no file behind the body's model.
+    fn body_alone(bones: &[Bone]) -> Vec<u8> {
+        let mut b = brres(bones, 9, 0x11);
+        let (root, n) = (0x10, bones.len());
+        let folders = group(&b, root + 8).unwrap();
+        let m = group(&b, folders[0]).unwrap()[0];
+        // (The fixture has a texture there: its folder becomes an empty one.)
+        set(&mut b, folders[1] + 4, 0).unwrap();
+        // The list of matrices goes behind the names.
+        let info = m + skin_check::MDL0_INFO;
+        let at = aligned(&mut b, 4);
+        set(&mut b, info + 0x1C, n as u32).unwrap();
+        set(&mut b, info + 0x24, from_to(info, at)).unwrap();
+        b.extend_from_slice(&(n as u32).to_be_bytes());
+        (0..n as u32).for_each(|i| b.extend_from_slice(&i.to_be_bytes()));
+        let len = b.len();
+        set(&mut b, 8, len as u32).unwrap();
+        set(&mut b, m + 4, (len - m) as u32).unwrap();
+        arc(&[(2, b), (4, Vec::new())])
+    }
+
+    #[test]
+    fn the_last_bones_of_the_stock_body_are_added() {
+        let mut theirs = bones(6);
+        theirs[4].parent = 1;
+        theirs[5].parent = 1;
+        let (ours, stock) = (body_alone(&theirs[..4]), body_alone(&theirs));
+        let a = fitted(&ours, &stock, Missing::Refuse).expect("fits");
+        assert_eq!((a.given, a.bones), (2, 0));
+        let raw = &split(&a.arc).unwrap()[0].raw;
+        let p = &places(raw).unwrap()[0];
+        // A matrix each, and that matrix is the bone's.
+        assert_eq!(u32_at(raw, p.info + 0x1C), Some(6));
+        let list = p.info + i32_at(raw, p.info + 0x24).unwrap() as usize;
+        assert_eq!((0..7).map(|i| u32_at(raw, list + i * 4).unwrap()).collect::<Vec<_>>(), [6, 0, 1, 2, 3, 4, 5]);
+        // Each is the one after its parent's last child.
+        let to = |from: usize, at: usize| (from as i64 + i64::from(i32_at(raw, from + at).unwrap())) as usize;
+        assert_eq!((to(p.bones[4], BONE_PARENT), to(p.bones[4], BONE_NEXT), to(p.bones[5], BONE_BEFORE)), (p.bones[1], p.bones[5], p.bones[4]));
+        // Nothing of the skin's own moved.
+        let before = places(&split(&plain(&ours)).unwrap()[0].raw).unwrap();
+        assert_eq!(p.bones[..4], before[0].bones);
+    }
+
+    #[test]
+    fn other_missing_bones_keep_it_as_it_is() {
+        let theirs = bones(6);
+        // One from the middle: every number after it is another bone.
+        let mut ours = theirs.clone();
+        ours.remove(3);
+        ours[3].parent = 2;
+        ours[4].parent = 3;
+        assert_eq!(fitted(&body_alone(&ours), &body_alone(&theirs), Missing::Refuse), None);
+        // Another file lies behind the model.
+        assert_eq!(fitted(&costume(&theirs[..4], 1), &body_alone(&theirs), Missing::Refuse), None);
+        // More bones than the stock costume's.
+        assert_eq!(fitted(&body_alone(&theirs), &body_alone(&theirs[..4]), Missing::Refuse), None);
     }
 
     #[test]
