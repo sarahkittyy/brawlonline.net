@@ -2323,3 +2323,23 @@ Also: the old file renamed and read, another GPU's old file left alone, a look t
 Test hook: `WIICOMPILED_TEST_VULKAN_HANG_AT_WAIT=N` makes every fence wait from the Nth on see a GPU that finishes nothing.
 
 **Checked** with the hook on an RTX 4070, vanilla Brawl, hanging at the first screen and at the title: the game gives up after 10 s, closes within 0.2 s of that with code 0x4c, and at the title writes both save files first. Without the hook it runs on. The patches apply to a fresh SDL 3.4.4, and a second pass changes nothing. Not checked: a real hang, an AMD GPU, a match. Recomp a3e5e50 on brawlonline/windows-build (after v0.7.43); takes the next EmissaryRecomp release.
+
+## 105. Pokémon Stadium 2's big screen flickered online (bug report #1256, 2027-01-01)
+
+**Report:** VS#546 (launcher 0.2.83, v0.7.42, Windows 11, GTX 970): the big screen on PS2 flickers, maybe because of an old graphics card. It is not the card. In their log's PS2 match 43% of the frames came after a rollback, and frame interpolation is off.
+
+**Cause:** while the big screen shows the fight, it draws the EFB copy the pass before it made. Since a8231d1 (2026-11-28) a rollback's last re-run is not drawn when nothing shows it, so it makes no copy either. The copy left is then the last presented frame's, drawn from the inputs the rollback has just corrected. After every such correction the screen shows the wrong pose or place for one frame. Dolphin draws the last re-run and has no such bug. Nor does the game with Interpolate or Predict on, where nothing extra is hidden.
+
+**Fix** (recomp, `lib/gx/gx.cpp`, `runtime/src/brawl_online_core.cpp`): aurora counts the draws that use a copy made 1 to 16 frames earlier (`aurora_carried_copy_samples`). While that count moves, and for 120 passes after, the last re-run is drawn again. It names no stage, so a mod's stage with such a screen is covered too. Brawl's name tags, drawn once and kept, don't count.
+
+**Checked** on an RTX 4070, Vulkan, with the sync test at distance 3, seeded, the same scripted inputs and deliberate mispredictions in each run. 400 frames of the game's own pictures in a row, against a run with `PPR_GPRB_RESIM_HIDE=0` (every re-run drawn):
+
+| | Frames where the big screen differs | At most | Rest of the picture |
+|---|---|---|---|
+| v0.7.42 | 86 | 3,782 px | the same |
+| With the fix | 2 | 251 px | the same |
+
+The two left are the big screen seen inside itself, which needs the re-run before the last one; the core hides that one in Dolphin too.
+
+Cost of a re-run frame, two runs each: on PS2 0.91 and 0.92 ms before, 1.09 and 1.14 ms now; on Battlefield 0.94 and 0.87 ms before, 0.82 and 0.85 ms now, so other stages keep what a8231d1 saved. (The fixed build also has v0.7.43's changes.)
+Not checked: a real match between two players with the fix, a GTX 970, other mods' PS2. Recomp a9ca54c on brawlonline/windows-build; takes the next EmissaryRecomp release.
