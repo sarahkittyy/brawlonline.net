@@ -4,9 +4,9 @@
 // The game reads them at its main menu, from Project+'s plugin folder (game-code source/wii/prefs.cpp, replay.cpp).
 // A file is written when the player leaves the row or the page, not for every step of a long choice.
 namespace preferences {
-enum Row { Pause,Results,Opponent,Character,Chat,Names,Ping,Replays,Potato,Shake,Flash,Lag,RowCount };
+enum Row { Pause,Results,Opponent,Character,Chat,Names,Ping,Replays,Potato,Shake,Flash,RowCount };
 enum : int { Shown=7 };
-struct State { wii::Prefs game; bool lag,replays,ping; };
+struct State { wii::Prefs game; bool replays,ping; };
 static State now,saved;
 static int row=0,top=0;
 static char message[80];
@@ -40,7 +40,6 @@ static void load() {
     if(now.game.cpu>10) now.game.cpu=0;
     now.replays=access(path("bo-noreplay.bin"),F_OK)!=0;
     now.ping=access(path("bo-noping.bin"),F_OK)!=0;
-    now.lag=ui::lessLag;
     saved=now;
 }
 static bool flag(const char* name,bool off) { return off?writeExact(path(name),(const Byte*)"OFF1",4):!remove(path(name)); }
@@ -49,18 +48,14 @@ static void save() {
     if(memcmp(&now.game,&saved.game,sizeof now.game)) ok&=writeExact(path("bo-prefs.bin"),(const Byte*)&now.game,sizeof now.game);
     if(now.replays!=saved.replays) ok&=flag("bo-noreplay.bin",!now.replays);
     if(now.ping!=saved.ping) ok&=flag("bo-noping.bin",!now.ping);
-    if(now.lag!=saved.lag) {
-        ok&=writeExact("lag.bin",(const Byte*)(now.lag?"ON 1":"OFF1"),4);
-        ui::lessLag=now.lag;
-    }
-    if(!ok) { snprintf(message,sizeof message,"Could not save. Check the SD card."); ui::lessLag=saved.lag; now=saved; }
+    if(!ok) { snprintf(message,sizeof message,"Could not save. Check the SD card."); now=saved; }
     saved=now;
 }
 
 // The rows that say something here: a game on USB can't write, and a Sandbag is no character.
 static bool has(int r) {
     if(r==Character) return now.game.cpu!=0;
-    if(r==Replays || r==Lag) return !packOnUsb;
+    if(r==Replays) return !packOnUsb;
     return r>=0 && r<RowCount;
 }
 static int fighter() {                                     // 0 random, 1 the player's own, then the list
@@ -86,18 +81,16 @@ static const char* value(int r) {
     case Replays: return now.replays?"On":"Off";
     case Potato: return g.potato?"On":"Off";
     case Shake: return g.noShake?"Off":"On";
-    case Flash: return g.redFlash?"On":"Off";
-    default: return now.lag?"On":"Off";
+    default: return g.redFlash?"On":"Off";
     }
 }
 static const char* const titles[]={"Pause Behavior","Results Screen","Waiting Room","CPU Character","Chat","Ranked Opponent's Name",
-    "Show Ping","Save Replays","Potato Mode","Screen Shake","Red Flash on Missed L-Cancel","Less Input Lag"};
+    "Show Ping","Save Replays","Potato Mode","Screen Shake","Red Flash on Missed L-Cancel"};
 static const char* const hints[]={"Hold: START pauses after almost a second, not at once.",
     "Brawl's results after an online match.","Who you fight while Unranked or Ranked looks for an opponent.",
     "The CPU in the waiting room.","Messages and quick chat, yours and the other players'.","Hidden: you see ???? instead of who you play.",
     "At the top left during an online match.","Online games go to Brawl Online Replays on the SD card.",
-    "Disables shadows and backgrounds.","The camera's shaking on strong hits.","Your fighter flashes red when you miss one.",
-    "Turn it off if the picture misbehaves."};
+    "Disables shadows and backgrounds.","The camera's shaking on strong hits.","Your fighter flashes red when you miss one."};
 static_assert(sizeof titles/sizeof *titles==RowCount && sizeof hints/sizeof *hints==RowCount,"one of each per row");
 static void change(int by) {
     wii::Prefs& g=now.game;
@@ -116,8 +109,7 @@ static void change(int by) {
     case Replays: now.replays=!now.replays; break;
     case Potato: g.potato=!g.potato; break;
     case Shake: g.noShake=!g.noShake; break;
-    case Flash: g.redFlash=!g.redFlash; break;
-    default: now.lag=!now.lag; break;
+    default: g.redFlash=!g.redFlash; break;
     }
 }
 static void page() {
@@ -192,7 +184,7 @@ static void run() {
 static const char* report::options() {
     using preferences::saved;
     static char line[160];
-    unsigned n=snprintf(line,sizeof line,"less lag %d, replays %d, ping %d, preferences",saved.lag,saved.replays,saved.ping);
+    unsigned n=snprintf(line,sizeof line,"less lag %d, replays %d, ping %d, preferences",ui::lessLag,saved.replays,saved.ping);
     const Byte* const p=&saved.game.hold;
     for(unsigned i=0;i<16 && n<sizeof line-5;++i) n+=snprintf(line+n,sizeof line-n," %u",p[i]);
     return line;

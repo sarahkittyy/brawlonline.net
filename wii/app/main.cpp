@@ -515,7 +515,8 @@ static bool checkScreen(bool sd,bool first) {
         ui::nav.enabled[ui::Account]=canReport && signin::drive && !ui::restart && !attemptedWrite;
         ui::nav.enabled[ui::Retry]=ui::refresh;
         ui::nav.enabled[ui::Report]=ui::nav.enabled[ui::Bug]=canReport;
-        ui::nav.enabled[ui::Preferences]=canReport && (preferences::offered() || !packOnUsb);
+        ui::nav.enabled[ui::LessLag]=canReport && !packOnUsb;
+        ui::nav.enabled[ui::Preferences]=canReport && preferences::offered();
         ui::nav.enabled[ui::Channel]=canReport && wiichannel::offered;
         ui::nav.visible=!attemptedWrite && !ui::restart && canReport;
         // Not signed in: the home screen opens on Sign in (owner 2026-12-20), once per screen.
@@ -753,6 +754,14 @@ static bool checkScreen(bool sd,bool first) {
                     ui::controls="A   Add app       B   Cancel       HOME / START   Exit";
                     ui::report[0]=0;
                     ui::draw("Separate USB test. Keeps Project+ intact.",true);
+                    VIDEO_WaitVSync();
+                    continue;
+                }
+                if(ui::nav.focus==ui::LessLag) {       // not in Preferences: it is for offline play too
+                    const bool ok=writeExact("lag.bin",(const Byte*)(ui::lessLag?"OFF1":"ON 1"),4);
+                    if(ok) ui::lessLag=!ui::lessLag;
+                    snprintf(ui::report,sizeof ui::report,"%s",ok?"Saved. Used the next time you press Play.":"Could not save. Check the SD card.");
+                    finish();
                     VIDEO_WaitVSync();
                     continue;
                 }

@@ -282,7 +282,7 @@ static void show(const char* action,bool done=false) {
         else if(pc[0]) centre(note,pc,205);
         footer="Up / Down   Move       A   Select       HOME / START   Exit";
     } else if(nav.visible) {
-        const char *const titles[]={"Game info","Updates","SD test","USB Play","Preferences","Sources","Add to Wii Menu","Report a problem","Account","Exit"};
+        const char *const titles[]={"Game info","Updates","SD test","USB Play",lessLag?"Less input lag: On":"Less input lag: Off","Preferences","Sources","Add to Wii Menu","Report a problem","Account","Exit"};
         static_assert(sizeof titles/sizeof *titles==PageCount-Summary,"one title per option");
         int shownRows=0;
         for(int i=Summary;i<PageCount;++i) shownRows+=nav.enabled[i];
@@ -299,6 +299,7 @@ static void show(const char* action,bool done=false) {
         const char *hint=nav.focus==Summary?"View drives and launcher details":
             nav.focus==Retry?"Check for updates":
             nav.focus==Sources?savedMethod:
+            nav.focus==LessLag?"Online and offline. Turn it off if the picture misbehaves.":
             nav.focus==Preferences?"Pausing, chat, replays, the picture and more":
             nav.focus==Channel?"Start Brawl Online without opening Homebrew Channel":
             nav.focus==Report?"Tell us about a bug. Your logs are sent with it.":

@@ -1,7 +1,7 @@
 #pragma once
 namespace ui {
 // Before Summary: the home screen's rows. Bug is Options' Report, on the home screen too.
-enum PageId { Play, SignIn, More, Bug, Summary, Retry, SdTest, UsbTest, Preferences, Sources, Channel, Report, Account, Exit, PageCount };
+enum PageId { Play, SignIn, More, Bug, Summary, Retry, SdTest, UsbTest, LessLag, Preferences, Sources, Channel, Report, Account, Exit, PageCount };
 struct Navigation {
     int focus=Play;
     bool enabled[PageCount]={};

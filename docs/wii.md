@@ -506,7 +506,7 @@ of the downloads works, and Make SD card onto the drive.
 - With Project+ on an SD card too, the SD card's is played, unless Options > Sources says USB.
 - The same files copied to an SD card: the app puts Project+'s own loader and codes back.
 - The game can't write to the drive: no replays, no `bo-log.txt`, and a sign-in in the game lasts until a restart (one in the app
-  is kept). There is no room for the lag codes. Preferences leaves out Less Input Lag and Save Replays.
+  is kept). There is no room for the lag codes. Options leaves out Less input lag, and Preferences Save Replays.
 - Seen on a real Wii: one start with these two files, put there by hand (Seimy, bug reports #1252 and #1254, 2027-01-01, app 3
   and game 3, Wii Lite, split .wbfs). No online match yet. Before that, builds up to December 19 stopped at a black screen:
   a read of the drive never came back while Brawl was read from it too. Dolphin can't show that.
@@ -625,7 +625,6 @@ a console can have too. They are kept on the card and read by the game once, at 
 | Save Replays | the same | `bo-noreplay.bin` | `replay.cpp` |
 | Potato Mode | the same | potato | `LOCAL.potato` (`potato.cpp`) |
 | Screen Shake, Red Flash on Missed L-Cancel | the same | noShake, redFlash | `LOCAL.codes` bits 0 and 1 |
-| Less Input Lag | - | `lag.bin` in the app's folder | the app's codes (Input delay, above) |
 
 - `plugins/bo-prefs.bin` is 32 bytes, `include/wii/prefs.h`, the same header for the app and the plugin. 0 is the default of every
   byte; a new setting takes the next spare one. Dolphin writes `LOCAL` and `SKINS` on a PC, `source/wii/prefs.cpp` here.
@@ -634,6 +633,7 @@ a console can have too. They are kept on the card and read by the game once, at 
 - The results screen can last half a minute, and no inputs come during it: once a match is decided the other players' pongs count
   as a sign of life (`Lobby::over`, `MeshRoom::over`), or the console took them for gone after 7.2 s. A room has its next game
   at once. The others are not told that this player is on the results screen, as a PC tells them.
+- Less input lag is a row of Options itself (`lag.bin` in the app's folder): it is for offline play too.
 - Left out: the input delay (the console picks it), and music on or off, which Brawl has itself (Options > Sound).
 - Tests: `harness/tests/test_wii_preferences.py`.
 
