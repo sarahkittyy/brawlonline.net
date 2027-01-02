@@ -94,6 +94,15 @@ API int freshHand(char* buf,unsigned n,unsigned index) {
            !parsed.ready && !extra.haveInit && !extra.configured &&
            parsed.hand.on && parsed.hand.x==101 && parsed.hand.y==100;
 }
+// The host's match setup, read by the player who joins: its stage and both fighters, 0 for none, -1 for a refused message.
+API int inspectSetup(char* buf,unsigned n) {
+    Match m={}; m.remotePort=1; m.host=false;
+    Pick parsed={};
+    static Offer extra; extra=Offer{};
+    if(parseRoom(buf,n,m,parsed,&extra,0)!=StateMessage) return -1;
+    const Setup& s=extra.setup;
+    return extra.configured?int(s.stage|s.player[0].kind<<8|s.player[1].kind<<16|s.player[1].costume<<24):0;
+}
 API int inspectRoom(char* buf,unsigned n,unsigned index) {
     Match m={};
     m.remotePort=2;
@@ -692,6 +701,18 @@ def check_room():
         assert check(dict(message,lock=dict(pick,team=team)))==1
     assert check(dict(message,lock=dict(pick,px="00")))==1
     print("PASS lobby role, slot, game, controller data, stage, costume, character bounds")
+    # The host's setup. What a PC adds for other PCs (special picks, the players' skins) is left out; what changes the
+    # match (teams, a desynced game played again) is refused. Skins refused ended every match such a host hosted (#1276).
+    def setup(**more):
+        raw=data(dict(message,host=True,slot=0,seed=7,match_setup=dict(
+            game=1,stage=46,asl=0,players=[[22,8,"00"*60],[35,14,"00"*60]],**more)))
+        return client.inspectSetup(raw,len(raw))
+    good=46|22<<8|35<<16|14<<24
+    skin="55c1087076ef"*2
+    assert setup()==good and setup(px={"0":"01"})==good
+    assert setup(sk={"0":skin})==good and setup(sk={"0":skin,"1":skin},px={"1":"01"})==good and setup(later=[1,{"a":None}])==good
+    for bad in (dict(teams=True),dict(teams=True,teamColors=True),dict(rs={"f":600}),dict(rs=None)): assert setup(**bad)==-1,bad
+    print("PASS a host's match setup with skins in it, and teams and restores refused")
     def held(**k): raw=data(dict(message,**k)); return client.inspectHold(raw,len(raw))
     assert held()==0 and held(hold=0)==1<<16 and held(hold=0x100,hold_after=True)==0x30100
     assert held(hold=65535)==0x13f7f and held(hold=0x2000|0x100)==0x12100      # only HOLD_MASK; a Wii controller's type stays

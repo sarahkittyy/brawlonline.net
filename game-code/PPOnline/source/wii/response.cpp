@@ -392,7 +392,9 @@ bool readSetup(Cursor& c,Setup& s,unsigned expected) {
                 }
             }
             if(!c.take(']')) return false;
-        } else if(!key.eq("px") || !c.skip()) return false; // no team or restore payloads
+        } else if(key.eq("teams") || key.eq("rs") || !c.skip()) return false;
+        // Teams and a desynced game played again are not for this lobby. The rest is for the PCs: px, and sk, the
+        // players' skins. Refusing sk refused every later state of a host with a skin on (bug report #1276).
     } while(c.take(','));
     if(!(s.asl&128)) s.asl|=high<<8;
     return (mask&15)==15 && c.take('}');
