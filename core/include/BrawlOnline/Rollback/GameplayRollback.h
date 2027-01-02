@@ -121,6 +121,7 @@ std::string CurrentSceneName(const Guest& g);
 bool IsNextSceneMelee(const Guest& g);  // a scene change to scMelee is pending
 bool IsSceneMelee(const Guest& g);      // not the online waiting room's scMelee (IsWaitingRoom)
 bool IsWaitingRoom(const Guest& g);     // the match setup is Brawl's online waiting room
+bool IsSceneResults(const Guest& g);    // Brawl's results screen, or the change to it
 
 struct HeapInfo
 {

@@ -161,17 +161,27 @@ bool IsSceneMelee(const Guest& g)
   return CurrentSceneName(g) == "scMelee" && !IsWaitingRoom(g);
 }
 
-bool IsNextSceneMelee(const Guest& g)
+// The scene a pending change switches to (gfSceneManager: +0x4 the current scene, +0x8 this one).
+static std::string NextSceneName(const Guest& g)
 {
-  // gfSceneManager: +0x4 the current scene, +0x8 the scene a pending change switches to.
   const auto manager = g.Ptr32(Addr::SCENE_MANAGER_PTR);
   if (!manager)
-    return false;
+    return {};
   const auto next = g.Ptr32(*manager + 8);
   if (!next)
-    return false;
+    return {};
   const auto name_ptr = g.Ptr32(*next);
-  return name_ptr && g.CStr(*name_ptr, 32).value_or("") == "scMelee" && !IsWaitingRoom(g);
+  return name_ptr ? g.CStr(*name_ptr, 32).value_or("") : std::string{};
+}
+
+bool IsNextSceneMelee(const Guest& g)
+{
+  return NextSceneName(g) == "scMelee" && !IsWaitingRoom(g);
+}
+
+bool IsSceneResults(const Guest& g)
+{
+  return CurrentSceneName(g) == "scVsResult" || NextSceneName(g) == "scVsResult";
 }
 
 std::vector<HeapInfo> ReadHeapTable(const Guest& g)

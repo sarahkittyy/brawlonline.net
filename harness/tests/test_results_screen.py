@@ -55,6 +55,23 @@ def on_results(g: Game, others: list[Game]) -> None:
     _wait(lambda: all(o.scene() == CSS for o in others), 60, "the others on the CSS")
     for o in others:
         assert results_of(o)[0] == 0, o.name
+    alive(g)
+
+
+def alive(g: Game) -> None:
+    """The results screen isn't held by the session: its stage was once taken for the next game's, and the
+    joiner's game stood still there until the host had set that game up (2027-01-01). Seen in Dolphin's
+    log, with the game left alone: a step pauses it, which ends such a wait, so these tests passed all
+    the same; and the wait shows the last picture again and again, so the frame count goes on."""
+    time.sleep(6)   # a wait is logged from its 5th second
+    log = g.inst.log_path.read_text(encoding="utf-8", errors="replace")
+    here = log[log.rindex(f"-> {RESULTS}"):]
+    role = online_set.gstatus(g.c)["role"]
+    held = here.count("waiting for the host's match setup")
+    print(f"{g.name} ({role}): on the results screen, {held} waits for the host")
+    assert not held, f"{g.name} ({role}): the results screen stands still, waiting for the next game's setup"
+    # (After a set's last game there is no session to take it for anything.)
+    assert not role or "the results screen's stage constructed" in here, f"{g.name}: the core did not know the stage"
 
 
 def told(others: list[Game], ports: int, what: str) -> None:
@@ -143,6 +160,38 @@ def test_direct(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
     # B is locked in already: A's START is what game 2 waits for.
     a.steps("tap START 8", "wait 30")
     in_sync(online_set.play_game([a, b], 2, winner=b))
+
+
+def test_one_of_two(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
+    """Unranked, B alone with the setting, and A picks nothing meanwhile: B's results screen runs and its
+    stage isn't taken for game 2's. Which of the two hosts is the server's choice: the joiner is the one
+    who once froze (`alive` prints the role)."""
+    users = [backend.create_user(n, n.upper()) for n in ("rsja", "rsjb")]
+    a, b = [_boot(dolphin, f"results-j{x}", backend, u, gpu_backend, "results-one", "gameplay", dolphin_ini=ini)
+            for x, u, ini in zip("ab", users, (None, ON))]
+    _both(a.to_main_menu, b.to_main_menu)
+    _both(a.to_online_page, b.to_online_page)
+    _both(lambda: a.to_css("unranked"), lambda: b.to_css("unranked"))
+    rules(a, b)
+    _search_unranked(a)
+    time.sleep(2.2)  # the server takes one ticket per account per 2 s
+    _search_unranked(b)
+    _peer_shown(a, users[1])
+    _peer_shown(b, users[0])
+    in_sync(online_set.play_game([a, b], 1, winner=a))
+    on_results(b, [a])
+    told([a], port_bit(b), "B in results")
+    b.shot("01-results")
+    press_through(b)
+    told([a], 0, "B out of results")
+    for g in (a, b):
+        st = g.c.mm_status()
+        assert st["state"] == "connection_success" and not online_set.local(g.c)["disconnected"], st
+    for g in (a, b):
+        g.steps("tap START 8", "wait 30")
+    in_sync(online_set.play_game([a, b], 2, winner=b))
+    for g in (a, b):
+        g.c.mm_cancel()
 
 
 def test_unranked(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:

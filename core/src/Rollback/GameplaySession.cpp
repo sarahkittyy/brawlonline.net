@@ -15094,6 +15094,13 @@ void OnStageCreate(const Core::CPUThreadGuard& guard)
     INFO_LOG_FMT(BRAWLBACK, "gprb: the waiting room's stage constructed (not a match)");
     return;
   }
+  // The results screen's own stage (ONLINE_RESULTS_SCREEN), between two games: taken for the next
+  // game's, the joiner froze there until the host had set that game up, or left after 60 s.
+  if (IsSceneResults(Guest(system.GetMemory())))
+  {
+    INFO_LOG_FMT(BRAWLBACK, "gprb: the results screen's stage constructed (not a match)");
+    return;
+  }
   INFO_LOG_FMT(BRAWLBACK, "gprb: stage constructed (match {}, seeded {})", s.match_index, s.did_frame0);
   if (s.phase != Phase::Connected || s.await_scene_exit || !(IsHost() || s.have_seed))
     return;
