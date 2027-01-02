@@ -179,6 +179,17 @@ other user is the recordings (909,064 of 1,153,632 bytes), and which savestates 
 A replay now starts on the player who recorded it (INFO `recorder.port`), not on the lowest port, often the opponent.
 D-Pad Up and Down change the player, as does the menu's Take Over row.
 
+## The Input Viewer in a launcher replay
+
+Reported by @dandoesfx on Discord: no C-stick, X or R in replays. Fixed in fork commit e8c7e3c7.
+
+- While a replay was watched, the pack's Input Viewer took no pad and drew one from the fighter's actions: a C-stick
+  attack was the stick and A, every jump Y, every shield L. The .brep has the real pads, old ones too.
+- It now reads the pads the replay player's last step played (`brepPlayerShownPads`, backend op 28), for every player
+  who isn't a CPU in the match setup, and the Input History does too. `display::cpuPlayer` can't be asked in a replay:
+  there it is everyone but the picked player.
+- Brawl's own Vault replays keep no pads and are still drawn from the actions.
+
 ## Launch, speed and Start in a launcher replay (bug report #1279)
 
 RAIN#835, launcher 0.2.84, pack bo11: Practice in Training reached the replay half the time, slowed down after a few
