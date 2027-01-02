@@ -8,6 +8,7 @@
 //!   system.txt's values.
 //! - `place_hand_over`, `show_inactive`: the hand-over window (host/hand_over.rs).
 //! - window_drag.rs: the window moved by dragging the page's empty space (it has no title bar).
+//! - zoom_keys.rs: the Interface Size keys (Cmd or Ctrl with + - 0).
 
 pub mod dialogs;
 pub mod drag;
@@ -15,6 +16,7 @@ pub mod notify;
 pub mod system;
 pub mod webview;
 pub mod window_drag;
+pub mod zoom_keys;
 
 use objc2::MainThreadMarker;
 use objc2_app_kit::NSWindow;

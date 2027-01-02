@@ -267,6 +267,8 @@ fn main() {
             // macOS has one menu, the app's; Windows and Linux have the window's (window.rs).
             #[cfg(target_os = "macos")]
             app.set_menu(menu::build(app.handle(), &for_setup)?)?;
+            #[cfg(target_os = "macos")]
+            mac::zoom_keys::follow();
             // Every module that waits for ready goes on (host/ready.rs), and
             // what the replay database did on the event loop goes on (ppo_database::start).
             for_setup.services.ready.set();

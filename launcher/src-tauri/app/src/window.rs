@@ -559,7 +559,7 @@ pub fn apply_zoom() {
     });
 }
 
-/// Ctrl (Cmd on macOS) with + = - _ or 0.
+/// Ctrl (on macOS Cmd or Ctrl) with + = - _ or 0.
 pub fn zoom_key(key: ZoomKey) {
     with_zoom(move |zoom, window| Some(zoom.key(window, key)));
 }

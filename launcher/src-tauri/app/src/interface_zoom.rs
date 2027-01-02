@@ -3,7 +3,7 @@
 //! The window grows or shrinks around the same page room, so the page keeps its layout at every
 //! size (1406 x 821 at 110 %, 1154 x 679 at 90 % on Windows 11, the page 1264 x 711 CSS px
 //! throughout); the size used is the setting's or the biggest level that fits the screen's work
-//! area. Ctrl (Cmd on macOS) with + = - _ 0 and Ctrl + wheel change the setting, never the
+//! area. Ctrl (on macOS Cmd or Ctrl) with + = - _ 0 and Ctrl + wheel change the setting, never the
 //! browser's own zoom. Sizes are doubles with JavaScript's rounding (`js_round`), as the page
 //! measures them, so a window comes out the same pixel for pixel at every level.
 
@@ -83,9 +83,9 @@ pub struct KeyInput {
     pub shift: bool,
 }
 
-/// What a key press does to the zoom: Ctrl (Cmd on macOS) with + or = bigger, - smaller, 0 back to 100 %.
+/// What a key press does to the zoom: Ctrl (on macOS Cmd or Ctrl) with + or = bigger, - smaller, 0 back to 100 %.
 pub fn interface_zoom_key(input: &KeyInput, is_mac: bool) -> Option<ZoomKey> {
-    if !input.key_down || input.alt || !(if is_mac { input.meta } else { input.control }) {
+    if !input.key_down || input.alt || !(input.control || (is_mac && input.meta)) {
         return None;
     }
     match input.key.as_str() {
@@ -287,19 +287,25 @@ mod tests {
     }
 
     #[test]
-    fn reads_ctrl_cmd_on_macos_with_plus_equals_minus_underscore_0() {
+    fn reads_ctrl_or_cmd_on_macos_with_plus_equals_minus_underscore_0() {
         assert_eq!(interface_zoom_key(&key("=", true, false, false, false), false), Some(ZoomKey::In));
         assert_eq!(interface_zoom_key(&key("+", true, false, false, true), false), Some(ZoomKey::In));
         assert_eq!(interface_zoom_key(&key("-", true, false, false, false), false), Some(ZoomKey::Out));
         assert_eq!(interface_zoom_key(&key("0", true, false, false, false), false), Some(ZoomKey::Reset));
-        assert_eq!(interface_zoom_key(&key("=", false, true, false, false), true), Some(ZoomKey::In));
+        for (control, meta) in [(false, true), (true, false)] {
+            assert_eq!(interface_zoom_key(&key("=", control, meta, false, false), true), Some(ZoomKey::In));
+            assert_eq!(interface_zoom_key(&key("+", control, meta, false, true), true), Some(ZoomKey::In));
+            assert_eq!(interface_zoom_key(&key("-", control, meta, false, false), true), Some(ZoomKey::Out));
+            assert_eq!(interface_zoom_key(&key("0", control, meta, false, false), true), Some(ZoomKey::Reset));
+        }
     }
 
     #[test]
     fn ignores_everything_else() {
         assert_eq!(interface_zoom_key(&key("=", false, false, false, false), false), None);
         assert_eq!(interface_zoom_key(&key("=", false, true, false, false), false), None);
-        assert_eq!(interface_zoom_key(&key("=", true, false, false, false), true), None);
+        assert_eq!(interface_zoom_key(&key("=", false, false, false, false), true), None);
+        assert_eq!(interface_zoom_key(&key("=", false, true, true, false), true), None);
         assert_eq!(interface_zoom_key(&key("=", true, false, true, false), false), None);
         assert_eq!(interface_zoom_key(&key("0", true, false, false, true), false), None);
         assert_eq!(interface_zoom_key(&key("a", true, false, false, false), false), None);

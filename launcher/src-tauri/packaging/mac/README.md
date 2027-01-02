@@ -133,7 +133,7 @@ profile, its HOME (and so its updater and ShipIt caches) in scratch and its feed
 ## Open gaps
 
 - Not seen in a run: the emptied context menu (no right click over SSH), the interface zoom keys
-  (Cmd = and Cmd -) while the page has the keyboard, files dragged out and dropped (need a mouse),
+  (Cmd or Ctrl with + - 0: mac/zoom_keys.rs) while the page has the keyboard, files dragged out and dropped (need a mouse),
   the hand-over window (needs a game), the window dragged by the page and typing without smart
   quotes (bug report #778; SSH may not post mouse or key events), the message boxes, the screens' values, notifications (the
   permission belongs to the bundle id; asking would change an installed launcher's setting on the
