@@ -229,6 +229,9 @@ By hand: `attrib +A "E:\Project+\pf\plugins\PPOnline.rel"`.
 **Other mods' plugins move out of the way.** Project+ loads every plugin in that folder, and some crash the game beside
 ours (Training Mode's does). Make SD card moves each one that is neither Project+ 3.2.1's nor ours to `pf/plugins/Old`, which the
 game doesn't search, with a `README.txt` that says why. Cards without Brawl Online keep theirs where they are.
+The app does the same each time it looks at the card (`plugins.h`), for cards made by hand: Project+ 3.2.0 had a
+`Physics.rel` that 3.2.1 took out, and 3.2.1 unpacked over a 3.2.0 card leaves it there. The game then lands an air dodge
+of one frame sooner than the opponent's does, and the match ends as a desync (bug #1259).
 
 ## The app's start
 

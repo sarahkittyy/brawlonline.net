@@ -291,12 +291,7 @@ static void readAccount(const char* drive) {
     }
     user.clear();
 }
-// The game finds its plugins with a search that passes over files without the archive flag, and then starts as plain
-// Project+. Windows leaves the flag off what it unpacks from a zip that doesn't ask for it, as ours was until 2027.
-static void findable(const char* path) {
-    const int flags=FAT_getAttr(path);
-    if(flags>=0 && !(flags&ATTR_ARCHIVE)) FAT_setAttr(path,unsigned(flags)|ATTR_ARCHIVE);
-}
+#include "plugins.h"
 static void findMedia() {
     ui::draw("Checking SD, USB and disc...");
     chosen=sources::current();
@@ -332,9 +327,14 @@ static void findMedia() {
     ui::verified=!problem && start::plan.loader[0];
     const char *packDrive=ui::verified?start::mountFor(usb,usbAsSd,cardMoved):nullptr;
     if(packDrive) {
-        char plugin[64];
+        char plugin[64],otherPlugin[256];
         snprintf(plugin,sizeof plugin,"%s%s",packDrive,live+2);
-        findable(plugin);
+        plugins::findable(plugin);
+        if(!plugins::clear(packDrive,otherPlugin,sizeof otherPlugin)) {
+            static char reason[128];
+            snprintf(reason,sizeof reason,"Delete %.60s from Project+/pf/plugins.",otherPlugin);
+            problem=reason;
+        }
     }
     readAccount(packDrive);
     if(problem) {
