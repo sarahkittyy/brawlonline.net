@@ -82,8 +82,8 @@ static const char* argument(const Plan& p,unsigned n) {
 // Seimy's integrated USB-only loader (loader_usb.dol from usb-only/scripts/patch_loader.py).
 static const Byte usbLoaderSha[]={0x3f,0x14,0xeb,0x50,0x7e,0x0b,0x23,0x65,0x47,0xa4,0xd2,0x61,0xce,0x63,0x3c,0x7d,
     0x61,0xac,0x35,0x8b,0xec,0x48,0x6c,0x5b,0x4c,0x20,0x3d,0x37,0x16,0xfa,0x3c,0xc4};
-// Project+ on a USB drive needs that loader, which no download of ours has: the files have to go on an SD card.
-static constexpr const char *needsCard="Copy apps and Project+ from the USB drive to an SD card.";
+// The app makes that loader itself (usb_only.h), unless there is Project+ on an SD card too or the SD card was picked.
+static constexpr const char *noUsbSetup="Project+ on USB is not set up. See Options > Sources.";
 // A card with this app alone: without Project+, or with it in a folder of its own ("Project+ Wii SD").
 static constexpr const char *noPack="Copy apps and Project+ to the SD card.";
 // Picked in Sources, and its Brawl has parts missing (main.cpp says so when there is none at all).
@@ -206,7 +206,7 @@ static void resolve(bool usbAsSd,bool cardMoved,bool imageOk,bool disc,Method me
             if(!isFile(loader)) continue;
         }
         if(usb && !own && usbAsSd && !same(loader,usbLoaderSha)) {
-            plan.issue=needsCard;
+            plan.issue=usbonly::issue?usbonly::issue:noUsbSetup;
             return;
         }
         char codes[112],local[128],gct[160];

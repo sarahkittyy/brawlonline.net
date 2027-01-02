@@ -497,10 +497,21 @@ Project+ started from its own launcher has neither.
 
 ## Project+ on a USB drive
 
-Brawl may be on USB, Project+ may not: its own loader reads it from the SD card only. The app knows Seimy's USB build of
-that loader and the USB reader's codes, but no download of ours has that loader, and the port's notes have no start from
-USB alone that worked on a real Wii. Everything unpacked onto a USB drive (bug report #1224) gets "Copy apps and Project+
-from the USB drive to an SD card." on the home screen.
+**Experimental: everything on one FAT32 USB drive, no SD card** (app 4): `apps`, `Project+` and Brawl. Project+'s own loader
+reads Project+ from the SD card only. Seimy's USB build of it is the same file but for 256 bytes, so the app makes it from the
+drive's `apps/project+/loader.dol` as `apps/brawl-wii-check/loader.dol` (`usb_only.h`), and then puts the USB reader's codes
+in place as `Project+/RSBE01.GCT` (`game.h`). Both are checked by hash, and are made again when they are missing or damaged. Any
+of the downloads works, and Make SD card onto the drive.
+
+- With Project+ on an SD card too, the SD card's is played, unless Options > Sources says USB.
+- The same files copied to an SD card: the app puts Project+'s own loader and codes back.
+- The game can't write to the drive: no replays, no `bo-log.txt`, and a sign-in in the game lasts until a restart (one in the app
+  is kept). There is no room for the lag codes. Options leaves out Less input lag and Save replays.
+- Seen on a real Wii: one start with these two files, put there by hand (Seimy, bug reports #1252 and #1254, 2027-01-01, app 3
+  and game 3, Wii Lite, split .wbfs). No online match yet. Before that, builds up to December 19 stopped at a black screen:
+  a read of the drive never came back while Brawl was read from it too. Dolphin can't show that.
+
+Test: `tools/wii/test_usb_only.py`.
 
 Brawl on a USB drive is looked for in the drive's first folder, `wbfs` and `games` (`media.h`): .wbfs or .iso, whole or
 split, on FAT32. What is named after another game's disc ID, as USB loaders name them, is passed over unopened; with no
