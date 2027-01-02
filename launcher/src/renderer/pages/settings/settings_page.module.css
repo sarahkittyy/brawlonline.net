@@ -13,13 +13,18 @@
 
 /* ---- the index ---- */
 .side {
+  position: relative;
+  z-index: 2;
   flex: none;
   display: flex;
   flex-direction: column;
-  width: 184px;
-  padding: 14px 10px 6px;
+  gap: 2px;
+  width: 216px;
+  padding: 14px 12px 10px;
   box-sizing: border-box;
+  background-color: var(--shell);
   border-right: 1px solid var(--line-soft);
+  box-shadow: var(--shell-shadow);
   overflow-y: auto;
 }
 
@@ -39,7 +44,7 @@
   box-sizing: border-box;
   border: 1px solid var(--line-soft);
   border-radius: 8px;
-  background: color-mix(in oklab, var(--page) 80%, black);
+  background: var(--backdrop);
   color: var(--text-dim);
 }
 
@@ -90,28 +95,30 @@
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
-  height: 32px;
-  padding: 0 10px;
-  border-radius: 8px;
-  font-size: 14px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 6px;
+  font-size: 15px;
   color: var(--text-secondary);
   cursor: pointer;
 }
 
 .entry:hover {
+  background-color: var(--raised);
   color: var(--text-primary);
 }
 
 .entry:focus-visible {
-  outline: 2px solid var(--accent-primary-bright);
+  outline: 2px solid var(--accent-primary);
   outline-offset: -2px;
 }
 
 .entry svg {
   flex: none;
-  font-size: 18px;
+  font-size: 20px;
+  color: var(--text-dim);
 }
 
 .entryName {
@@ -122,8 +129,19 @@
 }
 
 .entryOn {
-  background: var(--raised);
-  color: var(--text-primary);
+  background-color: var(--raised-hover);
+  color: #fff;
+}
+
+.entryOn svg {
+  color: #fff;
+}
+
+:root[data-game-frames] .entryOn {
+  background: none;
+  border: 7px solid transparent;
+  border-image: var(--theme-selected-source) 7 7 7 7 fill / 7px stretch;
+  padding: 0 5px;
 }
 
 /* The search found nothing in its section. */
@@ -141,6 +159,49 @@
   height: 1px;
   margin: 8px 4px;
   background: var(--line-soft);
+}
+
+.actionGroup {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+/* Action entry (e.g. Changelog): opens a dialog rather than scrolling to a section. */
+.entryAction {
+  height: 36px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background-color: var(--raised);
+  color: var(--text-primary);
+  font-size: 14px;
+  transition:
+    background-color var(--dur-hover) var(--ease-standard),
+    border-color var(--dur-hover) var(--ease-standard),
+    color var(--dur-hover) var(--ease-standard);
+}
+
+.entryAction:hover {
+  background-color: var(--raised-hover);
+  border-color: var(--line);
+}
+
+.entryAction svg:first-child {
+  font-size: 18px;
+  color: var(--accent-primary-bright);
+}
+
+.entryActionIcon {
+  margin-left: auto;
+  font-size: 15px !important;
+  color: var(--text-dim);
+  transition: color var(--dur-hover) var(--ease-standard);
+}
+
+.entryAction:hover .entryActionIcon {
+  color: var(--text-secondary);
 }
 
 .build {
