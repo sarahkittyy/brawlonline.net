@@ -1,0 +1,5435 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: brawl-online-launcher 1.0\n"
+"mime-version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0\n"
+"x-generator: i18next-auto-keys CLI\n"
+"Language: zh-CN\n"
+"PO-Revision-Date: 2026-12-31T21:27:21.262Z\n"
+
+#: src/renderer/pages/quick_start/steps/iso_selection_step/iso_selection_step.messages.ts:12:26
+msgid " if you're not here for Project Plus."
+msgstr "（如果你不是来玩 Project Plus 的）。"
+
+#: src/renderer/pages/settings/help_page/common_problems/common_problems.messages.ts:3:22
+msgid "\"Required DLLs for launching Dolphin are missing\""
+msgstr "“缺少启动 Dolphin 所需的 DLL 文件”"
+
+#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:4:19
+msgid "#"
+msgstr "#"
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:26:14
+msgid "&"
+msgstr "&"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:115:5
+msgid ""
+"(!) Joining loads the host's game and codes on your Wii. Only join a friend "
+"you trust, never a stranger."
+msgstr "(!) 加入后，你的 Wii 会加载房主的游戏和代码。只加入你信任的好友的房间，不要加入陌生人的房间。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:255:5
+msgid ""
+"(!) SD cards can be used to run code on your Wii. Only download from a "
+"friend you trust, never a stranger."
+msgstr "(!) SD 卡可以用来在你的 Wii 上运行代码。只从你信任的好友处下载，不要从陌生人处下载。"
+
+#: src/renderer/components/profile/profile.messages.ts:34:21
+msgid "(unverified)"
+msgstr "（未验证）"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:114:24
+msgid "0 is no time limit (stock only)."
+msgstr "0 表示没有时间限制（仅限命数制）。"
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:7:19
+msgid "1 highlight"
+msgstr "1 个精彩时刻"
+
+#: src/renderer/lib/queue/queue.messages.ts:3:18
+msgid "10+ min"
+msgstr "10 分钟以上"
+
+#: src/renderer/lib/discord/discord.messages.ts:31:19
+#: src/renderer/lib/ranked_format.messages.ts:5:19
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:18:23
+msgid "1v1"
+msgstr "1v1"
+
+#: src/renderer/components/activate_online_form/activate_online_form.messages.ts:3:30
+msgid "2-4 uppercase English characters"
+msgstr "2-4 个大写英文字母"
+
+#: src/renderer/lib/discord/discord.messages.ts:9:15
+#: src/renderer/lib/ranked_format.messages.ts:7:15
+#: src/renderer/pages/home/spectate/spectate.messages.ts:24:19
+#: src/renderer/pages/match_history/match_history_page.messages.ts:7:15
+msgid "2v2"
+msgstr "2v2"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:11:27
+msgid "A Brawl mod's Dolphin folder, like Brawl Minus or REX."
+msgstr "Brawl 模组的 Dolphin 文件夹，例如 Brawl Minus 或 REX。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:9:26
+msgid "A Wii or GameCube disc image."
+msgstr "Wii 或 GameCube 光盘镜像。"
+
+#: src/renderer/components/verify_email_form/verify_email_form.messages.ts:7:42
+msgid "A confirmation email has been sent to:"
+msgstr "确认邮件已发送至："
+
+#: src/renderer/pages/home/mods/mods.messages.ts:133:23
+msgid "A mod's .dol or .elf. Leave empty to play the disc."
+msgstr "模组的 .dol 或 .elf 文件。留空则直接运行光盘。"
+
+#: src/renderer/listeners/listeners.messages.ts:3:23
+msgid "A network error occurred."
+msgstr "发生网络错误。"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:94:21
+msgid "A random stage every game."
+msgstr "每局随机场地。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:75:20
+msgid "A-Z"
+msgstr "A-Z"
+
+#: src/renderer/lib/ranked_format.messages.ts:22:20
+msgid "Abandoned"
+msgstr "已放弃"
+
+#: src/renderer/components/social/social.messages.ts:73:17
+#: src/renderer/components/social/social.messages.ts:92:22
+msgid "Accept"
+msgstr "接受"
+
+#: src/renderer/components/social/social.messages.ts:97:24
+msgid "Accept friend request"
+msgstr "接受好友请求"
+
+#: src/renderer/pages/home/mods/codes.messages.ts:34:23
+msgid "Action Replay"
+msgstr "Action Replay"
+
+#: src/renderer/components/profile/profile.messages.ts:41:29
+msgid "Activate online play"
+msgstr "激活联机功能"
+
+#: src/renderer/app/controller/controller.messages.ts:6:23
+msgid "Adapter in use by another program"
+msgstr "转接器正被其他程序占用"
+
+#: src/renderer/components/multi_path_input/multi_path_input.messages.ts:3:14
+#: src/renderer/components/social/social.messages.ts:88:25
+#: src/renderer/pages/home/mods/codes.messages.ts:36:14
+#: src/renderer/pages/home/mods/mods.messages.ts:144:14
+#: src/renderer/pages/music/music_page.messages.ts:11:14
+msgid "Add"
+msgstr "添加"
+
+#: src/renderer/components/social/social.messages.ts:89:24
+msgid "Add Friend"
+msgstr "添加好友"
+
+#: src/renderer/components/social/social.messages.ts:62:26
+msgid "Add a friend by code"
+msgstr "通过连接码添加好友"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:122:24
+#. Adding a build.
+msgid "Add a game"
+msgstr "添加游戏"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:12:19
+msgid "Add a game or a mod folder to play."
+msgstr "添加游戏或模组文件夹即可开始游玩。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:123:22
+msgid "Add a mod"
+msgstr "添加模组"
+
+#: src/renderer/app/header/account_switcher/account_switcher.messages.ts:3:28
+msgid "Add another account"
+msgstr "添加其他账号"
+
+#: src/renderer/components/social/social.messages.ts:87:20
+msgid "Add friend"
+msgstr "加好友"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:8:19
+msgid "Add game"
+msgstr "添加游戏"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:10:20
+msgid "Add mod folder"
+msgstr "添加模组文件夹"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:35:19
+msgid "Add to favorites"
+msgstr "添加到收藏"
+
+#: src/renderer/pages/music/music_page.messages.ts:44:21
+msgid "Add to queue"
+msgstr "添加到播放队列"
+
+#: src/renderer/app/header/header.messages.ts:10:34
+#. Play of a mod the client is switched to (the logo's game menu; new words, for Sarah's review): {0} is the
+#. build's name ("Cobalt 1.34").
+#. {0} name: string
+msgid "Add {0} in Other Games to play it online."
+msgstr "请先在“其他游戏”中添加 {0}，才能联机游玩。"
+
+#: src/renderer/pages/settings/create.messages.ts:5:17
+msgid "Add-ons"
+msgstr "附加组件"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:81:16
+msgid "Added"
+msgstr "添加时间"
+
+#: src/renderer/pages/settings/replay_settings/replay_settings.messages.ts:9:31
+msgid "Additional Replay Folders"
+msgstr "其他回放文件夹"
+
+#: src/renderer/pages/settings/create.messages.ts:9:19
+msgid "Advanced"
+msgstr "高级"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:131:5
+msgid ""
+"Against Ice Climbers (not as Meta Knight), Final Destination takes their "
+"first strike or ban."
+msgstr "对阵攀冰者时（使用魅塔骑士除外），Final Destination 会占用对手的第一次划除或禁用。"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:27:31
+msgid "Aggressive"
+msgstr "激进"
+
+#: src/renderer/components/rosetta_install_dialog/rosetta_install_dialog.messages.ts:12:26
+msgid "Agree and Install"
+msgstr "同意并安装"
+
+#: src/renderer/pages/home/mods/codes.messages.ts:8:14
+#: src/renderer/pages/match_history/match_history_page.messages.ts:3:14
+#: src/renderer/pages/music/music_page.messages.ts:23:14
+#: src/renderer/pages/skins/skins_page.messages.ts:23:14
+msgid "All"
+msgstr "全部"
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:2:24
+msgid "All highlights"
+msgstr "所有精彩时刻"
+
+#: src/renderer/pages/rulesets/items_section.messages.ts:5:17
+msgid "All off"
+msgstr "全部关闭"
+
+#: src/renderer/pages/rulesets/items_section.messages.ts:4:16
+msgid "All on"
+msgstr "全部开启"
+
+#: src/renderer/pages/settings/credits_page/credits_page.messages.ts:5:22
+msgid "Also built on"
+msgstr "同时基于以下项目"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:103:26
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:192:26
+msgid "Alternate stages"
+msgstr "替代场地"
+
+#: src/renderer/pages/quick_start/steps/verify_email_step/verify_email_step.messages.ts:3:27
+msgid "An error occurred. The application does not have a user."
+msgstr "发生错误。应用中没有用户信息。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:211:27
+msgid "Another launcher than the room's."
+msgstr "启动程序与房间的不同。"
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:5:14
+msgid "Any"
+msgstr "不限"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:87:19
+msgid "Any stage"
+msgstr "任意场地"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:89:23
+msgid "Any stage in game."
+msgstr "游戏中的任意场地。"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:82:18
+msgid "Any time"
+msgstr "不限时间"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:95:22
+msgid "Anyone picks"
+msgstr "任何人选图"
+
+#: src/renderer/pages/settings/appearance_settings/language_selector/language_selector.messages.ts:2:22
+msgid "App Language"
+msgstr "应用语言"
+
+#: src/renderer/pages/settings/create.messages.ts:7:22
+msgid "App Settings"
+msgstr "应用设置"
+
+#: src/renderer/pages/settings/create.messages.ts:8:21
+msgid "Appearance"
+msgstr "外观"
+
+#: src/renderer/components/social/admin.messages.ts:20:16
+#: src/renderer/components/theme_color_picker/theme_color_picker.messages.ts:13:16
+#: src/renderer/pages/settings/clips_settings/clips_settings.messages.ts:9:22
+msgid "Apply"
+msgstr "应用"
+
+#: src/renderer/app/header/user_menu/user_menu.messages.ts:7:36
+msgid "Are you sure you want to log out?"
+msgstr "确定要退出登录吗？"
+
+#: src/renderer/components/social/admin.messages.ts:13:19
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:16:21
+msgid "Are you sure?"
+msgstr "确定吗？"
+
+#: src/renderer/lib/cooldown/cooldown.messages.ts:6:21
+msgid "Ask @sarahkittyy for help."
+msgstr "向 @sarahkittyy 求助。"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:133:29
+msgid "At a time-out, a player over the limit loses. 0: no limit."
+msgstr "时间用尽时，超过限制的玩家判负。0：无限制。"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:68:15
+#. New (board card): the switch that generates it by itself.
+msgid "Auto"
+msgstr "自动"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:123:22
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:180:22
+msgid "Auto L-cancel"
+msgstr "自动 L 取消"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:65:23
+msgid "Auto generate"
+msgstr "自动生成"
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:3:19
+msgid "Auto play"
+msgstr "自动播放"
+
+#: src/renderer/initialize_app.messages.ts:11:38
+#. {0} version: string
+msgid ""
+"Auto-update to version {0} failed. Try manually downloading the latest "
+"version."
+msgstr "自动更新到 {0} 版本失败。请尝试手动下载最新版本。"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:25:30
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:53:29
+msgid "Automatic"
+msgstr "自动"
+
+#: src/renderer/pages/settings/clips_settings/clips_settings.messages.ts:11:29
+#. The switch is on while detection runs (the setting stays disableHighlightDetection).
+msgid "Automatic Highlight Detection"
+msgstr "自动检测精彩时刻"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:24:20
+msgid "Available"
+msgstr "可用"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:79:17
+msgid "A–Z"
+msgstr "A–Z"
+
+#: src/renderer/app/shell/shell.messages.ts:3:15
+msgid "BETA"
+msgstr "测试版"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:209:23
+msgid "BUILT IN"
+msgstr "内置"
+
+#: src/renderer/app/controller/controller.messages.ts:9:15
+#: src/renderer/pages/dojo/dojo_page.messages.ts:7:15
+#: src/renderer/pages/music/music_page.messages.ts:22:15
+#: src/renderer/pages/quick_start/stepper_dots/stepper_dots.messages.ts:3:15
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:45:15
+#: src/renderer/pages/skins/skins_page.messages.ts:24:15
+#: src/renderer/pages/stages/stages_page.messages.ts:10:15
+#. Words the launcher already has (controller.messages.ts, profile.messages.ts, paged_list_status.messages.ts).
+msgid "Back"
+msgstr "返回"
+
+#: src/renderer/components/social/social.messages.ts:37:23
+msgid "Back to bottom"
+msgstr "回到底部"
+
+#: src/renderer/pages/replays/replay_file_stats/game_profile_header/game_profile_header.messages.ts:2:24
+msgid "Back to replays"
+msgstr "返回回放列表"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:34:26
+msgid "Background Audio"
+msgstr "后台播放声音"
+
+#: src/renderer/pages/music/music_page.messages.ts:32:18
+msgid "Balance"
+msgstr "平衡"
+
+#: src/renderer/components/social/admin.messages.ts:15:21
+msgid "Ban"
+msgstr "封禁"
+
+#: src/renderer/components/social/admin.messages.ts:6:14
+msgid "Ban User"
+msgstr "封禁用户"
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:28:20
+msgid "Best first"
+msgstr "最佳优先"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:46:30
+msgid "Blind"
+msgstr "隐藏"
+
+#: src/renderer/lib/ranked_format.messages.ts:17:19
+msgid "Blue team"
+msgstr "蓝队"
+
+#: src/renderer/pages/rulesets/items_section.messages.ts:12:19
+msgid "Bomb Rain: Bob-ombs drop from the sky as in sudden death (P+'s)."
+msgstr "炸弹雨：炸弹兵会像突然死亡时那样从天而降（P+ 功能）。"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:2:23
+msgid "Brawl Disc Image"
+msgstr "Brawl 光盘镜像"
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:25:21
+msgid "Brawl Online Folder"
+msgstr "Brawl Online 文件夹"
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:22:23
+msgid ""
+"Brawl Online couldn't download the files. Check your internet connection "
+"and try again."
+msgstr "Brawl Online 无法下载文件。请检查网络连接后重试。"
+
+#: src/renderer/pages/settings/credits_page/credits_page.messages.ts:3:25
+msgid ""
+"Brawl Online started as a fork of Brawlback. Thank you to everyone who "
+"built it:"
+msgstr "Brawl Online 最初是 Brawlback 的一个分支。感谢所有参与开发的人："
+
+#: src/renderer/pages/quick_start/steps/iso_selection_step/iso_selection_step.messages.ts:4:5
+msgid ""
+"Brawl Online uses an NTSC-U Super Smash Bros. Brawl disc image (revision 1 "
+"or 2), as an ISO, RVZ or WBFS."
+msgstr ""
+"Brawl Online 使用 NTSC-U 版《任天堂明星大乱斗X》(Super Smash Bros. Brawl) 光盘镜像（修订版 1 或 "
+"2），格式为 ISO、RVZ 或 WBFS。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:25:23
+#. Brawl Online's own Project+ (ModsManager.refreshBuiltIn): the Brawl disc from Settings and the
+#. launcher's P+ files.
+msgid "Brawl Online's Project+"
+msgstr "Brawl Online 自带的 Project+"
+
+#: src/renderer/components/theme_color_picker/theme_color_picker.messages.ts:4:21
+msgid "Brightness"
+msgstr "亮度"
+
+#: src/renderer/pages/settings/addons_settings/brawlback.messages.ts:14:17
+msgid "Buffer frames"
+msgstr "缓冲帧数"
+
+#: src/renderer/app/header/bug_report/bug_report.messages.ts:3:20
+msgid "Bug Report"
+msgstr "问题报告"
+
+#: src/renderer/app/header/bug_report/bug_report.messages.ts:11:17
+msgid "Bug report sent. Thank you!"
+msgstr "问题报告已发送，谢谢！"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:28:5
+msgid ""
+"Built into Brawl Online: your Brawl disc from Settings with the launcher's "
+"own Project+ files. Rooms never change them. To use another Brawl disc, "
+"change it in Settings."
+msgstr ""
+"Brawl Online 内置：使用“设置”中的 Brawl 光盘和启动器自带的 Project+ 文件。房间不会更改它们。要使用其他 Brawl "
+"光盘，请在“设置”中更改。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:31:5
+#. The built-in Brawl (ModBuild.builtInGame "brawl"): the Settings disc alone.
+msgid ""
+"Built into Brawl Online: your Brawl disc from Settings. To use another "
+"Brawl disc, change it in Settings."
+msgstr "Brawl Online 内置：使用“设置”中的 Brawl 光盘。要使用其他 Brawl 光盘，请在“设置”中更改。"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:30:27
+msgid "CGNAT or Double NAT"
+msgstr "CGNAT 或双重 NAT"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:32:18
+msgid "Can't be used with this fighter."
+msgstr "不能用于此角色。"
+
+#: src/renderer/components/verify_email_form/verify_email_form.messages.ts:4:24
+msgid "Can't find the email? Check your spam folder. Still missing? "
+msgstr "找不到邮件？请查看垃圾邮件文件夹。还是没有？ "
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:27:37
+#. {0} error: string
+msgid "Can't play it: {0}"
+msgstr "无法播放：{0}"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:185:33
+#: src/renderer/pages/home/mods/mods.messages.ts:83:29
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:11:22
+#: src/renderer/pages/home/spectate/spectate.messages.ts:9:22
+msgid "Can't reach the server right now."
+msgstr "目前无法连接服务器。"
+
+#: src/renderer/app/header/bug_report/bug_report.messages.ts:10:17
+#: src/renderer/app/header/header.messages.ts:24:17
+#: src/renderer/components/confirmation_modal/confirmation_modal.messages.ts:3:17
+#: src/renderer/components/rosetta_install_dialog/rosetta_install_dialog.messages.ts:9:17
+#: src/renderer/components/social/admin.messages.ts:16:17
+#: src/renderer/components/social/social.messages.ts:75:17
+#: src/renderer/components/theme_color_picker/theme_color_picker.messages.ts:12:17
+#: src/renderer/components/verify_email_form/verify_email_form.messages.ts:13:17
+#: src/renderer/lib/pplus/pplus_build_dialog.messages.ts:8:17
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:16:17
+#: src/renderer/lib/project_punch/project_punch.messages.ts:12:17
+#: src/renderer/pages/home/mods/codes.messages.ts:38:17
+#: src/renderer/pages/home/mods/mods.messages.ts:143:17
+#: src/renderer/pages/music/music_page.messages.ts:16:17
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:52:17
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:23:17
+#: src/renderer/pages/settings/clips_settings/clips_settings.messages.ts:8:23
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:66:29
+#: src/renderer/pages/skins/skins_page.messages.ts:4:17
+msgid "Cancel"
+msgstr "取消"
+
+#: src/renderer/components/social/social.messages.ts:96:24
+msgid "Cancel friend request"
+msgstr "取消好友请求"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:50:26
+msgid "Cancelled"
+msgstr "已取消"
+
+#: src/renderer/components/multi_path_input/multi_path_input.messages.ts:5:36
+msgid "Cannot add subfolders of the Replay Folder."
+msgstr "不能添加回放文件夹的子文件夹。"
+
+#: src/renderer/components/verify_email_form/verify_email_form.messages.ts:12:17
+msgid "Change"
+msgstr "更改"
+
+#: src/renderer/components/profile/profile.messages.ts:24:22
+msgid "Change country"
+msgstr "更改国家/地区"
+
+#: src/renderer/components/verify_email_form/verify_email_form.messages.ts:10:22
+msgid "Change email"
+msgstr "更改邮箱"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:199:21
+msgid "Change it"
+msgstr "更改"
+
+#: src/renderer/components/profile/profile.messages.ts:22:20
+msgid "Change mains"
+msgstr "更改主力角色"
+
+#: src/renderer/pages/settings/appearance_settings/theme_color/theme_color.messages.ts:3:27
+msgid "Change theme color"
+msgstr "更改主题颜色"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:22:22
+msgid "Change this game's name or files."
+msgstr "更改此游戏的名称或文件。"
+
+#: src/renderer/pages/settings/create.messages.ts:12:20
+msgid "Changelog"
+msgstr "更新日志"
+
+#: src/renderer/pages/music/music_page.messages.ts:51:20
+#: src/renderer/pages/stages/stages_page.messages.ts:4:20
+msgid "Changes play from the next game start."
+msgstr "更改将在下次启动游戏时生效。"
+
+#: src/renderer/lib/discord/discord.messages.ts:18:26
+msgid "Character Select"
+msgstr "选择角色"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:27:21
+#. New (board card).
+msgid "Characters"
+msgstr "角色"
+
+#: src/renderer/components/social/social.messages.ts:35:21
+#: src/renderer/pages/settings/social_settings/social_settings.messages.ts:3:15
+#. The groups' names: the chat's, the Spectate tab's and Discord's own.
+#. The global chat under the online list (docs/design/global-chat.md): "Chat" and "Delete" new here, for Sarah's
+#. review; "Back to bottom" is hers.
+msgid "Chat"
+msgstr "聊天"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:67:18
+msgid "Chat Key"
+msgstr "聊天键"
+
+#: src/renderer/components/verify_email_form/verify_email_form.messages.ts:3:28
+msgid "Check Verification"
+msgstr "检查验证状态"
+
+#: src/renderer/app/header/header.messages.ts:3:26
+msgid "Check for updates"
+msgstr "检查更新"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostics_button.messages.ts:6:29
+#: src/renderer/pages/settings/help_page/support_box/support_box.messages.ts:8:29
+msgid "Check network issues"
+msgstr "检查网络问题"
+
+#: src/renderer/app/header/header.messages.ts:4:29
+msgid "Checking for updates..."
+msgstr "正在检查更新…"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:217:27
+msgid "Checking the SD card…"
+msgstr "正在检查 SD 卡…"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:19:23
+msgid "Checking the disc…"
+msgstr "正在检查光盘…"
+
+#: src/renderer/app/header/play_button/play_button.messages.ts:17:35
+#. Switched to a mod (the logo's menu): its download from Other Games' catalog ("Downloading Cobalt 1.34").
+#. {0} name: string
+msgid "Checking {0}"
+msgstr "正在检查 {0}"
+
+#: src/renderer/components/social/admin.messages.ts:23:23
+msgid "Checking..."
+msgstr "正在检查…"
+
+#: src/renderer/app/header/header.messages.ts:18:29
+#: src/renderer/pages/quick_start/steps/activate_online_step/activate_online_step.messages.ts:2:29
+msgid "Choose a connect code"
+msgstr "选择连接码"
+
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:32:21
+msgid "Choose disc image"
+msgstr "选择光盘镜像"
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:15:43
+#. {0} version: string
+msgid "Choose your Project+ {0} folder (or its sd.raw)"
+msgstr "选择你的 Project+ {0} 文件夹（或其中的 sd.raw）"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:142:16
+#: src/renderer/pages/music/music_page.messages.ts:21:16
+#: src/renderer/pages/skins/skins_page.messages.ts:21:16
+msgid "Clear"
+msgstr "清除"
+
+#: src/renderer/pages/settings/advanced_app_settings/advanced_app_settings.messages.ts:6:25
+msgid "Clear Temporary Files"
+msgstr "清除临时文件"
+
+#: src/renderer/pages/settings/advanced_app_settings/advanced_app_settings.messages.ts:7:21
+msgid "Clear files"
+msgstr "清除文件"
+
+#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:9:22
+msgid "Clear filter"
+msgstr "清除筛选"
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:15:22
+#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:21:22
+msgid "Clear search"
+msgstr "清除搜索"
+
+#: src/renderer/components/social/admin.messages.ts:32:23
+msgid "Clear socials"
+msgstr "清除社交账号"
+
+#: src/renderer/components/social/admin.messages.ts:33:25
+msgid "Clear socials on Apply"
+msgstr "点击“应用”后清除社交账号"
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:8:21
+msgid ""
+"Click Clip on the seek bar of a replay or a spectated game, then Save as "
+"highlight."
+msgstr "观看回放或观战时，点击进度条上的 Clip，然后点击 Save as highlight。"
+
+#: src/renderer/pages/settings/social_settings/social_settings.messages.ts:9:31
+msgid "Click on the D-PAD to change preset chat messages."
+msgstr "点击十字键来更改预设聊天消息。"
+
+#: src/renderer/pages/settings/clips_settings/clips_settings.messages.ts:5:29
+msgid "Click the buttons to press together for a clip."
+msgstr "点击需要同时按下的按键来设置剪辑快捷键。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:236:25
+msgid "Click to change it in your game."
+msgstr "点击可在你的游戏中更改。"
+
+#: src/renderer/components/social/social.messages.ts:29:22
+msgid "Click to show"
+msgstr "点击显示"
+
+#: src/renderer/components/profile/profile.messages.ts:29:22
+msgid "Click to toggle. Double-click to select primary."
+msgstr "单击可选中或取消，双击设为首选。"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:4:35
+#. {0} length: string
+msgid "Clip ({0})"
+msgstr "剪辑（{0}）"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:48:66
+#. {0} clip: number
+#. {1} clips: number
+#. {2} percent: number
+msgid "Clip {0} of {1} · {2}%"
+msgstr "第 {0} / {1} 个剪辑 · {2}%"
+
+#: src/renderer/pages/settings/create.messages.ts:4:16
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:31:22
+msgid "Clips"
+msgstr "剪辑"
+
+#: src/renderer/pages/settings/clips_settings/clips_settings.messages.ts:3:32
+msgid "Clips the last 20 seconds."
+msgstr "剪辑最近 20 秒。"
+
+#: src/renderer/app/header/account_switcher/account_switcher.messages.ts:6:16
+#: src/renderer/app/shell/shell.messages.ts:10:22
+#: src/renderer/components/profile/profile.messages.ts:17:16
+#: src/renderer/components/social/social.messages.ts:23:20
+#: src/renderer/components/social/social.messages.ts:63:25
+#: src/renderer/lib/changelog/changelog.messages.ts:2:16
+#: src/renderer/lib/cooldown/cooldown.messages.ts:7:16
+#: src/renderer/lib/project_punch/project_punch.messages.ts:17:16
+#: src/renderer/pages/home/mods/mods.messages.ts:32:16
+#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:7:16
+#: src/renderer/pages/music/music_page.messages.ts:20:16
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:54:16
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:60:16
+#: src/renderer/pages/settings/settings_page.messages.ts:2:16
+msgid "Close"
+msgstr "关闭"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:60:38
+msgid "Close Dolphin after a spectated game ends"
+msgstr "观战的比赛结束后关闭 Dolphin"
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:21:31
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:4:31
+#: src/renderer/pages/settings/replay_settings/replay_settings.messages.ts:6:38
+msgid "Close Dolphin to change this setting"
+msgstr "关闭 Dolphin 后才能更改此设置"
+
+#: src/renderer/components/social/social.messages.ts:6:22
+msgid "Close search"
+msgstr "关闭搜索"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:104:20
+msgid "Close slot"
+msgstr "关闭位置"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:97:21
+msgid "Closed"
+msgstr "已关闭"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:70:15
+msgid "Code"
+msgstr "代码"
+
+#: src/renderer/lib/validate/validate.messages.ts:6:24
+msgid "Code is too long"
+msgstr "连接码太长"
+
+#: src/renderer/lib/validate/validate.messages.ts:5:25
+msgid "Code is too short"
+msgstr "连接码太短"
+
+#: src/renderer/pages/home/mods/codes.messages.ts:4:16
+msgid "Codes"
+msgstr "金手指代码"
+
+#: src/renderer/pages/home/overview/public_rooms/ruleset_box.messages.ts:8:19
+msgid "Codes are 6 letters"
+msgstr "代码由 6 个字母组成"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:111:15
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:169:15
+msgid "Coin"
+msgstr "金币制"
+
+#: src/renderer/app/shell/shell.messages.ts:12:22
+#. The sidebar's fold button (new words, for Sarah's review).
+msgid "Collapse"
+msgstr "收起"
+
+#: src/renderer/components/theme_color_picker/theme_color_picker.messages.ts:3:21
+msgid "Color wheel"
+msgstr "色轮"
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:13:17
+msgid "Combos"
+msgstr "连段"
+
+#: src/renderer/pages/replays/replay_file_stats/replay_file_stats.messages.ts:7:21
+msgid "Coming soon"
+msgstr "即将推出"
+
+#: src/renderer/pages/settings/help_page/common_problems/common_problems.messages.ts:2:25
+msgid "Common problems"
+msgstr "常见问题"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:47:20
+#: src/renderer/pages/settings/clips_settings/clips_settings.messages.ts:4:30
+msgid "Configure"
+msgstr "配置"
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:11:33
+msgid "Configure Dolphin"
+msgstr "配置 Dolphin"
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:2:50
+#. {0} dolphinTypeName: string
+msgid "Configure {0}"
+msgstr "配置{0}"
+
+#: src/renderer/components/confirmation_modal/confirmation_modal.messages.ts:2:18
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:65:30
+msgid "Confirm"
+msgstr "确认"
+
+#: src/renderer/components/activate_online_form/activate_online_form.messages.ts:5:22
+msgid "Confirm code"
+msgstr "确认连接码"
+
+#: src/renderer/components/login_form/login_form.messages.ts:9:26
+msgid "Confirm password"
+msgstr "确认密码"
+
+#: src/renderer/components/twitch/twitch.messages.ts:3:25
+msgid "Connect account"
+msgstr "关联账号"
+
+#: src/renderer/components/social/admin.messages.ts:19:15
+#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:12:22
+msgid "Connect code"
+msgstr "连接码"
+
+#: src/renderer/components/social/social.messages.ts:8:21
+msgid "Connecting..."
+msgstr "正在连接…"
+
+#: src/renderer/components/login_form/login_form.messages.ts:15:19
+#: src/renderer/pages/quick_start/steps/setup_complete_step/setup_complete_step.messages.ts:3:19
+msgid "Continue"
+msgstr "继续"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:43:21
+msgid "Controller"
+msgstr "手柄"
+
+#: src/renderer/app/controller/controller.messages.ts:3:25
+msgid "Controller mode"
+msgstr "手柄模式"
+
+#: src/renderer/app/controller/controller.messages.ts:5:17
+msgid "Controller paused: game open"
+msgstr "手柄已暂停：游戏正在运行"
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:8:38
+msgid "Controllers, graphics and hotkeys."
+msgstr "手柄、图形和快捷键。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:94:17
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:47:17
+msgid "Copied"
+msgstr "已复制"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:7:17
+#: src/renderer/pages/skins/skins_page.messages.ts:91:17
+msgid "Copied!"
+msgstr "已复制！"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:6:15
+#: src/renderer/pages/skins/skins_page.messages.ts:90:15
+#. New (card 2407): the button that copies a link to a mod's page.
+msgid "Copy"
+msgstr "复制"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:92:19
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:44:19
+msgid "Copy code"
+msgstr "复制代码"
+
+#: src/renderer/components/profile/profile.messages.ts:15:19
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:43:19
+msgid "Copy link"
+msgstr "复制链接"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:8:22
+msgid "Copy results"
+msgstr "复制结果"
+
+#: src/renderer/pages/music/music_page.messages.ts:39:25
+msgid "Copy to playlist"
+msgstr "复制到播放列表"
+
+#: src/renderer/app/header/play_button/play_button.messages.ts:8:23
+msgid "Copying files"
+msgstr "正在复制文件"
+
+#: src/renderer/lib/project_punch/project_punch.messages.ts:16:18
+msgid "Could not reach GitHub."
+msgstr "无法连接到 GitHub。"
+
+#: src/renderer/pages/replays/replay_browser/replay_file/replay_file.messages.ts:11:41
+#. {0} error: string
+msgid "Could not render the match to video: {0}"
+msgstr "无法将比赛渲染为视频：{0}"
+
+#: src/renderer/lib/pplus/pplus_build_dialog.messages.ts:11:36
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:21:36
+#. {0} release: string
+msgid "Couldn't get Project+ {0}"
+msgstr "无法获取 Project+ {0}"
+
+#: src/renderer/components/profile/profile.messages.ts:37:23
+msgid "Couldn't load this profile. Try again later."
+msgstr "无法加载此个人资料。请稍后再试。"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:46:23
+msgid "Couldn't load this ruleset."
+msgstr "无法加载此规则集。"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:30:21
+msgid "Couldn't load your rulesets."
+msgstr "无法加载你的规则集。"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:51:35
+#. {0} error: string
+msgid "Couldn't render it: {0}"
+msgstr "无法渲染：{0}"
+
+#: src/renderer/pages/rulesets/stages_section.messages.ts:3:22
+msgid "Counterpick"
+msgstr "反选场地"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:196:23
+msgid "Counterpicks"
+msgstr "反选场地"
+
+#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:10:18
+msgid "Country"
+msgstr "国家/地区"
+
+#: src/renderer/components/profile/profile.messages.ts:23:18
+msgid "Country:"
+msgstr "国家/地区："
+
+#: src/renderer/pages/home/mods/mods.messages.ts:72:27
+msgid "Create a room here anyway?"
+msgstr "仍要在这里创建房间吗？"
+
+#: src/renderer/components/login_form/login_form.messages.ts:2:26
+msgid "Create an account"
+msgstr "创建账号"
+
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:14:22
+msgid "Create one above! It will show up here."
+msgstr "在上方创建一个吧！它会显示在这里。"
+
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:15:23
+msgid "Create one in game:"
+msgstr "在游戏内创建："
+
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:6:21
+msgid "Create room"
+msgstr "创建房间"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:71:5
+msgid ""
+"Creating a room here will use whole-machine rollback, enabling things like "
+"co-op Subspace Emissary. If you don't need that and just want to play "
+"versus, the Play page's rooms are faster and have less input lag."
+msgstr "在这里创建房间会使用整机回滚，可以实现合作游玩“亚空间使者”等功能。如果你不需要这些，只想对战，那么“开始”页面的房间更快，输入延迟也更低。"
+
+#: src/renderer/pages/settings/create.messages.ts:14:18
+#: src/renderer/pages/settings/credits_page/credits_page.messages.ts:2:18
+#: src/renderer/pages/skins/skins_page.messages.ts:20:18
+#. Reused: credits (settings).
+msgid "Credits"
+msgstr "制作人员"
+
+#: src/renderer/pages/replays/replay_file_stats/replay_file_stats.messages.ts:5:27
+msgid "Crunching numbers..."
+msgstr "正在计算数据…"
+
+#: src/renderer/pages/replays/replay_file_stats/replay_file_stats.messages.ts:13:22
+msgid "Current file"
+msgstr "当前文件"
+
+#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:7:24
+msgid "Current folder"
+msgstr "当前文件夹"
+
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:3:24
+msgid "Custom"
+msgstr "自定义"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:63:32
+msgid "Customize"
+msgstr "自定义"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:101:14
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:159:14
+msgid "DSR"
+msgstr "DSR"
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:20:17
+msgid "Damage"
+msgstr "伤害"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:126:22
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:183:22
+msgid "Damage gauge"
+msgstr "伤害量表"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:115:22
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:174:22
+msgid "Damage ratio"
+msgstr "伤害倍率"
+
+#: src/renderer/pages/home/mods/codes.messages.ts:16:19
+msgid "Database"
+msgstr "数据库"
+
+#: src/renderer/components/social/social.messages.ts:74:18
+msgid "Decline"
+msgstr "拒绝"
+
+#: src/renderer/components/social/social.messages.ts:98:25
+msgid "Decline friend request"
+msgstr "拒绝好友请求"
+
+#: src/renderer/pages/settings/addons_settings/brawlback.messages.ts:13:16
+#. The match settings of Brawlback's own client, at the card's right under Disconnect (Sarah's words, 2026-12-04).
+#. Their choices reuse Settings > Game's "Automatic" / "N frames".
+msgid "Delay"
+msgstr "延迟"
+
+#: src/renderer/components/social/social.messages.ts:36:24
+#: src/renderer/pages/home/mods/codes.messages.ts:28:17
+#: src/renderer/pages/replays/replay_browser/file_list/file_list.messages.ts:3:17
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:39:17
+msgid "Delete"
+msgstr "删除"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:62:24
+msgid "Delete locally"
+msgstr "从本地删除"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:65:27
+msgid "Delete this draft?"
+msgstr "要删除此草稿吗？"
+
+#: src/renderer/app/header/bug_report/bug_report.messages.ts:5:5
+msgid ""
+"Describe what went wrong. I genuinely look at all of these, and each one "
+"helps me improve the game."
+msgstr "请描述出了什么问题。每一条我都会认真看，每一条都能帮我改进游戏。"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:33:36
+msgid "Detected (it could also be a VPN)"
+msgstr "已检测到（也可能是 VPN）"
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:24:25
+msgid "Different moves"
+msgstr "不同招式数"
+
+#: src/renderer/lib/discord/discord.messages.ts:8:17
+#: src/renderer/lib/ranked_format.messages.ts:4:17
+#: src/renderer/pages/home/spectate/spectate.messages.ts:22:21
+msgid "Direct"
+msgstr "直连"
+
+#: src/renderer/pages/settings/appearance_settings/disable_animations/disable_animations.messages.ts:2:28
+msgid "Disable Animations"
+msgstr "禁用动画"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:48:29
+msgid "Disable Screen Shake"
+msgstr "禁用画面震动"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:36:32
+msgid "Disables shadows and backgrounds."
+msgstr "禁用阴影和背景。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:128:15
+msgid "Disc image"
+msgstr "光盘镜像"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:63:18
+msgid "Discard"
+msgstr "放弃"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:61:23
+msgid "Discard changes?"
+msgstr "要放弃更改吗？"
+
+#: src/renderer/components/twitch/twitch.messages.ts:4:21
+msgid "Disconnect"
+msgstr "取消关联"
+
+#: src/renderer/app/header/header.messages.ts:15:18
+#: src/renderer/pages/settings/social_settings/social_settings.messages.ts:5:18
+msgid "Discord"
+msgstr "Discord"
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:10:5
+#. {0} version: string
+msgid ""
+"Disk: 2 GB for a copy of {0}'s SD card. You can remove it in Settings > Mod "
+"Versions."
+msgstr "磁盘空间：{0} 版 SD 卡的副本需要 2 GB。你可以在“设置 > 模组版本”中将其删除。"
+
+#: src/renderer/components/social/social.messages.ts:48:18
+#: src/renderer/pages/home/mods/mods.messages.ts:93:18
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:20:18
+msgid "Dismiss"
+msgstr "忽略"
+
+#: src/renderer/components/login_form/login_form.messages.ts:5:22
+msgid "Display Name"
+msgstr "显示名称"
+
+#: src/renderer/components/profile/profile.messages.ts:20:22
+msgid "Display name"
+msgstr "显示名称"
+
+#: src/renderer/lib/validate/validate.messages.ts:10:31
+msgid "Display name is too long"
+msgstr "显示名称太长"
+
+#: src/renderer/lib/validate/validate.messages.ts:9:32
+msgid "Display name is too short"
+msgstr "显示名称太短"
+
+#: src/renderer/lib/validate/validate.messages.ts:8:5
+msgid ""
+"Display names can only contain letters, numbers, Hiragana, Katakana, and "
+"special characters"
+msgstr "显示名称只能包含字母、数字、平假名、片假名和特殊字符"
+
+#: src/renderer/pages/stages/stages_page.messages.ts:12:18
+#. New (card 2408).
+msgid "Doesn't fit any stage."
+msgstr "不适用于任何场地。"
+
+#: src/renderer/pages/home/mods/codes.messages.ts:15:18
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:15:30
+#: src/renderer/pages/settings/addons_settings/brawlback.messages.ts:6:18
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:10:26
+#. A proper name: Brawlback's own Dolphin, before what its download does ("Dolphin · Downloading 41 MB / 96 MB").
+msgid "Dolphin"
+msgstr "Dolphin"
+
+#: src/renderer/lib/dolphin/handle_dolphin_exit_code.messages.ts:23:5
+#. {0} name: string
+msgid ""
+"Dolphin couldn't start: Windows has no {0}. Please report this with the bug "
+"button (Settings > Help)."
+msgstr "Dolphin 无法启动：Windows 中没有 {0}。请用问题报告按钮（“设置 > 帮助”）报告此问题。"
+
+#: src/renderer/lib/dolphin/handle_dolphin_exit_code.messages.ts:25:5
+#. {0} name: string
+msgid ""
+"Dolphin couldn't start: the {0} it found is not 64-bit. Repair the "
+"Microsoft Visual C++ Redistributable (x64) (Settings > Help has the link), "
+"or remove that file if something else put it there."
+msgstr ""
+"Dolphin 无法启动：找到的 {0} 不是 64 位版本。请修复 Microsoft Visual C++ Redistributable "
+"(x64)（链接在“设置 > 帮助”中）；如果该文件是其他程序放进去的，请将其删除。"
+
+#: src/renderer/lib/dolphin/handle_dolphin_exit_code.messages.ts:21:5
+#. {0} name: string
+msgid ""
+"Dolphin couldn't start: {0} is missing from Dolphin's folder. Your "
+"antivirus may have removed it: allow Brawl Online in it and restart the "
+"launcher."
+msgstr "Dolphin 无法启动：Dolphin 文件夹中缺少 {0}。它可能被杀毒软件删除了：请在杀毒软件中允许 Brawl Online，然后重启启动器。"
+
+#: src/renderer/lib/dolphin/handle_dolphin_exit_code.messages.ts:17:5
+#. {0} name: string
+msgid ""
+"Dolphin couldn't start: {0} is missing. Install the Microsoft Visual C++ "
+"Redistributable (x64): Settings > Help has the link."
+msgstr ""
+"Dolphin 无法启动：缺少 {0}。请安装 Microsoft Visual C++ Redistributable (x64)，链接在“设置 > "
+"帮助”中。"
+
+#: src/renderer/lib/dolphin/handle_dolphin_exit_code.messages.ts:19:5
+#. {0} name: string
+msgid ""
+"Dolphin couldn't start: {0} is missing. It comes with Windows' Media "
+"Feature Pack, which \"N\" editions don't have: install it in Settings > "
+"Apps > Optional features."
+msgstr ""
+"Dolphin 无法启动：缺少 {0}。它属于 Windows 的媒体功能包，“N”版 Windows 不自带。请在 Windows 的“设置 > "
+"应用 > 可选功能”中安装。"
+
+#: src/renderer/lib/dolphin/handle_dolphin_exit_code.messages.ts:14:5
+#. {0} exitCode: string
+msgid ""
+"Dolphin exited with error code: {0}. If you're in need of assistance, "
+"screenshot this and send it to us with some context regarding the crash."
+msgstr "Dolphin 已退出，错误代码：{0}。如果需要帮助，请截图发给我们，并说明崩溃时的情况。"
+
+#: src/renderer/lib/dolphin/handle_dolphin_exit_code.messages.ts:5:5
+msgid ""
+"Dolphin has crashed. Please go to the Help section of the settings page, "
+"click \"Download logs\", and send us the zip with some context regarding "
+"the crash."
+msgstr "Dolphin 崩溃了。请前往设置页面的“帮助”部分，点击“下载日志”，把压缩包发给我们，并说明崩溃时的情况。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:146:22
+msgid "Dolphin is already open. Close it first."
+msgstr "Dolphin 已经打开。请先关闭它。"
+
+#: src/renderer/app/header/user_menu/user_menu.messages.ts:14:39
+msgid "Dolphin is in a game. Close it to switch accounts"
+msgstr "Dolphin 正在游戏中。请先关闭它再切换账号"
+
+#: src/renderer/pages/replays/replay_browser/replay_file/replay_file.messages.ts:13:28
+#: src/renderer/pages/replays/replay_file_stats/game_profile_header/game_profile_header.messages.ts:6:28
+msgid "Dolphin is updating"
+msgstr "Dolphin 正在更新"
+
+#: src/renderer/lib/dolphin/dolphin.messages.ts:2:28
+msgid "Dolphin is updating. Try again later."
+msgstr "Dolphin 正在更新。请稍后再试。"
+
+#: src/renderer/lib/dolphin/handle_dolphin_exit_code.messages.ts:9:5
+msgid ""
+"Dolphin stopped responding and was closed. Please send a bug report with "
+"the bug button at the top of the launcher, saying what you were doing when "
+"it froze: it uploads what Dolphin was stuck on."
+msgstr "Dolphin 停止响应，已被关闭。请用启动器顶部的问题报告按钮发送报告，说明卡住时你在做什么：报告会上传 Dolphin 卡在何处的信息。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:73:24
+msgid "Don't show this again"
+msgstr "不再显示"
+
+#: src/renderer/components/rosetta_install_dialog/rosetta_install_dialog.messages.ts:13:15
+#: src/renderer/pages/home/mods/codes.messages.ts:29:15
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:26:15
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:72:15
+msgid "Done"
+msgstr "完成"
+
+#: src/renderer/components/profile/profile.messages.ts:19:22
+msgid "Done editing"
+msgstr "完成编辑"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:58:19
+#: src/renderer/pages/settings/mod_versions/mod_versions.messages.ts:11:21
+msgid "Download"
+msgstr "下载"
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:11:26
+msgid "Download and play"
+msgstr "下载并播放"
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:12:28
+msgid "Download and render"
+msgstr "下载并渲染"
+
+#: src/renderer/pages/settings/help_page/support_box/support_box.messages.ts:6:23
+msgid "Download logs"
+msgstr "下载日志"
+
+#: src/renderer/app/header/play_button/launcher_update.messages.ts:3:27
+msgid "Download the update from the website"
+msgstr "从网站下载更新"
+
+#: src/renderer/lib/pplus/pplus_build_dialog.messages.ts:9:34
+#. {0} release: string
+msgid "Download {0}"
+msgstr "下载 {0}"
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:8:31
+#. {0} size: string
+msgid "Download: {0}"
+msgstr "下载大小：{0}"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:60:22
+#. A game of Home's chips not on this computer: its first click asks, the second downloads (Sarah's wording).
+msgid "Download?"
+msgstr "要下载吗？"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:29:21
+#: src/renderer/pages/stages/stages_page.messages.ts:5:21
+#. New (card 2202).
+msgid "Downloaded"
+msgstr "已下载"
+
+#: src/renderer/lib/project_punch/project_punch.messages.ts:14:22
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:34:22
+msgid "Downloading"
+msgstr "正在下载"
+
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:38:30
+#. The sidebar's set-up status while it downloads (as "Downloading Project+").
+msgid "Downloading Emissary"
+msgstr "正在下载 Emissary"
+
+#: src/renderer/app/header/play_button/play_button.messages.ts:9:33
+msgid "Downloading Project+"
+msgstr "正在下载 Project+"
+
+#: src/renderer/app/header/play_button/play_button.messages.ts:15:31
+msgid "Downloading game files"
+msgstr "正在下载游戏文件"
+
+#: src/renderer/app/header/play_button/play_button.messages.ts:18:38
+#. {0} name: string
+msgid "Downloading {0}"
+msgstr "正在下载 {0}"
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:18:20
+msgid "Downloading..."
+msgstr "正在下载…"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:54:22
+msgid "Draft"
+msgstr "草稿"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:7:17
+msgid "Drafts"
+msgstr "草稿"
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:5:27
+msgid "Drag and drop games on each corner to spectate multiple games at once."
+msgstr "把比赛拖放到各个角落，即可同时观看多场比赛。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:190:22
+msgid "Drag to another slot to move this player."
+msgstr "拖到其他位置即可移动该玩家。"
+
+#: src/renderer/lib/ranked_format.messages.ts:12:15
+msgid "Draw"
+msgstr "平局"
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:29:16
+msgid "ENDED"
+msgstr "已结束"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:135:27
+msgid ""
+"Each player picks their own stock count on their character panel (P+'s "
+"STOCKS box)."
+msgstr "每位玩家在自己的角色面板上选择命数（P+ 的 STOCKS 框）。"
+
+#: src/renderer/pages/home/mods/codes.messages.ts:27:15
+#: src/renderer/pages/home/mods/mods.messages.ts:21:15
+#: src/renderer/pages/music/music_page.messages.ts:12:15
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:37:15
+#: src/renderer/pages/skins/skins_page.messages.ts:63:15
+#. New (card 2363): a skin's pictures.
+msgid "Edit"
+msgstr "编辑"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:38:27
+msgid "Edit (publishes a new version)"
+msgstr "编辑（发布为新版本）"
+
+#: src/renderer/pages/home/mods/codes.messages.ts:31:19
+msgid "Edit code"
+msgstr "编辑代码"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:124:25
+msgid "Edit game"
+msgstr "编辑游戏"
+
+#: src/renderer/components/profile/profile.messages.ts:18:22
+msgid "Edit profile"
+msgstr "编辑个人资料"
+
+#: src/renderer/components/login_form/login_form.messages.ts:6:16
+msgid "Email"
+msgstr "邮箱"
+
+#: src/renderer/components/verify_email_form/verify_email_form.messages.ts:8:29
+msgid "Email is not yet verified. Have you checked your spam folder?"
+msgstr "邮箱尚未验证。你查看过垃圾邮件文件夹了吗？"
+
+#: src/renderer/app/header/user_menu/user_menu.messages.ts:6:36
+msgid "Email verification required"
+msgstr "需要验证邮箱"
+
+#: src/renderer/components/verify_email_form/verify_email_form.messages.ts:6:24
+msgid "Email verified"
+msgstr "邮箱已验证"
+
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:14:29
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:4:19
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:6:24
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:11:27
+#. Its short name: Home's version line and the sidebar's update.
+#. The card's "Play Project+ with" Dolphin | EmissaryRecomp bar: Settings > Game's choice, right = EmissaryRecomp.
+msgid "Emissary"
+msgstr "Emissary"
+
+#: src/renderer/lib/dolphin/handle_dolphin_exit_code.messages.ts:30:5
+#. EmissaryRecomp found no graphics API it draws with ({0}: "Vulkan or Direct3D 12" on Windows, "Vulkan" on Linux).
+#. {0} api: string
+msgid ""
+"Emissary can't start on this computer: it needs {0}, which the graphics "
+"card or its driver doesn't have. Play with Dolphin instead (Settings > "
+"Add-ons)."
+msgstr "Emissary 无法在这台电脑上启动：它需要 {0}，而你的显卡或显卡驱动不支持。请改用 Dolphin 游玩（“设置 > 附加组件”）。"
+
+#: src/renderer/lib/dolphin/handle_dolphin_exit_code.messages.ts:27:5
+msgid ""
+"Emissary closed because the graphics driver kept resetting. Updating the "
+"graphics driver, or closing overlays and capture programs (OBS, Overwolf, "
+"RivaTuner, Medal), can help."
+msgstr ""
+"由于显卡驱动不断重置，Emissary "
+"已关闭。更新显卡驱动，或关闭悬浮窗和录屏程序（OBS、Overwolf、RivaTuner、Medal）可能会有帮助。"
+
+#: src/renderer/pages/settings/advanced_app_settings/advanced_app_settings.messages.ts:2:28
+msgid "Enable Auto Updates"
+msgstr "启用自动更新"
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:18:15
+msgid "Ends in a KO"
+msgstr "以 KO 结束"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostics_button.messages.ts:3:34
+msgid "Error running network diagnostics"
+msgstr "运行网络诊断时出错"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:69:29
+msgid "Esc to cancel"
+msgstr "按 Esc 取消"
+
+#: src/renderer/pages/home/play_buttons/play_buttons.messages.ts:9:21
+msgid "Estimated queue time"
+msgstr "预计匹配时间"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:92:21
+msgid ""
+"Every game strikes from the starters with the pattern below; the first "
+"striker is random."
+msgstr "每局都按下方的顺序从起始场地中轮流划除；先划除的一方随机决定。"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:165:31
+msgid "Every game, anyone picks any stage: the first pick plays"
+msgstr "每局任何人都可选任意场地：以最先选定的为准"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:97:5
+msgid ""
+"Every player picks on the stage select at once, game 1 too, and sees the "
+"others' cursors. The first pick plays."
+msgstr "每局（包括第 1 局）所有玩家同时在选择场地画面选图，并能看到其他人的光标。以最先选定的为准。"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:122:5
+msgid ""
+"Every stage but those with their own. To give a stage its own, point at it "
+"and click its hazard icon."
+msgstr "适用于没有单独设置的所有场地。要单独设置某个场地，请把鼠标移到该场地上并点击机关图标。"
+
+#: src/renderer/pages/music/music_page.messages.ts:50:21
+msgid "Everywhere"
+msgstr "所有位置"
+
+#: src/renderer/app/shell/shell.messages.ts:13:22
+msgid "Expand"
+msgstr "展开"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:48:17
+msgid "Export"
+msgstr "导出"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:3:28
+msgid "External IP Address"
+msgstr "外部 IP 地址"
+
+#: src/renderer/pages/quick_start/steps/iso_selection_step/iso_selection_step.messages.ts:9:40
+msgid "Extract the 7z file first, then choose the disc image inside it."
+msgstr "请先解压 7z 文件，然后选择其中的光盘镜像。"
+
+#: src/renderer/app/header/play_button/play_button.messages.ts:11:32
+msgid "Extracting Project+"
+msgstr "正在解压 Project+"
+
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:39:30
+msgid "Extracting game files"
+msgstr "正在提取游戏文件"
+
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:36:23
+msgid "Extracting the game files from your disc image"
+msgstr "正在从你的光盘镜像中提取游戏文件"
+
+#: src/renderer/lib/discord/discord.messages.ts:32:14
+#: src/renderer/lib/ranked_format.messages.ts:6:14
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:19:18
+msgid "FFA"
+msgstr "混战"
+
+#: src/renderer/components/social/social.messages.ts:83:20
+msgid "FULL"
+msgstr "满员"
+
+#: src/renderer/initialize_app.messages.ts:2:60
+#. {0} productName: string
+msgid "Failed to communicate with {0} servers."
+msgstr "无法与 {0} 服务器通信。"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:29:44
+msgid "Failed to determine CGNAT or Double NAT presence"
+msgstr "无法确定是否存在 CGNAT 或双重 NAT"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:2:37
+msgid "Failed to determine IP Address"
+msgstr "无法确定 IP 地址"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:11:35
+msgid "Failed to determine NAT type"
+msgstr "无法确定 NAT 类型"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:21:39
+msgid "Failed to determine port mapping availability"
+msgstr "无法确定端口映射是否可用"
+
+#: src/renderer/initialize_app.messages.ts:7:5
+#. {0} dolphinTypeName: string
+msgid ""
+"Failed to find {0}. Check the Dolphin executable in Settings and restart "
+"the launcher."
+msgstr "找不到{0}。请在设置中检查 Dolphin 可执行文件，然后重启启动器。"
+
+#: src/renderer/app/header/header.messages.ts:5:29
+msgid "Failed to get updates"
+msgstr "获取更新失败"
+
+#: src/renderer/lib/dolphin/dolphin.messages.ts:6:5
+#. {0} dolphinTypeName: string
+msgid ""
+"Failed to install {0}. Try closing all Dolphin instances and restarting the "
+"launcher."
+msgstr "安装{0} 失败。请尝试关闭所有 Dolphin 窗口并重启启动器。"
+
+#: src/renderer/app/header/user_menu/user_menu.messages.ts:9:32
+msgid "Failed to remove account"
+msgstr "移除账号失败"
+
+#: src/renderer/app/header/user_menu/user_menu.messages.ts:10:32
+msgid "Failed to switch account"
+msgstr "切换账号失败"
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:16:15
+msgid "Fast"
+msgstr "快速"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:23:29
+msgid "Fast-forwarding to the clip"
+msgstr "正在快进到剪辑"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:22:25
+msgid "Fast-forwarding to the highlight"
+msgstr "正在快进到精彩时刻"
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:9:20
+msgid "Favorites"
+msgstr "收藏"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:86:19
+msgid "Featured"
+msgstr "精选"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:80:27
+#. A catalog game whose files were deleted outside the launcher (2026-12-02); Play downloads it again. New wording,
+#. for her review.
+msgid "Files are missing."
+msgstr "缺少文件。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:256:22
+msgid "Files that differ:"
+msgstr "不同的文件："
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:2:17
+#: src/renderer/pages/skins/skins_page.messages.ts:80:18
+msgid "Filters"
+msgstr "筛选"
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:11:47
+#. {0} done: number
+#. {1} total: number
+msgid "Finding highlights in your replays... {0} of {1}"
+msgstr "正在从你的回放中查找精彩时刻… {0} / {1}"
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:10:18
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:10:18
+msgid "Finding highlights..."
+msgstr "正在查找精彩时刻…"
+
+#: src/renderer/components/social/social.messages.ts:118:26
+msgid "Finish your current game first."
+msgstr "请先结束当前的对局。"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:26:26
+msgid "Fixed"
+msgstr "固定"
+
+#: src/renderer/pages/settings/create.messages.ts:11:18
+#. App Settings' group of every folder the launcher keeps things in.
+msgid "Folders"
+msgstr "文件夹"
+
+#: src/renderer/components/theme_color_picker/theme_color_picker.messages.ts:6:15
+msgid "Font"
+msgstr "字体"
+
+#: src/renderer/pages/settings/mod_versions/mod_versions.messages.ts:19:21
+#. New (docs/design/mod-versions.md section 5), for Sarah's review: an older release kept only for replays, how it
+#. came, the replay count's tooltip, and the head's button.
+msgid "For replays"
+msgstr "用于回放"
+
+#: src/renderer/components/login_form/login_form.messages.ts:12:25
+msgid "Forgot your password?"
+msgstr "忘记密码？"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:138:23
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:189:23
+msgid "Frame control"
+msgstr "自选帧数"
+
+#: src/renderer/pages/dojo/dojo_page.messages.ts:5:20
+#. The second part of Project+'s chip on Play, which opens the page.
+msgid "Frame data"
+msgstr "帧数据"
+
+#: src/renderer/pages/rulesets/items_section.messages.ts:3:20
+msgid "Frequency"
+msgstr "出现频率"
+
+#: src/renderer/components/social/social.messages.ts:86:17
+msgid "Friend"
+msgstr "好友"
+
+#: src/renderer/components/social/social.messages.ts:91:29
+msgid "Friend request sent. Click to cancel."
+msgstr "好友请求已发送。点击取消。"
+
+#: src/renderer/app/controller/controller.messages.ts:11:18
+#: src/renderer/components/social/social.messages.ts:60:18
+#: src/renderer/components/social/social.messages.ts:95:22
+#. Friends (docs/design/friends.md).
+msgid "Friends"
+msgstr "好友"
+
+#: src/renderer/components/social/social.messages.ts:106:26
+msgid "Friends Only"
+msgstr "仅限好友"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:171:27
+msgid "From a .gci file or memory card…"
+msgstr "从 .gci 文件或记忆卡导入…"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:159:27
+msgid "From a Dolphin folder…"
+msgstr "从 Dolphin 文件夹导入…"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:158:25
+msgid "From a data.bin file…"
+msgstr "从 data.bin 文件导入…"
+
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:23:15
+msgid "Full"
+msgstr "满员"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:44:29
+msgctxt "ranked opponent setting"
+msgid "Full"
+msgstr "完整显示"
+
+#: src/renderer/components/theme_color_picker/theme_color_picker.messages.ts:7:19
+#: src/renderer/pages/settings/create.messages.ts:2:15
+msgid "Game"
+msgstr "游戏"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:155:16
+msgid "Game 1"
+msgstr "第 1 局"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:85:25
+msgid "Game 1 is random, then the loser of the last game picks."
+msgstr "第 1 局随机，之后由上一局的败者选择。"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:161:21
+msgid "Game 1 random, then the loser picks any stage"
+msgstr "第 1 局随机，之后败者可选任意场地"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:162:25
+msgid "Game 1 random, then the loser picks from the list"
+msgstr "第 1 局随机，之后败者从列表中选择"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:106:18
+msgid ""
+"Game 1 strikes from the starters; after each game the winner bans, then the "
+"loser picks."
+msgstr "第 1 局从起始场地中轮流划除；之后每局由胜者禁用场地，再由败者选择。"
+
+#: src/renderer/initialize_app.messages.ts:8:25
+#: src/renderer/lib/dolphin/dolphin.messages.ts:7:25
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:3:25
+msgid "Game Dolphin"
+msgstr "游戏用 Dolphin"
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:6:33
+msgid "Game Dolphin Settings"
+msgstr "游戏用 Dolphin 设置"
+
+#: src/renderer/lib/ranked_format.messages.ts:28:24
+#. A Ranked set cancelled at its third desync (the server's DESYNCED); Sarah's words, card 1012.
+msgid "Game cancelled"
+msgstr "对局已取消"
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:29:26
+msgid "Game files"
+msgstr "游戏文件"
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:26:32
+msgid "Game files (about 4 GB), replays and clips."
+msgstr "游戏文件（约 4 GB）、回放和剪辑。"
+
+#: src/renderer/pages/replays/replay_file_stats/replay_file_stats.messages.ts:8:47
+msgid "Game stats for team battles is unsupported"
+msgstr "不支持团队对战的对局统计"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:44:19
+msgid "GameCube controller"
+msgstr "GameCube 手柄"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:172:27
+msgid "GameCube save (.gci) or memory card (.raw, .gcp)"
+msgstr "GameCube 存档 (.gci) 或记忆卡 (.raw, .gcp)"
+
+#: src/renderer/app/shell/shell.messages.ts:6:21
+#: src/renderer/pages/home/mods/mods.messages.ts:2:19
+msgid "Games"
+msgstr "游戏"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:157:17
+msgid "Games 2+"
+msgstr "第 2 局起"
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:12:22
+msgid "Games show up here as soon as they start."
+msgstr "比赛一开始就会显示在这里。"
+
+#: src/renderer/pages/home/mods/codes.messages.ts:33:16
+msgid "Gecko"
+msgstr "Gecko"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:47:21
+msgid "Gecko Codes"
+msgstr "Gecko 代码"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:66:26
+msgid "Generate missing art"
+msgstr "生成缺少的图片"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:33:24
+msgid "Get it now"
+msgstr "立即获取"
+
+#: src/renderer/lib/pplus/pplus_build_dialog.messages.ts:10:38
+#. {0} release: string
+msgid "Getting Project+ {0}"
+msgstr "正在获取 Project+ {0}"
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:37:27
+msgid "Getting the game…"
+msgstr "正在获取比赛…"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:128:28
+msgid "Give a non-MK player full stage choice against MK."
+msgstr "对阵魅塔骑士（MK）时，非 MK 玩家可以自由选择场地。"
+
+#: src/renderer/components/login_form/login_form.messages.ts:17:17
+#: src/renderer/pages/replays/replay_file_stats/replay_file_stats.messages.ts:3:17
+msgid "Go back"
+msgstr "返回"
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:19:21
+msgid "Grabbing your files"
+msgstr "正在获取你的文件"
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:9:39
+msgid "Graphics and hotkeys."
+msgstr "图形和快捷键。"
+
+#: src/renderer/lib/ranked_format.messages.ts:18:20
+msgid "Green team"
+msgstr "绿队"
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:19:20
+msgid "Hard reset"
+msgstr "彻底重置"
+
+#: src/renderer/pages/home/mods/codes.messages.ts:22:22
+msgid "Has lines to fill in"
+msgstr "有需要填写的行"
+
+#: src/renderer/pages/settings/create.messages.ts:13:15
+msgid "Help"
+msgstr "帮助"
+
+#: src/renderer/components/theme_color_picker/theme_color_picker.messages.ts:5:18
+msgid "Hex code"
+msgstr "十六进制色码"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:35:22
+msgid "Hidden"
+msgstr "已隐藏"
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:4:15
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:40:15
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:4:15
+msgid "Hide"
+msgstr "隐藏"
+
+#: src/renderer/pages/settings/addons_settings/brawlback.messages.ts:10:21
+#. The card's last switch, in every state: Home shows nothing of Brawlback (Sarah's words, 2026-12-02).
+msgid "Hide Brawlback on homepage"
+msgstr "在主页隐藏 Brawlback"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:27:21
+msgid "Hide hidden"
+msgstr "不显示已隐藏的"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:87:24
+msgid "Hide installed"
+msgstr "隐藏已安装"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:88:21
+msgid "Hide mature"
+msgstr "隐藏成人内容"
+
+#: src/renderer/pages/play/play_page.messages.ts:7:15
+msgid "Hide ranking"
+msgstr "隐藏段位"
+
+#: src/renderer/pages/match_history/match_history_page.messages.ts:12:25
+msgid "Hide short games"
+msgstr "隐藏过短的对局"
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:19:18
+msgid "Highest Elo"
+msgstr "ELO 最高"
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:24:23
+msgid "Highlight detection and hotkey clips are off (Settings > Replays > Clips)."
+msgstr "精彩时刻检测和快捷键剪辑已关闭（设置 > 回放 > 剪辑）。"
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:19:24
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:12:23
+msgid "Highlight detection is off (Settings > Replays > Clips)."
+msgstr "精彩时刻检测已关闭（设置 > 回放 > 剪辑）。"
+
+#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:3:24
+#: src/renderer/pages/replays/replay_file_stats/replay_file_stats.messages.ts:11:24
+msgid "Highlights"
+msgstr "精彩时刻"
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:25:36
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:14:36
+#. {0} error: string
+msgid "Highlights could not be found: {0}"
+msgstr "无法查找精彩时刻：{0}"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:39:28
+msgid "Hold"
+msgstr "长按"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:119:20
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:177:20
+msgid "Hold START"
+msgstr "长按 START"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:105:5
+msgid ""
+"Holding L, R or Z while picking a stage plays P+'s alternate version of it. "
+"Off: every stage is its normal version."
+msgstr "选择场地时按住 L、R 或 Z，会使用 P+ 的替代版本。关闭：所有场地都使用普通版本。"
+
+#: src/renderer/app/create.messages.ts:2:15
+msgid "Home"
+msgstr "主页"
+
+#: src/renderer/pages/replays/replay_file_stats/game_profile_header/game_profile_header.messages.ts:5:25
+msgid "Home-Run Contest"
+msgstr "全垒打竞赛"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:35:15
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:27:22
+msgid "Host"
+msgstr "房主"
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:5:24
+msgid "Hotkey Clips"
+msgstr "快捷键剪辑"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:2:16
+msgid "Hotkey clips"
+msgstr "快捷键剪辑"
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:20:19
+msgid "Hotkey clips are off (Settings > Replays > Clips)."
+msgstr "快捷键剪辑已关闭（设置 > 回放 > 剪辑）。"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:17:20
+#. "How do you want to play?" and its two answers, Sarah's words (her board, 2026-12-05/06; docs/design/every-game.md §4).
+msgid "How do you want to play?"
+msgstr "你想怎么玩？"
+
+#: src/renderer/components/login_form/login_form.messages.ts:10:31
+msgid "I already have an account"
+msgstr "我已有账号"
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:14:32
+#. {0} version: string
+msgid "I have Project+ {0} on this PC"
+msgstr "这台电脑上已有 Project+ {0}"
+
+#: src/renderer/components/build_info/build_info.messages.ts:2:19
+msgid "I hope you know what you're doing..."
+msgstr "希望你知道自己在做什么…"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:137:22
+#. A file of the game is no longer where it was picked (Sarah's words, 2026-12-02 board, for the disc).
+msgid "ISO is missing. Select a new one."
+msgstr "缺少 ISO。请重新选择。"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:129:22
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:185:22
+msgid "Ice Climbers Clause"
+msgstr "攀冰者条款"
+
+#: src/renderer/pages/settings/help_page/common_problems/common_problems.messages.ts:8:5
+msgid ""
+"If it still happens, your antivirus may have removed one of Dolphin's "
+"files: allow Brawl Online in it and reinstall the launcher."
+msgstr "如果问题仍然存在，杀毒软件可能删除了 Dolphin 的某个文件：请在杀毒软件中允许 Brawl Online，然后重新安装启动器。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:249:34
+#. The same, after the question's "Download it?" (the user's wording, 2026-10-19).
+msgid "If it's too big, you might have an entirely different version than the host."
+msgstr "如果文件太大，你的版本可能与房主的完全不同。"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:35:31
+msgid ""
+"If the failure persists, you can test this in your computer's terminal app. "
+"See below:"
+msgstr "如果一直失败，你可以在电脑的终端应用中进行测试。方法如下："
+
+#: src/renderer/components/profile/profile.messages.ts:12:21
+#: src/renderer/components/social/social.messages.ts:20:21
+msgid "Ignore user"
+msgstr "屏蔽用户"
+
+#: src/renderer/components/social/social.messages.ts:22:18
+msgid "Ignored"
+msgstr "已屏蔽"
+
+#: src/renderer/pages/settings/social_settings/social_settings.messages.ts:10:23
+msgid "Ignored Users"
+msgstr "已屏蔽的用户"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:52:17
+#. New (card 2352).
+msgid "Import"
+msgstr "导入"
+
+#: src/renderer/pages/music/music_page.messages.ts:7:21
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:6:21
+#: src/renderer/pages/skins/skins_page.messages.ts:9:21
+#. Reused from other pages: importFile (addons settings), installed (addons settings), newest (spectate),
+#. openInBrowser (profile), nextStart (addons settings' staged).
+msgid "Import file"
+msgstr "导入文件"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:37:23
+#. New (card 2305).
+msgid "Import folder"
+msgstr "导入文件夹"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:157:21
+msgid "Import save"
+msgstr "导入存档"
+
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:22:23
+msgid "In game"
+msgstr "游戏中"
+
+#: src/renderer/lib/ranked_format.messages.ts:20:21
+msgid "In progress"
+msgstr "进行中"
+
+#: src/renderer/components/social/social.messages.ts:78:24
+#: src/renderer/lib/discord/discord.messages.ts:29:24
+msgid "In the launcher"
+msgstr "在启动器中"
+
+#: src/renderer/components/social/social.messages.ts:79:21
+msgid "In your room"
+msgstr "在你的房间里"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:13:21
+msgid "Input Delay"
+msgstr "输入延迟"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:62:23
+msgid "Input Display"
+msgstr "输入显示"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:181:22
+msgid "Input assist"
+msgstr "输入辅助"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:124:22
+msgid "Input assist (3-frame buffer)"
+msgstr "输入辅助（3 帧缓冲）"
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:23:26
+msgid "Inputs per second"
+msgstr "每秒输入次数"
+
+#: src/renderer/pages/music/music_page.messages.ts:6:18
+#: src/renderer/pages/skins/skins_page.messages.ts:3:18
+#: src/renderer/pages/stages/stages_page.messages.ts:6:18
+msgid "Install"
+msgstr "安装"
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:33:42
+#. {0} name: string
+msgid "Install or add {0} in Other Games to render its replays."
+msgstr "在“其他游戏”中安装或添加 {0} 即可渲染其回放。"
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:32:36
+#. {0} name: string
+msgid "Install or add {0} in Other Games to watch its replays."
+msgstr "在“其他游戏”中安装或添加 {0} 即可观看其回放。"
+
+#: src/renderer/components/rosetta_install_dialog/rosetta_install_dialog.messages.ts:8:25
+msgid "Installation completed successfully. You can now relaunch Dolphin."
+msgstr "安装成功。现在可以重新启动 Dolphin 了。"
+
+#: src/renderer/pages/music/music_page.messages.ts:10:20
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:16:20
+#: src/renderer/pages/settings/training_settings/training_settings.messages.ts:3:20
+#: src/renderer/pages/skins/skins_page.messages.ts:10:20
+#: src/renderer/pages/stages/stages_page.messages.ts:7:20
+msgid "Installed"
+msgstr "已安装"
+
+#: src/renderer/app/header/play_button/play_button.messages.ts:7:28
+#. What the button says while a set-up step runs (DolphinSetupPhase).
+msgid "Installing Dolphin"
+msgstr "正在安装 Dolphin"
+
+#: src/renderer/components/rosetta_install_dialog/rosetta_install_dialog.messages.ts:4:21
+msgid "Installing... This may take a few minutes."
+msgstr "正在安装… 可能需要几分钟。"
+
+#: src/renderer/pages/settings/appearance_settings/interface_zoom/interface_zoom.messages.ts:2:24
+msgid "Interface Size"
+msgstr "界面大小"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:74:18
+msgid "Invalid"
+msgstr "无效"
+
+#: src/renderer/lib/validate/validate.messages.ts:2:27
+msgid "Invalid IP address"
+msgstr "IP 地址无效"
+
+#: src/renderer/lib/validate/validate.messages.ts:3:22
+msgid "Invalid code"
+msgstr "连接码无效"
+
+#: src/renderer/components/social/social.messages.ts:14:25
+msgid "Invite to a Direct 1v1"
+msgstr "邀请进行 1v1 直连对战"
+
+#: src/renderer/components/social/social.messages.ts:11:23
+msgid "Invite to game"
+msgstr "邀请对战"
+
+#: src/renderer/components/social/social.messages.ts:13:23
+msgid "Invite to your 2v2"
+msgstr "邀请加入你的 2v2"
+
+#: src/renderer/components/social/social.messages.ts:12:23
+msgid "Invite to your room"
+msgstr "邀请到你的房间"
+
+#: src/renderer/pages/rulesets/items_section.messages.ts:2:16
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:141:16
+msgid "Items"
+msgstr "道具"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:26:29
+msgid "Its save data."
+msgstr "它的存档。"
+
+#: src/renderer/components/social/social.messages.ts:81:20
+msgid "JOIN"
+msgstr "加入"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:37:15
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:24:15
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:37:19
+msgid "Join"
+msgstr "加入"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:38:22
+msgid "Join the room with this code. Its game is found among yours."
+msgstr "用此房间码加入房间。会在你的游戏中自动找到对应的游戏。"
+
+#: src/renderer/components/social/social.messages.ts:100:24
+#: src/renderer/components/social/social.messages.ts:84:22
+#: src/renderer/lib/discord/discord.messages.ts:34:24
+msgid "Join their room"
+msgstr "加入对方的房间"
+
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:26:22
+msgid "Join this room"
+msgstr "加入此房间"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:206:24
+msgid "Join this room with"
+msgstr "选择用于加入此房间的游戏"
+
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:30:28
+msgid "Join this room. You'll wait in it until the game ends."
+msgstr "加入此房间。你会在房间里等到当前对局结束。"
+
+#: src/renderer/components/social/social.messages.ts:45:15
+msgid "Join?"
+msgstr "要加入吗？"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:90:22
+msgid "Joining the room…"
+msgstr "正在加入房间…"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:204:20
+#. The room list's "Joins with" (Sarah's board, 2026-11-01): which of the player's games joins a
+#. room, and a menu to pick another.
+msgid "Joins with"
+msgstr "加入时使用"
+
+#: src/renderer/components/loading_screen/loading_screen.messages.ts:2:19
+#: src/renderer/pages/loading/loading_page.messages.ts:2:19
+msgid "Just a sec..."
+msgstr "请稍等…"
+
+#: src/renderer/pages/music/music_page.messages.ts:49:15
+msgid "Just here"
+msgstr "仅限此处"
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:14:14
+msgid "KOs"
+msgstr "KO"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:102:15
+msgid "Kick"
+msgstr "踢出"
+
+#: src/renderer/pages/music/music_page.messages.ts:34:20
+msgid "Last stock"
+msgstr "最后一命"
+
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:17:17
+#: src/renderer/pages/settings/training_settings/training_settings.messages.ts:4:17
+msgid "Latest"
+msgstr "最新"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:8:24
+msgid "Launch Dolphin"
+msgstr "启动 Dolphin"
+
+#: src/renderer/pages/replays/replay_browser/replay_file/replay_file.messages.ts:12:23
+#: src/renderer/pages/replays/replay_file_stats/game_profile_header/game_profile_header.messages.ts:7:23
+msgid "Launch replay"
+msgstr "播放回放"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:7:38
+#. {0} gameName: string
+msgid "Launch {0}"
+msgstr "启动 {0}"
+
+#: src/renderer/pages/settings/advanced_app_settings/advanced_app_settings.messages.ts:3:31
+msgid "Launcher Hardware Acceleration"
+msgstr "启动器硬件加速"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:138:26
+msgid "Launcher is missing. Select a new one."
+msgstr "缺少启动程序。请重新选择。"
+
+#: src/renderer/app/create.messages.ts:4:22
+#: src/renderer/components/profile/profile.messages.ts:4:22
+#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:2:22
+msgid "Leaderboard"
+msgstr "排行榜"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:106:16
+msgid "Leave"
+msgstr "离开"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:127:26
+msgid "Leave empty to use the game's name"
+msgstr "留空则使用游戏本身的名称"
+
+#: src/renderer/pages/home/mods/codes.messages.ts:25:17
+msgid "Leave the room to change them"
+msgstr "离开房间后才能更改"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:116:23
+msgid "Leave the room. Dolphin keeps running; close it to stop."
+msgstr "离开房间。Dolphin 会继续运行；要停止请关闭它。"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:132:25
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:186:25
+msgid "Ledge grab limit"
+msgstr "抓边次数限制"
+
+#: src/renderer/pages/quick_start/quick_start.messages.ts:3:23
+msgid "Let's get set up"
+msgstr "开始设置吧"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:71:15
+#: src/renderer/pages/skins/skins_page.messages.ts:15:15
+#. Reused: link (rulesets), offlineOnly (Project Punch).
+msgid "Link"
+msgstr "链接"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:31:15
+msgid "List"
+msgstr "列表"
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:2:20
+msgid "Live games"
+msgstr "正在进行的比赛"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:184:29
+msgid "Loading rooms…"
+msgstr "正在加载房间…"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:21:24
+msgid "Loading the replay..."
+msgstr "正在加载回放…"
+
+#: src/renderer/pages/replays/replay_file_stats/replay_file_stats.messages.ts:4:18
+msgid "Loading..."
+msgstr "正在加载…"
+
+#: src/renderer/pages/home/mods/codes.messages.ts:18:18
+msgid "Loading…"
+msgstr "正在加载…"
+
+#: src/renderer/components/social/admin.messages.ts:26:19
+msgid "Lock name"
+msgstr "锁定名称"
+
+#: src/renderer/components/social/admin.messages.ts:30:22
+msgid "Lock socials"
+msgstr "锁定社交账号"
+
+#: src/renderer/app/header/header.messages.ts:2:16
+#: src/renderer/components/login_form/login_form.messages.ts:3:16
+#: src/renderer/components/login_notice/login_notice.messages.ts:3:16
+#: src/renderer/pages/home/mods/mods.messages.ts:183:16
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:10:16
+#: src/renderer/pages/home/spectate/spectate.messages.ts:8:16
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:29:16
+msgid "Log in"
+msgstr "登录"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:28:20
+msgid "Log in to make and publish rulesets."
+msgstr "登录后可制作并发布规则集。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:182:31
+msgid "Log in to see the public rooms."
+msgstr "登录后可查看公开房间。"
+
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:9:20
+msgid "Log in to see who's online and join public rooms."
+msgstr "登录后可查看谁在线并加入公开房间。"
+
+#: src/renderer/components/social/social.messages.ts:9:20
+msgid "Log in to see who's online."
+msgstr "登录后可查看谁在线。"
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:7:20
+msgid "Log in to watch live games."
+msgstr "登录后可观看正在进行的比赛。"
+
+#: src/renderer/lib/rulesets/use_brawl_links.messages.ts:2:21
+msgid "Log in, then open the link again to create the room."
+msgstr "请先登录，然后重新打开链接来创建房间。"
+
+#: src/renderer/app/header/user_menu/user_menu.messages.ts:2:17
+#: src/renderer/components/profile/profile.messages.ts:40:17
+msgid "Log out"
+msgstr "退出登录"
+
+#: src/renderer/pages/music/music_page.messages.ts:33:15
+msgid "Loop"
+msgstr "循环"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:84:21
+msgid "Loser picks"
+msgstr "败者选图"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:86:25
+msgid "Loser picks from"
+msgstr "败者可选范围"
+
+#: src/renderer/lib/ranked_format.messages.ts:11:15
+msgid "Lost"
+msgstr "负"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:23:27
+msgid "Lowest Recommended Delay"
+msgstr "推荐的最低延迟"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:18:26
+msgid "Lowest recommended delay"
+msgstr "推荐的最低延迟"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:127:24
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:184:24
+msgid "MK Stage Clause"
+msgstr "MK 场地条款"
+
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:12:17
+msgid "Made by"
+msgstr "制作者："
+
+#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:11:15
+msgid "Main"
+msgstr "主力"
+
+#: src/renderer/components/profile/profile.messages.ts:21:16
+msgid "Mains:"
+msgstr "主力角色："
+
+#: src/renderer/lib/project_punch/project_punch.messages.ts:15:21
+msgid "Making its SD card"
+msgstr "正在制作 SD 卡"
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:20:19
+msgid "Making the replay SD card"
+msgstr "正在制作回放用 SD 卡"
+
+#: src/renderer/pages/settings/clips_settings/clips_settings.messages.ts:2:21
+msgid "Manual Clip Hotkey"
+msgstr "手动剪辑快捷键"
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:7:22
+msgid "Manual Clips"
+msgstr "手动剪辑"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:56:21
+#. Sarah's words (her board, 2026-12-25).
+msgid "Manual Port Forward"
+msgstr "手动端口转发"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:3:22
+msgid "Manual clips"
+msgstr "手动剪辑"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:59:26
+msgid "Manual port set but in use"
+msgstr "已设置手动端口，但该端口正被占用"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:24:33
+msgid "Match Offline"
+msgstr "与离线一致"
+
+#: src/renderer/app/create.messages.ts:7:23
+#: src/renderer/pages/match_history/match_history_page.messages.ts:2:23
+#: src/renderer/pages/play/play_page.messages.ts:6:23
+msgid "Match history"
+msgstr "对战记录"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:19:27
+msgid "Match offline always"
+msgstr "始终与离线一致"
+
+#: src/renderer/pages/settings/addons_settings/brawlback.messages.ts:15:18
+msgid "Max ping"
+msgstr "最大 Ping"
+
+#: src/renderer/app/header/user_menu/user_menu.messages.ts:11:40
+#. {0} max: number
+msgid "Maximum {0} accounts reached. Remove an account to add another."
+msgstr "最多只能添加 {0} 个账号。请先移除一个账号再添加。"
+
+#: src/renderer/app/controller/controller.messages.ts:10:15
+#: src/renderer/app/shell/shell.messages.ts:15:20
+#: src/renderer/pages/music/music_page.messages.ts:24:15
+#. The folded sidebar's tools in a short window (new word, for Sarah's review).
+msgid "Menu"
+msgstr "菜单"
+
+#: src/renderer/components/profile/profile.messages.ts:11:18
+#: src/renderer/components/social/social.messages.ts:18:18
+#: src/renderer/components/social/social.messages.ts:25:22
+msgid "Message"
+msgstr "发消息"
+
+#: src/renderer/components/social/social.messages.ts:31:19
+#. The chat bar's messages list (new words, for Sarah's review).
+msgid "Messages"
+msgstr "消息"
+
+#: src/renderer/components/social/social.messages.ts:28:14
+msgid "Messages are end-to-end encrypted."
+msgstr "消息已端到端加密。"
+
+#: src/renderer/components/social/social.messages.ts:24:19
+msgid "Minimize"
+msgstr "最小化"
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:25:17
+msgid "Missed attacks"
+msgstr "打空的攻击"
+
+#: src/renderer/pages/settings/mod_versions/mod_versions.messages.ts:3:16
+#. Settings' menu and the page (the board card's name for it, provisional).
+msgid "Mod Versions"
+msgstr "模组版本"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:132:19
+msgid "Mod launcher (optional)"
+msgstr "模组启动程序（可选）"
+
+#: src/renderer/pages/music/music_page.messages.ts:28:15
+msgid "More"
+msgstr "更多"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:15:5
+msgid ""
+"More input delay = fewer rollbacks. Increase this if your games are "
+"stuttering / teleporting around."
+msgstr "输入延迟越高，回滚越少。如果你的游戏卡顿或角色瞬移，请调高此值。"
+
+#: src/renderer/pages/replays/replay_browser/replay_file/replay_file.messages.ts:3:22
+msgid "More options"
+msgstr "更多选项"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:10:5
+msgid ""
+"More than one hop to your external IP address indicates CGNAT or Double NAT "
+"(or VPN)."
+msgstr "到外部 IP 地址超过一跳，说明存在 CGNAT 或双重 NAT（或 VPN）。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:207:30
+msgid "More than one of your games can play this room: pick the one to join with."
+msgstr "你有多个游戏可以加入此房间：请选择要使用的一个。"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:75:25
+#. New (card 2405): the Install list's sorts and filters.
+msgid "Most downloaded"
+msgstr "下载最多"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:76:20
+msgid "Most liked"
+msgstr "点赞最多"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:215:26
+msgid "Most of the room's SD card to download: probably another mod or release."
+msgstr "需要下载房间 SD 卡的大部分内容：可能是其他模组或其他版本。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:76:22
+msgid "Most recent"
+msgstr "最近"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:77:21
+msgid "Most viewed"
+msgstr "浏览最多"
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:28:27
+msgid "Move"
+msgstr "移动"
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:37:40
+#. {0} folder: string
+msgid "Moved to {0}"
+msgstr "已移动到 {0}"
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:19:16
+msgid "Moves"
+msgstr "招式数"
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:22:24
+msgid "Moves within one second"
+msgstr "一秒内的招式数"
+
+#: src/renderer/app/header/play_button/play_button.messages.ts:14:22
+msgid "Moving files"
+msgstr "正在移动文件"
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:36:33
+msgid "Moving..."
+msgstr "正在移动…"
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:35:53
+#. {0} done: string
+#. {1} total: string
+msgid "Moving: {0} of {1}"
+msgstr "正在移动：{0} / {1}"
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:4:20
+msgid "Multiview"
+msgstr "多画面"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:33:22
+#: src/renderer/pages/skins/skins_page.messages.ts:46:16
+#. New (card 2310).
+msgid "Music"
+msgstr "音乐"
+
+#: src/renderer/components/social/admin.messages.ts:3:15
+msgid "Mute"
+msgstr "禁言"
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:3:23
+msgid "My Highlights"
+msgstr "我的精彩时刻"
+
+#: src/renderer/pages/play/play_page.messages.ts:2:20
+msgid "My Ranking"
+msgstr "我的段位"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:12:18
+msgid "NAT Type"
+msgstr "NAT 类型"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:26:17
+msgid "NAT-PMP."
+msgstr "NAT-PMP。"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:3:34
+msgid "NTSC-U (USA), revision 1 or 2."
+msgstr "NTSC-U（美版），修订版 1 或 2。"
+
+#: src/renderer/components/social/admin.messages.ts:18:15
+#: src/renderer/pages/home/mods/codes.messages.ts:32:15
+#: src/renderer/pages/home/mods/mods.messages.ts:126:15
+#: src/renderer/pages/music/music_page.messages.ts:18:15
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:78:15
+msgid "Name"
+msgstr "名称"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:45:33
+msgid "Name Only"
+msgstr "仅显示名称"
+
+#: src/renderer/components/social/admin.messages.ts:24:21
+msgid "Name locked: they can't rename themselves. Click to unlock."
+msgstr "名称已锁定：该玩家不能自行改名。点击解锁。"
+
+#: src/renderer/components/social/admin.messages.ts:25:23
+msgid "Name unlocked: they can rename themselves. Click to lock."
+msgstr "名称未锁定：该玩家可以自行改名。点击锁定。"
+
+#: src/renderer/components/room_name/room_name.messages.ts:3:17
+msgid "Name your room"
+msgstr "给房间命名"
+
+#: src/renderer/components/room_name/room_name.messages.ts:4:24
+msgid "Name your room. Your next rooms get this name too."
+msgstr "给你的房间命名。之后创建的房间也会使用这个名称。"
+
+#: src/renderer/pages/settings/help_page/support_box/support_box.messages.ts:2:19
+msgid "Need help?"
+msgstr "需要帮助？"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostics_button.messages.ts:4:29
+msgid "Network Diagnostics"
+msgstr "网络诊断"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:52:25
+msgid "Network for online games"
+msgstr "联机使用的网络"
+
+#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:17:19
+msgid "New"
+msgstr "新"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:56:21
+#. New (board card): the picker's extra costume.
+msgid "New Costume"
+msgstr "新服装"
+
+#: src/renderer/pages/home/mods/codes.messages.ts:30:18
+msgid "New code"
+msgstr "新建代码"
+
+#: src/renderer/components/verify_email_form/verify_email_form.messages.ts:11:19
+msgid "New email"
+msgstr "新邮箱"
+
+#: src/renderer/pages/music/music_page.messages.ts:38:22
+msgid "New playlist"
+msgstr "新建播放列表"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:53:20
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:5:21
+#. Editor
+msgid "New ruleset"
+msgstr "新建规则集"
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:18:21
+#: src/renderer/pages/music/music_page.messages.ts:9:17
+#: src/renderer/pages/skins/skins_page.messages.ts:11:17
+msgid "Newest"
+msgstr "最新"
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:29:22
+msgid "Newest first"
+msgstr "最新优先"
+
+#: src/renderer/pages/music/music_page.messages.ts:45:15
+#: src/renderer/pages/quick_start/stepper_dots/stepper_dots.messages.ts:2:15
+msgid "Next"
+msgstr "下一步"
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:28:23
+msgid "Next game soon"
+msgstr "下一局即将开始"
+
+#: src/renderer/pages/replays/replay_file_stats/game_profile_header/game_profile_header.messages.ts:9:21
+msgid "Next replay"
+msgstr "下一个回放"
+
+#: src/renderer/pages/quick_start/steps/setup_complete_step/setup_complete_step.messages.ts:2:19
+msgid "Nice work!"
+msgstr "干得漂亮！"
+
+#: src/renderer/components/social/social.messages.ts:47:13
+#: src/renderer/pages/home/mods/mods.messages.ts:258:19
+#: src/renderer/pages/home/mods/mods.messages.ts:67:13
+msgid "No"
+msgstr "否"
+
+#: src/renderer/app/header/header.messages.ts:7:25
+msgid "No Brawl disc image set. Choose one in Settings > Game."
+msgstr "尚未设置 Brawl 光盘镜像。请在“设置 > 游戏”中选择。"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:44:18
+msgid "No Music"
+msgstr "不含音乐"
+
+#: src/renderer/components/multi_path_input/multi_path_input.messages.ts:2:35
+msgid "No additional folders added."
+msgstr "尚未添加其他文件夹。"
+
+#: src/renderer/lib/changelog/changelog.messages.ts:3:15
+msgid "No changelog yet."
+msgstr "暂无更新日志。"
+
+#: src/renderer/pages/home/mods/codes.messages.ts:21:15
+msgid "No codes for this game yet"
+msgstr "此游戏还没有代码"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:33:20
+msgid "No costume of a fighter found."
+msgstr "找不到任何角色的服装。"
+
+#: src/renderer/components/profile/profile.messages.ts:32:20
+msgid "No country"
+msgstr "不设置国家/地区"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:24:19
+msgid "No drafts."
+msgstr "没有草稿。"
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:23:22
+msgid "No favorites yet. Click the star on a highlight to add it here."
+msgstr "还没有收藏。点击精彩时刻上的星标即可添加到这里。"
+
+#: src/renderer/pages/match_history/match_history_page.messages.ts:36:22
+msgid "No favorites yet. Click the star on a replay to add it here."
+msgstr "还没有收藏。点击回放上的星标即可添加到这里。"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:5:20
+msgid "No file set"
+msgstr "尚未设置文件"
+
+#: src/renderer/pages/settings/replay_settings/replay_settings.messages.ts:7:22
+msgid "No folder set"
+msgstr "尚未设置文件夹"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:188:17
+msgid "No game"
+msgstr "没有游戏"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:11:23
+msgid "No highlights in this game."
+msgstr "此对局没有精彩时刻。"
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:18:18
+msgid "No highlights match the filter."
+msgstr "没有符合筛选条件的精彩时刻。"
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:14:22
+msgid "No highlights of your opponents yet."
+msgstr "还没有对手的精彩时刻。"
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:13:17
+msgid ""
+"No highlights of yours yet. They show up here after games where you land a "
+"combo or a KO."
+msgstr "还没有你的精彩时刻。在对局中打出连段或 KO 后，它们会显示在这里。"
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:17:32
+#. {0} fighter: string
+msgid "No highlights of {0}."
+msgstr "没有 {0} 的精彩时刻。"
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:16:30
+#. {0} name: string
+msgid "No highlights with a player named \"{0}\"."
+msgstr "没有名为“{0}”的玩家的精彩时刻。"
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:12:15
+msgid ""
+"No highlights yet. They show up here after games with combos, KOs or hotkey "
+"clips."
+msgstr "还没有精彩时刻。打出连段、KO 或使用快捷键剪辑后，它们会显示在这里。"
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:15:49
+#. {0} hotkey: string
+#. {1} seconds: number
+msgid "No hotkey clips yet. Press {0} in-game to clip the last {1} seconds."
+msgstr "还没有快捷键剪辑。在游戏中按 {0} 可剪辑最近 {1} 秒。"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:172:18
+msgid "No limit"
+msgstr "无限制"
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:11:18
+msgid "No live games right now."
+msgstr "目前没有正在进行的比赛。"
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:22:5
+msgid ""
+"No manual clips yet. While watching a replay or a spectated game, click "
+"Clip on the seek bar, move the start and end position, then Save as "
+"highlight."
+msgstr "还没有手动剪辑。观看回放或观战时，点击进度条上的 Clip，调整开始和结束位置，然后点击 Save as highlight。"
+
+#: src/renderer/pages/match_history/match_history_page.messages.ts:35:20
+msgid "No matches yet."
+msgstr "还没有对战记录。"
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:17:19
+msgid "No missed attacks"
+msgstr "没有打空的攻击"
+
+#: src/renderer/app/header/header.messages.ts:21:30
+msgid "No network connection"
+msgstr "没有网络连接"
+
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:13:18
+msgid "No public rooms right now."
+msgstr "目前没有公开房间。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:186:26
+msgid "No public rooms right now. Host one above!"
+msgstr "目前没有公开房间。在上方开一个吧！"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:10:19
+msgid "No public rulesets yet."
+msgstr "还没有公开规则集。"
+
+#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:8:26
+msgid "No replay files found"
+msgstr "找不到回放文件"
+
+#: src/renderer/pages/home/mods/codes.messages.ts:23:17
+msgid "No room for more codes"
+msgstr "没有空间容纳更多代码"
+
+#: src/renderer/pages/home/overview/public_rooms/ruleset_box.messages.ts:9:22
+msgid "No ruleset has this code"
+msgstr "没有使用此代码的规则集"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:150:19
+msgid "No save yet. Rooms you host make one, or import your own."
+msgstr "还没有存档。你开设的房间会创建存档，你也可以导入自己的存档。"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:17:23
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:81:16
+msgid "No set"
+msgstr "不设赛制"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:154:16
+msgid "No set: one game at a time"
+msgstr "不设赛制：一次只打一局"
+
+#: src/renderer/pages/replays/replay_file_stats/replay_file_stats.messages.ts:6:26
+msgid "No stats computed"
+msgstr "没有统计数据"
+
+#: src/renderer/app/header/header.messages.ts:6:28
+msgid "No update available"
+msgstr "没有可用更新"
+
+#: src/renderer/components/social/social.messages.ts:4:23
+msgid "Nobody else is online right now."
+msgstr "目前没有其他人在线。"
+
+#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:19:16
+msgid "Nobody has played a ranked set yet."
+msgstr "还没有人打过排位赛。"
+
+#: src/renderer/components/profile/profile.messages.ts:25:15
+#: src/renderer/pages/home/mods/mods.messages.ts:141:24
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:197:15
+#. The SD card has no codes for the game (Add a game's codes line, docs/design/sd-only-mods.md).
+msgid "None"
+msgstr "无"
+
+#: src/renderer/pages/home/mods/codes.messages.ts:19:23
+msgid "None for this game"
+msgstr "没有适用于此游戏的代码"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:28:27
+msgid "Normal"
+msgstr "普通"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:13:20
+msgid "Normal NAT"
+msgstr "普通 NAT"
+
+#: src/renderer/pages/home/mods/codes.messages.ts:35:19
+msgid "Not a code"
+msgstr "不是有效代码"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:23:23
+msgid "Not available"
+msgstr "不可用"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:13:20
+msgid "Not checked yet"
+msgstr "尚未检查"
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:27:30
+msgid "Not chosen yet"
+msgstr "尚未选择"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:31:22
+msgid "Not detected."
+msgstr "未检测到。"
+
+#: src/renderer/pages/settings/mod_versions/mod_versions.messages.ts:9:31
+msgid "Not downloaded"
+msgstr "未下载"
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:13:19
+msgid "Not found"
+msgstr "未找到"
+
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:18:23
+#: src/renderer/pages/settings/training_settings/training_settings.messages.ts:7:23
+msgid "Not installed"
+msgstr "未安装"
+
+#: src/renderer/pages/match_history/match_history_page.messages.ts:13:20
+msgid "Not on this computer"
+msgstr "不在这台电脑上"
+
+#: src/renderer/components/profile/profile.messages.ts:10:20
+msgid "Not ranked yet"
+msgstr "尚无排位段位"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:36:19
+msgid "Not ready"
+msgstr "尚未就绪"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:48:19
+msgid "Not set up yet"
+msgstr "尚未设置"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:137:30
+msgid "Not with stamina: each player's box is their HP."
+msgstr "不能与体力制同时使用：此时每位玩家的框表示其 HP。"
+
+#: src/renderer/pages/replays/folder_buttons/folder_buttons.messages.ts:4:42
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:33:42
+#. {0} folder: string
+msgid "Nothing is there yet: {0}"
+msgstr "那里还没有内容：{0}"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:25:22
+msgid "Nothing published yet."
+msgstr "还没有发布任何内容。"
+
+#: src/renderer/pages/settings/appearance_settings/notification_volume/notification_volume.messages.ts:2:29
+msgid "Notification Volume"
+msgstr "通知音量"
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:34:13
+#: src/renderer/pages/home/mods/mods.messages.ts:200:13
+msgid "OK"
+msgstr "确定"
+
+#: src/renderer/pages/music/music_page.messages.ts:17:14
+#: src/renderer/pages/rulesets/items_section.messages.ts:8:14
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:147:14
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:199:14
+#: src/renderer/pages/rulesets/special_section.messages.ts:11:14
+#: src/renderer/pages/rulesets/stages_section.messages.ts:4:14
+msgid "Off"
+msgstr "关"
+
+#: src/renderer/app/header/user_menu/user_menu.messages.ts:3:18
+#: src/renderer/components/social/admin.messages.ts:34:18
+#: src/renderer/components/social/social.messages.ts:70:25
+msgid "Offline"
+msgstr "离线"
+
+#: src/renderer/lib/project_punch/project_punch.messages.ts:6:22
+#: src/renderer/pages/skins/skins_page.messages.ts:16:22
+msgid "Offline play only."
+msgstr "仅限离线游玩。"
+
+#: src/renderer/components/social/social.messages.ts:26:24
+msgid "Offline. Messages can't be sent until they're back."
+msgstr "对方已离线。对方重新上线前无法发送消息。"
+
+#: src/renderer/components/profile/profile.messages.ts:28:13
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:22:22
+msgid "Ok"
+msgstr "好"
+
+#: src/renderer/pages/home/mods/codes.messages.ts:9:13
+#: src/renderer/pages/rulesets/items_section.messages.ts:7:13
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:118:22
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:146:13
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:198:13
+msgid "On"
+msgstr "开"
+
+#: src/renderer/pages/settings/help_page/common_problems/common_problems.messages.ts:6:5
+msgid ""
+"On a Windows \"N\" edition (Settings > System > About), also install the "
+"Media Feature Pack: Settings > Apps > Optional features > View features."
+msgstr ""
+"如果你使用的是 Windows “N”版（可在“设置 > 系统 > 系统信息”中查看），还需要安装媒体功能包：设置 > 应用 > 可选功能 > "
+"查看功能。"
+
+#: src/renderer/pages/home/mods/codes.messages.ts:14:26
+msgid "On by default, and kept up to date until you change this game's codes"
+msgstr "默认开启，并会保持更新，直到你更改此游戏的代码"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:188:25
+msgid "On: each player picks theirs"
+msgstr "开：每位玩家自行选择"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:193:28
+msgid "On: hold L, R or Z on the pick"
+msgstr "开：选择时按住 L、R 或 Z"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:39:21
+msgid "One combo movie"
+msgstr "合成一个连段视频"
+
+#: src/renderer/pages/music/music_page.messages.ts:31:19
+#. Approved with the design.
+msgid "One track"
+msgstr "单一音轨"
+
+#: src/renderer/app/shell/shell.messages.ts:9:22
+#: src/renderer/components/social/social.messages.ts:2:17
+#: src/renderer/components/social/social.messages.ts:69:24
+#. The rail's fold buttons: the Online / Friends panel's own words.
+msgid "Online"
+msgstr "在线"
+
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:17:27
+#. The in-game menu path, kept on one line.
+msgid "Online > With Friends > Create Room"
+msgstr "Online > With Friends > Create Room"
+
+#: src/renderer/app/header/user_menu/user_menu.messages.ts:5:35
+msgid "Online activation required"
+msgstr "需要激活联机功能"
+
+#: src/renderer/lib/validate/validate.messages.ts:4:39
+msgid "Only English characters are allowed"
+msgstr "只允许使用英文字母"
+
+#: src/renderer/app/header/header.messages.ts:20:41
+msgid "Only logged in users can play online."
+msgstr "只有登录用户才能联机游玩。"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:90:24
+msgid "Only the stages enabled below."
+msgstr "仅限下方启用的场地。"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:35:21
+#. New, phase 2 (card 2202); players with the same skin since card 2410.
+msgid "Only you and players with the same skin see it."
+msgstr "只有你和使用相同皮肤的玩家能看到。"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:47:22
+msgid "Only you hear it."
+msgstr "只有你能听到。"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:50:21
+msgid "Only you see it."
+msgstr "只有你能看到。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:96:19
+msgid "Open"
+msgstr "空位"
+
+#: src/renderer/pages/replays/folder_buttons/folder_buttons.messages.ts:3:28
+msgid "Open Rendered Video Location"
+msgstr "打开渲染视频位置"
+
+#: src/renderer/pages/replays/folder_buttons/folder_buttons.messages.ts:2:29
+msgid "Open Replay Location"
+msgstr "打开回放位置"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:36:22
+msgid "Open a room for this game."
+msgstr "为此游戏创建房间。"
+
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:26:21
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:32:25
+#: src/renderer/pages/settings/replay_settings/replay_settings.messages.ts:4:21
+#: src/renderer/pages/skins/skins_page.messages.ts:18:21
+#. Reused: openFolder (settings), clear (mods), search and all (codes), back (rulesets).
+#. The Replays group's button to it (the words of App Settings > Folders' own "Open folder").
+msgid "Open folder"
+msgstr "打开文件夹"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:61:25
+msgid "Open game folder"
+msgstr "打开游戏文件夹"
+
+#: src/renderer/components/profile/profile.messages.ts:14:24
+#: src/renderer/pages/dojo/dojo_page.messages.ts:8:24
+#: src/renderer/pages/music/music_page.messages.ts:29:24
+#: src/renderer/pages/skins/skins_page.messages.ts:12:24
+msgid "Open in your browser"
+msgstr "在浏览器中打开"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:173:27
+msgid "Open save location"
+msgstr "打开存档位置"
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:12:35
+msgid "Open settings folder"
+msgstr "打开设置文件夹"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:105:25
+msgid "Open slot"
+msgstr "开放位置"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:89:22
+#. The room panel until Dolphin's room file says the room: no window opens before the host's Start.
+msgid "Opening the room…"
+msgstr "正在打开房间…"
+
+#: src/renderer/pages/home/play_buttons/play_buttons.messages.ts:8:5
+msgid ""
+"Opens 2v2's character select in your game, like Online > With Anyone > 2V2. "
+"A friend joins you with your code or an invite."
+msgstr "在你的游戏中打开 2v2 的选择角色画面，相当于 Online > With Anyone > 2V2。好友可以通过你的连接码或邀请加入。"
+
+#: src/renderer/pages/home/play_buttons/play_buttons.messages.ts:6:28
+msgid ""
+"Opens Ranked's character select in your game, like Online > With Anyone > "
+"Ranked."
+msgstr "在你的游戏中打开排位对战的选择角色画面，相当于 Online > With Anyone > Ranked。"
+
+#: src/renderer/pages/home/play_buttons/play_buttons.messages.ts:5:30
+msgid ""
+"Opens Unranked's character select in your game, like Online > With Anyone > "
+"Unranked."
+msgstr "在你的游戏中打开休闲对战的选择角色画面，相当于 Online > With Anyone > Unranked。"
+
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:7:28
+msgid "Opens a new room in your game, like Online > With Friends > Create Room."
+msgstr "在你的游戏中创建新房间，相当于 Online > With Friends > Create Room。"
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:4:29
+msgid "Opponent Highlights"
+msgstr "对手的精彩时刻"
+
+#: src/renderer/pages/settings/replay_settings/replay_settings.messages.ts:12:60
+#. {0} currentDate: string
+msgid "Organize into monthly subfolders (e.g. {0})."
+msgstr "按月份整理到子文件夹（例如 {0}）。"
+
+#: src/renderer/pages/rulesets/stages_section.messages.ts:5:22
+msgid "Other stages"
+msgstr "其他场地"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:59:20
+msgid "Others see"
+msgstr "其他人看到的"
+
+#: src/renderer/pages/dojo/dojo_page.messages.ts:3:16
+#. The site's own name.
+msgid "P+ Dojo"
+msgstr "P+ Dojo"
+
+#: src/renderer/lib/project_punch/project_punch.messages.ts:2:16
+msgid "P+ Training Mode"
+msgstr "P+ 训练模式"
+
+#: src/renderer/pages/rulesets/items_section.messages.ts:6:19
+msgid "P+ item settings"
+msgstr "P+ 道具设置"
+
+#: src/renderer/components/login_form/login_form.messages.ts:7:19
+msgid "Password"
+msgstr "密码"
+
+#: src/renderer/components/login_form/login_form.messages.ts:13:24
+msgid "Password reset"
+msgstr "重置密码"
+
+#: src/renderer/components/login_form/login_form.messages.ts:14:53
+#. {0} email: string
+msgid "Password reset instructions have been sent to {0}."
+msgstr "重置密码的说明已发送至 {0}。"
+
+#: src/renderer/components/login_form/login_form.messages.ts:4:30
+msgid "Passwords do not match"
+msgstr "两次输入的密码不一致"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:84:22
+msgid "Past 3 months"
+msgstr "过去 3 个月"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:83:20
+msgid "Past month"
+msgstr "过去一个月"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:85:19
+msgid "Past year"
+msgstr "过去一年"
+
+#: src/renderer/pages/home/mods/codes.messages.ts:10:16
+msgid "Paste a code"
+msgstr "粘贴代码"
+
+#: src/renderer/pages/music/music_page.messages.ts:26:16
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:117:16
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:176:16
+msgid "Pause"
+msgstr "暂停"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:38:24
+#. Sarah's words (her board, 2026-12-18).
+msgid "Pause Behavior"
+msgstr "暂停方式"
+
+#: src/renderer/components/profile/profile.messages.ts:9:15
+msgid "Peak:"
+msgstr "最高："
+
+#: src/renderer/components/theme_color_picker/theme_color_picker.messages.ts:10:22
+msgid "Pick Your Own"
+msgstr "自选字体"
+
+#: src/renderer/pages/settings/clips_settings/clips_settings.messages.ts:6:21
+msgid "Pick at least one button."
+msgstr "请至少选择一个按键。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:205:27
+msgid "Pick which of your games joins this room."
+msgstr "选择用你的哪个游戏加入此房间。"
+
+#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:18:26
+msgid "Placed in the last 24 hours"
+msgstr "最近 24 小时内完成定级"
+
+#: src/renderer/app/header/play_button/play_button.messages.ts:2:15
+#: src/renderer/app/shell/shell.messages.ts:5:15
+#: src/renderer/pages/music/music_page.messages.ts:25:15
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:37:15
+#. The Home tab names they replace (pages/home/home_page.messages.ts, mods.messages.ts) and Play's name.
+msgid "Play"
+msgstr "开始"
+
+#: src/renderer/pages/home/play_buttons/play_buttons.messages.ts:4:19
+msgid "Play 2v2"
+msgstr "2v2 对战"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:9:30
+msgid "Play Project+ with"
+msgstr "运行 Project+ 时使用"
+
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:11:5
+#. Sarah's words (board, 2026-11-24; "Smash" for every game it plays, 2026-12-11). Also Settings > Game's "Play
+#. Project+ with" row's description.
+msgid ""
+"Play Smash as a native PC program instead of Dolphin. Uses Brawl Online's "
+"netcode, you can cross-play with Dolphin players. \"Games\" rooms still use "
+"Dolphin."
+msgstr ""
+"不使用 Dolphin，以原生 PC 程序的形式玩《大乱斗》。使用 Brawl Online 的联机代码，可以与 Dolphin "
+"玩家跨平台对战。“游戏”中的房间仍使用 Dolphin。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:6:5
+msgid ""
+"Play any Wii/GCN game with rollback (ex. NSMB Wii, REX, Brawl Minus, "
+"vBrawl). The whole game is shared. Players can drop in and out whenever "
+"they'd like, like plugging in a controller. Everyone in a room needs the "
+"exact same game."
+msgstr ""
+"用回滚联机玩任何 Wii/GCN 游戏（例如 NSMB Wii、REX、Brawl Minus、原版 "
+"Brawl）。整个游戏都会共享。玩家可以随时加入或离开，就像插拔手柄一样。房间里的所有人都需要完全相同的游戏。"
+
+#: src/renderer/app/header/header.messages.ts:23:22
+#: src/renderer/pages/home/mods/mods.messages.ts:57:22
+#. The games sidebar and the picked game's panel (docs/design/play-anything.md; Sarah's board, 2026-12-02).
+msgid "Play offline"
+msgstr "离线游玩"
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:13:36
+#. {0} current: string
+msgid "Play on {0} anyway"
+msgstr "仍用 {0} 播放"
+
+#: src/renderer/pages/home/play_buttons/play_buttons.messages.ts:3:21
+msgid "Play ranked"
+msgstr "排位对战"
+
+#: src/renderer/pages/home/play_buttons/play_buttons.messages.ts:2:23
+msgid "Play unranked"
+msgstr "休闲对战"
+
+#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:9:17
+msgid "Player"
+msgstr "玩家"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:74:23
+msgid "Player count"
+msgstr "玩家数量"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:25:18
+msgid "Playing"
+msgstr "正在播放"
+
+#: src/renderer/pages/music/music_page.messages.ts:37:20
+msgid "Playlists"
+msgstr "播放列表"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:28:30
+msgid "Please try again later."
+msgstr "请稍后再试。"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:20:5
+msgid ""
+"Please try again later. If the failure persists, this network may block "
+"UDP. In that case it will not be possible to play online, as with many "
+"other online games and apps."
+msgstr "请稍后再试。如果一直失败，此网络可能屏蔽了 UDP。这种情况下将无法联机，许多其他在线游戏和应用也是如此。"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:58:27
+msgid "Port cannot be reached from the outside"
+msgstr "无法从外部访问该端口"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:57:25
+msgid "Port is accessible from the outside"
+msgstr "可从外部访问该端口"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:22:22
+msgid "Port mapping"
+msgstr "端口映射"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:35:21
+msgid "Potato Mode"
+msgstr "土豆模式"
+
+#: src/renderer/lib/project_punch/project_punch.messages.ts:18:19
+msgid "Practice in Training"
+msgstr "在训练模式中练习"
+
+#: src/renderer/app/header/play_button/play_button.messages.ts:13:26
+msgid "Preparing SD card"
+msgstr "正在准备 SD 卡"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:40:29
+msgid "Press"
+msgstr "按下"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:68:27
+msgid "Press a key..."
+msgstr "请按一个键…"
+
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:6:49
+#. {0} hotkey: string
+#. {1} seconds: number
+msgid "Press {0} in-game to clip the last {1} seconds."
+msgstr "在游戏中按 {0} 可剪辑最近 {1} 秒。"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:38:18
+#: src/renderer/pages/stages/stages_page.messages.ts:9:18
+msgid "Preview"
+msgstr "预览"
+
+#: src/renderer/pages/music/music_page.messages.ts:46:19
+msgid "Previous"
+msgstr "上一个"
+
+#: src/renderer/pages/replays/replay_file_stats/game_profile_header/game_profile_header.messages.ts:8:25
+msgid "Previous replay"
+msgstr "上一个回放"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:41:22
+msgid "Private"
+msgstr "私人"
+
+#: src/renderer/components/profile/profile.messages.ts:16:21
+msgid "Profile link copied"
+msgstr "已复制个人资料链接"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:2:21
+msgid "Project+ HD textures"
+msgstr "Project+ 高清材质"
+
+#: src/renderer/pages/replays/replay_browser/replay_file/replay_file.messages.ts:14:38
+#: src/renderer/pages/settings/mod_versions/mod_versions.messages.ts:8:37
+#. {0} version: string
+msgid "Project+ {0}"
+msgstr "Project+ {0}"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:40:21
+msgid "Public"
+msgstr "公开"
+
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:2:22
+msgid "Public rooms"
+msgstr "公开房间"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:42:28
+msgid "Public rooms are listed for everyone. Private rooms need the code."
+msgstr "公开房间会显示给所有人。私人房间需要房间码。"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:8:25
+msgid "Public rulesets"
+msgstr "公开规则集"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:58:18
+msgid "Publish"
+msgstr "发布"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:4:5
+msgid ""
+"Publish custom rulesets to use in your games! Create one, publish it, and "
+"you get a code for it. You can pass this code around to, e.g., standardize "
+"rulesets for tournaments. You can't change rulesets once they're published, "
+"only publish a new one."
+msgstr "发布自定义规则集，在你的对局中使用！创建并发布后，你会得到一个代码。你可以分享此代码，例如用来统一赛事的规则。规则集发布后无法更改，只能重新发布一个。"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:23:20
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:68:25
+#. Published dialog
+msgid "Published"
+msgstr "已发布"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:59:21
+msgid "Publishing..."
+msgstr "正在发布…"
+
+#: src/renderer/pages/music/music_page.messages.ts:43:16
+msgid "Queue"
+msgstr "播放队列"
+
+#: src/renderer/pages/settings/social_settings/social_settings.messages.ts:8:20
+msgid "Quick Chat"
+msgstr "快捷聊天"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:93:17
+msgid "Random"
+msgstr "随机"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:164:26
+msgid "Random every game"
+msgstr "每局随机"
+
+#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:5:15
+msgid "Rank"
+msgstr "段位"
+
+#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:6:20
+msgid "Rank ELO Chart"
+msgstr "段位 ELO 对照表"
+
+#: src/renderer/components/profile/profile.messages.ts:2:17
+#: src/renderer/lib/discord/discord.messages.ts:6:17
+#: src/renderer/lib/ranked_format.messages.ts:2:17
+#: src/renderer/pages/home/spectate/spectate.messages.ts:20:21
+#: src/renderer/pages/match_history/match_history_page.messages.ts:4:17
+msgid "Ranked"
+msgstr "排位"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:42:25
+#. Card 2177: the label is ours; the three options are Sarah's words.
+msgid "Ranked Opponent"
+msgstr "排位对手"
+
+#: src/renderer/components/profile/profile.messages.ts:3:17
+#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:13:17
+#: src/renderer/pages/play/play_page.messages.ts:4:17
+msgid "Rating"
+msgstr "积分"
+
+#: src/renderer/app/header/account_switcher/account_switcher.messages.ts:4:32
+msgid "Re-authenticate account"
+msgstr "重新验证账号"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:153:22
+msgid "Reading the save…"
+msgstr "正在读取存档…"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:64:25
+msgid "Ready to publish."
+msgstr "可以发布了。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:46:24
+msgid "Real Wii Remote"
+msgstr "真实 Wii 遥控器"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:78:26
+msgid "Recently updated"
+msgstr "最近更新"
+
+#: src/renderer/pages/home/mods/codes.messages.ts:13:22
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:20:31
+msgid "Recommended"
+msgstr "推荐"
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:38:29
+msgid "Reconnecting…"
+msgstr "正在重新连接…"
+
+#: src/renderer/components/profile/profile.messages.ts:6:17
+msgid "Record"
+msgstr "战绩"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:32:5
+#. {0} version: string
+msgid ""
+"Recorded on Project+ {0}, which is unsupported. You can still try to play "
+"them on this version."
+msgstr "录制于不受支持的 Project+ {0}。你仍可以尝试用当前版本播放。"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:28:38
+#. {0} version: string
+msgid "Recorded on Project+ {0}."
+msgstr "录制于 Project+ {0}。"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:49:26
+msgid "Red Flash on L-Cancel Failure"
+msgstr "L 取消失败时闪红"
+
+#: src/renderer/lib/ranked_format.messages.ts:16:18
+msgid "Red team"
+msgstr "红队"
+
+#: src/renderer/pages/play/play_page.messages.ts:3:18
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:12:18
+msgid "Refresh"
+msgstr "刷新"
+
+#: src/renderer/app/header/account_switcher/account_switcher.messages.ts:5:17
+#: src/renderer/components/multi_path_input/multi_path_input.messages.ts:4:17
+#: src/renderer/pages/home/mods/mods.messages.ts:33:17
+#: src/renderer/pages/music/music_page.messages.ts:13:17
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:24:17
+#: src/renderer/pages/settings/mod_versions/mod_versions.messages.ts:12:24
+#: src/renderer/pages/settings/training_settings/training_settings.messages.ts:10:17
+#: src/renderer/pages/skins/skins_page.messages.ts:5:17
+msgid "Remove"
+msgstr "移除"
+
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:25:24
+msgid ""
+"Remove Emissary? Its program, game files, settings and saves are deleted. "
+"Replays stay."
+msgstr "要移除 Emissary 吗？其程序、游戏文件、设置和存档都会被删除。回放会保留。"
+
+#: src/renderer/pages/settings/mod_versions/mod_versions.messages.ts:15:21
+#. New (Settings card, 2026-12-11), for Sarah's review: a whole game's button, was Home's "Delete locally" (one verb
+#. on the page: its releases' buttons say Remove).
+msgid "Remove all"
+msgstr "全部移除"
+
+#: src/renderer/components/social/social.messages.ts:99:23
+msgid "Remove friend"
+msgstr "删除好友"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:36:21
+msgid "Remove from favorites"
+msgstr "取消收藏"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:5:21
+msgid "Remove this clip"
+msgstr "删除此剪辑"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:34:24
+msgid "Remove this game from the list (your files stay where they are)."
+msgstr "从列表中移除此游戏（你的文件会留在原处）。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:103:22
+msgid "Remove this player from the room. They can't come back for 10 minutes."
+msgstr "将该玩家移出房间。10 分钟内无法重新加入。"
+
+#: src/renderer/app/header/user_menu/user_menu.messages.ts:12:44
+#. {0} accountName: string
+msgid "Removed {0}"
+msgstr "已移除 {0}"
+
+#: src/renderer/components/social/admin.messages.ts:5:17
+msgid "Rename"
+msgstr "重命名"
+
+#: src/renderer/components/social/admin.messages.ts:17:22
+msgid "Rename player"
+msgstr "重命名玩家"
+
+#: src/renderer/pages/replays/replay_browser/replay_file/replay_file.messages.ts:7:24
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:41:24
+msgid "Render (No Music)"
+msgstr "渲染（不含音乐）"
+
+#: src/renderer/pages/replays/replay_browser/replay_file/replay_file.messages.ts:6:26
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:40:26
+msgid "Render (w/ Music)"
+msgstr "渲染（含音乐）"
+
+#: src/renderer/pages/replays/replay_browser/replay_file/replay_file.messages.ts:5:24
+msgid "Render to video"
+msgstr "渲染为视频"
+
+#: src/renderer/pages/replays/replay_browser/replay_file/replay_file.messages.ts:10:36
+#. {0} name: string
+msgid "Rendered {0}"
+msgstr "已渲染 {0}"
+
+#: src/renderer/pages/replays/replay_browser/replay_file/replay_file.messages.ts:9:42
+#. {0} percent: number
+msgid "Rendering to video... {0}% (click to cancel)"
+msgstr "正在渲染为视频… {0}%（点击取消）"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:47:35
+#. {0} percent: number
+msgid "Rendering {0}%"
+msgstr "正在渲染 {0}%"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:177:18
+#: src/renderer/pages/music/music_page.messages.ts:14:18
+msgid "Replace"
+msgstr "替换"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:54:25
+#. New (card 2364).
+msgid "Replace a costume"
+msgstr "替换服装"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:174:27
+msgid "Replace this save?"
+msgstr "要替换此存档吗？"
+
+#: src/renderer/initialize_app.messages.ts:9:26
+#: src/renderer/lib/dolphin/dolphin.messages.ts:8:26
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:4:26
+msgid "Replay Dolphin"
+msgstr "回放用 Dolphin"
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:7:34
+msgid "Replay Dolphin Settings"
+msgstr "回放用 Dolphin 设置"
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:10:36
+msgid "Replay Dolphin settings"
+msgstr "回放用 Dolphin 设置"
+
+#: src/renderer/pages/settings/replay_settings/replay_settings.messages.ts:2:24
+msgid "Replay Folder"
+msgstr "回放文件夹"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:30:5
+#. {0} version: string
+#. {1} size: string
+msgid ""
+"Replay recorded on P+ {0}. You can download a small patch that will be used "
+"to play these anyway ({1}, one time)."
+msgstr "此回放录制于 P+ {0}。可以下载一个小补丁来播放这类回放（{1}，只需一次）。"
+
+#: src/renderer/app/create.messages.ts:3:18
+#: src/renderer/lib/discord/discord.messages.ts:26:18
+#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:2:21
+#: src/renderer/pages/settings/create.messages.ts:3:18
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:30:24
+msgid "Replays"
+msgstr "回放"
+
+#: src/renderer/pages/match_history/match_history_page.messages.ts:14:24
+msgid "Replays are saved by the computer that played the match (Settings > Replays)"
+msgstr "回放保存在进行比赛的那台电脑上（设置 > 回放）"
+
+#: src/renderer/pages/settings/help_page/support_box/support_box.messages.ts:5:20
+msgid "Report Bug"
+msgstr "报告问题"
+
+#: src/renderer/app/header/bug_report/bug_report.messages.ts:2:21
+msgid "Report a bug"
+msgstr "报告问题"
+
+#: src/renderer/pages/settings/help_page/support_box/support_box.messages.ts:4:5
+msgid ""
+"Report bugs, performance issues, desyncs, etc. here. Useful logs are sent "
+"with your report to help me fix things."
+msgstr "可在此报告错误、性能问题、不同步等情况。报告会附带有用的日志，帮助我修复问题。"
+
+#: src/renderer/components/social/social.messages.ts:40:24
+#. Sarah's board, 2026-12-04: right-clicking a name or a message in the global chat or a DM shows "report message".
+#. "Reported {name}." is the game chat's own (core/src/Online/Chat.cpp).
+msgid "Report message"
+msgstr "举报消息"
+
+#: src/renderer/components/social/social.messages.ts:68:26
+msgid "Requests"
+msgstr "好友请求"
+
+#: src/renderer/lib/dolphin/handle_dolphin_exit_code.messages.ts:3:5
+msgid ""
+"Required DLLs for launching Dolphin are missing. Install the Microsoft "
+"Visual C++ Redistributable (x64): Settings > Help has the link."
+msgstr ""
+"缺少启动 Dolphin 所需的 DLL 文件。请安装 Microsoft Visual C++ Redistributable "
+"(x64)，链接在“设置 > 帮助”中。"
+
+#: src/renderer/lib/dolphin/handle_dolphin_exit_code.messages.ts:32:5
+msgid ""
+"Required libraries for launching Dolphin may be missing. Check the Help "
+"section in the settings page for guidance."
+msgstr "可能缺少启动 Dolphin 所需的库。请查看设置页面“帮助”部分的说明。"
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:24:5
+msgid ""
+"Requires Brawl Online's specific dolphin build to function. Any regular "
+"dolphin install will not work."
+msgstr "需要 Brawl Online 专用的 Dolphin 版本才能运行。普通的 Dolphin 无法使用。"
+
+#: src/renderer/components/login_form/login_form.messages.ts:16:16
+#: src/renderer/pages/home/spectate/spectate.messages.ts:16:22
+#: src/renderer/pages/music/music_page.messages.ts:15:16
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:3:16
+#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:4:26
+msgid "Reset"
+msgstr "重置"
+
+#: src/renderer/pages/settings/clips_settings/clips_settings.messages.ts:7:22
+msgid "Reset to L + R + Z"
+msgstr "重置为 L + R + Z"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:71:23
+msgid "Reset to T"
+msgstr "重置为 T"
+
+#: src/renderer/components/theme_color_picker/theme_color_picker.messages.ts:14:25
+#: src/renderer/pages/settings/appearance_settings/theme_color/theme_color.messages.ts:4:25
+#: src/renderer/pages/skins/skins_page.messages.ts:70:25
+#. Reused: resetToDefault (settings), somethingWentWrong (not found page).
+msgid "Reset to default"
+msgstr "恢复默认"
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:15:46
+#. {0} dolphinTypeName: string
+msgid "Reset {0}"
+msgstr "重置{0}"
+
+#: src/renderer/components/paged_list_status/paged_list_status.messages.ts:4:16
+#: src/renderer/lib/project_punch/project_punch.messages.ts:13:16
+#: src/renderer/pages/dojo/dojo_page.messages.ts:9:16
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:12:16
+#: src/renderer/pages/home/spectate/spectate.messages.ts:10:16
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:31:16
+#: src/renderer/pages/skins/skins_page.messages.ts:6:16
+msgid "Retry"
+msgstr "重试"
+
+#: src/renderer/pages/not_found/not_found_page.messages.ts:4:21
+msgid "Return home"
+msgstr "返回主页"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:5:17
+msgid "Reveal"
+msgstr "显示"
+
+#: src/renderer/pages/replays/replay_browser/file_list/file_list.messages.ts:2:25
+#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:6:25
+#: src/renderer/pages/replays/replay_file_stats/replay_file_stats.messages.ts:12:25
+msgid "Reveal location"
+msgstr "显示文件位置"
+
+#: src/renderer/lib/ranked_format.messages.ts:9:15
+#: src/renderer/pages/home/spectate/spectate.messages.ts:23:19
+msgid "Room"
+msgstr "房间"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:39:19
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:32:24
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:33:30
+msgid "Room code"
+msgstr "房间码"
+
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:36:23
+msgid "Room codes are 4 letters without vowels or Y, like KFQB."
+msgstr "房间码由 4 个字母组成，不含元音字母和 Y，例如 KFQB。"
+
+#: src/renderer/components/room_name/room_name.messages.ts:2:19
+msgid "Room name"
+msgstr "房间名称"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:181:22
+#: src/renderer/pages/match_history/match_history_page.messages.ts:6:16
+#. Public rooms.
+msgid "Rooms"
+msgstr "房间"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:16:5
+msgid ""
+"Rooms compare these: the disc must be the same, and a different SD card is "
+"downloaded from the host when you join."
+msgstr "房间会比较以下内容：光盘必须相同；如果 SD 卡不同，加入时会从房主处下载。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:156:5
+msgid ""
+"Rooms you host play this save and keep your progress. When you join someone "
+"else's room, you play their save."
+msgstr "你开设的房间会使用此存档并保留你的进度。加入别人的房间时，使用的是对方的存档。"
+
+#: src/renderer/components/rosetta_install_dialog/rosetta_install_dialog.messages.ts:2:22
+msgid "Rosetta Required"
+msgstr "需要 Rosetta"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:107:16
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:151:16
+msgid "Rules"
+msgstr "规则"
+
+#: src/renderer/pages/home/overview/public_rooms/ruleset_box.messages.ts:2:16
+#: src/renderer/pages/home/overview/public_rooms/ruleset_box.messages.ts:3:22
+msgid "Ruleset code"
+msgstr "规则集代码"
+
+#: src/renderer/pages/home/overview/public_rooms/ruleset_box.messages.ts:4:18
+msgid ""
+"Ruleset code to use for all created rooms. Find codes at the top -> "
+"\"Rulesets\""
+msgstr "创建房间时使用的规则集代码。可在顶部的“规则集”中查找代码"
+
+#: src/renderer/app/create.messages.ts:5:19
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:2:19
+msgid "Rulesets"
+msgstr "规则集"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:36:25
+msgid "Run this command"
+msgstr "运行此命令"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostics_button.messages.ts:2:29
+msgid "Running network diagnostics..."
+msgstr "正在运行网络诊断…"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:208:23
+msgid "SAME MOD"
+msgstr "同一模组"
+
+#: src/renderer/components/social/social.messages.ts:64:26
+msgid "SARA#82"
+msgstr "SARA#82"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:223:17
+#: src/renderer/pages/settings/training_settings/training_settings.messages.ts:5:17
+msgid "SD card"
+msgstr "SD 卡"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:134:17
+msgid "SD card image (optional)"
+msgstr "SD 卡镜像（可选）"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:139:24
+msgid "SD card is missing. Select a new one."
+msgstr "缺少 SD 卡。请重新选择。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:233:20
+msgid "SD cards do not match. You can download the host's card when you join."
+msgstr "SD 卡不一致。加入时可以下载房主的 SD 卡。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:212:27
+msgid "Same SD card as the room."
+msgstr "SD 卡与房间的相同。"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:32:30
+#. The offline input delay (card 1295): its switch under Input Delay and the first start's question's box.
+msgid "Same delay offline"
+msgstr "离线时使用相同延迟"
+
+#: src/renderer/pages/home/mods/codes.messages.ts:37:15
+#: src/renderer/pages/home/mods/mods.messages.ts:125:15
+#: src/renderer/pages/music/music_page.messages.ts:19:15
+msgid "Save"
+msgstr "保存"
+
+#: src/renderer/pages/settings/replay_settings/replay_settings.messages.ts:11:31
+msgid "Save Replays"
+msgstr "保存回放"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:61:29
+msgid "Save Spectated Games"
+msgstr "保存观战的比赛"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:149:19
+#. The game's save in rooms (the edit window).
+msgid "Save data"
+msgstr "存档"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:57:15
+msgid "Save draft"
+msgstr "保存草稿"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:178:23
+msgid "Save imported. Rooms you host will use it."
+msgstr "存档已导入。你开设的房间会使用它。"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:49:21
+msgid "Saved"
+msgstr "已保存"
+
+#: src/renderer/pages/settings/help_page/support_box/support_box.messages.ts:9:35
+#. {0} zipPath: string
+msgid "Saved your logs to {0}"
+msgstr "日志已保存到 {0}"
+
+#: src/renderer/pages/settings/help_page/support_box/support_box.messages.ts:7:21
+msgid "Saving logs..."
+msgstr "正在保存日志…"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:125:23
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:182:23
+msgid "Score display"
+msgstr "显示得分"
+
+#: src/renderer/components/theme_color_picker/theme_color_picker.messages.ts:11:17
+#: src/renderer/pages/home/mods/codes.messages.ts:7:17
+#: src/renderer/pages/music/music_page.messages.ts:8:17
+#: src/renderer/pages/settings/settings_page.messages.ts:3:17
+#: src/renderer/pages/skins/skins_page.messages.ts:22:17
+msgid "Search"
+msgstr "搜索"
+
+#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:20:28
+msgid "Search by name or code"
+msgstr "按名称或连接码搜索"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:9:28
+msgid "Search by name, publisher or code"
+msgstr "按名称、发布者或代码搜索"
+
+#: src/renderer/components/profile/profile.messages.ts:31:26
+msgid "Search countries"
+msgstr "搜索国家/地区"
+
+#: src/renderer/components/social/social.messages.ts:61:24
+msgid "Search friends"
+msgstr "搜索好友"
+
+#: src/renderer/components/social/social.messages.ts:32:25
+msgid "Search messages"
+msgstr "搜索消息"
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:14:17
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:26:17
+msgid "Search players"
+msgstr "搜索玩家"
+
+#: src/renderer/components/social/social.messages.ts:5:23
+msgid "Search players online"
+msgstr "搜索在线玩家"
+
+#: src/renderer/lib/discord/discord.messages.ts:20:20
+msgid "Searching"
+msgstr "匹配中"
+
+#: src/renderer/app/controller/controller.messages.ts:8:17
+#: src/renderer/components/path_input/path_input.messages.ts:2:17
+#: src/renderer/pages/quick_start/steps/iso_selection_step/iso_selection_step.messages.ts:10:17
+#. The hints: words the launcher already had.
+msgid "Select"
+msgstr "选择"
+
+#: src/renderer/pages/quick_start/steps/iso_selection_step/iso_selection_step.messages.ts:2:25
+msgid "Select your Brawl disc image"
+msgstr "选择你的 Brawl 光盘镜像"
+
+#: src/renderer/components/social/social.messages.ts:65:15
+msgid "Send"
+msgstr "发送"
+
+#: src/renderer/components/verify_email_form/verify_email_form.messages.ts:5:20
+msgid "Send verification email again"
+msgstr "重新发送验证邮件"
+
+#: src/renderer/components/social/social.messages.ts:71:22
+#: src/renderer/components/social/social.messages.ts:90:27
+msgid "Sent"
+msgstr "已发送"
+
+#: src/renderer/app/header/user_menu/user_menu.messages.ts:4:22
+msgid "Server error"
+msgstr "服务器错误"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:152:14
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:80:14
+msgid "Set count"
+msgstr "赛制"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:12:24
+msgid "Set up"
+msgstr "设置"
+
+#: src/renderer/components/social/social.messages.ts:10:22
+msgid "Set up online play to see who's online."
+msgstr "设置联机功能后可查看谁在线。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:82:25
+#. A built-in game needs the Brawl disc of Settings.
+msgid "Set your Brawl disc in Settings first."
+msgstr "请先在“设置”中设置你的 Brawl 光盘。"
+
+#: src/renderer/components/profile/profile.messages.ts:5:21
+msgid "Sets played"
+msgstr "已打场数"
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:17:38
+#. {0} version: string
+msgid "Setting up Project+ {0}"
+msgstr "正在设置 Project+ {0}"
+
+#: src/renderer/app/controller/controller.messages.ts:12:19
+#: src/renderer/app/header/header.messages.ts:14:19
+msgid "Settings"
+msgstr "设置"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:69:24
+msgid ""
+"Share the code or the link. Opening the link creates a room with this "
+"ruleset."
+msgstr "分享代码或链接。打开链接会用此规则集创建房间。"
+
+#: src/renderer/pages/home/mods/codes.messages.ts:26:15
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:41:15
+msgid "Show"
+msgstr "显示"
+
+#: src/renderer/pages/settings/social_settings/social_settings.messages.ts:7:19
+#. The switch is on while chat shows (the setting stays disableChat).
+msgid "Show Chat"
+msgstr "显示聊天"
+
+#: src/renderer/pages/settings/social_settings/social_settings.messages.ts:13:25
+msgid "Show Join and Watch buttons"
+msgstr "显示“加入”和“观战”按钮"
+
+#: src/renderer/pages/settings/appearance_settings/rank_display_toggle/rank_display_toggle.messages.ts:2:22
+msgid "Show Ranking"
+msgstr "显示段位"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:38:24
+msgid "Show in Replays"
+msgstr "在回放中显示"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:53:23
+#: src/renderer/pages/settings/training_settings/training_settings.messages.ts:9:23
+msgid "Show in folder"
+msgstr "在文件夹中显示"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:64:32
+msgid "Show in replays"
+msgstr "在回放中显示"
+
+#: src/renderer/pages/settings/social_settings/social_settings.messages.ts:11:26
+msgid "Show my games on Discord"
+msgstr "在 Discord 上显示我的游戏"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:50:28
+msgid "Show my games on the Spectate tab"
+msgstr "在“观战”标签页中显示我的比赛"
+
+#: src/renderer/components/profile/profile.messages.ts:26:25
+msgid "Show next to name"
+msgstr "显示在名字旁边"
+
+#: src/renderer/pages/replays/replay_browser/replay_file/replay_file.messages.ts:4:20
+msgid "Show stats & highlights"
+msgstr "显示统计和精彩时刻"
+
+#: src/renderer/pages/settings/social_settings/social_settings.messages.ts:12:29
+msgid "Show who I am playing"
+msgstr "显示我的对战对象"
+
+#: src/renderer/pages/music/music_page.messages.ts:42:18
+msgid "Shuffle"
+msgstr "随机播放"
+
+#: src/renderer/components/login_form/login_form.messages.ts:11:17
+msgid "Sign up"
+msgstr "注册"
+
+#: src/renderer/pages/settings/training_settings/training_settings.messages.ts:6:15
+msgid "Size"
+msgstr "大小"
+
+#: src/renderer/app/create.messages.ts:6:16
+#: src/renderer/pages/skins/skins_page.messages.ts:25:16
+msgid "Skins"
+msgstr "皮肤"
+
+#: src/renderer/pages/quick_start/steps/iso_selection_step/iso_selection_step.messages.ts:11:15
+msgid "Skip"
+msgstr "跳过"
+
+#: src/renderer/pages/quick_start/quick_start.messages.ts:4:20
+msgid "Skip setup"
+msgstr "跳过设置"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:29:27
+msgid "Smooth"
+msgstr "流畅"
+
+#: src/renderer/pages/settings/create.messages.ts:6:17
+msgid "Social"
+msgstr "社交"
+
+#: src/renderer/components/profile/profile.messages.ts:27:18
+msgid "Socials"
+msgstr "社交账号"
+
+#: src/renderer/components/social/admin.messages.ts:28:24
+msgid ""
+"Socials locked: they can't add or change socials or connect Twitch. Click "
+"to unlock."
+msgstr "社交账号已锁定：该玩家不能添加或更改社交账号，也不能关联 Twitch。点击解锁。"
+
+#: src/renderer/components/social/admin.messages.ts:29:26
+msgid "Socials unlocked: they can change their socials. Click to lock."
+msgstr "社交账号未锁定：该玩家可以更改自己的社交账号。点击锁定。"
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:18:20
+msgid "Soft reset"
+msgstr "普通重置"
+
+#: src/renderer/listeners/listeners.messages.ts:4:39
+msgid "Some functionality of the Launcher and Dolphin will be unavailable."
+msgstr "启动器和 Dolphin 的部分功能将无法使用。"
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:36:5
+#. {0} played: string
+msgid ""
+"Some of the ones you selected were from a different Project+ version. "
+"Playing only the Project+ {0} replays. Select the other ones on their own "
+"to watch them."
+msgstr "你选择的部分内容来自其他 Project+ 版本，因此只播放 Project+ {0} 的回放。要观看其余内容，请单独选择它们。"
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:38:5
+msgid ""
+"Some of the ones you selected were from a different game or version. Select "
+"the other ones on their own to watch them."
+msgstr "你选择的部分内容来自其他游戏或版本。要观看它们，请单独选择。"
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:40:41
+#. {0} folders: string
+msgid "Some old files could not be deleted. You can delete {0} yourself."
+msgstr "部分旧文件无法删除。你可以自行删除 {0}。"
+
+#: src/renderer/pages/not_found/not_found_page.messages.ts:3:29
+#: src/renderer/pages/skins/skins_page.messages.ts:71:29
+msgid "Something went wrong."
+msgstr "出错了。"
+
+#: src/renderer/lib/pplus/pplus_build_dialog.messages.ts:12:31
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:25:36
+#. {0} message: string
+msgid "Something went wrong: {0}"
+msgstr "出错了：{0}"
+
+#: src/renderer/pages/music/music_page.messages.ts:5:16
+msgid "Songs"
+msgstr "歌曲"
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:17:15
+#: src/renderer/pages/replays/all_highlights/all_highlights_page.messages.ts:27:15
+#: src/renderer/pages/skins/skins_page.messages.ts:73:15
+#. Reused: sort (spectate).
+msgid "Sort"
+msgstr "排序"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:142:18
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:190:18
+msgid "Special"
+msgstr "特殊"
+
+#: src/renderer/app/shell/shell.messages.ts:7:19
+#: src/renderer/lib/discord/discord.messages.ts:25:19
+#: src/renderer/pages/settings/social_settings/social_settings.messages.ts:4:19
+#. The small pictures' hover texts while watching (the launcher's tab names).
+msgid "Spectate"
+msgstr "观战"
+
+#: src/renderer/pages/match_history/match_history_page.messages.ts:9:20
+#. The spectated games kept here (bug report #855; the folder's name, <Root Replay Folder>/Spectated).
+msgid "Spectated"
+msgstr "已观战"
+
+#: src/renderer/lib/discord/discord.messages.ts:19:22
+msgid "Stage Select"
+msgstr "选择场地"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:83:22
+msgid "Stage each game"
+msgstr "每局的场地"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:178:18
+msgid "Stage hazards"
+msgstr "场地机关"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:120:25
+msgid "Stage hazards (default)"
+msgstr "场地机关（默认）"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:88:20
+msgid "Stage list"
+msgstr "场地列表"
+
+#: src/renderer/pages/music/music_page.messages.ts:4:17
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:143:17
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:160:17
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:195:20
+#: src/renderer/pages/skins/skins_page.messages.ts:49:17
+#: src/renderer/pages/stages/stages_page.messages.ts:3:17
+#. Reused: stages, nextStart (music), downloaded, install, installed, uninstall, preview (skins), back.
+#. Reused (card 2408): stages (music), and what clientSide was before card 2410.
+#. Reused: stages, install, importFile, link, search, newest, installed (skins), add, edit,
+#. remove, replace, reset, off, name, save, close, all, menu, undo, play, pause, retry.
+msgid "Stages"
+msgstr "场地"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:191:22
+#: src/renderer/pages/rulesets/special_section.messages.ts:69:22
+msgid "Stamina type"
+msgstr "体力制类型"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:109:16
+#. A lobby (docs/design/room-lobby.md; Sarah's board, 2026-12-04). New, for Sarah's review: the host's Start, and
+#. what the others see until it.
+msgid "Start"
+msgstr "开始"
+
+#: src/renderer/pages/rulesets/stages_section.messages.ts:2:18
+msgid "Starter"
+msgstr "起始场地"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:194:19
+msgid "Starters"
+msgstr "起始场地"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:144:21
+msgid ""
+"Starters are struck for game 1; games 2+ pick from starters and "
+"counterpicks."
+msgstr "第 1 局从起始场地中划除；第 2 局起可从起始场地和反选场地中选择。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:87:18
+msgid "Starting Dolphin…"
+msgstr "正在启动 Dolphin…"
+
+#: src/renderer/components/social/social.messages.ts:110:28
+msgid "Starting the game. It will create a room."
+msgstr "正在启动游戏，随后会创建房间。"
+
+#: src/renderer/components/social/social.messages.ts:116:26
+msgid "Starting the game. It will open the room."
+msgstr "正在启动游戏，随后会打开该房间。"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:17:26
+msgid "Starting the replay..."
+msgstr "正在启动回放…"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:46:25
+msgid "Starting..."
+msgstr "正在启动…"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:7:31
+#. {0} time: string
+msgid "Starts at {0} of the game"
+msgstr "从对局的 {0} 开始"
+
+#: src/renderer/pages/replays/replay_file_stats/replay_file_stats.messages.ts:10:19
+msgid "Stats"
+msgstr "统计"
+
+#: src/renderer/pages/replays/replay_file_stats/replay_file_stats.messages.ts:9:29
+msgid "Stats are only for games of two players"
+msgstr "仅支持双人对局的统计"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:19:5
+msgid ""
+"Still starting. If the Dolphin window is asking something, answer it there; "
+"or close it and try again."
+msgstr "仍在启动。如果 Dolphin 窗口中有提示，请先处理；或者关闭它再试一次。"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:109:16
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:167:16
+msgid "Stock"
+msgstr "命数制"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:134:23
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:187:23
+msgid "Stock control"
+msgstr "自选命数"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:136:32
+msgid "Stock matches only."
+msgstr "仅限命数制对战。"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:112:17
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:170:17
+msgid "Stocks"
+msgstr "命数"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:91:17
+msgid "Strike"
+msgstr "轮流划除"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:98:18
+msgid "Strike pattern"
+msgstr "划除顺序"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:108:16
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:166:16
+msgid "Style"
+msgstr "对战形式"
+
+#: src/renderer/lib/cooldown/cooldown.messages.ts:5:26
+msgid "Submit bug report"
+msgstr "提交问题报告"
+
+#: src/renderer/pages/settings/advanced_app_settings/advanced_app_settings.messages.ts:8:28
+msgid "Successfully cleared temporary files."
+msgstr "已成功清除临时文件。"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:99:18
+msgid "Suggest"
+msgstr "推荐"
+
+#: src/renderer/app/header/account_switcher/account_switcher.messages.ts:2:24
+#: src/renderer/components/profile/profile.messages.ts:39:24
+msgid "Switch account"
+msgstr "切换账号"
+
+#: src/renderer/app/header/user_menu/user_menu.messages.ts:13:40
+#. {0} accountName: string
+msgid "Switched to {0}"
+msgstr "已切换到 {0}"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:15:23
+msgid "Symmetric NAT"
+msgstr "对称型 NAT"
+
+#: src/renderer/components/theme_color_picker/theme_color_picker.messages.ts:8:21
+msgid "System"
+msgstr "系统"
+
+#: src/renderer/components/theme_color_picker/theme_color_picker.messages.ts:9:18
+msgid "TF2 Build"
+msgstr "TF2 Build"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:42:22
+msgid "Take it off the public list. Its code and link keep working."
+msgstr "从公开列表中移除。其代码和链接仍然有效。"
+
+#: src/renderer/pages/settings/advanced_app_settings/advanced_app_settings.messages.ts:5:42
+#. New (Settings card, 2026-12-11), for Sarah's review: the launcher reads it once, as it starts.
+msgid "Takes effect when the launcher restarts."
+msgstr "重启启动器后生效。"
+
+#: src/renderer/pages/replays/replay_file_stats/game_profile_header/game_profile_header.messages.ts:4:21
+msgid "Target Test"
+msgstr "击破靶子"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:116:21
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:175:21
+msgid "Team attack"
+msgstr "队友攻击"
+
+#: src/renderer/lib/discord/discord.messages.ts:33:16
+#: src/renderer/lib/ranked_format.messages.ts:8:16
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:20:20
+msgid "Teams"
+msgstr "组队"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:44:19
+#. New (card 2343).
+msgid "Textures"
+msgstr "材质"
+
+#: src/renderer/pages/settings/credits_page/credits_page.messages.ts:4:19
+msgid "Thanks to"
+msgstr "感谢"
+
+#: src/renderer/components/multi_path_input/multi_path_input.messages.ts:6:38
+msgid "That folder is already included."
+msgstr "该文件夹已经添加过了。"
+
+#: src/renderer/app/header/header.messages.ts:11:38
+#. {0} name: string
+msgid "That version of {0} can't play online here yet."
+msgstr "该版本的 {0} 暂时无法在这里联机。"
+
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:35:5
+msgid ""
+"The 4 letters at the top of a room's character select. Private rooms too, "
+"as Online > With Friends > Join Room."
+msgstr "房间的选择角色画面顶部的 4 个字母。私人房间也适用，相当于 Online > With Friends > Join Room。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:216:30
+msgid "The SD card differs: its size shows when you join."
+msgstr "SD 卡不同：加入时会显示下载大小。"
+
+#: src/renderer/lib/pplus/pplus_build_dialog.messages.ts:13:40
+#. {0} cardRelease: string
+msgid "The SD card is still on {0}."
+msgstr "SD 卡仍是 {0}。"
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:23:23
+msgid "The download didn't come through correctly. Try again."
+msgstr "下载的文件不完整。请重试。"
+
+#: src/renderer/lib/dolphin/handle_dolphin_exit_code.messages.ts:12:5
+#. The game waited 15 s or more in all for reads of the disc image (bug report #974).
+msgid ""
+"The drive your Brawl disc image is on is responding very slowly. Move the "
+"disc image to another drive, then choose it again in Settings > Game."
+msgstr "你的 Brawl 光盘镜像所在的硬盘响应非常慢。请把镜像移到其他硬盘，然后在“设置 > 游戏”中重新选择。"
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:40:21
+msgid "The game you watched has ended."
+msgstr "你观看的比赛已结束。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:129:19
+msgid "The game's disc image."
+msgstr "游戏的光盘镜像。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:14:35
+#. {0} _hash: string
+msgid "The game's hash. All your friends need the exact same hash."
+msgstr "游戏的哈希值。你的所有好友都需要完全相同的哈希值。"
+
+#: src/renderer/app/header/play_button/launcher_update.messages.ts:2:24
+msgid ""
+"The launcher update could not be installed. Click Update to download it "
+"from the website."
+msgstr "无法安装启动器更新。点击“更新”从网站下载。"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:102:18
+msgid "The loser can't pick a stage they already won on in this set."
+msgstr "败者不能选择自己在本场比赛中已经获胜过的场地。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:135:21
+msgid "The mod's SD card image, if it has one."
+msgstr "模组的 SD 卡镜像（如果有）。"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:34:22
+msgid "The replay ended before the highlight: it plays differently here."
+msgstr "回放在精彩时刻之前就结束了：它在这里的播放结果与原对局不同。"
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:39:39
+#. {0} error: string
+msgid "The replays could not be moved and stay where they were: {0}"
+msgstr "无法移动回放，它们仍留在原处：{0}"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:234:20
+msgid ""
+"The room's game has an SD card, and yours has none. Add the mod's SD card "
+"to your game."
+msgstr "房间的游戏有 SD 卡，而你的没有。请把模组的 SD 卡添加到你的游戏中。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:235:18
+msgid "The room's game has no SD card, and yours has one."
+msgstr "房间的游戏没有 SD 卡，而你的有。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:210:26
+msgid "The room's mod."
+msgstr "与房间的模组相同。"
+
+#: src/renderer/components/theme_color_picker/theme_color_picker.messages.ts:2:21
+#: src/renderer/pages/settings/appearance_settings/theme_color/theme_color.messages.ts:2:21
+msgid "Theme Color"
+msgstr "主题颜色"
+
+#: src/renderer/pages/settings/mod_versions/mod_versions.messages.ts:7:5
+#. Project+'s card: what Settings > Replays > Older Project+ Versions said, moved here as it was.
+#. {0} current: string
+msgid ""
+"These versions are kept to play replays from older versions. Online play is "
+"always on Project+ {0}."
+msgstr "保留这些版本是为了播放旧版本的回放。联机游玩始终使用 Project+ {0}。"
+
+#: src/renderer/components/social/social.messages.ts:93:24
+msgid "They asked to be friends. Click to accept."
+msgstr "对方想加你为好友。点击接受。"
+
+#: src/renderer/components/rosetta_install_dialog/rosetta_install_dialog.messages.ts:3:22
+msgid ""
+"This Dolphin build requires Rosetta on Apple Silicon Macs. Would you like "
+"to install it now?"
+msgstr "在搭载 Apple 芯片的 Mac 上，此 Dolphin 版本需要 Rosetta。要现在安装吗？"
+
+#: src/renderer/components/social/social.messages.ts:58:17
+msgid "This account is banned."
+msgstr "此账号已被封禁。"
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:3:35
+#. {0} version: string
+msgid "This clip is from Project+ {0}"
+msgstr "此片段来自 Project+ {0}"
+
+#: src/renderer/pages/quick_start/steps/iso_selection_step/iso_selection_step.messages.ts:8:5
+#. {0} productName: string
+msgid ""
+"This disc image will not work with {0}. Please choose an unmodified NTSC-U "
+"Brawl disc image (revision 1 or 2)."
+msgstr "此光盘镜像无法用于 {0}。请选择未经修改的 NTSC-U 版 Brawl 光盘镜像（修订版 1 或 2）。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:69:24
+#. Create room for a game the main page has rooms of too (Sarah's words, 2026-12-29).
+msgid "This game can be played from the Play page"
+msgstr "此游戏可以在“开始”页面游玩"
+
+#: src/renderer/pages/play/play_page.messages.ts:8:29
+msgid "This game is used for the pre-matchmaking training room."
+msgstr "此游戏用于匹配前的训练房间。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:52:29
+msgid "This game may need a Wii Remote."
+msgstr "此游戏可能需要 Wii 遥控器。"
+
+#: src/renderer/lib/pplus/pplus_build_dialog.messages.ts:2:16
+msgid "This is not the correct P+ build"
+msgstr "P+ 版本不正确"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:32:33
+msgid "This is the optimal result."
+msgstr "这是最佳结果。"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:14:31
+msgid ""
+"This is the optimal result. Also known as 'easy', 'full cone', or 'open' "
+"NAT."
+msgstr "这是最佳结果。也称为“简单”、“完全锥形”或“开放”NAT。"
+
+#: src/renderer/components/profile/profile.messages.ts:38:19
+msgid "This player has no profile."
+msgstr "该玩家没有个人资料。"
+
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:29:17
+msgid ""
+"This release can't play mods of Project+ online yet: they play in Dolphin "
+"until an update can."
+msgstr "此版本暂时无法联机游玩 Project+ 的模组：在支持的更新推出前，会使用 Dolphin。"
+
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:28:19
+msgid "This release can't play online yet: Play uses Dolphin until an update can."
+msgstr "此版本暂时无法联机：在支持联机的更新推出前，会使用 Dolphin。"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:13:17
+msgid "This replay has no highlight data (recorded with an older version)."
+msgstr "此回放没有精彩时刻数据（由旧版本录制）。"
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:27:41
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:2:37
+#. {0} version: string
+msgid "This replay is from Project+ {0}"
+msgstr "此回放来自 Project+ {0}"
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:31:41
+#. {0} name: string
+msgid "This replay is from {0}"
+msgstr "此回放来自 {0}"
+
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:31:22
+msgid "This room is full."
+msgstr "此房间已满员。"
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:36:28
+msgid "This set has ended. Watch it from its start."
+msgstr "这场比赛已结束。从头观看。"
+
+#: src/renderer/pages/music/music_page.messages.ts:48:19
+#. As crates/music says it of a file it can't read.
+msgid "This song can't be played."
+msgstr "无法播放这首歌曲。"
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:29:5
+#. {0} version: string
+msgid ""
+"This version of Brawl Online can't play Project+ {0} replays. You can still "
+"try to play them on this version."
+msgstr "此版本的 Brawl Online 无法播放 Project+ {0} 的回放。你仍可以尝试用当前版本播放。"
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:30:42
+#. {0} version: string
+msgid "This version of Brawl Online can't render Project+ {0} replays."
+msgstr "此版本的 Brawl Online 无法渲染 Project+ {0} 的回放。"
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:17:70
+#. {0} dolphinTypeName: string
+msgid "This will remove all your {0} settings."
+msgstr "这会删除你的所有{0} 设置。"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:30:16
+msgid "Tiles"
+msgstr "平铺"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:110:15
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:168:15
+msgid "Time"
+msgstr "计时制"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:171:20
+msgid "Time limit"
+msgstr "时间限制"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:113:20
+msgid "Time limit (minutes)"
+msgstr "时间限制（分钟）"
+
+#: src/renderer/app/header/header.messages.ts:17:35
+msgid "Toggle Notification Sounds"
+msgstr "开关通知声音"
+
+#: src/renderer/components/login_form/login_form.messages.ts:8:35
+msgid "Toggle password visibility"
+msgstr "显示或隐藏密码"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:247:26
+#. Said with a difference over SD_BIG_DIFFERENCE_BYTES (Dolphin's chat says it too).
+msgid "Too big? You might have an entirely different version than the host."
+msgstr "文件太大？你的版本可能与房主的完全不同。"
+
+#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:16:41
+#. {0} readableBytes: string
+msgid "Total size: {0}"
+msgstr "总大小：{0}"
+
+#: src/renderer/app/header/header.messages.ts:16:22
+msgid "Tournaments"
+msgstr "赛事"
+
+#: src/renderer/components/activate_online_form/activate_online_form.messages.ts:4:26
+msgid "Trailing numbers will be auto-generated"
+msgstr "后面的数字会自动生成"
+
+#: src/renderer/lib/discord/discord.messages.ts:27:19
+msgid "Training"
+msgstr "训练中"
+
+#: src/renderer/lib/discord/discord.messages.ts:28:23
+#: src/renderer/lib/project_punch/project_punch.messages.ts:3:24
+#: src/renderer/pages/settings/training_settings/training_settings.messages.ts:2:23
+msgid "Training Mode"
+msgstr "训练模式"
+
+#: src/renderer/lib/project_punch/project_punch.messages.ts:4:28
+msgid "Training Mode is a mod by"
+msgstr "训练模式模组的作者是"
+
+#: src/renderer/lib/dolphin/handle_dolphin_exit_code.messages.ts:7:5
+msgid ""
+"Try a different video backend in Dolphin. If the issue persists, install "
+"the latest Windows update available and then restart your computer."
+msgstr "请在 Dolphin 中换用其他视频后端。如果问题仍然存在，请安装最新的 Windows 更新，然后重启电脑。"
+
+#: src/renderer/lib/pplus/pplus_build_dialog.messages.ts:14:16
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:26:16
+msgid "Try again"
+msgstr "重试"
+
+#: src/renderer/pages/settings/help_page/common_problems/common_problems.messages.ts:4:24
+msgid "Try installing the Microsoft Visual C++ Redistributable (x64):"
+msgstr "请尝试安装 Microsoft Visual C++ Redistributable (x64)："
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostics_button.messages.ts:5:21
+msgid "Turn VPN off for best results."
+msgstr "为获得最准确的结果，请关闭 VPN。"
+
+#: src/renderer/components/twitch/twitch.messages.ts:2:17
+msgid "Twitch"
+msgstr "Twitch"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:27:24
+msgid "UPnP and NAT-PMP."
+msgstr "UPnP 和 NAT-PMP。"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:25:15
+msgid "UPnP."
+msgstr "UPnP。"
+
+#: src/renderer/pages/not_found/not_found_page.messages.ts:2:15
+msgid "Uh oh."
+msgstr "哎呀。"
+
+#: src/renderer/pages/replays/replay_file_stats/replay_file_stats.messages.ts:2:32
+msgid "Uh oh. We couldn't open that file. It's probably corrupted."
+msgstr "哎呀，无法打开该文件，它可能已损坏。"
+
+#: src/renderer/components/social/admin.messages.ts:7:16
+msgid "Unban User"
+msgstr "解封用户"
+
+#: src/renderer/pages/music/music_page.messages.ts:41:15
+msgid "Undo"
+msgstr "撤销"
+
+#: src/renderer/components/profile/profile.messages.ts:13:23
+#: src/renderer/components/social/social.messages.ts:21:23
+msgid "Unignore user"
+msgstr "取消屏蔽"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:61:20
+#: src/renderer/pages/stages/stages_page.messages.ts:8:20
+#. New (board card): an installed mod's Install button.
+msgid "Uninstall"
+msgstr "卸载"
+
+#: src/renderer/pages/replays/replay_file_stats/game_profile_header/game_profile_header.messages.ts:3:18
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:19:18
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:14:18
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:73:18
+#: src/renderer/pages/settings/training_settings/training_settings.messages.ts:8:18
+msgid "Unknown"
+msgstr "未知"
+
+#: src/renderer/lib/ranked_format.messages.ts:19:24
+msgid "Unknown player"
+msgstr "未知玩家"
+
+#: src/renderer/pages/replays/replay_browser/replay_file/replay_file.messages.ts:2:23
+msgid "Unknown stage"
+msgstr "未知场地"
+
+#: src/renderer/components/social/admin.messages.ts:27:21
+msgid "Unlock name"
+msgstr "解锁名称"
+
+#: src/renderer/components/social/admin.messages.ts:31:24
+msgid "Unlock socials"
+msgstr "解锁社交账号"
+
+#: src/renderer/components/social/admin.messages.ts:4:17
+msgid "Unmute"
+msgstr "解除禁言"
+
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:35:20
+msgid "Unpacking"
+msgstr "正在解包"
+
+#: src/renderer/app/header/play_button/play_button.messages.ts:19:36
+#. {0} name: string
+msgid "Unpacking {0}"
+msgstr "正在解包 {0}"
+
+#: src/renderer/lib/discord/discord.messages.ts:7:19
+#: src/renderer/lib/ranked_format.messages.ts:3:19
+#: src/renderer/pages/home/spectate/spectate.messages.ts:21:23
+#: src/renderer/pages/match_history/match_history_page.messages.ts:5:19
+msgid "Unranked"
+msgstr "休闲"
+
+#: src/renderer/pages/settings/addons_settings/brawlback.messages.ts:8:20
+#. What connecting an account does, under the card's name while no account is connected; the switch's label after.
+msgid "Unranked also searches Brawlback"
+msgstr "休闲对战也匹配 Brawlback 玩家"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:56:18
+msgid "Unsaved changes"
+msgstr "未保存的更改"
+
+#: src/renderer/pages/settings/mod_versions/mod_versions.messages.ts:10:29
+msgid "Unsupported"
+msgstr "不支持"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:75:22
+msgid "Unvalidated"
+msgstr "未验证"
+
+#: src/renderer/components/social/admin.messages.ts:21:21
+msgid "Up to 4 letters, #, up to 4 digits (ABCD#123)."
+msgstr "最多 4 个字母、#、最多 4 位数字（ABCD#123）。"
+
+#: src/renderer/app/header/play_button/play_button.messages.ts:5:17
+#. A newer launcher is out: the button installs it (LauncherUpdateButton).
+msgid "Update"
+msgstr "更新"
+
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:27:21
+msgid "Update automatically"
+msgstr "自动更新"
+
+#: src/renderer/app/header/play_button/play_button.messages.ts:3:19
+msgid "Updating"
+msgstr "正在更新"
+
+#: src/renderer/pages/settings/addons_settings/brawlback.messages.ts:21:19
+#. A newer Brawlback release is being installed over the one here (by itself: before every search, at the launcher's
+#. start, every few hours): the card's and Other Games' progress line, and under Home's Unranked button. Nothing else
+#. is said of an update.
+msgid "Updating Brawlback"
+msgstr "正在更新 Brawlback"
+
+#: src/renderer/app/header/play_button/play_button.messages.ts:21:27
+#. Play's EmissaryRecomp update before the game starts (named Emissary).
+msgid "Updating Emissary"
+msgstr "正在更新 Emissary"
+
+#: src/renderer/app/header/play_button/play_button.messages.ts:12:30
+msgid "Updating Project+"
+msgstr "正在更新 Project+"
+
+#: src/renderer/app/header/bug_report/bug_report.messages.ts:8:21
+msgid "Upload Logs"
+msgstr "上传日志"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:64:20
+msgid "Upload your own"
+msgstr "上传自己的"
+
+#: src/renderer/app/header/bug_report/bug_report.messages.ts:9:20
+msgid "Uploading"
+msgstr "正在上传"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:49:21
+msgid "Use"
+msgstr "使用"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:70:25
+msgid "Use a letter, number, F key or punctuation key, with no Ctrl, Alt or Shift."
+msgstr "请使用字母、数字、F 键或标点键，不要同时按 Ctrl、Alt 或 Shift。"
+
+#: src/renderer/pages/settings/clips_settings/clips_settings.messages.ts:15:25
+msgid "Use default"
+msgstr "使用默认值"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:131:22
+#. Sarah's words (board, 2026-12-04): fills the empty disc box with the Brawl disc of Settings.
+msgid "Use my Brawl disc"
+msgstr "使用我的 Brawl 光盘"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:219:27
+msgid "Use my pick for every room of this mod"
+msgstr "此模组的所有房间都使用我的选择"
+
+#: src/renderer/components/rosetta_install_dialog/rosetta_install_dialog.messages.ts:11:5
+msgid ""
+"Use of Rosetta is subject to Apple's software license agreement. A list of "
+"Apple SLAs may be found here:"
+msgstr "使用 Rosetta 须遵守 Apple 的软件许可协议。Apple 软件许可协议列表请见："
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:22:31
+msgid "Use the default"
+msgstr "使用默认值"
+
+#: src/renderer/pages/home/overview/public_rooms/ruleset_box.messages.ts:7:28
+#. {0} game: string
+msgid "Use {0} default rules"
+msgstr "使用 {0} 默认规则"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:50:16
+msgid "Used for your rooms"
+msgstr "正用于你的房间"
+
+#: src/renderer/components/login_notice/login_notice.messages.ts:2:28
+msgid "User is not logged in"
+msgstr "用户未登录"
+
+#: src/renderer/app/controller/controller.messages.ts:4:23
+msgid "Using your GameCube adapter"
+msgstr "正在使用你的 GameCube 手柄转接器"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:72:16
+msgid "Valid"
+msgstr "有效"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:41:19
+msgid "Verified"
+msgstr "已认证"
+
+#: src/renderer/components/profile/profile.messages.ts:42:22
+msgid "Verify email"
+msgstr "验证邮箱"
+
+#: src/renderer/app/header/header.messages.ts:25:26
+#: src/renderer/pages/quick_start/steps/verify_email_step/verify_email_step.messages.ts:2:26
+msgid "Verify your email"
+msgstr "验证你的邮箱"
+
+#: src/renderer/app/header/play_button/play_button.messages.ts:10:31
+msgid "Verifying Project+"
+msgstr "正在校验 Project+"
+
+#: src/renderer/pages/quick_start/steps/iso_selection_step/iso_selection_step.messages.ts:5:23
+msgid "Verifying disc image..."
+msgstr "正在校验光盘镜像…"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:6:20
+msgid "Verifying..."
+msgstr "正在校验…"
+
+#: src/renderer/lib/dolphin/dolphin.messages.ts:4:5
+#. {0} version: string
+msgid ""
+"Version {0} is out. Update the launcher before starting Dolphin: the bar at "
+"the bottom of the window downloads it, then click Install update there."
+msgstr "{0} 版本已发布。启动 Dolphin 前请先更新启动器：窗口底部的横条会下载更新，下载后请在那里点击“安装更新”。"
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:5:39
+#. {0} versionString: string
+msgid "Version: {0}"
+msgstr "版本：{0}"
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:21:23
+msgid "Victim's % at the start"
+msgstr "开始时对方的伤害%"
+
+#: src/renderer/pages/settings/clips_settings/clips_settings.messages.ts:14:22
+msgid "Video Output Folder"
+msgstr "视频输出文件夹"
+
+#: src/renderer/pages/settings/clips_settings/clips_settings.messages.ts:12:21
+msgid "Video Resolution"
+msgstr "视频分辨率"
+
+#: src/renderer/components/social/social.messages.ts:19:22
+#: src/renderer/components/user_name/user_name.messages.ts:2:22
+msgid "View Profile"
+msgstr "查看个人资料"
+
+#: src/renderer/components/verify_email_form/verify_email_form.messages.ts:2:25
+msgid ""
+"Visit your email, click the link in the verification email, and then check "
+"verification"
+msgstr "打开你的邮箱，点击验证邮件中的链接，然后检查验证状态"
+
+#: src/renderer/lib/ranked_format.messages.ts:26:27
+msgid "Void: match quality low, no rating change"
+msgstr "无效：对局质量过低，积分不变"
+
+#: src/renderer/lib/ranked_format.messages.ts:31:20
+msgid "Void: no rating change"
+msgstr "无效：积分不变"
+
+#: src/renderer/lib/ranked_format.messages.ts:30:23
+msgid "Void: no result was reported, no rating change"
+msgstr "无效：没有上报结果，积分不变"
+
+#: src/renderer/lib/ranked_format.messages.ts:25:25
+msgid "Void: the connection broke, no rating change"
+msgstr "无效：连接中断，积分不变"
+
+#: src/renderer/lib/ranked_format.messages.ts:29:27
+msgid "Void: the reports disagree, no rating change"
+msgstr "无效：双方上报的结果不一致，积分不变"
+
+#: src/renderer/pages/music/music_page.messages.ts:27:17
+msgid "Volume"
+msgstr "音量"
+
+#: src/renderer/pages/leaderboard/leaderboard_page.messages.ts:14:17
+msgid "W-L"
+msgstr "胜-负"
+
+#: src/renderer/components/social/social.messages.ts:82:21
+msgid "WATCH"
+msgstr "观战"
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:34:23
+msgid "Wait for Dolphin's set-up to finish"
+msgstr "请等待 Dolphin 设置完成"
+
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:21:24
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:45:23
+msgid "Waiting"
+msgstr "等待中"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:110:23
+msgid "Waiting for the host to start the game."
+msgstr "正在等待房主开始游戏。"
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:39:24
+msgid "Waiting for the next live game…"
+msgstr "正在等待下一场比赛…"
+
+#: src/renderer/pages/music/music_page.messages.ts:36:22
+#. New.
+msgid "Waiting room"
+msgstr "等待室"
+
+#: src/renderer/pages/replays/replay_browser/replay_file/replay_file.messages.ts:8:24
+msgid "Waiting to render (click to cancel)"
+msgstr "等待渲染（点击取消）"
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:31:16
+msgid "Watch"
+msgstr "观战"
+
+#: src/renderer/components/social/social.messages.ts:85:23
+#: src/renderer/lib/discord/discord.messages.ts:35:25
+msgid "Watch their game"
+msgstr "观看对方的比赛"
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:33:23
+msgid "Watch this game. It catches up to live, then plays live."
+msgstr "观看这场比赛。会先追赶到实时进度，然后同步播放。"
+
+#: src/renderer/lib/discord/discord.messages.ts:23:19
+#: src/renderer/pages/home/spectate/spectate.messages.ts:32:19
+msgid "Watching"
+msgstr "观战中"
+
+#: src/renderer/app/header/bug_report/bug_report.messages.ts:6:23
+msgid "What happened?"
+msgstr "发生了什么？"
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:6:26
+msgid "When a game you watch ends, start watching the newest live game."
+msgstr "你观看的比赛结束后，自动开始观看最新的比赛。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:45:20
+msgid "Wii Remote"
+msgstr "Wii 遥控器"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:170:25
+msgid "Wii save (data.bin)"
+msgstr "Wii 存档 (data.bin)"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:100:15
+msgid "Winner bans (games 2+)"
+msgstr "胜者禁用数（第 2 局起）"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:140:5
+msgid ""
+"With regen, P+'s stock control: each player sets the frames before their "
+"damage resets, on their panel's box."
+msgstr "与回复功能搭配使用，沿用 P+ 的自选命数：每位玩家在自己面板的框中设置伤害重置前的帧数。"
+
+#: src/renderer/lib/ranked_format.messages.ts:10:14
+msgid "Won"
+msgstr "胜"
+
+#: src/renderer/app/header/header.messages.ts:22:36
+msgid "Would you like to play offline?"
+msgstr "要离线游玩吗？"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:237:21
+msgid "Wrong disc"
+msgstr "光盘不对"
+
+#: src/renderer/components/verify_email_form/verify_email_form.messages.ts:9:21
+msgid "Wrong email?"
+msgstr "邮箱填错了？"
+
+#: src/renderer/components/social/social.messages.ts:46:14
+#: src/renderer/pages/home/mods/mods.messages.ts:259:20
+#: src/renderer/pages/home/mods/mods.messages.ts:66:14
+msgid "Yes"
+msgstr "是"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:260:26
+msgid "Yes, and overwrite local card"
+msgstr "是，并覆盖本地 SD 卡"
+
+#: src/renderer/app/header/header.messages.ts:19:28
+msgid "You are not logged in"
+msgstr "你尚未登录"
+
+#: src/renderer/lib/project_punch/project_punch.messages.ts:8:20
+msgid "You are not on the latest version"
+msgstr "你使用的不是最新版本"
+
+#: src/renderer/initialize_app.messages.ts:3:24
+#: src/renderer/listeners/listeners.messages.ts:2:24
+msgid "You are offline."
+msgstr "你处于离线状态。"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:21:25
+msgid "You can change this later in Settings > Game"
+msgstr "之后可以在“设置 > 游戏”中更改"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:154:23
+msgid "You can import a save once the game has been checked."
+msgstr "游戏检查完成后即可导入存档。"
+
+#: src/renderer/pages/play/play_page.messages.ts:9:36
+msgid "You can re-enable rank display in the settings."
+msgstr "你可以在设置中重新开启段位显示。"
+
+#: src/renderer/lib/project_punch/project_punch.messages.ts:7:24
+msgid "You do not have it downloaded."
+msgstr "你还没有下载。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:194:30
+msgid "You don't have any game matching this hash!"
+msgstr "你没有与此哈希值匹配的游戏！"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:117:15
+msgid "You left the room."
+msgstr "你已离开房间。"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:34:28
+msgid "You may have trouble connecting to other players."
+msgstr "你与其他玩家连接时可能会遇到问题。"
+
+#: src/renderer/pages/settings/help_page/support_box/network_diagnostics_button/network_diagnostic_result/network_diagnostics_result.messages.ts:17:5
+msgid ""
+"You may have trouble connecting to other players. Also known as 'hard', "
+"'strict', or 'symmetric' NAT. If possible, please check your router "
+"settings to see if this can be changed to 'easy', 'full cone', 'normal', or "
+"'open' NAT."
+msgstr ""
+"你与其他玩家连接时可能会遇到问题。也称为“困难”、“严格”或“对称”NAT。如果可以，请检查路由器设置，看能否改为“简单”、“完全锥形”、“普通”或“开"
+"放”NAT。"
+
+#: src/renderer/pages/skins/skins_page.messages.ts:58:17
+#. New (board card): the two sides of a skin's costume picker, reviewed.
+msgid "You see"
+msgstr "你看到的"
+
+#: src/renderer/app/header/user_menu/user_menu.messages.ts:8:34
+msgid "You will need to log in again next time you want to play."
+msgstr "下次游玩时需要重新登录。"
+
+#: src/renderer/pages/quick_start/quick_start.messages.ts:2:25
+msgid "You're all set up"
+msgstr "全部设置完成"
+
+#: src/renderer/components/social/social.messages.ts:94:24
+msgid "You're friends"
+msgstr "你们已是好友"
+
+#: src/renderer/components/social/social.messages.ts:27:24
+msgid "You're ignoring this player. Their messages are hidden."
+msgstr "你已屏蔽该玩家，其消息不会显示。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:191:26
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:29:23
+msgid "You're in this room."
+msgstr "你在此房间中。"
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:5:5
+#. {0} version: string
+#. {1} current: string
+msgid ""
+"You're on Project+ {1}. You can download a small patch to have access to "
+"replays from {0}."
+msgstr "你的版本是 Project+ {1}。下载一个小补丁即可观看 {0} 版本的回放。"
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:7:5
+#. {0} version: string
+#. {1} current: string
+msgid ""
+"You're on Project+ {1}. You can download a small patch to render clips from "
+"replays from {0}."
+msgstr "你的版本是 Project+ {1}。下载一个小补丁即可渲染 {0} 版本回放中的片段。"
+
+#: src/renderer/lib/pplus/pplus_build_dialog.messages.ts:4:39
+#. {0} release: string
+msgid "You're on a custom build, this game runs on version {0}."
+msgstr "你使用的是自定义版本，而这场对局使用 {0} 版本。"
+
+#: src/renderer/lib/pplus/pplus_build_dialog.messages.ts:3:54
+#. {0} cardRelease: string
+#. {1} release: string
+msgid "You're on version {0}, this game runs on version {1}."
+msgstr "你的版本是 {0}，而这场对局使用 {1} 版本。"
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:35:26
+msgid "You're playing in this game."
+msgstr "你正在进行这场比赛。"
+
+#: src/renderer/components/social/social.messages.ts:57:19
+msgid "You're signed in on another launcher, so chat moved there."
+msgstr "你已在另一个启动器上登录，聊天已转移到那里。"
+
+#: src/renderer/lib/cooldown/cooldown.messages.ts:4:5
+msgid ""
+"You've desynced against multiple opponents in the last 24 hours. Something "
+"must be broken with your install. Put in a bug report."
+msgstr "过去 24 小时内，你与多名对手的对局出现了不同步。你的安装一定出了问题，请提交问题报告。"
+
+#: src/renderer/pages/home/mods/codes.messages.ts:12:14
+msgid "Your Dolphin"
+msgstr "你的 Dolphin"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:241:22
+#. Joining with an SD card that differs: asked before Dolphin starts (dolphin_mods' sd_listing.rs), or by
+#. Dolphin (its sd_sync) for a card that only turned out different there.
+msgid "Your SD card is different"
+msgstr "你的 SD 卡不同"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:245:27
+msgid "Your SD card is different from the host's. Download theirs?"
+msgstr "你的 SD 卡与房主的不同。要下载房主的吗？"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:232:20
+msgid "Your SD card matches the room's."
+msgstr "你的 SD 卡与房间的一致。"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:62:22
+msgid "Your changes to this ruleset aren't saved."
+msgstr "你对此规则集的更改尚未保存。"
+
+#: src/renderer/components/activate_online_form/activate_online_form.messages.ts:2:37
+msgid "Your connect code is used for players to connect with you directly."
+msgstr "其他玩家可以通过你的连接码直接与你对战。"
+
+#: src/renderer/pages/settings/addons_settings/brawlback.messages.ts:17:23
+#. The Settings disc's MD5 is not one of the discs Brawlback's Project+ config lists (the MD5 shows under it).
+msgid "Your disc image is not one Brawlback's players use."
+msgstr "你的光盘镜像不是 Brawlback 玩家使用的版本。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:225:22
+msgid "Your disc image matches the room's."
+msgstr "你的光盘镜像与房间的一致。"
+
+#: src/renderer/app/header/header.messages.ts:13:5
+#. {0} productName: string
+msgid ""
+"Your disc image will not work with {0}. Please choose an unmodified NTSC-U "
+"Brawl disc image (revision 1 or 2) in Settings > Game."
+msgstr "你的光盘镜像无法用于 {0}。请在“设置 > 游戏”中选择未经修改的 NTSC-U 版 Brawl 光盘镜像（修订版 1 或 2）。"
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:34:19
+msgid "Your game"
+msgstr "你的比赛"
+
+#: src/renderer/components/social/social.messages.ts:119:22
+msgid "Your game can't do that right now."
+msgstr "你的游戏现在无法执行该操作。"
+
+#: src/renderer/components/social/social.messages.ts:111:27
+msgid ""
+"Your game didn't respond. Create one in game: Online > With Friends > "
+"Create Room."
+msgstr "你的游戏没有响应。请在游戏内创建房间：Online > With Friends > Create Room。"
+
+#: src/renderer/components/social/social.messages.ts:109:23
+msgid "Your game is creating a room."
+msgstr "你的游戏正在创建房间。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:198:27
+#. A code typed in whose room plays the player's game with another disc or SD card (bug #158).
+msgid "Your game is different from the room's"
+msgstr "你的游戏与房间的不同"
+
+#: src/renderer/components/social/social.messages.ts:108:22
+#. Hand-off to the game (as a room click, docs/rooms-protocol.md §5).
+msgid "Your game is going to the room."
+msgstr "你的游戏正在前往该房间。"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:7:21
+msgid "Your games"
+msgstr "你的游戏"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:51:39
+msgid "Your match still shows if your opponent allows it."
+msgstr "如果对手允许，你的比赛仍会显示。"
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:38:36
+#. {0} folder: string
+msgid "Your replays stay in the folder you chose for them: {0}"
+msgstr "你的回放会留在你为其选择的文件夹中：{0}"
+
+#: src/renderer/app/header/bug_report/bug_report.messages.ts:12:40
+#. {0} reason: string
+msgid "Your report was sent, but the logs couldn't be uploaded: {0}"
+msgstr "报告已发送，但日志上传失败：{0}"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:189:24
+#: src/renderer/pages/home/mods/mods.messages.ts:86:19
+#. The room.
+msgid "Your room"
+msgstr "你的房间"
+
+#: src/renderer/components/social/social.messages.ts:17:19
+msgid "Your room has no open slot."
+msgstr "你的房间没有空位。"
+
+#: src/renderer/lib/pplus/pplus_build_dialog.messages.ts:7:34
+#. {0} cardRelease: string
+msgid "Your {0} SD card is kept next to the new one."
+msgstr "你的 {0} SD 卡会保留在新卡旁边。"
+
+#: src/renderer/pages/home/mods/codes.messages.ts:11:16
+#: src/renderer/pages/home/overview/public_rooms/public_rooms.messages.ts:28:16
+msgid "Yours"
+msgstr "你的"
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:15:22
+msgid "Zero to death"
+msgstr "零到死连段"
+
+#: src/renderer/lib/pplus/pplus_build_dialog.messages.ts:6:23
+msgid "a custom build"
+msgstr "自定义版本"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:22:33
+msgid "alternate stages"
+msgstr "替代场地"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:21:29
+msgid "anyone picks"
+msgstr "任何人选图"
+
+#: src/renderer/pages/settings/addons_settings/addons_settings.messages.ts:7:13
+msgid "by"
+msgstr "作者："
+
+#: src/renderer/components/profile/profile.messages.ts:35:22
+msgid "click to copy"
+msgstr "点击复制"
+
+#: src/renderer/pages/home/mods/codes.messages.ts:17:23
+msgid "codes.rc24.xyz"
+msgstr "codes.rc24.xyz"
+
+#: src/renderer/lib/pplus/pplus_build_dialog.messages.ts:5:17
+msgid "custom"
+msgstr "自定义"
+
+#: src/renderer/lib/project_punch/project_punch.messages.ts:5:27
+msgid "for P+ that adds new functionality to the training mode."
+msgstr "（为 P+ 的训练模式添加了新功能）。"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:24:47
+#. {0} frame: number
+#. {1} target: number
+msgid "frame {0} / {1}"
+msgstr "第 {0} / {1} 帧"
+
+#: src/renderer/app/header/bug_report/bug_report.messages.ts:7:22
+msgid "game sucks plz fix"
+msgstr "游戏太烂了，快修修"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:99:20
+msgid "host"
+msgstr "房主"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:100:24
+msgid "joining"
+msgstr "正在加入"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:18:28
+msgid "loser picks"
+msgstr "败者选图"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:19:32
+msgid "loser picks from the list"
+msgstr "败者从列表中选图"
+
+#: src/renderer/pages/quick_start/steps/iso_selection_step/iso_selection_step.messages.ts:6:28
+msgid "or drag and drop here"
+msgstr "或拖放到这里"
+
+#: src/renderer/pages/rulesets/rulesets_page.messages.ts:20:24
+msgid "random stage"
+msgstr "随机场地"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:218:27
+msgid "same card"
+msgstr "SD 卡相同"
+
+#: src/renderer/pages/home/spectate/spectate.messages.ts:25:13
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:6:13
+msgid "vs"
+msgstr "vs"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:43:20
+msgid "w/ Music"
+msgstr "含音乐"
+
+#: src/renderer/components/social/social.messages.ts:72:27
+msgid "wants to be friends"
+msgstr "想加你为好友"
+
+#: src/renderer/pages/home/mods/mods.messages.ts:98:14
+msgid "you"
+msgstr "你"
+
+#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:11:5
+#. {0} count: number
+#. {1} total: number
+msgid "{0, number} of {1, plural, one {# replay} other {# replays}} processed."
+msgstr "已处理 {0, number} / {1, plural, other {# 个回放}}。"
+
+#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:5:36
+#. {0} count: number
+msgid "{0, plural, one {# file} other {# files}} successfully deleted."
+msgstr "已成功删除 {0, plural, other {# 个文件}}。"
+
+#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:13:43
+#. {0} count: number
+msgid "{0, plural, one {# replay} other {# replays}} filtered."
+msgstr "已筛除 {0, plural, other {# 个回放}}。"
+
+#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:12:40
+#. {0} count: number
+msgid "{0, plural, one {# replay} other {# replays}} found."
+msgstr "找到 {0, plural, other {# 个回放}}。"
+
+#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:15:40
+#. {0} count: number
+msgid "{0, plural, one {# replay} other {# replays}} had errors."
+msgstr "{0, plural, other {# 个回放}}出现错误。"
+
+#: src/renderer/pages/replays/replay_browser/replay_browser.messages.ts:14:41
+#. {0} count: number
+msgid "{0, plural, one {# replay} other {# replays}} hidden."
+msgstr "已隐藏 {0, plural, other {# 个回放}}。"
+
+#: src/renderer/lib/pplus/replay_version_dialog.messages.ts:24:42
+#. {0} message: string
+msgid "{0}"
+msgstr "{0}"
+
+#: src/renderer/pages/settings/game_settings/game_settings.messages.ts:54:47
+#. {0} address: string
+msgid "{0} (not connected)"
+msgstr "{0}（未连接）"
+
+#: src/renderer/pages/settings/dolphin_settings/dolphin_settings.messages.ts:20:51
+#. {0} dolphinTypeName: string
+msgid "{0} Executable"
+msgstr "{0} 可执行文件"
+
+#: src/renderer/pages/home/overview/public_rooms/ruleset_box.messages.ts:6:35
+#. `game`: "P+", or the mod the client is switched to ("Cobalt 1.34"; its own rules are its rooms' default).
+#. {0} game: string
+msgid "{0} default rules"
+msgstr "{0} 默认规则"
+
+#: src/renderer/initialize_app.messages.ts:10:63
+#. {0} productName: string
+#. {1} version: string
+msgid "{0} has been updated to version {1}"
+msgstr "{0} 已更新到 {1} 版本"
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:6:29
+#. {0} count: string
+msgid "{0} highlights"
+msgstr "{0} 个精彩时刻"
+
+#: src/renderer/initialize_app.messages.ts:5:5
+#. {0} productName: string
+msgid "{0} may be experiencing some downtime. Playing online may or may not work."
+msgstr "{0} 的服务器可能暂时出现故障，联机游玩不一定可用。"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:8:48
+#. {0} left: number
+#. {1} start: number
+msgid "{0} of {1} stocks left"
+msgstr "剩余 {0} / {1} 命"
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:12:31
+#. {0} value: number
+msgid "{0}%"
+msgstr "{0}%"
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:9:38
+#. {0} value: number
+msgid "{0}%+"
+msgstr "{0}%+"
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:8:31
+#. {0} value: number
+msgid "{0}+"
+msgstr "{0}+"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:42:35
+#: src/renderer/pages/settings/clips_settings/clips_settings.messages.ts:13:41
+#. {0} height: number
+msgid "{0}p"
+msgstr "{0}p"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:9:33
+#. {0} left: number
+msgid "×{0}"
+msgstr "×{0}"
+
+#: src/renderer/pages/replays/replay_file_stats/highlights/highlight_list.messages.ts:16:5
+msgid ""
+"↑ ↓ or Tab: the next one · Enter or double click: play · Ctrl or "
+"Shift+click: select several · Ctrl+A: select all"
+msgstr "↑ ↓ 或 Tab：下一个 · Enter 或双击：播放 · Ctrl 或 Shift+单击：多选 · Ctrl+A：全选"
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:10:30
+#. {0} value: number
+msgid "≤ {0}"
+msgstr "≤ {0}"
+
+#: src/renderer/pages/replays/all_highlights/highlight_filter.messages.ts:11:37
+#. {0} value: number
+msgid "≤ {0}%"
+msgstr "≤ {0}%"
