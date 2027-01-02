@@ -185,6 +185,11 @@ struct Scan {
     bool badBrawl=false;         // a file named as Brawl that is no Wii disc image, or doesn't open
     char found[160]={};          // the first US Brawl, whole or not
     char unread[160]={};         // the first such file of any name, a Brawl before others
+    char lost[160]={};           // the first folder or listed entry the drive gave no answer about (bug #1298)
+    void noAnswer(const char *path) {
+        partial=true;
+        if(!lost[0]) snprintf(lost,sizeof lost,"%s",path);
+    }
     void cannotRead(const char *path) {
         const bool brawl=autoEntry(path);
         if(!unread[0] || (brawl && !badBrawl)) snprintf(unread,sizeof unread,"%s",path);
@@ -196,13 +201,16 @@ struct Scan {
                                "Brawl on the USB drive can't be read. Copy it again.";
         if(region) return sd?"Brawl on the SD card is not the US version.":
                              "Brawl on the USB drive is not the US version.";
+        if(lost[0]) return sd?"Part of the SD card can't be read. Try another card.":
+                              "Part of the USB drive can't be read. Try another USB drive.";
         if(table) return beside?"Brawl has to be on the USB drive's WBFS partition.":"No Brawl on the USB drive (WBFS).";
         return sd?"No Brawl in the SD card's wbfs folder.":"No Brawl in the USB drive's wbfs folder.";
     }
     // For a problem report.
     void about(char *out,unsigned size,Result result) const {
-        snprintf(out,size,"%s; %u copies, %u complete, %u entries, %u passed over%s%s%s%s%s",summary(result),copies,sizesOk,
-                 read,others,region?", other region":"",found[0]?", at ":"",found,unread[0]?", can't read ":"",unread);
+        snprintf(out,size,"%s; %u copies, %u complete, %u entries, %u passed over%s%s%s%s%s%s%s",summary(result),copies,sizesOk,
+                 read,others,region?", other region":"",found[0]?", at ":"",found,unread[0]?", can't read ":"",unread,
+                 lost[0]?", no answer about ":"",lost);
     }
     const char *summary(Result result) const {
         if(unavailable) return "Not connected or unreadable";
@@ -217,8 +225,8 @@ struct Scan {
 static Result scan(const char *base,int &budget,Scan &info,int depth=0,bool named=false) {
     DIR *dir=opendir(base);
     if(!dir) {
-        info.partial=true;
-        if(!depth) info.unavailable=true;
+        if(depth) info.noAnswer(base);
+        else info.partial=info.unavailable=true;      // no drive, as a rule
         return Unknown;
     }
     const char *leaf=strrchr(base,'/');
@@ -227,7 +235,7 @@ static Result scan(const char *base,int &budget,Scan &info,int depth=0,bool name
     for(;;) {
         errno=0;
         dirent *e=readdir(dir);
-        if(!e) { if(errno) info.partial=true; break; }
+        if(!e) { if(errno) info.noAnswer(base); break; }
         if(++info.read>32768) { info.partial=info.limited=true; break; }
         const char *name=e->d_name;
         if(!strcmp(name,".") || !strcmp(name,"..")) continue;
@@ -244,7 +252,8 @@ static Result scan(const char *base,int &budget,Scan &info,int depth=0,bool name
         const char *sep=*base && base[strlen(base)-1]=='/'?"":"/";
         int n=snprintf(path,sizeof path,"%s%s%s",base,sep,name);
         struct stat st;
-        if(n<0 || n>=(int)sizeof path || stat(path,&st)) { info.partial=true; continue; }
+        if(n<0 || n>=(int)sizeof path) { info.partial=true; continue; }
+        if(stat(path,&st)) { info.noAnswer(path); continue; }
         Result next=Missing;
         if(checkNames) {
             named=autoEntry(name);

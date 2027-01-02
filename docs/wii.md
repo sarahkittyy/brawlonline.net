@@ -575,7 +575,15 @@ The drive is mounted at the app's start, and looked for again while the home scr
 is asked and libogc doesn't wait for that, and a hard disk may still be spinning up; up to app 4 a drive missed at the start
 stayed missing (bug #1269). libfat takes FAT behind an MBR only. What else is on the drive is read from its first
 sectors (`usb_format.h`), and the app says it: "The USB drive is NTFS. It has to be FAT32." Windows formats a 1 TB disk
-as NTFS or exFAT. card.txt in a report has a line "USB drive:" with the state, the format and the devices' IDs, and "USB ports:" what is in which.
+as NTFS or exFAT.
+
+A drive can also be mounted and then not answer while its folders are read, each such read taking seconds (bug #1298: 17 seconds
+for 13 entries, on a stick whose Brawl had been found whole before). Then the app lets go of it, opens it anew and reads it once more,
+once for each set of devices. If that fails too it says "Part of the USB drive can't be read. Try another USB drive.", and the line
+"Brawl on USB:" ends with "no answer about" and the first such folder. With Sources on Auto and no Brawl found, app 5 said "Disc
+selected. Insert the Brawl disc." whatever was wrong with the drive; "Disc selected" is now only for a picked disc.
+
+card.txt in a report has a line "USB drive:" with the state, the format and the devices' IDs, and "USB ports:" what is in which.
 
 **"Waiting for USB devices: 20 sec left"** is Project+'s loader (USB Loader GX), after Play. It starts on IOS 58, as the app,
 which sees a drive in either USB port. Then it goes on with cIOS 249, or 250, 222, 223, 245 to 248, whichever is there first,

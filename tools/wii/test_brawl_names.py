@@ -24,6 +24,19 @@ int main() {
     assert(!strcmp(media::rename("usb:/a.wbfs",true,false),"Rename Brawl to wbfs/RSBE01/RSBE01.wbfs + .wbf1 on the USB drive."));
     assert(!strcmp(media::rename("usb:/b.wbfs",true,false),"Rename Brawl to wbfs/RSBE01/RSBE01.wbfs on the USB drive."));
     assert(!strcmp(media::rename("sd:/c.iso",false,true),"Rename Brawl to wbfs/RSBE01/RSBE01.iso on the SD card."));
+    // An entry the drive lists and then says nothing about (bug #1298), here a link to nowhere: not "no Brawl".
+    media::Scan scan;
+    if(system("mkdir -p dead/wbfs good/wbfs/RSBE01 && ln -s nowhere dead/wbfs/RSBE01")) return 1;
+    assert(media::find("dead",scan)==media::Unknown && !scan.copies && !strcmp(scan.lost,"dead/wbfs/RSBE01"));
+    assert(!strcmp(scan.none(false),"Part of the USB drive can't be read. Try another USB drive."));
+    char line[480];
+    scan.about(line,sizeof line,media::Unknown);
+    assert(strstr(line,", no answer about dead/wbfs/RSBE01"));
+    assert(media::find("good",scan)==media::Missing && !scan.lost[0]);
+    assert(!strcmp(scan.none(false),"No Brawl in the USB drive's wbfs folder."));
+    // No drive at all is none that fails.
+    media::find("absent",scan);
+    assert(scan.unavailable && !scan.lost[0]);
 }
 '''
 

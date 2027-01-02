@@ -318,7 +318,13 @@ static void findMedia() {
     auto card=sdInfo.unavailable?media::Missing:media::find(cardMoved?"card:/":"sd:/",sdInfo);
     ui::draw("Reading USB headers and part sizes...");
     if(!usbAsSd) usbdrive::check();
-    auto drive=media::find(usbAsSd?"sd:/":"usb:/",usbInfo);
+    auto readDrive=[] {
+        const auto found=media::find(usbAsSd?"sd:/":"usb:/",usbInfo);
+        if(!usbAsSd && usbInfo.unavailable && usbdrive::mounted()) usbInfo.noAnswer("usb:/");
+        return found;
+    };
+    auto drive=readDrive();
+    if(!usbAsSd && usbInfo.lost[0] && !usbInfo.copies && usbdrive::anew()) drive=readDrive();
     if(!usbAsSd && usbdrive::games.there) drive=media::fromTable(usbdrive::games,usbInfo);
     ui::usbAutoMiss=false;
     ui::sdInfo=sdInfo.summary(card);
@@ -335,7 +341,9 @@ static void findMedia() {
     if(chosen.image==sources::Auto && game!=sources::Disc && !strcmp(disc,"in") && usbios::missing()) game=sources::Disc;
     auto &scan=game==sources::SD?sdInfo:usbInfo;
     bool ok=scan.copies==1 && scan.sizesOk==1 && !scan.unavailable;
-    auto how=game==sources::SD?start::SdImage:game==sources::USB?start::Usb:start::Disc;
+    // Auto with nothing found stays Auto: nobody picked the disc, and a USB drive would do as well.
+    auto how=game==sources::SD?start::SdImage:game==sources::USB?start::Usb:
+        chosen.image==sources::Auto && !ok?start::Auto:start::Disc;
     bool usb=chosen.pack==sources::Auto?usbAsSd:chosen.pack==sources::USB;
     const bool fallback=chosen.pack==sources::Auto && !activeVerified && start::mountFor(!usb,usbAsSd,cardMoved);
     const char *problem=start::selectPack(usb,fallback,[&](bool candidate) {
@@ -370,7 +378,7 @@ static void findMedia() {
         (usbdrive::seen && start::plan.issue==start::noBrawl))) start::plan.issue=noDrive;
     if(!scan.copies) {
         if(start::plan.issue==start::badSd) start::plan.issue=sdInfo.none(true);
-        if(start::plan.issue==start::badUsb || (usbInfo.beside && start::plan.issue==start::noBrawl)) start::plan.issue=usbInfo.none(false);
+        if(start::plan.issue==start::badUsb || ((usbInfo.beside || usbInfo.lost[0]) && start::plan.issue==start::noBrawl)) start::plan.issue=usbInfo.none(false);
     }
     iosHint=game!=sources::Disc && !start::plan.issue && usbios::missing()?game==sources::USB?usbios::hint:usbios::hintSd:nullptr;
     if(start::plan.issue==start::noPack) ui::game[0]=0;   // which of its files are missing says nothing more

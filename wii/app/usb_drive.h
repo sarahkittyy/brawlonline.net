@@ -48,6 +48,17 @@ static void look() {
     // FAT that did not mount, or no answer: it may be waking up still.
     if(kind!=usbformat::Fat && kind!=usbformat::Unreadable) state=Foreign;
 }
+// The drive was mounted and then gave no answer while it was read (bug #1298): let go of and opened anew, which also resets
+// it. Once for each set of devices, as every read a drive doesn't answer takes seconds. True: read it again.
+static bool anew() {
+    static unsigned done=0;
+    const unsigned now=listed();
+    if(!now || now==done || !mounted()) return false;
+    done=now;
+    fatUnmount("usb:");
+    look();
+    return state==Mounted;
+}
 static constexpr unsigned Looks=5;
 static void again() { --left; last=gettime(); look(); }
 // Before the drives are read: a look now, if there is anything to look at.
