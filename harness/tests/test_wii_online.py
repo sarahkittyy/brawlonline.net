@@ -638,8 +638,9 @@ def test_wii_replay(backend: OnlineBackend, dolphin: Callable[..., DolphinInstan
         print(r.path.name, r.path.stat().st_size, "bytes,", len(r.slots), "frames", json.dumps(r.endg), json.dumps(r.info))
     print("the PC's:", Path(path).name, len(theirs.slots), "frames", json.dumps(theirs.endg), json.dumps(theirs.info))
     assert ours.uid == theirs.uid
-    # Their own: which slot is this machine's, and what a console says about its checksums.
-    mine = {"local_slot", "sums_every"}
+    # Their own: which slot is this machine's, and what a console says about its checksums. Only the PC's file has the song
+    # its player heard and the item marks the match before left (since 2026-12-29 and 12-31; Project+ never reads the marks).
+    mine = {"local_slot", "sums_every", "song", "item_marks"}
     a, b = ({k: v for k, v in r.setup.items() if k not in mine | {"match_setup", "session"}} for r in (ours, theirs))
     assert a == b, [(k, a.get(k), b.get(k)) for k in a.keys() | b.keys() if a.get(k) != b.get(k)]
     sa, sb = (bytes.fromhex(r.setup["session"]) for r in (ours, theirs))
