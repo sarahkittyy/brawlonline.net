@@ -79,7 +79,13 @@ export function createSettingsPage(): { Page: React.ComponentType } {
       icon: <ForumOutlinedIcon />,
       bands: [
         {
-          left: <ChatGroup />,
+          // The account's links to start.gg and parry.gg (docs/design/tournaments.md §21) under Chat, the shorter column.
+          left: (
+            <>
+              <ChatGroup />
+              <ConnectionsGroup />
+            </>
+          ),
           right: (
             <>
               <SpectateGroup />
@@ -88,8 +94,6 @@ export function createSettingsPage(): { Page: React.ComponentType } {
           ),
         },
         { full: <QuickChatGroup /> },
-        // The account's links to start.gg and parry.gg (docs/design/tournaments.md §21).
-        { full: <ConnectionsGroup /> },
       ],
     },
     {
