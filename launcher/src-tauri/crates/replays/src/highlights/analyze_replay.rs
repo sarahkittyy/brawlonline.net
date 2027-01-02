@@ -179,5 +179,14 @@ pub fn analyze_timeline(t: &Timeline, options: &AnalyzeOptions) -> ReplayHighlig
 }
 
 pub fn analyze_replay(full_path: &str, options: &AnalyzeOptions) -> Result<ReplayHighlights, ReadTimelineError> {
-    Ok(analyze_timeline(&read_timeline(full_path)?, options))
+    let mut timeline = read_timeline(full_path)?;
+    // A spectated game's recorder is the player who streamed it: nobody in it is this launcher's player, so none of
+    // its strings are "mine" and the streamer's presses of the clip hotkey are no clips of ours.
+    if super::manual_clips::is_spectated_file(full_path) {
+        timeline.recorder_port = None;
+        for player in &mut timeline.players {
+            player.local = false;
+        }
+    }
+    Ok(analyze_timeline(&timeline, options))
 }

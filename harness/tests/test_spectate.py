@@ -70,6 +70,29 @@ def file_chunks(path: Path) -> list[bytes]:
     return out
 
 
+# What the launcher's stats and highlights read of a fighter (replay_frames.rs FIELDS), without the ids of the
+# fighters' objects: those, as addresses and what the game never wrote, differ between two runs of a match.
+FIGHTER_FIELDS = (("owner", 0x24), ("owner", 0x34), ("status", 0x34), ("motion", 0x40), ("motion", 0x58),
+                  ("posture", 0x0C), ("posture", 0x10), ("fighter", 0x110), ("lCancel", 0), ("lCancel", 4))
+
+
+def fighter_values(path: Path) -> dict[tuple[int, int], tuple[bytes, ...]]:
+    """FIGHTER_FIELDS of every frame and port of a replay, or of the file a viewer writes beside a stream's game."""
+    at: list[int] = []
+    out: dict[tuple[int, int], tuple[bytes, ...]] = {}
+    for chunk in file_chunks(path):
+        raw = zlib.decompress(chunk[20:]) if struct.unpack_from("<I", chunk, 4)[0] & 1 else chunk[20:]
+        if chunk[:4] == b"FTSP":
+            offsets = {b["name"]: b["offset"] for b in json.loads(raw)["blocks"]}
+            at = [offsets[name] + more for name, more in FIGHTER_FIELDS]
+        elif chunk[:4] == b"FTRM":
+            first, count, _, block, ports = R._fighters(raw)
+            for port, rows in enumerate(ports):
+                for f in range(count):
+                    out[port, first + f] = tuple(rows[f * block + o:f * block + o + 4] for o in at)
+    return out
+
+
 def get_json(be: OnlineBackend, path: str, token: str) -> Any:
     req = urllib.request.Request(be.accounts_url + path, headers={"Authorization": f"Bearer {token}"})
     with urllib.request.urlopen(req, timeout=10) as r:
@@ -385,7 +408,7 @@ def test_a_spectator_joins_a_set_mid_game_and_watches_it_live(
     dana: OnlineUser = be.create_user("dana", "DANA")
     out = ARTIFACTS / "watch"
     out.mkdir(parents=True, exist_ok=True)
-    for old in out.glob("*.brep"):
+    for old in out.glob("*.brep*"):
         old.unlink()
     comm = out / "comm.json"
     status_file = Path(str(comm) + ".status.json")
@@ -501,6 +524,13 @@ def test_a_spectator_joins_a_set_mid_game_and_watches_it_live(
         else:
             assert rep.trailer, f"{path}: the writer's file is a whole replay"
             assert checked >= rep.endg["finalFrame"] - rep.first_frame - 1, (i, checked, s, rep.endg)
+            # The fighter memory the stream leaves out, which the viewer's own game read (the launcher adds it
+            # to the replay it keeps): what the streaming player's file has of this game.
+            own = next(p for p in a.inst.user_dir.rglob("*.brep") if p.read_bytes()[:32] == path.read_bytes()[:32])
+            memory, watched = fighter_values(own), fighter_values(Path(f"{path}.fighters"))
+            differ = [k for k in memory if watched.get(k) != memory[k]]
+            print(f"game {i + 1}: fighter memory of {len(watched)} frames and ports, {len(differ)} differ")
+            assert memory and memory.keys() == watched.keys() and not differ, (i, len(memory), len(watched), differ[:10])
 
 
 @pytest.mark.slow

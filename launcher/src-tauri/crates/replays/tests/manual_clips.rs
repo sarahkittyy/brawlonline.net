@@ -432,6 +432,110 @@ mod watched_games_cases {
         again.idle().await;
         assert_eq!(kept(&f), ["G1 - Alice vs Bob (2).brep", "G1 - Alice vs Bob.brep"]);
     }
+
+    /// A player's own recording of a game (150 frames), what a spectator's stream has of it, and what the playback game
+    /// writes beside it.
+    fn recorded() -> (Vec<u8>, Vec<u8>, Vec<u8>) {
+        let frames: Vec<common::Frame> =
+            (0..150).map(|i| common::Frame { fighters: [common::idle(i as f32), common::idle(0.0)], buttons: [common::L_R_Z, 0] }).collect();
+        let mut named = info();
+        named["recorder"]["port"] = json!(1);
+        let own = common::encode_info(&frames, &named.to_string(), false, false);
+        let (mut streamed, mut fighters) = (own[..32].to_vec(), own[..32].to_vec());
+        let mut at = 32;
+        while at < own.len() {
+            let next = at + 20 + u32::from_le_bytes(own[at + 8..at + 12].try_into().unwrap()) as usize;
+            let memory = matches!(&own[at..at + 4], b"FTSP" | b"FTRM");
+            if memory { &mut fighters } else { &mut streamed }.extend_from_slice(&own[at..next]);
+            at = next;
+        }
+        let ended = |mut file: Vec<u8>| {
+            let start = file.len() as u32;
+            file.extend(chunk("ENDG", json!({ "endMethod": "game", "firstFrame": 0, "lastFrame": 149 }).to_string().as_bytes(), false));
+            file.extend(trailer(start, 149));
+            file
+        };
+        (ended(own), ended(streamed), fighters)
+    }
+
+    fn only_kept(f: &Folders) -> (String, Vec<u8>) {
+        let folder = node_path::join(&[&f.replays, SPECTATED_FOLDER]);
+        let names = names_in(&folder);
+        assert_eq!(names.len(), 1, "{names:?}");
+        let path = node_path::join(&[&folder, &names[0]]);
+        let data = std::fs::read(&path).unwrap();
+        (path, data)
+    }
+
+    #[tokio::test]
+    async fn a_game_watched_to_its_end_gets_its_fighter_memory_and_is_nobodys_own() {
+        use ppo_replays::highlights::analyze_replay::{analyze_replay, AnalyzeOptions, ClipPlayers};
+        let (own, streamed, fighters) = recorded();
+        let f = folders();
+        let clips = new_clips(&f, true);
+        // A Multiview cell's game, whose last frames are still being written as it ends.
+        let source = write(&f, "1.brep", &streamed);
+        let unfinished = write(&f, "1.brep.fighters.part", &fighters);
+        clips.on_watching(Watching { instance: "multiview-2".into(), ..at("a", 0.0, &source, true) });
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        std::fs::rename(&unfinished, format!("{source}.fighters")).unwrap();
+        clips.idle().await;
+        // What its player's own recording has, byte for byte.
+        let (path, data) = only_kept(&f);
+        assert!(data == own, "{} bytes, the player's own has {}", data.len(), own.len());
+        // (Their hotkey clip is not ours: the same file among our own replays has it.)
+        let options = AnalyzeOptions { highlights: true, clips: true, clip_players: ClipPlayers::Local, clip_buttons: None };
+        let found = analyze_replay(&path, &options).unwrap();
+        assert_eq!((found.players.len(), found.clips.len(), found.recorder_port), (2, 0, Some(None)));
+        let mine = node_path::join(&[&f.replays, "2026-10-12 1403 Ranked G2 - Alice (Fox) vs Bob (Marth).brep"]);
+        std::fs::write(&mine, &own).unwrap();
+        let found = analyze_replay(&mine, &options).unwrap();
+        assert_eq!((found.clips.len(), found.recorder_port), (1, Some(Some(1))));
+    }
+
+    #[tokio::test]
+    async fn a_clipped_game_gets_its_fighter_memory_at_its_end_with_the_setting_off() {
+        let (own, streamed, fighters) = recorded();
+        let f = folders();
+        f.save.store(false, Ordering::SeqCst);
+        let clips = new_clips(&f, true);
+        let source = write(&f, "1.brep", &streamed);
+        clips.on_status(&[clip(&source, 10.0, 60.0)]);
+        clips.idle().await;
+        assert!(only_kept(&f).1 == streamed);
+        write(&f, "1.brep.fighters", &fighters);
+        clips.on_watching(at("a", 0.0, &source, true));
+        clips.on_watching(at("a", 0.0, &source, true));
+        clips.idle().await;
+        assert!(only_kept(&f).1 == own);
+    }
+
+    #[tokio::test]
+    async fn fighter_memory_of_another_game_or_of_other_frames_is_left_out() {
+        let (_, streamed, fighters) = recorded();
+        let mut other_game = fighters.clone();
+        other_game[20] ^= 1;
+        let mut damaged = fighters.clone();
+        *damaged.last_mut().unwrap() ^= 1;
+        // (Its last chunk missing: the playback game never got there.)
+        let mut ends = vec![32];
+        while *ends.last().unwrap() < fighters.len() {
+            let at = *ends.last().unwrap();
+            ends.push(at + 20 + u32::from_le_bytes(fighters[at + 8..at + 12].try_into().unwrap()) as usize);
+        }
+        let short = fighters[..ends[ends.len() - 2]].to_vec();
+        for (what, memory) in [("none", None), ("another game's", Some(other_game)), ("damaged", Some(damaged)), ("short", Some(short))] {
+            let f = folders();
+            let clips = new_clips(&f, true);
+            let source = write(&f, "1.brep", &streamed);
+            if let Some(memory) = memory {
+                write(&f, "1.brep.fighters", &memory);
+            }
+            clips.on_watching(at("a", 0.0, &source, true));
+            clips.idle().await;
+            assert!(only_kept(&f).1 == streamed, "{what}");
+        }
+    }
 }
 
 /// tests/golden/clips.json: `names` (a kept game's name for seeded metadata, in four time

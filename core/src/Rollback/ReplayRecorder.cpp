@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <bit>
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
@@ -692,6 +693,159 @@ void ReadFighterMemory(Core::System& system, int port, u8* out)
     }
     at += b.size;
   }
+}
+
+// ---- A spectated game's fighter memory (ReplayRecorder.h WatchFighters) ----
+
+namespace
+{
+struct WatchedFighters
+{
+  std::string path;  // empty: nothing is kept
+  std::array<u8, 16> uid{};
+  std::shared_ptr<Writer> out;  // the writer thread's, once the first frame came
+  s64 next = -1;
+  FighterChunk chunk;
+};
+// Armed by the playback's thread, filled by the CPU thread.
+std::mutex s_watched_mutex;
+WatchedFighters s_watched;
+
+std::string PartPath(const std::string& path)
+{
+  return path + ".part";
+}
+
+// The functions below run under s_watched_mutex.
+
+void GiveUpWatched()
+{
+  if (s_watched.out)
+  {
+    Writers().Push({[out = s_watched.out, part = PartPath(s_watched.path)] {
+                      out->Close();
+                      ::File::Delete(part, ::File::IfAbsentBehavior::NoConsoleWarning);
+                    },
+                    0});
+  }
+  s_watched = {};
+}
+
+void QueueWatchedChunk()
+{
+  if (s_watched.chunk.count == 0)
+    return;
+  FighterChunk chunk = std::move(s_watched.chunk);
+  s_watched.chunk = {};
+  const size_t bytes = chunk.data.size() * chunk.data[0].size();
+  const bool queued = Writers().Push({[out = s_watched.out, chunk = std::move(chunk)] {
+                                        // (A write that fails closes the file: it is never done.)
+                                        if (out->IsOpen() && !out->Append(CHUNK_FTRM, FLAG_DEFLATE, EncodeFighters(chunk)))
+                                          out->Close();
+                                      },
+                                      bytes});
+  if (!queued)
+  {
+    WARN_LOG_FMT(BRAWLBACK, "replay: the disk is not keeping up; no fighter memory of this spectated game");
+    GiveUpWatched();
+  }
+}
+}  // namespace
+
+void WatchFighters(const std::string& path, const std::array<u8, 16>& uid)
+{
+  std::lock_guard lk(s_watched_mutex);
+  GiveUpWatched();
+  s_watched.path = path;
+  s_watched.uid = uid;
+}
+
+void OnWatchedFrame(Core::System& system, s64 frame, s64 first, u32 ports)
+{
+  std::lock_guard lk(s_watched_mutex);
+  WatchedFighters& w = s_watched;
+  ports &= 0xF;
+  if (w.path.empty() || ports == 0)
+    return;
+  if (!w.out)
+  {
+    if (frame != first)
+      return;
+    w.out = std::make_shared<Writer>();
+    w.next = first;
+    Writers().Push({[out = w.out, path = w.path, uid = w.uid, spec = FighterSpecJson()] {
+                      const std::string part = PartPath(path);
+                      ::File::Delete(path, ::File::IfAbsentBehavior::NoConsoleWarning);
+                      ::File::Delete(part, ::File::IfAbsentBehavior::NoConsoleWarning);
+                      std::string error;
+                      if (!out->Open(part, uid, &error) || !out->Append(CHUNK_FTSP, 0, Bytes(spec)))
+                      {
+                        WARN_LOG_FMT(BRAWLBACK, "replay: no fighter memory of this spectated game ({}: {})", part,
+                                     error);
+                        out->Close();
+                      }
+                    },
+                    0});
+  }
+  if (frame != w.next)
+    return;
+  const u32 block = FighterBlockBytes();
+  FighterChunk& c = w.chunk;
+  if (c.count == 0)
+  {
+    c.first_frame = static_cast<u32>(frame);
+    c.ports = static_cast<u8>(ports);
+    c.block = block;
+    c.data.assign(static_cast<size_t>(std::popcount(ports)), {});
+  }
+  size_t i = 0;
+  for (int port = 0; port < PORTS; ++port)
+  {
+    if (!((ports >> port) & 1))
+      continue;
+    auto& d = c.data[i++];
+    d.resize(d.size() + block);
+    ReadFighterMemory(system, port, d.data() + d.size() - block);
+  }
+  ++c.count;
+  ++w.next;
+  if (c.count == FRAMES_PER_CHUNK)
+    QueueWatchedChunk();
+}
+
+void RestartWatchedFighters()
+{
+  std::lock_guard lk(s_watched_mutex);
+  const std::string path = s_watched.path;
+  const std::array<u8, 16> uid = s_watched.uid;
+  GiveUpWatched();
+  s_watched.path = path;
+  s_watched.uid = uid;
+}
+
+void EndWatchedFighters(s64 last)
+{
+  std::lock_guard lk(s_watched_mutex);
+  if (s_watched.path.empty())
+    return;
+  if (last < 0 || !s_watched.out || s_watched.next != last + 1)
+  {
+    GiveUpWatched();
+    return;
+  }
+  QueueWatchedChunk();
+  if (!s_watched.out)
+    return;
+  Writers().Push({[out = s_watched.out, path = s_watched.path] {
+                    const bool whole = out->IsOpen();
+                    out->Close();
+                    if (whole && ::File::Rename(PartPath(path), path))
+                      INFO_LOG_FMT(BRAWLBACK, "replay: the spectated game's fighter memory is in {}", path);
+                    else
+                      ::File::Delete(PartPath(path), ::File::IfAbsentBehavior::NoConsoleWarning);
+                  },
+                  0});
+  s_watched = {};
 }
 
 // ---- Recording ----

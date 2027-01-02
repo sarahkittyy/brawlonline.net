@@ -6632,6 +6632,8 @@ bool ItemMarksDiffer(s64 frame)
   return true;
 }
 
+s64 PlaybackLast();
+
 void PerformQueuedSave(Core::System& system)
 {
   if (!s.queued_save.pending)
@@ -6683,6 +6685,11 @@ void PerformQueuedSave(Core::System& system)
                         OSD::Duration::VERY_LONG, OSD::Color::YELLOW);
       }
     }
+    // A spectated game: its fighter memory, which the stream leaves out (Replay::WatchFighters).
+    if (s.pb.live && s.pb.desync_frame >= 0)
+      Replay::EndWatchedFighters(-1);
+    else if (s.pb.live && !s.pb.marks_restart && f <= PlaybackLast())
+      Replay::OnWatchedFrame(system, f, file.first_frame, s.pb.ports);
     return;
   }
   if (NeedsSnapshot(s.queued_save.frame))
@@ -10144,6 +10151,7 @@ void RestartWithItemMarks(Core::System& system)
 {
   auto& pb = s.pb;
   pb.marks_restart = false;
+  Replay::RestartWatchedFighters();
   const s64 first = pb.file->first_frame;
   const s64 target = std::max({first + static_cast<s64>(pb.next) - 1, pb.ff_until, pb.seek_to});
   const bool clip_armed = pb.clip_armed, stop_armed = pb.stop_armed;
@@ -10239,6 +10247,8 @@ PlaybackStep PlaybackLoopTopControls(Core::System& system)
       continue;
     if (pb.live)
       LiveLoopTop(f);
+    if (pb.live && f > last && PlaybackComplete())
+      Replay::EndWatchedFighters(pb.cut ? -1 : last);
     // Muted while the spectator's first catch-up runs (the user, 2026-10-14), and through the
     // fast-forward of a seek or jump made during it (a click on the bar stops the catch-up: bug
     // report #103, the skipped frames' sound effects played in bursts), until normal play.

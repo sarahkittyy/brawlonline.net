@@ -87,6 +87,7 @@ Four games at once must not take the PC over (board card, 2026-12-16: four Emiss
 
 - A game watched to its end in a cell is saved as every spectated game is: `<Replays folder>/Spectated/<date> Spectated <Mode> G<n> - <names>.brep`, listed in Replays > Spectated, with Settings > Replays > "Save Spectated Games" on (spectating.md §6.1). A game cut short (its uploader left) isn't kept; a game the cell joined part way through is complete (the watch catches up from its first frame). A set's games from before the drop aren't there.
 - They play and render like any replay. Rendering stays by hand.
+- They have stats and highlights (board card, 2027-01-02): each cell's game writes the fighter memory the stream leaves out, and the launcher adds it to the kept file (spectating.md §3.3). Nobody in them is the launcher's own player, so their highlights are in the Highlights page's All, not in My or Opponent Highlights, and the streaming player's clip hotkey presses make no clips.
 - Until 2026-12-24 they went to `<Replays folder>/Multiview Replays/<date time> <player> vs <player>/Game <n>.brep`. Those files stay where they are, and Replays lists them in All, as their names don't say they were spectated.
 
 ## 5. Background Audio

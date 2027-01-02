@@ -34,6 +34,7 @@
 #include "BrawlOnline/Rollback/GameplaySession.h"
 #include "BrawlOnline/Rollback/PeerData.h"
 #include "BrawlOnline/Rollback/ReplayFile.h"
+#include "BrawlOnline/Rollback/ReplayRecorder.h"
 #include "VideoCommon/LiveView.h"
 #include "VideoCommon/OnScreenDisplay.h"
 
@@ -642,6 +643,11 @@ void ArmCurrent()
         error = *e;
         s_needs_play_anyway = !s_request.mirror && (e->find("another version") != std::string::npos ||
                                                     e->find("setup differs") != std::string::npos);
+      }
+      else if (s_request.mirror)
+      {
+        // (The stream has no fighter memory: kept here for the launcher's copy of the game.)
+        WatchFighters(path + ".fighters", file->uid);
       }
       s_mirror_size = size;
       s_mirror_hold = hold;

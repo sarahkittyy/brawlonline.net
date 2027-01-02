@@ -215,7 +215,7 @@ impl Serialize for ReplayHighlights {
 /// A manual clip (docs/design/highlights.md §9): frames of a replay or a spectated game the player
 /// chose on the playback Dolphin's seek bar (Clip, then "Save as highlight"). Kept in the settings
 /// (`manualClips`) with what its rows show of the game, as the replay's highlights aren't always
-/// found (a spectated game has no fighter memory).
+/// found (a spectated game has fighter memory only once it was watched to its end).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ManualClip {

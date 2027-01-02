@@ -14,6 +14,9 @@
 //!
 //! With "Save Spectated Games" on, a spectated game (Multiview's too) watched to its end is kept the same way
 //! without a clip ([`ManualClips::on_watching`]): the same copy as its clips'.
+//!
+//! The copy of a game watched to its end gets the fighter memory the playback game read while it was watched
+//! (fighter_memory.rs), so it has stats and highlights as the player's own replays do.
 
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
@@ -28,6 +31,7 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::time::Instant;
 
 use super::all_highlights::replay_date;
+use super::fighter_memory::{fighters_path, has_fighters, unfinished_path, with_fighters};
 use super::types::{HighlightPlayer, ManualClip};
 use ppo_common::node_error::NodeError;
 use crate::replay_format::{crc32, read_replay_header, ReplayHeaderInfo, ReplayMeta};
@@ -40,6 +44,10 @@ const LOG: Scope = Scope::new("highlights");
 const FOLLOW_MS: u64 = 5000;
 /// ... and given up on once its file hasn't changed for this long (the stream stopped).
 const FOLLOW_IDLE_MS: u64 = 15 * 60_000;
+/// How long the playback game may still be writing the last of a game's fighter memory once the game was watched to its
+/// end, and how often it is looked for.
+const FIGHTERS_WAIT: Duration = Duration::from_secs(3);
+const FIGHTERS_LOOK: Duration = Duration::from_millis(100);
 /// The kept games' folder, under the root replay folder.
 pub const SPECTATED_FOLDER: &str = "Spectated";
 
@@ -178,15 +186,19 @@ impl Inner {
     }
 
     /// A spectated game watched to its end, with "Save Spectated Games" on. One that was cut (its uploader left) has
-    /// no trailer and is not kept.
+    /// no trailer and is not kept. One kept for its clip, whatever the setting, gets its fighter memory here.
     async fn keep_watched(&self, path: &str) {
-        if !(self.deps.save_spectated)() || !is_inside(path, &(self.deps.spectate_dir)()) {
+        if !is_inside(path, &(self.deps.spectate_dir)()) {
             return;
         }
         // (Every status at the end comes here: a game kept whole is looked at no more.)
         let known = self.kept.lock().unwrap().get(path).cloned();
+        if known.is_none() && !(self.deps.save_spectated)() {
+            return;
+        }
         if let Some(game) = known {
             if game.state.lock().await.complete {
+                game.add_fighters().await;
                 return;
             }
         }
@@ -196,7 +208,11 @@ impl Inner {
         }
         match self.keep(path, false).await {
             Ok(dest) => LOG.info(format!("spectated game saved: {dest}")),
-            Err(err) => LOG.error(format!("spectated game {path} not saved: {err}")),
+            Err(err) => return LOG.error(format!("spectated game {path} not saved: {err}")),
+        }
+        let game = self.kept.lock().unwrap().get(path).cloned();
+        if let Some(game) = game {
+            game.add_fighters().await;
         }
     }
 
@@ -299,6 +315,13 @@ impl Inner {
         game.follow();
         Ok(game.dest.clone())
     }
+}
+
+/// A spectated game the launcher kept: `<Root Replay Folder>/Spectated/<date> <time> Spectated ...`, as
+/// [`spectated_name`] and the launcher's Replays page (match_sets.ts) have it.
+pub fn is_spectated_file(path: &str) -> bool {
+    let name = path.rsplit(['/', '\\']).next().unwrap_or_default();
+    name.get(15..).is_some_and(|rest| rest.starts_with(" Spectated ")) && name.as_bytes()[..4].iter().all(u8::is_ascii_digit)
 }
 
 /// `file` is in `dir` (or below).
@@ -483,6 +506,8 @@ struct Copied {
     /// The source's first bytes (its header, with the game's id) as copied: a source that still starts with them is
     /// the same game, and only what came after the copy is read and appended.
     head: Vec<u8>,
+    /// The copy has its fighter memory, or can't get it: not looked at again.
+    fighters: bool,
 }
 
 /// One look at a spectated game's file: how much of it is whole, its size then, and its first bytes.
@@ -595,7 +620,7 @@ impl KeptGame {
         KeptGame {
             source,
             dest,
-            state: tokio::sync::Mutex::new(Copied { copied: -1, complete, changed_at: Instant::now(), seen: None, head: Vec::new() }),
+            state: tokio::sync::Mutex::new(Copied { copied: -1, complete, changed_at: Instant::now(), seen: None, head: Vec::new(), fighters: false }),
             timer: AtomicU64::new(0),
             timers: AtomicU64::new(0),
         }
@@ -624,6 +649,43 @@ impl KeptGame {
             self.stop();
         }
         Ok(())
+    }
+
+    /// The whole copy gets the fighter memory the playback game wrote (fighter_memory.rs). None from a playback game
+    /// from before it did, or from one whose game came apart from the recording: the copy stays as it is.
+    async fn add_fighters(&self) {
+        let mut state = self.state.lock().await;
+        if !state.complete || state.fighters {
+            return;
+        }
+        let (fighters, unfinished) = (fighters_path(&self.source), unfinished_path(&self.source));
+        let there = |path: &str| ppo_common::fs_stat::metadata(path).is_ok();
+        let until = Instant::now() + FIGHTERS_WAIT;
+        while !there(&fighters) && there(&unfinished) && Instant::now() < until {
+            tokio::time::sleep(FIGHTERS_LOOK).await;
+        }
+        if !there(&fighters) {
+            return;
+        }
+        let dest = self.dest.clone();
+        let added = off_thread(move || {
+            let read = |path: &str| std::fs::read(path).map_err(|err| format!("Error: {}", NodeError::from_io(&err, "open", path).message));
+            let game = read(&dest)?;
+            if has_fighters(&game) {
+                return Ok(false);
+            }
+            let whole = with_fighters(&game, &read(&fighters)?).map_err(str::to_owned)?;
+            // (Renamed over the copy: the replay index never reads half of one.)
+            ppo_common::write_file_atomic::write_file_atomic(&dest, Some(&whole), false).map_err(|err| format!("Error: {}", err.message))?;
+            Ok(true)
+        })
+        .await;
+        state.fighters = true;
+        match added {
+            Ok(true) => LOG.info(format!("spectated game's fighter memory added: {}", self.dest)),
+            Ok(false) => {}
+            Err(err) => LOG.warn(format!("no fighter memory for {}: {err}", self.dest)),
+        }
     }
 
     fn follow(self: &Arc<Self>) {
