@@ -5026,7 +5026,11 @@ namespace OnlineMenu {
             // them, which the user did not want: a P+ player after another shade changed team, as
             // in bug #22.) In the rainbow team battle they stay Brawl's, every costume.
             const bool teamColours = teamsOn && (se.roomFlags & PPOM::RF_TEAM_COLORS);
-            g_cssTeamColours = teamColours ? 1 : 0;
+            // Not with L held where L+X / L+Y step the panel to its character's other forms (Combo
+            // Mode: Fox to Fox (Melee)): those presses are the build's own code's, which comes after
+            // cssCostume and never saw them.
+            const bool formStep = teamColours && ((held | pressed) & BTN_L) && Build::hasRandomExtras() && lLoad;
+            g_cssTeamColours = teamColours && !formStep ? 1 : 0;
             u8 step = g_cssTeamStep;
             g_cssTeamStep = 0;
             // The costume on the panel is always one of the team's: a costume picked in the rainbow
@@ -5038,13 +5042,16 @@ namespace OnlineMenu {
             if (myArea && se.players[me].roomTeam < PPOM::TEAM_COUNT) {
                 int css = *(int*)(myArea + 0x1B8), cur = *(int*)(myArea + 0x1BC);
                 if (css >= 0 && css < Build::CSS_IDS && css != Build::CSS_NONE && css != Build::CSS_RANDOM && cur >= 0 && cur < 0x20) {
+                    // (the form on the panel: its costumes are its own, and its picture is shown)
+                    const int form = Build::subSlotCss(css, *(const int*)(myArea + 0x1F0));
+                    if (form != css && Build::playableCharKind(charKindOf(form))) css = form;
                     u8 kind = charKindOf(css), team = se.players[me].roomTeam;
                     int shade = OnlineMatch::teamShadeOf(kind, team, (u8)cur);
                     if (shade >= 0) s_teamShade = shade;
                     if (step && waiting) s_teamShade += step == 1 ? 1 : -1;
                     u8 want = OnlineMatch::teamShadeCostume(kind, team, s_teamShade, (u8)cur);
                     if (want != cur) {
-                        RoomCss::setMyCostume(want);
+                        RoomCss::setMyCostume(css, want);
                         if (step) playSE(1);
                     }
                 }

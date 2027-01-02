@@ -135,8 +135,9 @@ namespace RoomCss {
     bool teamsShown();                   // the panels are in the team battle look
     // The local panel's costume set by the plugin, its picture drawn again: the room's TEAMS in the
     // teams' costumes gives the player their team's (OnlineMenu's tickRoom). Nothing without a
-    // character on the panel (none, Random).
-    void setMyCostume(int costume);
+    // character on the panel (none, Random). `css`: the character drawn, its form's where the panel
+    // is on one (an L-load).
+    void setMyCostume(int css, int costume);
     // The local panel's character set by the plugin, its picture and name with it; the coin stays
     // where it is (OnlineMenu's showDraw).
     void showMyDraw(int css, int costume);

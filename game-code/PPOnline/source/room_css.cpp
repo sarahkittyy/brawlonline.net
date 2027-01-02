@@ -1149,9 +1149,12 @@ namespace RoomCss {
                 u8* o = *(u8**)(ar + off);
                 // a MuObject: its +0xC is a g3d ScnMdl (vtable 0x804663C8)
                 if (!isPtr((u32)o) || !isPtr(*(u32*)(o + 0xC)) || **(u32**)(o + 0xC) != 0x804663C8) continue;
-                // A child moves with its parent, so its own offset stays 0. (The name tag list's
-                // rows are given the list's offset by the game when the list opens: put back.)
-                if (slotChild(off)) placeObj(o, off == (int)AREA_STOCK_BOX ? STOCK_BOX_DX : 0.0f);
+                // A child moves with its parent, so its own offset stays 0 (the STOCKS box keeps
+                // its own height). The name tag list's rows are given the list's offset by the
+                // game when the list opens: put back, across and down (left down, P3's and P4's
+                // rows were drawn a card's height under their list on Combo Mode's cards).
+                if (off == (int)AREA_STOCK_BOX) placeObj(o, STOCK_BOX_DX);
+                else if (slotChild(off)) placeObj(o, 0.0f, 0.0f, s_ownPlaces);
                 else placeObj(o, dx, dy, s_ownPlaces);
             }
             u8* so = stateObj(ar);
@@ -1529,12 +1532,11 @@ namespace RoomCss {
     static const float PANEL_X0 = -22.0f, PANEL_STEP = 15.0f, PANEL_HALF = 7.0f;
     static const float PANEL_TOP = -1.5f, PANEL_BOTTOM = -20.0f;
 
-    void setMyCostume(int costume)
+    void setMyCostume(int css, int costume)
     {
         u8* task = cssTask();
         u8* a = task ? area(task, 0) : NULL;
         if (!a) return;
-        int css = *(int*)(a + 0x1B8);
         if (css < 0 || css >= Build::CSS_IDS || css == CSS_NONE || css == 0x29) return;
         *(u32*)(a + 0x1BC) = (u32)costume;
         SET_CHAR_PIC(a, css, 1, costume, 0, *(u32*)(a + 0x1C0), 0);

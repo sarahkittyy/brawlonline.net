@@ -2356,3 +2356,102 @@ def test_host_picks_the_lowest_row_over_the_cards(game: Game) -> None:
     assert not sim.room_ops("slot"), ("the A on the coin opened or closed a slot", min(on_coin))
     assert css_area(g).in_hand, "the A on the coin did not take it up"
     g.shot("55-coin-taken-up")
+
+
+def join_at_p4(g: Game) -> roomsim.RoomSim:
+    """A character picked, then a joiner of a room at P4; the others have picked nothing."""
+    g.c.game_bridge_config(enabled=False)
+    g.steps("until muMenuMain 3000", "wait 60")
+    g.sim = sim = roomsim.RoomSim(g.c)
+    g.wait(60)
+    own_card_rects(g)
+    g.tap("A")
+    g.wait(60)
+    friends_to(g, 2)
+    g.tap("A")
+    sim.service(600, until=lambda: g.scene() == "scSelctCharacter")
+    g.wait(60)
+    g.hand_to(*FOX, tol=0.6)
+    g.tap("A")
+    g.wait(20)
+    sim.joinable["KFQB"] = roomsim.Room(code="KFQB", host=0, open=[True, True, True, True],
+                                        members=[roomsim.Member("carol"), roomsim.Member("bob"),
+                                                 roomsim.Member("dave"), None])
+    g.tap("START")
+    g.wait(40)
+    keypad_type(g, "KFQB")
+    g.tap("START")
+    g.wait(120)
+    assert sim.room is not None and sim.me() == 3
+    return sim
+
+
+def test_tag_list_rows_are_in_their_list_at_p4(game: Game) -> None:
+    """A joiner at P4 opens the tag list: its rows (area+0x208..+0x230) hang from the list
+    (+0x204), so their own offset is 0 across and down. The game gives them the list's when it
+    opens; on Combo Mode's cards, two above two, only the part across was taken back, and P3's
+    and P4's rows were drawn a card's height under an empty list (board card, 2027-01-02)."""
+    g = game
+    join_at_p4(g)
+    hand = g.u32(g.area(0) + 0x1A8)
+    x, y, s = card_places(g)[0]
+    # The pencil: the left end of where the hand reads the tags' button (the name's plate, right of
+    # it, sits the player out).
+    spot = None
+    for dy in (-7.5, -8.5, -9.5, -10.5):
+        hits = []
+        for k in range(14):
+            at = (x + (-13.0 + k) * s, y + dy * s)
+            g.c.write_mem(hand + HAND_X, struct.pack(">ff", *at))
+            g.sim.service(4)
+            if g.u32(hand + 0xAC) == PLAYER_KIND_BUTTON:
+                hits.append(at)
+        print(dy, hits)
+        if len(hits) >= 3:
+            spot = hits[1]
+            break
+    assert spot, "no tags button on the card"
+    g.c.write_mem(hand + HAND_X, struct.pack(">ff", *spot))
+    g.sim.service(6)
+    g.shot("51-hand-on-the-pencil-at-p4")
+    g.tap("A")
+    g.wait(40)
+    assert g.u32(hand + 0xA4) == 7, "the tag list is not open"
+    g.shot("51-tag-list-at-p4")
+    for off in range(0x208, 0x234, 4):
+        row = g.u32(g.area(0) + off)
+        if 0x80000000 <= row < 0x94000000:
+            assert struct.unpack(">2f", g.c.read_mem(row + 0x3C, 8)) == (0.0, 0.0), hex(off)
+
+
+def test_forms_in_a_team_room(game: Game) -> None:
+    """Combo Mode's L+X / L+Y step the panel to the character's other forms (Fox to Fox (Melee))
+    in TEAMS with the teams' costumes too, where X / Y alone go through the team's shades and the
+    press with L held was lost (board card, 2027-01-02). The costume stays one of the team's."""
+    import mod_adapt
+    if not mod_adapt.MOD_FOLDER.startswith("ComboMode"):
+        pytest.skip("only Combo Mode steps the forms with L+X")
+    g = game
+    sim = join_at_p4(g)
+
+    def both(btn: str) -> None:
+        g.c.pad_script(0, [PadInput(buttons=["L"], hold=6), PadInput(buttons=["L", btn], hold=3),
+                           PadInput(buttons=["L"], hold=4), PadInput(hold=6)])
+        g.wait(40)
+
+    def panel() -> tuple[int, int]:
+        return g.u32(g.area(0) + 0x1F0), g.u32(g.area(0) + AREA_COSTUME)
+
+    for kind in (2, 4):   # TEAMS, RANDOM: in the teams' costumes
+        sim.room.teams, sim.room.teams_kind = True, kind
+        g.wait(60)
+        sub, costume = panel()
+        both("X")
+        forward = panel()
+        g.shot(f"52-form-in-teams-{kind}")
+        both("Y")
+        assert forward[0] != sub and panel()[0] != forward[0], (kind, sub, forward, panel())
+        form = panel()[0]
+        g.tap("X")
+        g.wait(20)
+        assert panel()[0] == form, "X alone stepped the form"
