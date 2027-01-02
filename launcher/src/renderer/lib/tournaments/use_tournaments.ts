@@ -13,7 +13,7 @@ import { useAccount } from "@/lib/hooks/use_account";
 import { useSocial } from "@/lib/social/use_social";
 
 import { errorText, SaidError, tournamentApi } from "./api";
-import { isNotInBeta, showBetaPopup } from "./beta";
+import { isNotInBeta, rememberShown, showBetaPopup, wasShown } from "./beta";
 import { clearChats, onChatNotice, refreshUnreadSoon } from "./chat";
 import { cardOfNotice, useTournamentNotifications } from "./notifications";
 
@@ -45,6 +45,17 @@ const emptyRead: Read = { skew: 0, loading: false };
 let listAsked = 0;
 /** When the list came last. */
 let listReadAt = 0;
+
+type AccountState = ReturnType<typeof useAccount.getState>;
+
+/** The logged-in account with online play set up: whose session the server is asked with. */
+const sessionUid = ({ user, userData }: AccountState) => (user && userData?.playKey ? user.uid : undefined);
+
+/**
+ * Logged in, but the account's data is not there: on its way as the launcher starts, or its server did not answer.
+ * Asked now the list would go without a session, and the answer to a stranger is that there are no tournaments.
+ */
+const sessionPending = ({ user, userData }: AccountState) => user != null && userData == null;
 
 /**
  * Every tournament the launcher has read (docs/design/tournaments-ui.md §5), by code, and the list. A page reads
@@ -90,12 +101,20 @@ export const useTournaments = create(
           return { reads };
         }),
       refreshList: async () => {
+        if (sessionPending(useAccount.getState())) {
+          // (useOwnTournaments asks once the account's data is there.)
+          return;
+        }
+        const uid = sessionUid(useAccount.getState());
         const asked = ++listAsked;
         try {
           const list = await tournamentApi.list();
           if (asked === listAsked) {
             listReadAt = Date.now();
             set({ list, listError: undefined });
+            if (uid) {
+              rememberShown(uid, list.visible !== false);
+            }
             useTournamentNotifications.getState().fromList(list);
           }
         } catch (err) {
@@ -243,18 +262,37 @@ export function onTournamentNotice(notice: TournamentNotice) {
 
 /** The player's own running tournaments, read for the called set in the sidebar (on every page). */
 export async function refreshOwnTournaments() {
+  if (sessionPending(useAccount.getState())) {
+    return;
+  }
   const store = useTournaments.getState();
   await store.refreshList();
   const running = (useTournaments.getState().list?.mine ?? []).filter((t) => t.phase === "running");
   await Promise.all(running.slice(0, MAX_OWN).map((t) => store.refresh(t.code)));
 }
 
-/** Keeps the player's own running tournaments read while logged in (mounted once, in the sidebar). */
+/** The account that what is read belongs to; null before the first. */
+let readFor: string | undefined | null = null;
+
+/**
+ * Keeps the player's own running tournaments read while logged in (mounted once, in the sidebar). The sidebar goes
+ * while Settings is open and comes back after it: what was read stays, and only another account starts anew.
+ */
 export function useOwnTournaments() {
-  const uid = useAccount((s) => (s.user && s.userData?.playKey ? s.user.uid : undefined));
+  const user = useAccount((s) => s.user?.uid);
+  const uid = useAccount(sessionUid);
+  const pending = useAccount(sessionPending);
   useEffect(() => {
-    useTournaments.getState().clear();
-    useTournamentNotifications.getState().start(uid);
+    if (readFor !== user) {
+      readFor = user;
+      useTournaments.getState().clear();
+      useTournamentNotifications.getState().start(user);
+    }
+  }, [user]);
+  useEffect(() => {
+    if (pending) {
+      return;
+    }
     // Once: it says whether the Tournaments page shows. From here on the server says when to ask again.
     void (uid ? refreshOwnTournaments() : useTournaments.getState().refreshList());
     const timer = setInterval(() => {
@@ -264,15 +302,18 @@ export function useOwnTournaments() {
       }
     }, NEWS_MS);
     return () => clearInterval(timer);
-  }, [uid]);
+  }, [user, uid, pending]);
 }
 
 /**
- * Whether the sidebar shows the Tournaments page: once the list has come, unless the server says tournaments are
- * hidden from this player (tournaments.md §12.1). Not before, so a player they are hidden from never sees it flash.
+ * Whether the sidebar shows the Tournaments page: as the list says once it has come (tournaments.md §12.1). Until
+ * then as it was for this account the last time, so it is there at once for a player who has it, and one it is hidden
+ * from never sees it flash.
  */
 export function useTournamentsShown(): boolean {
-  return useTournaments((s) => s.list != null && s.list.visible !== false);
+  const shown = useTournaments((s) => (s.list ? s.list.visible !== false : null));
+  const user = useAccount((s) => s.user?.uid);
+  return shown ?? (user != null && wasShown(user));
 }
 
 /** Reads an open page again now and then, while nothing tells the launcher that it changed. */

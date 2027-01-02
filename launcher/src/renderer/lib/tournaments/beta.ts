@@ -23,3 +23,30 @@ export const isNotInBeta = (err: unknown) => err instanceof Error && err.message
 
 export const showBetaPopup = (popup: BetaPopup) => useBetaPopup.setState({ popup });
 export const closeBetaPopup = () => useBetaPopup.setState({ popup: null });
+
+/** The accounts on this computer that tournaments were there for when the server last said (their uids). */
+const SHOWN_KEY = "TOURNAMENTS_SHOWN";
+
+function shownUids(): string[] {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(SHOWN_KEY) ?? "[]");
+    return Array.isArray(stored) ? stored.filter((uid) => typeof uid === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+export const wasShown = (uid: string) => shownUids().includes(uid);
+
+/** Kept over restarts: the Tournaments page is in the sidebar before the server has answered. */
+export function rememberShown(uid: string, shown: boolean) {
+  const before = shownUids();
+  if (before.includes(uid) === shown) {
+    return;
+  }
+  try {
+    localStorage.setItem(SHOWN_KEY, JSON.stringify(shown ? [...before, uid] : before.filter((u) => u !== uid)));
+  } catch {
+    // (No room: asked again at the next start, as for a new account.)
+  }
+}
