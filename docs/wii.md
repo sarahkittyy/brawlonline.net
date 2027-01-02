@@ -585,7 +585,8 @@ but then the loader waits the whole 20 seconds unless there is a drive in each.
 
 **Brawl on USB or SD needs a cIOS**, d2x in slot 249 as a rule: the loader gives it the drive in the disc's place, which no IOS of
 Nintendo's can do. Without one it says nothing, the screen goes black and the game doesn't start. The app says so on the home screen
-(`usb_ios.h`: "Brawl on USB needs cIOS 249 (d2x) on this Wii.") and leaves Play on. card.txt has a line "cIOS:" for
+(`usb_ios.h`: "Brawl can't start from USB without cIOS 249 (d2x). Use the disc.") and leaves Play on.
+With Sources on Auto and the disc in the Wii, Play takes the disc then (bug #1294). card.txt has a line "cIOS:" for
 each of slots 200 to 255; v65280 is an empty one of Nintendo's. A cIOS that is there can still be too old,
 or on the wrong base, for the drive: that looks the same.
 

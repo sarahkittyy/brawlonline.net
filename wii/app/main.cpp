@@ -331,6 +331,8 @@ static void findMedia() {
     snprintf(ui::sources,sizeof ui::sources,"SD %s    USB %s    Disc %s",
              media::label(card),media::label(drive),disc);
     auto game=sources::pick(chosen.image,usbInfo.copies,sdInfo.copies);
+    // Auto takes the disc when this Wii can't start the image it found (usb_ios.h).
+    if(chosen.image==sources::Auto && game!=sources::Disc && !strcmp(disc,"in") && usbios::missing()) game=sources::Disc;
     auto &scan=game==sources::SD?sdInfo:usbInfo;
     bool ok=scan.copies==1 && scan.sizesOk==1 && !scan.unavailable;
     auto how=game==sources::SD?start::SdImage:game==sources::USB?start::Usb:start::Disc;

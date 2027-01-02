@@ -19,5 +19,7 @@ static bool missing() {
     }
     return known;
 }
-static constexpr const char* hint="Brawl on USB needs cIOS 249 (d2x) on this Wii.",*const hintSd="Brawl on SD needs cIOS 249 (d2x) on this Wii.";
+// It says what happens, and what works without one: with "needs cIOS 249 (d2x) on this Wii" a player went on pressing Play (bug #1294).
+static constexpr const char* hint="Brawl can't start from USB without cIOS 249 (d2x). Use the disc.",
+    *const hintSd="Brawl can't start from SD without cIOS 249 (d2x). Use the disc.";
 }
