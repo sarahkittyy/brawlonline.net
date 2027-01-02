@@ -176,6 +176,48 @@ fn several_are_told_apart() {
     assert_eq!(names(vec![fox("PlFxNr.dat", "", 1.0), fox("PlFxOr.dat", "Or", 1.0)]), [""]);
     let twice = |far| [fox("PlFxNr cat.dat", "", far), fox("PlFxOr cat.dat", "Or", far + 1.0), fox("PlFxOr dog.dat", "Or", far + 2.0)];
     assert_eq!(names(twice(1.0).into()), ["Neutral", "cat Orange", "dog"]);
+    // (A pack of one for each fighter, each in an archive of its own.)
+    let marth = |path: &str| file(path, dat("PlyMars5K_Share_joint", 1.0));
+    assert_eq!(names(vec![fox("Fox - The Dawn King.zip/PlFxNrMod.dat", "", 1.0), marth("Marth - The High King.zip/PlMsNrMod.dat")]), ["Fox - The Dawn King", "Marth - The High King"]);
+    assert_eq!(names(vec![fox("PlFxNr.dat", "", 1.0), marth("PlMsNr.dat")]), ["Neutral", "Neutral"]);
+}
+
+/// `dat`'s triangle on the second joint and not the top one, and mixed: it follows the third.
+fn on_a_joint_of_the_body() -> Vec<u8> {
+    let (top, second, third, object, mesh): (usize, usize, usize, u32, usize) = (0, 0x160, 0x1A0, 0x40, 0x80);
+    let costume = dat("PlyMario5K_Share_joint", 1.0);
+    let word = |at: usize| u32::from_be_bytes(costume[at..at + 4].try_into().unwrap()) as usize;
+    let (size, count) = (word(4), word(8));
+    let mut data = costume[32..32 + size].to_vec();
+    let mut pointers: Vec<u32> = (0..count).map(|i| word(32 + size + 4 * i) as u32).filter(|&p| p as usize != top + 16).collect();
+    let (mixes, mix) = (size, size + 8);
+    data.resize(size + 24, 0);
+    let mut put = |at: usize, v: u32| data[at..at + 4].copy_from_slice(&v.to_be_bytes());
+    put(top + 4, 1 << 1);
+    put(second + 4, 1);
+    put(mesh + 12, 0x2000_0001);
+    put(mix + 4, 1f32.to_bits());
+    for (at, to) in [(second + 16, object), (mesh + 20, mixes as u32), (mixes, mix as u32), (mix, third as u32)] {
+        pointers.push(at as u32);
+        put(at, to);
+    }
+    let rest = &costume[32 + size + 4 * count..];
+    let whole = 32 + data.len() + 4 * pointers.len() + rest.len();
+    let mut out = [whole as u32, data.len() as u32, pointers.len() as u32, 1, 0, 0, 0, 0].map(u32::to_be_bytes).concat();
+    out.extend(data);
+    out.extend(pointers.into_iter().flat_map(u32::to_be_bytes));
+    out.extend(rest);
+    out
+}
+
+#[test]
+fn a_mesh_of_a_joint_in_the_body_is_as_seen_from_it() {
+    let file = on_a_joint_of_the_body();
+    let body = dat::Dat::open(&file).unwrap().body().unwrap();
+    let points = &body.parts[0].points;
+    // (The joint stands one above the top one, and the points are of where they stood with the whole body.)
+    assert_eq!(points.iter().map(|p| p.place).collect::<Vec<_>>(), [[0.0, 1.0, 0.0], [1.0, 1.0, 0.0], [0.0, 2.0, 0.0]]);
+    assert!(points.iter().all(|p| p.blended && p.hangs == [(2, 1.0)]));
 }
 
 #[test]

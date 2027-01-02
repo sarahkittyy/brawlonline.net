@@ -1205,6 +1205,32 @@ describe("SkinsPage", () => {
     await waitFor(() => expect(screen.queryByTestId("skin-next-start")).toBeNull());
   });
 
+  it("lists all skins of a pack for several fighters", async () => {
+    library();
+    await waitFor(() => expect(items()).toHaveLength(2));
+    const kings = [
+      skin({ sha256: "e".repeat(64), name: "Kings (8 skins) (Fox - The Dawn King)", kind: 7 }),
+      skin({ sha256: "f".repeat(64), name: "Kings (8 skins) (Marth - The High King)", kind: 19 }),
+    ];
+    skins.importLink.mockResolvedValueOnce({
+      added: kings,
+      refused: [],
+      packs: 0,
+      songs: [],
+      refusedSongs: [],
+      stages: [],
+    });
+    skins.library.mockResolvedValue({ skins: [METAL, ODD, ...kings], folder: "C:/x" });
+    fireEvent.click(screen.getByTestId("skins-import"));
+    fireEvent.click(await screen.findByText("Import from URL"));
+    fireEvent.change(await screen.findByTestId("skins-link-input"), { target: { value: "https://x.example/a.zip" } });
+    fireEvent.click(screen.getByRole("button", { name: "Import" }));
+    await waitFor(() => expect(useSkinsView.getState().ownSearch).toBe("Kings (8 skins)"));
+    await waitFor(() => expect(items()).toHaveLength(2));
+    expect(screen.getByText("Fox - The Dawn King")).toBeTruthy();
+    expect(screen.getByText("Marth - The High King")).toBeTruthy();
+  });
+
   it("clears out the skins that are off, and the cache", async () => {
     const other = skin({ sha256: "e".repeat(64), name: "Other" });
     skins.library.mockImplementation(async () => ({

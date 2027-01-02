@@ -28,7 +28,7 @@ use ppo_brawl_assets::formats::gx::gx_format;
 use std::collections::HashMap;
 
 /// Counted up when the same file becomes another costume than before: those kept are made again.
-pub const VERSION: u32 = 4;
+pub const VERSION: u32 = 5;
 /// The turn of a part that is there for its depth alone.
 const DEPTH_ALONE: u8 = 10;
 /// The bones that show what Melee has in files of its own: Fox's and Falco's blasters at their sides, Ness's bat. They

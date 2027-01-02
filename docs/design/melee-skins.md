@@ -39,6 +39,9 @@ What the real skins needed beyond the plain case:
   other by depth, flat as he is (a mouth wraps around a rounded body, and its far half must not show). Those the author marked
   (bit 27 of a material's flags, such as eyes) go over whatever is there. The pictures' drawer (`costume_render`) does so too.
 - Jigglypuff's hat is a second skeleton beside her: the game puts it on joint 6, whatever place the file gives it.
+- A part whose points follow several joints keeps them as they stood with the whole body, in all of Melee's own. That holds for
+  parts of the top joint alone: tools also hang a crown or a cape from a joint in the body, and its points are as seen from
+  that one (`mixed_from` in `dat.rs`, as the game has it).
 - A part that is wholly see-through is one the author hid: it is left out.
 - A costume with more textures than the game has memory for gets smaller ones (512, 256, then 128).
 
@@ -81,6 +84,10 @@ and what a thing hits and how it flies is in files no costume has.
 - He is flat and turns around by being mirrored, so his plain pieces are drawn from both sides: some skins have them one-sided,
   and lost their colour facing one way. A piece with a picture keeps the author's side.
 
+A pack with one costume for each fighter, each in its own folder or archive, has the skins named by those ("Falco - The Sky
+King"): the files all say "Neutral". After an import of several fighters' skins Downloaded lists those alone, by a search for the
+mod's name, as they'd be far apart otherwise.
+
 The pictures (portrait, battle portrait, stock icon) are drawn from the new costume (skins-library.md §5.1). The ones a Melee
 skin ships with are of another size and another pose, and aren't used. For these, the body is told from the other models
 in the file by name (`Shd`: a shadow; `Wpn`: a weapon): a very plain body has fewer triangles than its own shadow.
@@ -122,5 +129,8 @@ With the differences of the skeletons taken into account, 266 costumes were made
 Melee's own plain costumes were drawn next to Project+'s: the same poses, tails and capes included. In the game: a low-polygon Luigi,
 SpongeBob and Patrick, a banana of Mr. Game & Watch's, Mewtwo, Marth, Zelda, Ganondorf, Fox and Peach standing, moving and
 attacking, and an online match as Mewtwo without a desync.
+
+Kings of Melee (post 17732, 8 fighters) has its crowns, capes and furs on joints in the body: all 8 pass the online check, and
+Marth, Falco and Fox of them were photographed moving in the game.
 
 Not tried yet: the steel look of the Metal Box, a real Wii, and EmissaryRecomp.

@@ -9,6 +9,7 @@ use crate::fighters::{Fighter, FIGHTERS};
 use crate::import::ArchiveFile;
 use crate::pack::packed_costume;
 use std::cell::RefCell;
+use std::collections::HashSet;
 
 /// The largest costume file read (the largest on SSBM Nucleus is 4 MB).
 pub const MAX_FILE: u64 = 8 << 20;
@@ -200,6 +201,14 @@ impl One {
     fn folder(&self) -> &str {
         self.path.rsplit('/').nth(1).unwrap_or_default()
     }
+
+    /// The folder's name, or that of the archive in the archive it is in ("Falco - The Sky King.zip").
+    fn folder_word(&self) -> String {
+        let folder = self.folder();
+        let low = folder.to_ascii_lowercase();
+        let end = [".zip", ".rar", ".7z"].iter().find(|e| low.ends_with(*e)).map_or(0, |e| e.len());
+        folder[..folder.len() - end].trim().to_owned()
+    }
 }
 
 /// The Melee costumes of `files`: each one's fighter here, what tells it from the others (empty: there are none), its
@@ -253,12 +262,15 @@ pub fn costumes(files: Vec<ArchiveFile>) -> Vec<(&'static Fighter, String, Strin
     }
     with.extend(nanas.into_iter().map(|n| (n, None)));
 
-    // What tells them apart: the colours, else the names their author gave the files, else the folders.
+    // What tells them apart: in a pack of a folder for each fighter, the folders (its files are all "Neutral"); the colours, else the names their author gave the files, else the folders.
     let same_fighter = |a: &One, b: &One| a.fighter.code == b.fighter.code;
     let tells = |say: &dyn Fn(&One) -> String, one: &One| {
         let own = say(one);
         !own.is_empty() && with.iter().filter(|(o, _)| same_fighter(o, one) && say(o) == own).count() == 1
     };
+    let folders: HashSet<String> = with.iter().map(|(o, _)| o.folder_word()).filter(|f| !f.is_empty()).collect();
+    let fighters: HashSet<&str> = with.iter().map(|(o, _)| o.fighter.code).collect();
+    let by_folder = folders.len() == with.len() && fighters.len() == with.len();
     let names: Vec<String> = with
         .iter()
         .map(|(one, _)| {
@@ -266,11 +278,12 @@ pub fn costumes(files: Vec<ArchiveFile>) -> Vec<(&'static Fighter, String, Strin
                 &One::colour_word,
                 &One::own_words,
                 &|o: &One| format!("{} {}", o.own_words(), o.colour_word()).trim().to_owned(),
-                &|o: &One| o.folder().to_owned(),
-                &|o: &One| format!("{} {}", o.folder(), o.stem()).trim().to_owned(),
+                &One::folder_word,
+                &|o: &One| format!("{} {}", o.folder_word(), o.stem()).trim().to_owned(),
             ];
             match with.len() {
                 1 => String::new(),
+                _ if by_folder => one.folder_word(),
                 _ => ways.iter().find(|say| tells(say, one)).map_or_else(|| one.stem().to_owned(), |say| say(one)),
             }
         })

@@ -55,6 +55,7 @@ import { useAutoArt } from "./use_auto_art";
 import { useBackCloses } from "./use_back_closes";
 import { useOpenMod } from "./use_open_mod";
 import { useThumbnails } from "./use_thumbnails";
+import { packSearch } from "./variant";
 
 const TABS: { id: SkinsTab; label: () => string; icon: React.ReactNode }[] = [
   { id: "characters", label: Messages.characters, icon: <CheckroomIcon /> },
@@ -167,7 +168,8 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
     (result: ImportResult) => {
       setError(result.added.length === 0 ? refusalText(result) : null);
       if (result.added.length > 0) {
-        show({ ownKind: null, ownSearch: "", reveal: result.added[0].sha256 });
+        // (Skins of several fighters are far apart in the list: it has what came alone.)
+        show({ ownKind: null, ownSearch: packSearch(result.added), reveal: result.added[0].sha256 });
       }
       return window.launcher.skins.library().then((lib) => {
         // (What is new is on already, if there was room.)

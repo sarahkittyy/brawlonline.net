@@ -200,6 +200,28 @@ struct Attribute {
     array: Option<usize>,
 }
 
+/// The top of a skeleton, and a joint that one's mesh may be hung on (`JOBJ_SKELETON_ROOT`, `JOBJ_SKELETON`).
+const SKELETON_TOP: u32 = 1 << 1;
+const SKELETON: u32 = 1 << 0;
+
+/// From where a mixed mesh of `joint`'s keeps its points to where they stood with the whole body, as the game has it. None:
+/// they are there already, as all of Melee's own are, whose mixed meshes are the top joint's. Tools hang a crown or a cape
+/// from a joint in the body, and then its points are as seen from there.
+fn mixed_from(joints: &[Joint], flags: &[u32], joint: usize) -> Result<Option<Mat>> {
+    if flags[joint] & SKELETON_TOP != 0 {
+        return Ok(None);
+    }
+    let Some(of) = std::iter::successors(Some(joint), |&j| joints[j].parent).find(|&j| flags[j] & (SKELETON_TOP | SKELETON) != 0) else {
+        return Ok(None);
+    };
+    let bound = || joints[of].unbind.inverse().ok_or_else(damaged);
+    if of == joint {
+        return bound().map(Some);
+    }
+    let there = joints[of].world.inverse().ok_or_else(damaged)?.times(&joints[joint].world);
+    Ok(Some(if flags[of] & SKELETON_TOP != 0 { there } else { bound()?.times(&there) }))
+}
+
 const NORMAL_OR_COLOUR: [usize; 6] = [2, 3, 4, 2, 3, 4];
 
 impl Dat<'_> {
@@ -267,6 +289,7 @@ impl Dat<'_> {
 
     fn model(&self, root: usize, mut hat: Option<usize>) -> Result<Body> {
         let mut joints: Vec<Joint> = Vec::new();
+        let mut kinds: Vec<u32> = Vec::new();
         let mut objects = Vec::new();
         let mut number_of = HashMap::new();
         // (Children before brothers, as the game numbers them.)
@@ -303,6 +326,7 @@ impl Dat<'_> {
             let number = joints.len();
             number_of.insert(at, number);
             joints.push(Joint { parent, world, unbind });
+            kinds.push(flags);
             if let Some(next) = self.pointer(at + 12)? {
                 left.push((next, parent));
             }
@@ -339,6 +363,11 @@ impl Dat<'_> {
                     body.notes.push(format!("object {number} changes its shape and was left out"));
                 } else {
                     self.mesh(m, flags, joint, &number_of, &mut part)?;
+                    if let Some(from) = if flags & 0x3000 == 0x2000 { mixed_from(&body.joints, &kinds, joint)? } else { None } {
+                        for p in &mut part.points {
+                            (p.place, p.normal, p.blended) = (from.point(p.place), from.normal(p.normal), true);
+                        }
+                    }
                     triangles += part.triangles.len();
                     if triangles > MAX_TRIANGLES {
                         return Err("The Melee costume has too many triangles.".into());
