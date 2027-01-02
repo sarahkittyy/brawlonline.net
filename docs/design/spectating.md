@@ -265,6 +265,7 @@ The ballpark: CPU, RAM and disk allow **thousands** of concurrent games, far bey
     - It catches up to live as any switch does.
     - The launcher fetches `/v1/live` once at that moment, so this works even when the Spectate tab isn't showing.
     - A set's next game is not the end of the stream: Auto play stays for game 2, as without it.
+    - **Clip mode holds a set's game at its end too**, with or without Auto play (2027-01-02, bug report #1288: a clip of a game's last seconds was lost as the next game started). Clip mode left there, "Next game in 5 s." counts down first, with the same X (this game stays until Play); left before the end, the game plays on and the next one follows with no countdown. The Close setting's countdown waits for clip mode as well. Play at the game's end in clip mode plays the clip again. (`HeldForClip` in `ReplayPlayback.cpp`.)
     - Auto play **overrides** "Close Dolphin after a spectated game ends" (the user, 2026-10-13): with Auto play on, Dolphin never closes at a stream's end. With no other live game, it holds the last frame with "Waiting for the next live game…" and the launcher polls `/v1/live` every 3 s until one starts.
     - Turning Auto play off while watching takes effect at the next end.
   - **Why not close at once:** that cuts off the last KO and the result. **Why not black:** an empty window looks broken and gives the spectator nothing to do. Clicking another game from the end screen switches to it, as always.

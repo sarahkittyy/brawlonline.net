@@ -93,6 +93,10 @@
 // counts down "Next game in N s." (an X stays, clip mode holds it), then the state is "next" (the
 // launcher plays the next live game, or says it waits for one in `banner`); X makes it "ended"
 // for good. The status adds "nextIn" (seconds) while it counts.
+//
+// Clip mode holds a spectated game at its end, whatever comes next: a set's next game waits, and
+// Dolphin does not close. Left there with the next game waiting, the same countdown runs before it
+// plays (state "between", "nextIn"); X stays on this game until Play.
 
 #pragma once
 
@@ -192,8 +196,8 @@ OverlayView GetOverlayView();
 // GetOverlayView gives when no comm file is followed.
 void SetRoomWatchOverlay(const std::string& text);
 
-// Auto play's countdown at a spectated stream's end: shown, until when (none: it ran out and the
-// launcher is getting the next game). Any thread.
+// The countdown at a spectated game's end, Auto play's or the one after clip mode: shown, until when
+// (none: it ran out and the launcher is getting the next game). Any thread.
 struct NextCountdown
 {
   bool shown = false;
@@ -208,7 +212,7 @@ NextCountdown GetNextCountdown();
 bool BetweenGames();
 // The countdown's X: stay on this game (any thread but the GPU thread: it takes the playback lock).
 void CancelNext();
-// The overlay's clip mode, which holds the countdown (any thread, every frame).
+// The overlay's clip mode, which holds the game at its end (any thread, every frame).
 void SetClipMode(bool on);
 
 // Multiview (docs/design/multiview.md): a cell of the launcher's Multiview window is a playback

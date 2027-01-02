@@ -751,8 +751,9 @@ struct PlaybackMark
 };
 void SetPlaybackMarks(std::vector<PlaybackMark> marks);
 // The overlay's clip mode (Clip): playing pauses each time it reaches frame `end` as at a clip's
-// end, also after a seek back to before it (-1: none).
-void SetPlaybackStop(s64 end);
+// end, also after a seek back to before it (-1: none). `start`: the clip's first frame: Play, held
+// at the game's end, plays the clip again from there instead of leaving the game (-1: it leaves).
+void SetPlaybackStop(s64 end, s64 start = -1);
 // Ends a playback (its match ends at the next loop top, and the game then leaves it).
 void StopPlayback();
 // A stopped playback's game is still in its match: the next replay arms once this is false

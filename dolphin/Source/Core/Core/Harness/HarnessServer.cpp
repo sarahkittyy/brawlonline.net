@@ -1993,9 +1993,9 @@ Result CmdReplayComm(const Args& args)
 }
 
 // replay_control {action: pause|play|toggle|step|back|jump|seek|speed|faster|slower|live|highlight|
-// stop, arg}: the playback controls (seconds for jump, a frame for seek, a factor for speed; live:
+// stop, arg, start}: the playback controls (seconds for jump, a frame for seek, a factor for speed; live:
 // Go live; highlight: a click on the seek bar's mark `arg`; stop: clip mode's end at frame `arg`,
-// -1 none, Session::SetPlaybackStop).
+// -1 none, the clip's `start`, Session::SetPlaybackStop).
 Result CmdReplayControl(const Args& args)
 {
   using Gprb::Session::PlaybackCommand;
@@ -2017,7 +2017,9 @@ Result CmdReplayControl(const Args& args)
   };
   if (cmd == "stop")
   {
-    Gprb::Session::SetPlaybackStop(static_cast<s64>(arg));
+    const picojson::value* start = Find(args, "start");
+    Gprb::Session::SetPlaybackStop(static_cast<s64>(arg),
+                                   start && start->is<double>() ? static_cast<s64>(start->get<double>()) : -1);
     return Gprb::Session::PlaybackStatus();
   }
   for (const auto& [name, command] : COMMANDS)
@@ -2099,8 +2101,8 @@ Result CmdReplayTraining(const Args& args)
   return r;
 }
 
-// replay_next {action: "cancel" | "clip_mode" | "clip_mode_off"}: Auto play's countdown at a
-// spectated stream's end (ReplayPlayback.h): its X, or the overlay's clip mode on or off (which
+// replay_next {action: "cancel" | "clip_mode" | "clip_mode_off"}: the countdown to the next game at
+// a spectated game's end (ReplayPlayback.h): its X, or the overlay's clip mode on or off (which
 // holds it). Returns the comm status.
 Result CmdReplayNext(const Args& args)
 {

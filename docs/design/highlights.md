@@ -420,8 +420,9 @@ handle go seeks there too, so the screen shows the frame chosen (hovered: "Clip 
 press elsewhere on the bar still seeks. The row says "Clip 1:03 -
 1:23 (20 s): Move the start and end position.", and the buttons are **Cancel clip** and **Save as highlight** ("Clip
 saved to Replays > Highlights > Manual Clips" on screen). Clip mode ends with either, or when
-another replay is armed (a spectated set's next game). A live game's clip ends at the live edge at
-the latest.
+another replay is armed. A spectated game holds at its end for it: a set's next game waits until
+clip mode is left (spectating.md §6.2, bug report #1288), and Play there plays the clip again. A
+live game's clip ends at the live edge at the latest.
 
 The overlay is drawn on the GPU thread, so it never waits on the session's lock: the CPU thread
 holds that lock while it waits for the GPU (a match's start flushes the GPU in `StartRunning`). A

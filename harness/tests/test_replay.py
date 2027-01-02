@@ -962,6 +962,131 @@ def test_launcher_comm_file_saves_manual_clips(backend: OnlineBackend,
     assert not _status(v)["next"]["shown"]
 
 
+class _ClipHold:
+    """Clip mode at a spectated game's end (bug report #1288), on a viewer that follows `comm`: each
+    case is a request of its own, so they can also run one by one."""
+
+    def __init__(self, v: Game, file_status: Callable[[], dict[str, Any]], comm: Path, game: Path) -> None:
+        self.v, self.file_status, self.comm, self.game = v, file_status, comm, game
+
+    def request(self, command: str, games: int, over: bool = True, close: bool = False) -> None:
+        tmp = self.comm.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"mode": "mirror", "commandId": command, "streamOver": over, "closeOnEnd": close,
+                                   "queue": [{"path": str(self.game), "cut": False}] * games}))
+        tmp.replace(self.comm)
+
+    def control(self, action: str, **kw: Any) -> None:
+        self.v.c.call("replay_control", action=action, **kw)
+
+    def clip_at_the_end(self, command: str, games: int, **kw: Any) -> tuple[int, int]:
+        """The request's first game, held at its end with clip mode on: its serial, its last frame."""
+        before = _status(self.v).get("serial", 0) if self.file_status().get("commandId") != command else 0
+        self.request(command, games, **kw)
+        st = _wait(lambda: (lambda s: s if self.file_status().get("commandId") == command and s["started"] and
+                            s["serial"] != before else None)(_status(self.v)), 300, f"{command} to play")
+        last = st["last_frame"]
+        self.v.c.call("replay_next", action="clip_mode")
+        self.control("stop", arg=last, start=last - 120)
+        self.control("seek", arg=last - 120)
+        self.control("play")
+        self.held(st["serial"], f"{command}'s end")
+        return st["serial"], last
+
+    def held(self, serial: int, what: str) -> None:
+        """At its end, and still there two seconds later (the next game was armed within 0.3 s)."""
+        _wait(lambda: (lambda s: s["at_end"] or s["serial"] != serial)(_status(self.v)) or None, 180, what)
+        time.sleep(2)
+        st = _status(self.v)
+        assert st["serial"] == serial and st["at_end"] and st["paused"], (what, st)
+
+    def leave_clip_mode(self) -> None:
+        self.v.c.call("replay_next", action="clip_mode_off")
+        self.control("stop", arg=-1)
+
+    def countdown(self) -> None:
+        fs = _wait(lambda: (lambda fs: fs if "nextIn" in fs else None)(self.file_status()), 10, "the countdown")
+        assert fs["index"] == 0 and fs["state"] == "between" and 3 < fs["nextIn"] <= 5 and not fs["splash"], fs
+        assert _status(self.v)["next"] == {"shown": True, "waiting": False}
+
+    def next_game(self, serial: int, timeout: float) -> None:
+        _wait(lambda: self.file_status().get("index") == 1 or None, timeout, "the next game")
+        _wait(lambda: (lambda s: s["started"] and s["serial"] != serial)(_status(self.v)) or None, 120,
+              "the next game to play")
+
+    def counts_down(self) -> None:
+        serial, last = self.clip_at_the_end("H1", 2)
+        fs = self.file_status()
+        assert fs["index"] == 0 and "nextIn" not in fs and not fs["splash"], fs
+        # Play there plays the clip again; it does not go on to the next game.
+        self.control("toggle")
+        _wait(lambda: (lambda s: not s["at_end"] and s["shown"] < last - 30)(_status(self.v)) or None, 20,
+              "the clip to play again")
+        self.held(serial, "the clip's end again")
+        # Out of clip mode: "Next game in 5 s.", then the next game.
+        self.leave_clip_mode()
+        self.countdown()
+        assert _status(self.v)["serial"] == serial
+        self.next_game(serial, 10)
+
+    def stays(self) -> None:
+        # The countdown's X: this game stays, sought and played to its end again too, until Play.
+        serial, last = self.clip_at_the_end("H2", 2)
+        self.leave_clip_mode()
+        self.countdown()
+        self.v.c.call("replay_next", action="cancel")
+        time.sleep(6)
+        fs = self.file_status()
+        assert fs["index"] == 0 and "nextIn" not in fs and not fs["splash"], fs
+        assert not _status(self.v)["next"]["shown"]
+        self.control("seek", arg=last - 60)
+        self.control("play")
+        _wait(lambda: not _status(self.v)["at_end"] or None, 20, "the seek back")
+        self.held(serial, "its end again")
+        self.control("play")
+        self.next_game(serial, 10)
+
+    def comes_while_clipping(self) -> None:
+        # The set's next game is queued while the clip is made; clip mode left before the end, the
+        # game plays on to its end and the next one follows with no countdown.
+        serial, last = self.clip_at_the_end("H3", 1, over=False)
+        self.request("H3", 2)
+        self.held(serial, "the next game queued")
+        self.control("seek", arg=last - 120)
+        _wait(lambda: not _status(self.v)["at_end"] or None, 20, "the seek back")
+        self.leave_clip_mode()
+        self.control("play")
+        self.next_game(serial, 10)
+        assert "nextIn" not in self.file_status()
+
+    def does_not_close(self) -> None:
+        # "Close Dolphin after a spectated game ends" waits for clip mode too.
+        serial, _ = self.clip_at_the_end("H4", 1, close=True)
+        time.sleep(5)
+        fs = self.file_status()
+        assert fs["state"] == "ended" and "closeIn" not in fs, fs
+        self.leave_clip_mode()
+        fs = _wait(lambda: (lambda fs: fs if "closeIn" in fs else None)(self.file_status()), 10, "the close's countdown")
+        assert fs["closeIn"] > 3 and _status(self.v)["serial"] == serial, fs
+
+
+@pytest.mark.slow
+def test_clip_mode_holds_a_spectated_game(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                          gpu_backend: str) -> None:
+    """Bug report #1288: a clip of a spectated game's last seconds, in a set whose next game was
+    there: played to its end in clip mode, the viewer went on to the next game with the clip
+    unsaved. Clip mode holds the game at its end; left there, the next game counts down first, with
+    an X that stays."""
+    fa, out = _recorded_direct_game(backend, dolphin, gpu_backend, "clip-hold", ("uma", "vito"))
+    v, inst, file_status = _comm_viewer(backend, dolphin, gpu_backend, fa, out, live=True)
+    if isinstance(inst, RecompInstance):
+        pytest.skip("EmissaryRecomp's overlay is drawn here and says its own clip mode each frame, off")
+    hold = _ClipHold(v, file_status, out / "playback-comms.json", Path(fa.path))
+    hold.counts_down()
+    hold.stays()
+    hold.comes_while_clipping()
+    hold.does_not_close()
+
+
 @pytest.mark.slow
 def test_launcher_comm_file_renders_highlights(backend: OnlineBackend,
                                               dolphin: Callable[..., DolphinInstance],

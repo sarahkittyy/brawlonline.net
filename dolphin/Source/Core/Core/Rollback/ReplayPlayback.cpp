@@ -225,6 +225,9 @@ std::optional<std::chrono::steady_clock::time_point> s_next_at;
 bool s_next_cancelled = false;
 bool s_next_go = false;
 std::atomic<bool> s_clip_mode{false};
+// Spectating: the armed game holds at its end for clip mode, or for the countdown after it, though
+// the set's next game is there (HeldForClip).
+bool s_clip_held = false;
 // Spectating, between two games (BetweenGames): when the splash comes up (none: a game plays, or
 // nothing follows), and whether it is up.
 // Held at the end of a game's ending, it stays this long first; a game that goes on to its next one
@@ -501,6 +504,7 @@ void ArmCurrent()
   s_next_at.reset();
   s_next_cancelled = false;
   s_next_go = false;
+  s_clip_held = false;
   if (s_index >= s_request.paths.size())
   {
     s_state = "ended";
@@ -811,12 +815,47 @@ picojson::object StatusLocked()
   return o;
 }
 
+// Mirror (under s_mutex): whether the armed game still holds at its end with the set's next game
+// there. In clip mode it does: the match went on to the next game while a clip of its last seconds
+// was being made (bug report #1288). Clip mode left at the end, "Next game in N s." counts down
+// first, as Auto play's does, and its X stays for good (Play goes on); left earlier, the game plays
+// on to its end and the next one follows as ever.
+bool HeldForClip(bool at_end)
+{
+  const bool next = s_index + 1 < s_request.paths.size();
+  if (s_clip_mode.load(std::memory_order_relaxed))
+  {
+    s_clip_held = true;
+    if (next)
+      s_next_at.reset();
+    return true;
+  }
+  if (!s_clip_held)
+    return false;
+  if (!next || (!at_end && !s_next_cancelled))
+  {
+    s_clip_held = false;
+    return false;
+  }
+  if (s_next_cancelled)
+    return true;
+  const auto now = std::chrono::steady_clock::now();
+  if (!s_next_at)
+    s_next_at = now + NEXT_AFTER;
+  if (now < *s_next_at)
+    return true;
+  s_next_at.reset();
+  s_clip_held = false;
+  return false;
+}
+
 // Mirror (under s_mutex): the armed game's file as it grows, and the set's next game once it is
 // queued (the armed one then ends its match at its end instead of holding there).
-void FollowMirror()
+void FollowMirror(bool at_end)
 {
   const std::string& path = s_request.paths[s_index];
-  const bool hold = s_index + 1 >= s_request.paths.size();
+  const bool held = HeldForClip(at_end);
+  const bool hold = held || s_index + 1 >= s_request.paths.size();
   const bool cut = s_index < s_request.cut.size() && s_request.cut[s_index];
   const u64 size = ::File::Exists(path) ? ::File::GetSize(path) : 0;
   if (size == s_mirror_size && hold == s_mirror_hold && cut == s_mirror_cut)
@@ -856,6 +895,12 @@ void MirrorAtEnd(const picojson::object& st)
     s_state = "between";
     // (The splash says that the next game is coming.)
     Session::SetPlaybackBanner("");
+    // (Held for a clip with the next game there: this game stays on screen.)
+    if (s_clip_held && s_index + 1 < s_request.paths.size())
+    {
+      s_splash_at.reset();
+      return;
+    }
     AwaitNextGame(SPLASH_AFTER_HOLD);
     return;
   }
@@ -891,7 +936,8 @@ void MirrorAtEnd(const picojson::object& st)
     }
     return;
   }
-  if (!s_request.close_on_end || s_close_cancelled)
+  // (Clip mode holds the close too: it counts from the start once clip mode is left.)
+  if (!s_request.close_on_end || s_close_cancelled || s_clip_mode.load(std::memory_order_relaxed))
   {
     s_close_at.reset();
     Session::SetPlaybackBanner(s_request.banner);
@@ -1193,7 +1239,7 @@ void Step()
     return;
   }
   if (s_request.mirror)
-    FollowMirror();
+    FollowMirror(get_bool("at_end"));
   const std::string phase = st.at("phase").is<std::string>() ? st.at("phase").get<std::string>() : "";
   if (phase == "error")
   {
@@ -1257,9 +1303,10 @@ void UpdateNavView()
     v = s_request.nav;
   if (s_armed && !s_request.render)
     v.armed_path = s_armed_path;
-  // Auto play's countdown, or its wait for the next game once it ran out.
+  // Auto play's countdown, or its wait for the next game once it ran out; or a set's after a clip.
   Playback::NextCountdown n;
-  if (s_request.mirror && s_request.auto_play && !s_next_cancelled && (s_next_at || s_next_go))
+  if (s_request.mirror && (s_request.auto_play || s_clip_held) && !s_next_cancelled &&
+      (s_next_at || s_next_go))
   {
     n.shown = true;
     n.waiting = !s_next_at;
@@ -1883,7 +1930,7 @@ bool BetweenGames()
 void CancelNext()
 {
   std::lock_guard lk(s_mutex);
-  if (!s_request.mirror || !s_request.auto_play)
+  if (!s_request.mirror || (!s_request.auto_play && !s_clip_held))
     return;
   s_next_cancelled = true;
   s_next_at.reset();
@@ -1891,7 +1938,7 @@ void CancelNext()
   if (s_state == "next")
     s_state = "ended";
   Session::SetPlaybackBanner("");
-  NOTICE_LOG_FMT(BRAWLBACK, "replay: auto play's next game cancelled");
+  NOTICE_LOG_FMT(BRAWLBACK, "replay: the next game's countdown cancelled");
   UpdateNavView();
   WriteStatus();
 }

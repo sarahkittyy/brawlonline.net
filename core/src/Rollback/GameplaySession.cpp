@@ -1139,6 +1139,7 @@ struct State
     bool clip_armed = false;
     // The overlay's clip mode (SetPlaybackStop): its end, set by any seek to before it (-1: none).
     s64 stop_end = -1;
+    s64 stop_start = -1;  // the clip's first frame (-1: not told)
     bool stop_armed = false;
     bool clip_ff = false;
     // A replay's long seek forward (past the frames played, so no keyframe near it): its
@@ -12036,11 +12037,15 @@ void SetPreviewStill(bool still)
   s_preview_still = still;
 }
 
-void SetPlaybackStop(s64 end)
+void SetPlaybackStop(s64 end, s64 start)
 {
   std::lock_guard<std::recursive_timed_mutex> lk(s.mutex);
   auto& pb = s.pb;
   if (s.mode != Mode::Playback || !pb.file)
+    return;
+  pb.stop_start = end >= 0 ? start : -1;
+  // (Only the start moved: a stop already passed stays passed, or Play would pause at once.)
+  if (pb.stop_end == end)
     return;
   pb.stop_end = end;
   // (Set from where it is shown: a line ahead of it pauses there.)
@@ -12066,6 +12071,13 @@ void PlaybackControl(PlaybackCommand command, double arg)
     pb.catch_up = false;
     pb.ff_until = -1;
     pb.seek_to = -1;
+  }
+  // Clip mode, held at the game's end: nothing is left to play, and going on would leave the game
+  // (spectating, for the set's next one) with the clip unsaved. The clip plays again.
+  if (pb.at_end && pb.paused && pb.stop_end >= 0 && pb.stop_start >= 0 &&
+      (command == PlaybackCommand::Play || command == PlaybackCommand::TogglePause))
+  {
+    pb.seek_to = pb.stop_start;
   }
   switch (command)
   {
