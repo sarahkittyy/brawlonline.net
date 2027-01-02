@@ -28,7 +28,22 @@ animated again.
 | `model.rs` | Writes the model file around Project+'s bones. |
 | `find.rs` | Finds the costumes in an archive by what is in them, pairs Popo with Nana, and names the variants. |
 
-`VERSION` in `mod.rs` is counted up when the same file converts to another costume than before.
+### Made again when the converter gets better (`library/remade.rs`)
+
+A skin is converted once, when it is brought in, so a mistake of the converter would stay with everyone who had it by then.
+
+- The library keeps what each Melee skin was made from beside it: `<sha256>.melee`, compressed (the costume's file, Nana's, the
+  fighter's own). Nothing is downloaded again, and a player's own `.dat` may be gone.
+- The skin's entry says what made it (`madeBy`). That is a number of the converter's and the picture drawer's source, worked out by
+  `build.rs`: any change of that code makes the skins due, and there is no version to count up. Where nothing comes out otherwise, the
+  skin stays the same file.
+- Some seconds after the launcher's start, and not while a game is open, those of another converter are made again. Each takes its own
+  place: name, switch, place in the game and the pictures the player gave it (`given`) stay. The pictures drawn of it are drawn again.
+- It is made on the costume of Project+'s it stands for already, which the others see. That may be one of the Brawl disc's.
+- One that would come out worse (not usable, or no longer safe online) or can't be made stays as it is, and is tried again at the
+  next start.
+- The entry remembers what it was called before (`was`): a profile finds it by that. Those files go at the next start, as a game
+  may have just started with them.
 
 What the real skins needed beyond the plain case:
 

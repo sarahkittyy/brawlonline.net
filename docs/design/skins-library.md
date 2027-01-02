@@ -44,6 +44,8 @@ commit that made this branch client-side is one removal, so reverting it brings 
   - `slot` and `fileNo`: set only while the skin is enabled, and local to this machine
   - `enabled`, `name`, `source` (`file` or `gamebanana` with mod id, file id and page), `addedAt`
   - `checks` (§4), `hasCsp`, `hasStc`, `hasBp`
+  - `madeBy`, `given`, `was`: of a skin made from a Melee costume, for making it again (melee-skins.md); what it was made
+    from is beside it as `<sha256>.melee`
   - `origin`, `fileSha256`: the costume's path in what was imported, and the SHA-256 of its file there (§8.1)
   - `custom`: the kinds of picture the player gave it (`csp`, `stc`, `bp`); `picturesAt`: when one last changed
     (milliseconds), so the pictures file for matches (§8) is made again

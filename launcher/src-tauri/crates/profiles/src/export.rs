@@ -84,7 +84,8 @@ pub type SkinFiles = (LibrarySkin, PathBuf, Vec<(String, PathBuf)>);
 /// (As the library finds it: `Library::find`.)
 fn find<'a>(skins: &'a [SkinFiles], c: &SkinChoice) -> Option<&'a SkinFiles> {
     let same_file = |s: &&SkinFiles| c.file_sha256.is_some() && s.0.file_sha256 == c.file_sha256;
-    skins.iter().find(|s| s.0.sha256 == c.sha256).or_else(|| skins.iter().find(same_file))
+    let was = |s: &&SkinFiles| s.0.was.contains(&c.sha256);
+    skins.iter().find(|s| s.0.sha256 == c.sha256).or_else(|| skins.iter().find(was)).or_else(|| skins.iter().find(same_file))
 }
 
 fn size(path: &Path) -> u64 {

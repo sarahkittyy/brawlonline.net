@@ -3,6 +3,8 @@
 //!     cargo run -p ppo-skins --example try_mods -- hd <netplay User> <build> [<catalog>]   a game's HD textures installed, from another games store
 //!     ... -- pack <netplay User> <build> <folder or archive>                    a texture pack of one's own
 //!     ... -- import <netplay User> <user_data> <file, folder or link>...         what the page's import does with them (bring_in.rs)
+//!     ... -- start <netplay User> <user_data>                                   what the launcher does by itself after its start
+//!     ... -- remake <user_data> <card> [--disc <dir>]                       Melee's skins an older launcher made (remade.rs)
 //!     ... -- folders <netplay User> <build>=<card>...                           what EmissaryRecomp is told (stdout)
 //!     ... -- stock <card> <kind> <slot> <out>                                   a costume's own pictures (PNG)
 //!     ... -- look <user_data> <card> [--disc <dir>] <mod file>...               a mod checked, not installed (looked.rs)
@@ -65,7 +67,7 @@ fn main() -> Result<(), String> {
             let name = ppo_skins::texture_packs::import(&of(1)?, &of(2)?, &[PathBuf::from(of(3)?)], None, &|_| Ok(()))?;
             println!("{name} in {:.1} s", at.elapsed().as_secs_f32());
         }
-        "import" => {
+        what @ ("import" | "start") => {
             let run = tokio::runtime::Runtime::new().map_err(|e| e.to_string())?;
             let _in = run.enter();
             let mut registry = ppo_ipc::Registry::new();
@@ -80,6 +82,12 @@ fn main() -> Result<(), String> {
                 stages: None,
             };
             ppo_skins::setup::setup(&mut registry, ppo_ipc::Events::new(ppo_ipc::RecordedEvents::new()), setup);
+            if what == "start" {
+                let left = || ppo_skins::library::Library::open(Path::new(&args[2])).outdated().len();
+                println!("{} another converter made", left());
+                run.block_on(tokio::time::sleep(std::time::Duration::from_secs(40)));
+                println!("{} left", left());
+            }
             for path in &args[3..] {
                 let at = Instant::now();
                 let call = if path.starts_with("https://") {
@@ -98,6 +106,18 @@ fn main() -> Result<(), String> {
                     Err(e) => println!("{path}: {e}"),
                 }
             }
+        }
+        "remake" => {
+            let disc = disc.as_ref().map(|d| ppo_skins::pack::disc_reader(d, None));
+            let (mut lib, card) = (ppo_skins::library::Library::open(Path::new(&of(1)?)).with_disc(disc), PathBuf::from(of(2)?));
+            println!("{} skins, {} another converter made", lib.all().len(), lib.outdated().len());
+            let at = Instant::now();
+            let made = lib.make_again(&card);
+            println!("{} made again in {:.1} s", made.len(), at.elapsed().as_secs_f32());
+            for (was, now) in lib.take_remade(made)? {
+                println!("  {:?}: {} -> {}", lib.get(&now).map(|s| &s.name), &was[..12], &now[..12]);
+            }
+            println!("left: {}", lib.outdated().len());
         }
         "folders" => {
             let builds: Vec<BuildCard> = args[2..]

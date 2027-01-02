@@ -41,6 +41,7 @@ use std::borrow::Cow;
 use std::collections::btree_map::{BTreeMap, Entry};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 pub mod shared;
 
@@ -749,7 +750,7 @@ fn art_drawn(wanted: &Wanted, lock: &Lock, user_data: &Path, events: &Events) ->
                 Some(art) => {
                     with_library(&lock, &user_data, move |lib| {
                         let mut asked = KINDS.iter().zip(&art).filter(|(k, _)| kinds.contains(**k));
-                        asked.try_for_each(|(k, img)| lib.set_picture(&sha, k, img))
+                        asked.try_for_each(|(k, img)| lib.set_drawn(&sha, k, img))
                     })
                     .await
                 }
@@ -1091,6 +1092,41 @@ fn skins_json(library: &Library, card: &str) -> Value {
     json!({ "skins": skins, "folder": library.files().to_string_lossy() })
 }
 
+/// How long after the launcher's start Melee's skins are made again, and how long it waits for a game to end.
+const REMAKE_AFTER: Duration = Duration::from_secs(8);
+const REMAKE_WAIT: Duration = Duration::from_secs(30);
+
+/// Makes the skins again that an older launcher made of Melee's, once after a start and while no game is open. The page is
+/// told of each, as of new pictures.
+async fn remake(lock: Lock, user_data: PathBuf, card: Arc<dyn Fn() -> String + Send + Sync>, playing: Arc<dyn Fn() -> bool + Send + Sync>, changed: impl Fn(&str, &str)) {
+    tokio::time::sleep(REMAKE_AFTER).await;
+    let no_game = || async {
+        while playing() {
+            tokio::time::sleep(REMAKE_WAIT).await;
+        }
+    };
+    no_game().await;
+    // (Without the library's turn: this takes a while, and the page isn't kept waiting.)
+    let (u, at) = (user_data.clone(), card());
+    let made = tokio::task::spawn_blocking(move || {
+        let lib = open_library(&u);
+        lib.sweep();
+        lib.make_again(Path::new(&at))
+    });
+    let made = made.await.unwrap_or_default();
+    if made.is_empty() {
+        return;
+    }
+    no_game().await;
+    match with_library(&lock, &user_data, move |lib| lib.take_remade(made)).await {
+        Ok(skins) => {
+            LOG.info(format!("Skins from Melee made again by this launcher: {} changed", skins.len()));
+            skins.iter().for_each(|(was, now)| changed(was, now));
+        }
+        Err(e) => LOG.warn(format!("Skins from Melee not made again: {}", e.message)),
+    }
+}
+
 /// Registers the endpoints; answers the library for the imports'.
 pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> Shelf {
     let _ = DISC.set(deps.disc.clone());
@@ -1113,6 +1149,15 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
         playing: deps.playing.clone(),
         on_drawn: art_drawn(&wanted, &lock, &user_data, &events),
     });
+
+    // (A tool has no runtime, or ends before it is time.)
+    if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+        let (t, e) = (thumbs.clone(), events.clone());
+        runtime.spawn(remake(lock.clone(), user_data.clone(), deps.card.clone(), deps.playing.clone(), move |was, now| {
+            t.forget(was);
+            e.emit(SKINS_PICTURES_MADE, json!({ "sha256": now, "made": true }));
+        }));
+    }
 
     let (l, u, card) = (lock.clone(), user_data.clone(), deps.card.clone());
     registry.handle(SKINS_LIBRARY, move |_: ppo_ipc::Empty| {

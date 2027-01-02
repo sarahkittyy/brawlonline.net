@@ -8,8 +8,11 @@ use super::{convert_to_fit, Source};
 use crate::fighters::{Fighter, FIGHTERS};
 use crate::import::ArchiveFile;
 use crate::pack::packed_costume;
+use flate2::{read::ZlibDecoder, write::ZlibEncoder, Compression};
+use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 use std::collections::HashSet;
+use std::io::{Read, Write};
 
 /// The largest costume file read (the largest on SSBM Nucleus is 4 MB).
 pub const MAX_FILE: u64 = 8 << 20;
@@ -154,6 +157,61 @@ impl Costume {
         };
         let made = convert_to_fit(&sources, stock, fits)?;
         Ok(packed.take().unwrap_or_else(|| packed_costume(&made.arc)))
+    }
+}
+
+/// What [`Costume::to_bytes`] begins with.
+#[derive(Serialize, Deserialize)]
+struct Kept {
+    path: String,
+    fighter: String,
+    colour: String,
+    nana: Option<String>,
+    /// How long the costume's file is, Nana's, and the fighter's own.
+    sizes: [usize; 3],
+    /// The fighter's own file is all there is.
+    #[serde(default)]
+    alone: bool,
+}
+
+impl Costume {
+    /// All it is made of, to make it again: `path` and `file` as they came.
+    pub fn to_bytes(&self, path: &str, file: &[u8]) -> Result<Vec<u8>, String> {
+        let alone = self.props.as_deref() == Some(file);
+        let nana = self.nana.as_ref().map_or(&[][..], |n| &n.0);
+        let props = self.props.as_deref().filter(|_| !alone).unwrap_or_default();
+        let kept = Kept {
+            path: path.to_owned(),
+            fighter: self.fighter.code.to_owned(),
+            colour: self.colour.clone(),
+            nana: self.nana.as_ref().map(|n| n.1.clone()),
+            sizes: [file.len(), nana.len(), props.len()],
+            alone,
+        };
+        let kept = serde_json::to_vec(&kept).map_err(|e| e.to_string())?;
+        let mut out = ZlibEncoder::new(Vec::new(), Compression::default());
+        [&(kept.len() as u32).to_be_bytes(), &kept[..], file, nana, props].iter().try_for_each(|part| out.write_all(part)).map_err(|e| e.to_string())?;
+        out.finish().map_err(|e| e.to_string())
+    }
+
+    /// Of [`to_bytes`](Costume::to_bytes): its path, its file and the rest.
+    pub fn from_bytes(bytes: &[u8]) -> Result<(String, Vec<u8>, Costume), String> {
+        let bad = || "the file it was made from is damaged".to_owned();
+        let mut all = Vec::new();
+        ZlibDecoder::new(bytes).take(4 * MAX_FILE).read_to_end(&mut all).map_err(|_| bad())?;
+        let mut at = 0_usize;
+        let mut next = |size: usize| {
+            let part = all.get(at..at.checked_add(size)?)?;
+            at += size;
+            Some(part)
+        };
+        let head = next(4).and_then(|b| b.try_into().ok()).map(u32::from_be_bytes).ok_or_else(bad)?;
+        let kept: Kept = next(head as usize).and_then(|b| serde_json::from_slice(b).ok()).ok_or_else(bad)?;
+        let [file, nana, props] = kept.sizes.map(|size| next(size).map(<[u8]>::to_vec));
+        let (file, nana, props) = (file.ok_or_else(bad)?, nana.ok_or_else(bad)?, props.ok_or_else(bad)?);
+        let props = if kept.alone { Some(file.clone()) } else { Some(props).filter(|p| !p.is_empty()) };
+        let costume = Costume { fighter: by_code(&kept.fighter).ok_or_else(bad)?, colour: kept.colour, nana: kept.nana.map(|colour| (nana, colour)), props };
+        Ok((kept.path, file, costume))
     }
 }
 

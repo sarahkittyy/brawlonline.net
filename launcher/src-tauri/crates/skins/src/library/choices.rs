@@ -39,10 +39,11 @@ impl Library {
         self.skins.iter().map(of).filter(|c| c.on() || c.fallback.is_some()).collect()
     }
 
-    /// The skin that is kept as `sha256`, else the one made of the same file.
+    /// The skin that is kept as `sha256`, or was before it was made again, else the one made of the same file.
     pub fn find(&self, sha256: &str, file_sha256: Option<&str>) -> Option<&LibrarySkin> {
         let same_file = |s: &&LibrarySkin| file_sha256.is_some() && s.file_sha256.as_deref() == file_sha256;
-        self.get(sha256).or_else(|| self.skins.iter().find(same_file))
+        let was = |s: &&LibrarySkin| s.was.iter().any(|w| w == sha256);
+        self.get(sha256).or_else(|| self.skins.iter().find(was)).or_else(|| self.skins.iter().find(same_file))
     }
 
     /// Exactly `choices`: every other skin is off. (Those no longer here, or that can't be used, are left out.)

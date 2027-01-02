@@ -27,8 +27,9 @@ use ppo_brawl_assets::formats::brres::{build_plt0, build_tex0, decode_tex0, pars
 use ppo_brawl_assets::formats::gx::gx_format;
 use std::collections::HashMap;
 
-/// Counted up when the same file becomes another costume than before: those kept are made again.
-pub const VERSION: u32 = 5;
+/// What this launcher's converter is known by (build.rs): a skin that another one made is made again
+/// (library/remade.rs).
+pub const MADE_BY: &str = env!("MELEE_MADE_BY");
 /// The turn of a part that is there for its depth alone.
 const DEPTH_ALONE: u8 = 10;
 /// The bones that show what Melee has in files of its own: Fox's and Falco's blasters at their sides, Ness's bat. They

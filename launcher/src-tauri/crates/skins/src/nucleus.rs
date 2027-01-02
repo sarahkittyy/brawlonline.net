@@ -200,7 +200,7 @@ impl Post {
         let files = || self.files.iter().flatten();
         // (What was made of it before holds while its files are the same and are made the same way: looked.rs keeps it.)
         let parts: Vec<String> = files().map(|f| format!("{:?}{:?}", f.filename, f.sha256)).collect();
-        let same = sha256_hex(format!("{}\n{}", crate::melee::VERSION, parts.join("\n")).as_bytes());
+        let same = sha256_hex(format!("{}\n{}", crate::melee::MADE_BY, parts.join("\n")).as_bytes());
         ListingFile {
             id: u64::from_str_radix(&same[..12], 16).unwrap_or(0),
             name: format!("{}.zip", self.id),

@@ -427,3 +427,86 @@ fn an_eye_is_drawn_over_the_face_it_is_in() {
     assert_eq!(depth(0), Some(1 | 3 << 1 | 1 << 4));
     assert_eq!(depth(material::OVER_ALL), Some(1 | 7 << 1 | 1 << 4));
 }
+
+/// A library with a skin that an older converter made, which was called "Old": its file, and the name of the skin.
+fn with_an_old_one(name: &str) -> (Library, String) {
+    let mut lib = Library::open(&temp_dir(name));
+    let found = || find_skins(vec![file("PlMrNr.dat", dat("PlyMario5K_Share_joint", 1.0))]).remove(0);
+    let mut old = found();
+    (old.pac, old.melee) = (Tall.file(0, 0).unwrap(), None);
+    let sha = lib.add(vec![old], None, SkinSource::File, "Old").unwrap().added[0].sha256.clone();
+    let new = found();
+    std::fs::write(lib.files().join(format!("{sha}.melee")), new.melee.unwrap().to_bytes(&new.path, &new.pac).unwrap()).unwrap();
+    (lib, sha)
+}
+
+#[test]
+fn what_a_skin_was_made_from_is_kept_whole() {
+    let round = |files: Vec<ArchiveFile>| {
+        for skin in find_skins(files) {
+            let (melee, first) = (skin.melee.unwrap(), &skin.pac);
+            let bytes = melee.to_bytes("a/b.dat", first).unwrap();
+            let (path, again, other) = Costume::from_bytes(&bytes).unwrap();
+            assert!(path == "a/b.dat" && again == *first && other.props() == melee.props() && other.with_nana() == melee.with_nana());
+            assert!(bytes == other.to_bytes("a/b.dat", &again).unwrap());
+            assert!(Costume::from_bytes(&bytes[..bytes.len() / 2]).is_err() && Costume::from_bytes(&[]).is_err());
+        }
+    };
+    round(vec![file("a.dat", dat("PlyPopo5K_Share_joint", 1.0)), file("b.dat", dat("PlyNana5K_Share_joint", 2.0))]);
+    round(vec![file("PlGwNr.dat", dat("PlyGamewatch5K_Share_joint", 1.0)), file("PlGw.dat", own_file("ftDataGamewatch", 8, 1.0, GREG))]);
+    round(vec![file("PlGw.dat", own_file("ftDataGamewatch", 8, 1.0, GREG))]);
+}
+
+#[test]
+fn a_skin_an_older_launcher_made_is_made_again_in_its_place() {
+    let (mut lib, old) = with_an_old_one("melee-again");
+    let red = crate::extra_slots::Image { width: 1, height: 1, rgba: vec![255, 0, 0, 255] };
+    lib.set_enabled(&old, true).unwrap();
+    lib.rename(&old, "Mine").unwrap();
+    lib.set_picture(&old, "csp", &red).unwrap();
+    let choices = lib.choices();
+
+    let made = lib.remake(&lib.outdated(), None, &Tall);
+    let changed = lib.take_remade(made).unwrap();
+    let skin = lib.all()[0].clone();
+    assert_eq!((lib.all().len(), &changed[..]), (1, &[(old.clone(), skin.sha256.clone())][..]));
+    assert!(skin.sha256 != old && skin.enabled && skin.name == "Mine" && skin.was == [old.clone()]);
+    assert_eq!(lib.pictures(&skin.sha256)[0].as_ref().map(|p| p.rgba.clone()), Some(red.rgba), "the player's own picture stays");
+    assert_eq!(crate::library::sha256_hex(&std::fs::read(lib.pac_path(&skin.sha256)).unwrap()), skin.sha256);
+    // A profile made before still has it on.
+    lib.set_enabled(&skin.sha256, false).unwrap();
+    lib.choose(&choices).unwrap();
+    assert!(lib.all()[0].enabled);
+    // (A game may have just started with the old one: its file goes at the next start.)
+    assert!(lib.pac_path(&old).is_file());
+    lib.sweep();
+    assert!(!lib.pac_path(&old).is_file() && lib.pac_path(&skin.sha256).is_file());
+    // And it is done once.
+    assert!(lib.outdated().is_empty());
+    lib.remove(&skin.sha256).unwrap();
+    assert_eq!(std::fs::read_dir(lib.files()).unwrap().count(), 0);
+}
+
+#[test]
+fn a_skin_brought_in_again_isnt_there_twice_once_the_old_one_is_made_again() {
+    let (mut lib, old) = with_an_old_one("melee-twice");
+    lib.set_enabled(&old, true).unwrap();
+    let made = lib.remake(&lib.outdated(), None, &Tall);
+    let mut new = find_skins(vec![file("PlMrNr.dat", dat("PlyMario5K_Share_joint", 1.0))]).remove(0);
+    (new.pac, _) = as_projects(&new, 0, Some(&Tall)).map(|(p, s)| (crate::pack::prepare_for_card(&p, "", new.fighter, s, Some(&Tall)).0, s)).unwrap();
+    new.melee = None;
+    let now = lib.add(vec![new], None, SkinSource::File, "New").unwrap().added[0].sha256.clone();
+    lib.take_remade(made).unwrap();
+    assert_eq!(lib.all().iter().map(|s| (&s.sha256, s.enabled)).collect::<Vec<_>>(), [(&now, true)]);
+}
+
+#[test]
+fn a_skin_that_would_get_worse_stays() {
+    let (mut lib, old) = with_an_old_one("melee-worse");
+    // (Of another fighter's skeleton.)
+    let bad = find_skins(vec![file("PlMrNr.dat", dat("PlyMario5K_Share_joint", 0.0))]).remove(0);
+    let at = lib.files().join(format!("{old}.melee"));
+    std::fs::write(&at, &bad.melee.unwrap().to_bytes("x", b"no costume").unwrap()).unwrap();
+    let made = lib.remake(&lib.outdated(), None, &Tall);
+    assert!(made.is_empty() && lib.take_remade(made).unwrap().is_empty() && lib.all()[0].sha256 == old);
+}

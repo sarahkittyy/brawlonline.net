@@ -47,12 +47,20 @@ impl Library {
         }
         std::fs::write(&place, png).map_err(failed)?;
         self.change(sha256, |s| {
-            if !s.custom.iter().any(|k| k == kind) {
-                s.custom.push(kind.to_owned());
+            for list in [&mut s.custom, &mut s.given] {
+                if !list.iter().any(|k| k == kind) {
+                    list.push(kind.to_owned());
+                }
             }
             has(s, kind).into_iter().for_each(|h| *h = true);
             s.pictures_at = Some(now_ms());
         })
+    }
+
+    /// Gives a skin a picture drawn of it, which is drawn again when the skin is made again.
+    pub fn set_drawn(&mut self, sha256: &str, kind: &str, img: &Image) -> Result<(), String> {
+        self.set_picture(sha256, kind, img)?;
+        self.change(sha256, |s| s.given.retain(|k| k != kind))
     }
 
     /// Takes the player's picture off a skin: it has its mod's again, or none.
@@ -65,6 +73,7 @@ impl Library {
         let back = std::fs::rename(&mods, &place).is_ok();
         self.change(sha256, |s| {
             s.custom.retain(|k| k != kind);
+            s.given.retain(|k| k != kind);
             has(s, kind).into_iter().for_each(|h| *h = back);
             s.pictures_at = Some(now_ms());
         })
