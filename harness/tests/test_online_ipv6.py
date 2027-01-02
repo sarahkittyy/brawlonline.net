@@ -427,3 +427,39 @@ def test_match_goes_on_over_a_spare_port(backend4: OnlineBackend,
     assert "asking it to send to our port" not in _log(b.inst)
     for g in (a, b):
         g.c.mm_cancel()
+
+
+@pytest.mark.gpu
+def test_a_spare_port_that_gets_nothing_does_no_harm(backend4: OnlineBackend,
+                                                    dolphin: Callable[..., DolphinInstance],
+                                                    gpu_backend: str, tmp_path: Any) -> None:
+    """Bug report #1302: one player's spare ports never get anything, as behind a NAT that gives
+    every port another number outside (PPR_GPRB_TEST_SPARE_DEAD). A match begins on the ports it
+    connected on: 0.2.85 opened a spare one on both sides at once. And when both hear nothing for a
+    moment, so that both ask for a spare port at the same time, the match goes on: the one whose
+    port works moves to it, and the other hears it there. B's request comes first (B hears A a
+    moment later, PPR_GPRB_TEST_DROP_IN4_FILE), as on a real connection: A then told B that it
+    hears it on B's dead port only."""
+    from test_online_game import _connected_direct
+    cut, deaf = tmp_path / "drop-ipv4", tmp_path / "drop-in4"
+    env = {"PPR_GPRB_TEST_DROP_IPV4_FILE": str(cut)}
+    a, b, _, _ = _connected_direct(backend4, dolphin, gpu_backend, "spare-dead", ("yan", "zoe"),
+                                   env=(env, {**env, "PPR_GPRB_TEST_SPARE_DEAD": "1",
+                                              "PPR_GPRB_TEST_DROP_IN4_FILE": str(deaf)}))
+    _running((a, b), 300)
+    assert all(_peer(g)["spare_port"] == 0 and _peer(g)["moved_port"] == 0 for g in (a, b))
+    assert all("asking it to send to our port" not in _log(g.inst) for g in (a, b))
+    for f in (deaf, cut):
+        f.write_text("x")
+    _wait(lambda: all("asking it to send to our port" in _log(g.inst) for g in (a, b)), 10,
+          "both asking for a spare port")
+    cut.unlink()
+    _wait(lambda: "does not hear us on its port" in _log(a.inst), 3, "b's request at a")
+    deaf.unlink()
+    _wait(lambda: _peer(a)["spare_port"] and _peer(b)["moved_port"], 5, "a's spare port in use")
+    _running((a, b), 720)   # past the 3 s b tries its own, and the 7.2 s that ended the match
+    assert _peer(b)["moved_port"] == _peer(a)["spare_port"] != 0
+    assert _peer(a)["moved_port"] == 0
+    for g in (a, b):
+        assert "peer timed out" not in _log(g.inst)
+        g.c.mm_cancel()

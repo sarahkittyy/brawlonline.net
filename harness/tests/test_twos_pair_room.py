@@ -206,6 +206,27 @@ def test_pair_room_partners_who_cannot_connect_leave_the_queue(
     assert q["queues"]["twos"] == 0, q
 
 
+def test_pair_room_that_loses_its_connection_in_the_countdown(
+        backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str, tmp_path: Any) -> None:
+    """The connection between the partners dies while the pair room starts (PPR_GPRB_TEST_DROP_IPV4_FILE;
+    bug report #1302), once its song has started and before its GO (game frame 100): both are back on
+    the party's CSS, out of the queue. They used to stand in the room for good, without the Sandbag
+    and unable to move."""
+    cut = tmp_path / "drop-ipv4"
+    a, b = _pair(backend, dolphin, gpu_backend, "lost-in-countdown", env={"PPR_GPRB_TEST_DROP_IPV4_FILE": str(cut)})
+    _search_both(a, b)
+    def frame(g: Game) -> int:
+        return int.from_bytes(g.c.read_mem(GAME_FRAME, 4), "big") if g.scene() == "scMelee" else 0
+    _wait(lambda: online_set.gstatus(a.c)["phase"] == "countdown" and frame(a) >= 50, 120, "the pair room's countdown")
+    cut.write_text("x")
+    _wait(lambda: all(online_set.gstatus(g.c)["phase"] not in ("countdown", "start_barrier", "running") for g in (a, b)),
+          40, "both sessions over")
+    for g in (a, b):
+        assert "the countdown's input never came" in (g.inst.user_dir / "Logs" / "dolphin.log").read_text(errors="replace")
+        _idle_on_css(g, "back on the CSS")
+        g.shot("01-lost-in-countdown")
+
+
 def test_pair_room_stays_in_sync_under_play(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
                                             gpu_backend: str) -> None:
     """Both partners play the pair room for 80 s (random moves, the Sandbag in the middle): the two

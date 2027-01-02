@@ -165,6 +165,9 @@ namespace OnlineMatch {
     static u8 s_startFrames[4] = {0, 0, 0, 0};
     // A 2v2 party's pair room (pairHoldStart): the frames each port has held START (rolled back).
     static u8 s_pairStartFrames[4] = {0, 0, 0, 0};
+    // The match was set up as a pair room, to its end (SESSION's mode is the party's again as soon
+    // as the session is gone: hkReadyGoProcess, afterMatch).
+    static bool s_pairMatch = false;
     static u32 s_seen = 0;          // ports seen with stocks in this match (tickPlayers)
     static bool s_inMatch = false;  // a match ran since the last frame outside scMelee (offMatch)
 #ifdef WII_NATIVE
@@ -981,6 +984,7 @@ namespace OnlineMatch {
         s_clientQuitFrames = 0;
         memset(s_startFrames, 0, sizeof(s_startFrames));
         memset(s_pairStartFrames, 0, sizeof(s_pairStartFrames));
+        s_pairMatch = se.mode == PPOM::MODE_PAIR;
         TrainingRoom::pairReset();
 #ifndef WII_PLAYER
         s_offlineReplay = se.mode == PPOM::MODE_OFFLINE;
@@ -1261,6 +1265,8 @@ namespace OnlineMatch {
         const PPOM::Session& se = PPOM::g_block.session;
         const u8 played = g_onlineMatchGame;
         g_onlineMatchGame = 0;
+        const bool pair = s_pairMatch || se.mode == PPOM::MODE_PAIR;
+        s_pairMatch = false;
         const bool lost = s_discFrames >= 0;   // DISCONNECTED or a desync: no result to show
         s_discFrames = -1;
         s_plainTeamSkins = false;
@@ -1295,7 +1301,7 @@ namespace OnlineMatch {
             ++current.seq;
         }
 #endif
-        if (se.mode == PPOM::MODE_PAIR) OnlineMenu::pairRoomEnded();
+        if (pair) OnlineMenu::pairRoomEnded();
         else if (quitter >= 0) OnlineMenu::noteQuit(quitter);
         // (a replay's next game would only turn it back)
         if (!OnlineMenu::playsReplay()) restoreStandardCamera();
@@ -2433,9 +2439,13 @@ namespace OnlineMatch {
         op[READY_GO_STATE] = READY_GO_OVER;
     }
 
+    // By how the match was set up, not by SESSION's mode now: a session that ended before
+    // PAIR_GO_FRAME (bug report #1302) gave the rest to Brawl's own countdown, whose first step waits
+    // for a song not started yet. Ours had started it, so GO never came, and a match ends only after
+    // GO: both players stood in the room for good, without the Sandbag.
     static void hkReadyGoProcess(u8* op)
     {
-        if (!pairRoom()) {
+        if (!s_pairMatch || !g_onlineCss || !g_onlineMatchGame) {
             s_readyGoProcess(op);
             return;
         }

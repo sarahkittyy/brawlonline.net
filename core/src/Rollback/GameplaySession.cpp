@@ -2240,6 +2240,14 @@ bool TestIn4Dropped()
   return exists;
 }
 
+// Tests: PPR_GPRB_TEST_SPARE_DEAD=1: nothing that comes to this session's spare ports is taken, as
+// behind a NAT that gives every port another number outside (UpdateSpare; bug report #1302).
+bool TestSpareDead()
+{
+  static const bool dead = std::getenv("PPR_GPRB_TEST_SPARE_DEAD") != nullptr;
+  return dead;
+}
+
 // Tests: PPR_GPRB_TEST_BLOCK_PORTS=<in-game ports 1-4, e.g. "4" or "2,4">: nothing the session
 // sends reaches those players, though the matchmaking connect before it did (set on both of a
 // pair: their sessions never hear each other, as P2 and P4 of room WZBV on prod, 2026-12-07).
@@ -2359,7 +2367,7 @@ void UpdateSuggestPeers()
   std::vector<Suggest::Peer> to;
   ForEachPeer([&](int, const PeerView& p) {
     if (p.suggestions && !p.left && p.expected && p.ip && p.port != 0)
-      to.push_back({*p.ip, p.moved_port != 0 ? p.moved_port : p.port});
+      to.push_back({*p.ip, p.moved_port != 0 && p.moved ? p.moved_port : p.port});
   });
   Suggest::SetPeers(std::move(to));
 }
@@ -3723,6 +3731,10 @@ int ControlSender(const picojson::object& o, const sf::IpAddress& from, u16 from
   p.ip = from;
   p.port = from_port;
   p.confirmed = true;
+  // The network thread counted this datagram as a stranger's, so it set no time: without one the
+  // player seemed silent since ever, and 0.2.85's pair rooms and 2v2 matches began with a spare
+  // port (UpdateSpare) asked for at once, mostly by both sides (bug report #1302).
+  p.last_packet = Clock::now();
   return claim;
 }
 
@@ -4507,8 +4519,11 @@ void UpdatePaths(Clock::time_point now)
 // to another port of ours: an 'N' message with its number, every SPARE_ASK_EVERY, from our port,
 // and from the new one, which opens our router for the player. The player sends to both ports
 // until our 'N' says its packets come on the new one, and to that alone from then on; ours leave
-// from there too. Both keep their address, and only an address that is the player's already can
-// ask, so nobody else can move a match.
+// from there too. That 'N' goes to both of the player's ports while its own spare one is not
+// proven: when both asked at once and one's new port is behind a NAT that changes ports, it went
+// to that dead port alone, so the player gave ours up and took nothing we sent from it, for good
+// (bug report #1302). A late one brings the port back (OnSpareAsked). Both keep their address, and
+// only an address that is the player's already can ask, so nobody else can move a match.
 // A new port that brings nothing within SPARE_TRY (a router that changes ports, both ways dead, an
 // older build, which ignores 'N') is given up, and both are as before. The player is gone after
 // GekkoNet's 7.2 s as ever, so a second port is tried at most.
@@ -4539,10 +4554,15 @@ void AskForSpare(int slot, Clock::time_point now)
   const u8 ask[SPARE_SIZE] = {SPARE_DATAGRAM, static_cast<u8>(p.spare_port >> 8),
                               static_cast<u8>(p.spare_port & 0xFF),
                               static_cast<u8>(p.on_spare ? 1 : 0)};
-  const u16 to = p.moved_port != 0 ? p.moved_port : p.port;
-  (void)SendTo(ask, sizeof(ask), *p.ip, to);
-  if (!TestPortBlocked(*p.ip, to) && !TestIpv4Dropped())
-    (void)s.spare[slot].send(ask, sizeof(ask), *p.ip, to);
+  const auto send = [&](u16 to) {
+    (void)SendTo(ask, sizeof(ask), *p.ip, to);
+    if (!TestPortBlocked(*p.ip, to) && !TestIpv4Dropped())
+      (void)s.spare[slot].send(ask, sizeof(ask), *p.ip, to);
+  };
+  if (p.moved_port != 0)
+    send(p.moved_port);
+  if (p.moved_port == 0 || !p.moved)
+    send(p.port);
 }
 
 // Network thread, under s.mutex.
@@ -4566,7 +4586,8 @@ void UpdateSpare(Clock::time_point now, sf::SocketSelector& selector)
       p.moved_port = 0;
       UpdateSuggestPeers();
     }
-    const bool quiet = now - p.last_packet >= SPARE_QUIET;
+    const bool quiet =
+        p.last_packet != Clock::time_point{} && now - p.last_packet >= SPARE_QUIET;
     if (p.spare_port != 0 && !p.on_spare && now - p.spare_since >= SPARE_TRY)
     {
       INFO_LOG_FMT(BRAWLBACK, "gprb: nothing from P{} on our port {}: closed", slot + 1,
@@ -4625,7 +4646,9 @@ void OnSpareAsked(int slot, const u8* data)
 {
   PeerView& p = s.peers[slot];
   const u16 port = static_cast<u16>((data[1] << 8) | data[2]);
-  if (port < 1024 || port == p.port || port == p.moved_failed)
+  const bool hears = (data[3] & 1) != 0;
+  // A port given up stays so, unless the player says that our packets do come there.
+  if (port < 1024 || port == p.port || (port == p.moved_failed && !hears))
     return;
   if (port != p.moved_port)
   {
@@ -4637,9 +4660,11 @@ void OnSpareAsked(int slot, const u8* data)
     p.moved_since = Clock::now();
     UpdateSuggestPeers();
   }
-  if ((data[3] & 1) && !p.moved)
+  if (hears && !p.moved)
   {
     p.moved = true;
+    p.moved_failed = 0;
+    UpdateSuggestPeers();
     INFO_LOG_FMT(BRAWLBACK, "gprb: P{} hears us on its port {}", slot + 1, port);
   }
 }
@@ -4887,6 +4912,8 @@ void NetThread()
         if (received == 0)
           continue;
         if (!six && (TestIpv4Dropped() || (spare < 0 && TestIn4Dropped())))
+          continue;
+        if (spare >= 0 && TestSpareDead())
           continue;
         // Only control packets may come from an address that is not a peer's yet
         // (HandleControl decides); everything else must come from a peer.
