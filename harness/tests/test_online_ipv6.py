@@ -392,6 +392,43 @@ def test_match_moves_to_ipv6_when_ipv4_goes_quiet(backend6: OnlineBackend,
 
 
 @pytest.mark.gpu
+def test_short_ipv4_stops_do_not_freeze_a_match(backend6: OnlineBackend,
+                                                dolphin: Callable[..., DolphinInstance],
+                                                gpu_backend: str, tmp_path: Any) -> None:
+    """IPv4 that stops for 0.7 s again and again while IPv6 works (bug report #1283: every 62 s on
+    one player's line): too short for the move to IPv6, and each was a freeze of its length. Now
+    the inputs go over both paths 60 ms into it, and the match stays on IPv4."""
+    from test_online_game import _connected_direct
+    cut = tmp_path / "drop-ipv4"
+    env = {"PPR_GPRB_TEST_DROP_IPV4_FILE": str(cut)}
+    a, b, _, _ = _connected_direct(backend6, dolphin, gpu_backend, "ipv6-short-stops",
+                                   ("yves", "zoe"), env=(env, env))
+    _running((a, b), 660)
+    waits = re.compile(r"gprb net: frames \d+-\d+: .*waits for the peer (\d+) \((\d+) ms, "
+                       r"max ([\d.]+) ms\)")
+    before = [len(waits.findall(_log(g.inst))) for g in (a, b)]
+    stops = 6
+    for _ in range(stops):
+        cut.write_text("x")
+        time.sleep(0.7)
+        cut.unlink()
+        time.sleep(2.3)
+    _running((a, b), 660)
+    for g, n in zip((a, b), before):
+        found = waits.findall(_log(g.inst))[n:]
+        print(f"waits after the first stop: {found}")
+        assert found
+        assert max(float(m[2]) for m in found) < 150, found   # 500+ ms each without the second path
+        p = _peer(g)
+        assert p["path"] == "ipv4" and p["path_switches"] == 0, p
+        if "both_paths" in p:   # not in a build before it, for the comparison
+            assert p["both_paths"] >= stops, p
+            assert _log(g.inst).count("the inputs went over IPv6 as well") >= stops
+    for g in (a, b):
+        g.c.mm_cancel()
+
+
+@pytest.mark.gpu
 def test_match_goes_on_over_a_spare_port(backend4: OnlineBackend,
                                          dolphin: Callable[..., DolphinInstance],
                                          gpu_backend: str, tmp_path: Any) -> None:

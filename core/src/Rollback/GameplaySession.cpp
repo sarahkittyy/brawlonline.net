@@ -253,6 +253,10 @@ struct PeerView
   Clock::time_point rx4{}, rx6{}, path_note_at{}, good4_since{};
   bool hears4 = false, hears6 = false;
   u32 path_switches = 0;
+  // GekkoNet's packets to it go over both paths until then, since when nothing came from it over
+  // IPv4 (unset: it does), and how often that was (UpdateBothPaths).
+  Clock::time_point both_until{}, quiet4_since{};
+  u32 both_paths = 0;
   // A spare port (UpdateSpare). Ours for this player: its port (0: none open), when it was opened,
   // when we last asked the player to send there, whether its packets come there (ours leave from
   // there then), and how many were opened. And the player's own: the port it asked us to send to
@@ -2343,7 +2347,11 @@ void SendRaw(int slot, const std::vector<u8>& data)
   const sf::Socket::Status st = six ? s.socket6->Send(data.data(), data.size(), *p.ip6, p.port6) :
                                       SendTo4(slot, data.data(), data.size());
   TxCounts& tx = s_tx[slot];
-  ++(!data.empty() && (data[0] == 'G' || data[0] == 'B') ? tx.gekko : tx.other);
+  const bool gekko = !data.empty() && (data[0] == 'G' || data[0] == 'B');
+  ++(gekko ? tx.gekko : tx.other);
+  // IPv4 is quiet and may be back any moment: over IPv6 as well (UpdateBothPaths).
+  if (gekko && !six && p.ip6 && s.socket6 && Clock::now() < p.both_until)
+    (void)s.socket6->Send(data.data(), data.size(), *p.ip6, p.port6);
   if (st != sf::Socket::Status::Done)
   {
     ++tx.failed;
@@ -4457,6 +4465,61 @@ constexpr auto PATH_QUIET = std::chrono::milliseconds(1000);
 constexpr auto PATH_BACK = std::chrono::milliseconds(3000);
 constexpr auto PATH_BACK_MAX = std::chrono::seconds(60);
 
+// IPv4 that stops for less than that second, again and again (bug report #1283: 0.5-1.1 s every 62 s
+// on one player's line, against every opponent, while the notes kept coming over IPv6): each stop
+// was a freeze of its whole length, over before the packets had moved. In a match GekkoNet's packets
+// come every frame, so nothing over IPv4 for BOTH_QUIET already says it stopped: both players then
+// send those over both paths (GekkoNet takes whichever comes first), until BOTH_HOLD after IPv4
+// works again. The player's note says so at once (PATH_NOTE_QUIET), for an IPv4 that is dead one
+// way only. Nothing moves: a line with jitter stays on IPv4, with some packets sent twice.
+constexpr auto BOTH_QUIET = std::chrono::milliseconds(60);
+constexpr auto BOTH_HOLD = std::chrono::milliseconds(1000);
+constexpr auto BOTH_LOG = std::chrono::milliseconds(250);  // a stop this long is logged
+// A path note's bits: what its sender hears (within PATH_QUIET), and that IPv4 is quiet right now
+// (older builds send and read only the first two).
+constexpr u8 PATH_NOTE_HEARS4 = 1, PATH_NOTE_HEARS6 = 2, PATH_NOTE_QUIET = 4;
+
+void SendPathNote(const PeerView& p, Clock::time_point now)
+{
+  const bool in4 = p.rx4 != Clock::time_point{} && now - p.rx4 < PATH_QUIET;
+  const bool in6 = p.rx6 != Clock::time_point{} && now - p.rx6 < PATH_QUIET;
+  const u8 note[2] = {'K', static_cast<u8>(
+                               (in4 ? PATH_NOTE_HEARS4 : 0) | (in6 ? PATH_NOTE_HEARS6 : 0) |
+                               (p.quiet4_since != Clock::time_point{} ? PATH_NOTE_QUIET : 0))};
+  if (p.ip && p.port != 0)
+    (void)SendTo(note, sizeof(note), *p.ip, p.port);
+  (void)s.socket6->Send(note, sizeof(note), *p.ip6, p.port6);
+}
+
+// Network thread, under s.mutex, every few ms.
+void UpdateBothPaths(Clock::time_point now)
+{
+  const bool match = s.gekko && s.gekko_started && s.phase == Phase::Running;
+  ForEachPeer([&](int slot, PeerView& p) {
+    const bool quiet = match && p.ip6 && !p.left && !p.via6 && p.rx4 != Clock::time_point{} &&
+                       now - p.rx4 >= BOTH_QUIET;
+    if (!quiet)
+    {
+      if (p.quiet4_since != Clock::time_point{} && p.rx4 - p.quiet4_since >= BOTH_LOG)
+      {
+        INFO_LOG_FMT(BRAWLBACK,
+                     "gprb: nothing over IPv4 from P{} for {} ms; the inputs went over IPv6 as well",
+                     slot + 1,
+                     std::chrono::duration_cast<std::chrono::milliseconds>(p.rx4 - p.quiet4_since)
+                         .count());
+      }
+      p.quiet4_since = {};
+      return;
+    }
+    p.both_until = now + BOTH_HOLD;
+    if (p.quiet4_since != Clock::time_point{})
+      return;
+    p.quiet4_since = p.rx4;
+    ++p.both_paths;
+    SendPathNote(p, now);
+  });
+}
+
 // Under s.mutex.
 void UpdatePaths(Clock::time_point now)
 {
@@ -4490,10 +4553,7 @@ void UpdatePaths(Clock::time_point now)
                               "IPv4",
                    slot + 1, p.ip ? EndpointText(*p.ip, p.port) : std::string("?"));
     }
-    const u8 note[2] = {'K', static_cast<u8>((in4 ? 1 : 0) | (in6 ? 2 : 0))};
-    if (p.ip && p.port != 0)
-      (void)SendTo(note, sizeof(note), *p.ip, p.port);
-    (void)s.socket6->Send(note, sizeof(note), *p.ip6, p.port6);
+    SendPathNote(p, now);
   });
 }
 
@@ -4990,8 +5050,10 @@ void NetThread()
           std::lock_guard<std::recursive_timed_mutex> lk(s.mutex);
           PeerView& p = s.peers[slot];
           p.path_note_at = Clock::now();
-          p.hears4 = (buf[1] & 1) != 0;
-          p.hears6 = (buf[1] & 2) != 0;
+          p.hears4 = (buf[1] & PATH_NOTE_HEARS4) != 0;
+          p.hears6 = (buf[1] & PATH_NOTE_HEARS6) != 0;
+          if (buf[1] & PATH_NOTE_QUIET)
+            p.both_until = p.path_note_at + BOTH_HOLD;
         }
         else if (buf[0] == 'Q' && received == 9 && known)
         {
@@ -5180,6 +5242,11 @@ void NetThread()
       std::memcpy(ping.data() + 1, &us, 8);
       std::lock_guard<std::recursive_timed_mutex> lk(s.mutex);
       SendToAll(ping);
+    }
+    if (s.socket6)
+    {
+      std::lock_guard<std::recursive_timed_mutex> lk(s.mutex);
+      UpdateBothPaths(now);
     }
     if (s.socket6 && now - last_path_note >= PATH_NOTE_EVERY)
     {
@@ -12495,6 +12562,7 @@ picojson::value Status()
       p["spare_port"] = picojson::value(static_cast<double>(q.on_spare ? q.spare_port : 0));
       p["moved_port"] = picojson::value(static_cast<double>(q.moved ? q.moved_port : 0));
       p["path_switches"] = picojson::value(static_cast<double>(q.path_switches));
+      p["both_paths"] = picojson::value(static_cast<double>(q.both_paths));
       p["handle"] = picojson::value(static_cast<double>(q.handle));
       p["gekko_dropped"] = picojson::value(q.gekko_dropped);
       p["gone_frame"] = picojson::value(static_cast<double>(q.gone_frame));
