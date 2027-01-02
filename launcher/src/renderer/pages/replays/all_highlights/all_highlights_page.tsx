@@ -9,7 +9,7 @@
  * tagged, and of a player whose name or code has what is typed. The fighter picker beside it (the Skins page's) keeps
  * the rows of one fighter: its highlights, not those on it.
  * The filters under the toolbar (highlight_filter.tsx) list the highlights that fit the player's own idea of
- * one in place of the detector's; clips and favorites are never left out by it.
+ * one in place of the detector's, and those alone: no clips (they have their own lists). Favorites is not filtered.
  * Newest first unless Best first is picked: newest first is every row by its game's date, clips with
  * their game's highlights (a clip row marked with its kind's icon); best first is the highlights by
  * score, then the hotkey clips, then the manual clips, each kind under its heading.
@@ -231,6 +231,12 @@ export const AllHighlightsPage = React.memo(() => {
     }
     // (A replay that doesn't say which player recorded it is in neither mine nor my opponents'.)
     const attacker = (e: HighlightEntry) => (e.row.kind === "highlight" ? e.row.attackerPort : 0);
+    if (filtering) {
+      // Only what fits: a clip has nothing the filter measures. Listed all the same, a player's 2,618 hotkey clips were
+      // selected by Ctrl+A with the "34 highlights" the filter counted, and rendered (bug report #1275).
+      clips = [];
+      manual = [];
+    }
     if (view === "mine") {
       highlights = highlights.filter((e) => e.game.recorderPort != null && attacker(e) === e.game.recorderPort);
       clips = [];

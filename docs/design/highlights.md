@@ -683,8 +683,10 @@ The section stays under the toolbar as the list scrolls (`headerBelow` of `Highl
 high only the toolbar stays, or the rows would have no room. The button and Hide fold it away with the filter still on: the
 button has how many limits are set. The filter and whether the section is open are kept (`highlightFilter` and
 `highlightFilterOpen` in the page's local storage); Reset goes back to the detector's list. It is this tab's alone: a
-replay's own page and its seek bar keep the detector's highlights. Clips are never left out by it; in the clips', manual
-clips' and Favorites' lists the button is greyed and the section away.
+replay's own page and its seek bar keep the detector's highlights. With a filter on, All highlights has no hotkey or manual
+clips, which have nothing it measures (bug report #1275, 2027-01-01: they stayed listed until then, so a player who made
+about one a game saw "34 highlights", selected all with Ctrl+A and got a combo movie of 2,652 rows, nearly all clips of
+22 s). In the clips', manual clips' and Favorites' lists the button is greyed and the section away, and nothing is left out.
 
 The detector's results can't be filtered for this: they are the strings with a tag only (about 3 a game), without what was
 measured. More than half of the KOs of 3 moves or more have no tag. So every string of 2 moves or more (about 20 a game),

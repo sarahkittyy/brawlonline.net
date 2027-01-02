@@ -142,12 +142,12 @@ describe("the Highlights tab's filter", () => {
     expect(replayService.searchHighlightStrings).not.toHaveBeenCalled();
   });
 
-  it("lists what fits with the clips, is kept, and goes back on Reset", async () => {
+  it("lists what fits and no clips (bug report #1275), is kept, and goes back on Reset", async () => {
     const page = render(<AllHighlightsPage />);
     fireEvent.click(page.getByTestId("highlight-filter"));
     await waitFor(() => expect(replayService.findHighlightStrings).toHaveBeenCalledTimes(1));
     fireEvent.click(page.getByTestId("highlight-pick-kos"));
-    const filtered = ["a highlight 100", "a highlight 400", "a clip 700", "b highlight 200"];
+    const filtered = ["a highlight 100", "a highlight 400", "b highlight 200"];
     await waitFor(() => expect(rows(page)).toEqual(filtered));
     expect(replayService.searchHighlightStrings).toHaveBeenLastCalledWith({
       criteria: { kill: true },
@@ -204,7 +204,6 @@ describe("the Highlights tab's filter", () => {
   });
 
   it("searches once a slider is let go, and says when nothing fits", async () => {
-    replayService.getAllHighlights.mockResolvedValue({ games: [game("a", [100])], pending: 0, total: 1 });
     const page = render(<AllHighlightsPage />);
     fireEvent.click(page.getByTestId("highlight-filter"));
     const slider = page.getByTestId("highlight-filter-minMoves").querySelector("input")!;
@@ -214,7 +213,7 @@ describe("the Highlights tab's filter", () => {
     );
     // Back at its end it is no limit, and the list the detector's.
     fireEvent.change(slider, { target: { value: 2 } });
-    await waitFor(() => expect(rows(page)).toEqual(["a highlight 100"]));
+    await waitFor(() => expect(rows(page)).toEqual(["a highlight 100", "a clip 700"]));
 
     fireEvent.click(page.getByTestId("highlight-pick-no-missed"));
     await waitFor(() => expect(page.getByTestId("note").textContent).toBe("No highlights match the filter."));
