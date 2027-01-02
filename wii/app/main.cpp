@@ -319,6 +319,7 @@ static void findMedia() {
     ui::draw("Reading USB headers and part sizes...");
     if(!usbAsSd) usbdrive::check();
     auto drive=media::find(usbAsSd?"sd:/":"usb:/",usbInfo);
+    if(!usbAsSd && usbdrive::games.there) drive=media::fromTable(usbdrive::games,usbInfo);
     ui::usbAutoMiss=false;
     ui::sdInfo=sdInfo.summary(card);
     ui::usbInfo=usbInfo.summary(drive);
@@ -360,14 +361,14 @@ static void findMedia() {
     if(problem) {
         start::plan.issue=problem;
     } else if(game!=sources::Disc && scan.copies>1) start::plan.issue="Multiple copies on selected Brawl drive.";
-    else if(game!=sources::Disc && ok && !media::layout(scan.selected,scan.selectedWbfs))
+    else if(game!=sources::Disc && ok && !scan.table && !media::layout(scan.selected,scan.selectedWbfs))
         start::plan.issue=media::rename(scan.selected,scan.selectedWbfs,game==sources::SD);
     // A drive that could not be opened: why, before what the search says (bug #1269).
     if(noDrive && start::plan.issue && (start::plan.issue==start::badUsb ||
-        (usbdrive::seen && !strcmp(start::plan.issue,"Put in your Brawl disc or USB drive.")))) start::plan.issue=noDrive;
+        (usbdrive::seen && start::plan.issue==start::noBrawl))) start::plan.issue=noDrive;
     if(!scan.copies) {
         if(start::plan.issue==start::badSd) start::plan.issue=sdInfo.none(true);
-        if(start::plan.issue==start::badUsb) start::plan.issue=usbInfo.none(false);
+        if(start::plan.issue==start::badUsb || (usbInfo.beside && start::plan.issue==start::noBrawl)) start::plan.issue=usbInfo.none(false);
     }
     iosHint=game!=sources::Disc && !start::plan.issue && usbios::missing()?game==sources::USB?usbios::hint:usbios::hintSd:nullptr;
     if(start::plan.issue==start::noPack) ui::game[0]=0;   // which of its files are missing says nothing more
@@ -738,7 +739,7 @@ static bool checkScreen(bool sd,bool first) {
                     ui::report[0]=0;
                     ui::draw("Starting Brawl Online...");
                     // Recheck only the selected image, never rescan the whole drive on A.
-                    if(start::plan.game[0]!='-' && !(start::plan.imageSD?sdInfo:usbInfo).stillReadable())
+                    if(start::plan.game[0]!='-' && !(start::plan.imageSD?sdInfo.stillReadable():usbInfo.table?usbdrive::stillThere():usbInfo.stillReadable()))
                         start::plan.issue="Brawl image unreadable. Reconnect and retry.";
                     else {
 #ifdef START_TEST

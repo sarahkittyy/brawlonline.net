@@ -548,6 +548,13 @@ doesn't find, and it ends without a word on a black screen (its log stops after 
 only the SD card's name was checked (bug #1287); now Play is grey and the app says "Rename Brawl to
 wbfs/RSBE01/RSBE01.wbfs on the USB drive." Test: `tools/wii/test_brawl_names.py`.
 
+**A drive formatted as WBFS** (Wii Backup Manager, older USB loaders), the whole drive or one partition of it, has a table of games
+in place of folders and files. Project+'s loader plays from one by itself, and up to app 4 only the app refused it ("The USB
+drive is WBFS. It has to be FAT32."). Now it finds Brawl there (`wbfs_drive.h`): the game with the disc ID RSBE01, no name to get
+right. Project+ stays on the SD card. The loader takes the drive's first WBFS partition (MBR, extended or GPT, after FAT32 and NTFS
+ones too) and then looks nowhere else, so the app does the same: with Brawl as a file on a FAT32 partition beside it, it says
+"Brawl has to be on the USB drive's WBFS partition." Test: `tools/wii/test_wbfs_drive.py`.
+
 With USB or SD picked in Options > Sources and no Brawl to play there, the home screen says which it is: none in `wbfs`, a
 Brawl of another region, or a file named as Brawl that can't be read (a compressed image, say). Up to app 4 each was "No Brawl
 on the USB drive.", and so was a drive that wasn't mounted (bug #1284). card.txt has the lines "Brawl on SD:" and "Brawl on

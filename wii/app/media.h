@@ -5,6 +5,7 @@
 #include <dirent.h>
 #include <sys/stat.h>
 #include <errno.h>
+#include "wbfs_drive.h"
 
 // Local hints only. Never choose a write destination or start a title here.
 namespace media {
@@ -173,6 +174,8 @@ struct Scan {
                (selectedWbfs?complete(selected):rawComplete(selected));
     }
     bool partial=false, limited=false, unavailable=false;
+    bool table=false;            // from a WBFS partition's table of games, no file
+    bool beside=false;           // and Brawl is a file beside that partition, where the loader doesn't look
     bool every=false;            // also what is named after another game
     unsigned others=0,read=0;    // entries passed over for their name; all entries, against a broken folder without an end
     // The launcher selects USB on any name match. Track the relation to a
@@ -193,6 +196,7 @@ struct Scan {
                                "Brawl on the USB drive can't be read. Copy it again.";
         if(region) return sd?"Brawl on the SD card is not the US version.":
                              "Brawl on the USB drive is not the US version.";
+        if(table) return beside?"Brawl has to be on the USB drive's WBFS partition.":"No Brawl on the USB drive (WBFS).";
         return sd?"No Brawl in the SD card's wbfs folder.":"No Brawl in the USB drive's wbfs folder.";
     }
     // For a problem report.
@@ -202,6 +206,7 @@ struct Scan {
     }
     const char *summary(Result result) const {
         if(unavailable) return "Not connected or unreadable";
+        if(table) return copies?"Brawl on a WBFS partition":none(false);
         if(limited) return "Scan limit reached";
         if(partial) return copies?"Partial scan. Check drive.":"Read error or invalid header";
         if(copies>1) return "Multiple US images. Check selection.";
@@ -287,5 +292,16 @@ static Result find(const char *base,Scan &info) {
     info.every=true;
     budget=512;
     return scan(base,budget,info);
+}
+// A USB drive with a WBFS partition: whatever the files say, the loader plays from that alone.
+static Result fromTable(const wbfsdrive::Found &f,Scan &info) {
+    const bool files=info.copies;
+    info=Scan{};
+    info.table=true;
+    info.beside=files && !f.us;
+    info.copies=info.sizesOk=f.us;
+    info.region=f.region;
+    info.badBrawl=f.broken;
+    return f.us?US:f.broken?Unknown:f.region?Other:Missing;
 }
 }

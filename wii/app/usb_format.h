@@ -1,11 +1,11 @@
 #pragma once
 #include <string.h>
 // What is on a drive that libfat would not take: it knows FAT alone, behind a partition table of the old kind (MBR).
+// (A drive with WBFS, which has games and no files, is wbfs_drive.h's.)
 // `read`: one sector of the drive, or false. Nothing here writes.
 namespace usbformat {
-enum Kind { Unreadable, Fat, Ntfs, Exfat, Wbfs, Gpt, Other };
+enum Kind { Unreadable, Fat, Ntfs, Exfat, Gpt, Other };
 static Kind boot(const unsigned char* s) {
-    if(!memcmp(s,"WBFS",4)) return Wbfs;
     if(!memcmp(s+3,"NTFS    ",8)) return Ntfs;
     if(!memcmp(s+3,"EXFAT   ",8)) return Exfat;
     return !memcmp(s+0x36,"FAT",3) || !memcmp(s+0x52,"FAT",3)?Fat:Other;
@@ -30,7 +30,6 @@ template<class Read> static Kind look(Read read,unsigned char* sector) {
 static const char* issue(Kind k) {
     return k==Ntfs?"The USB drive is NTFS. It has to be FAT32.":
            k==Exfat?"The USB drive is exFAT. It has to be FAT32.":
-           k==Wbfs?"The USB drive is WBFS. It has to be FAT32.":
            k==Gpt?"The USB drive is GPT. It has to be MBR, with FAT32.":
            k==Other?"The USB drive's format is unknown. It has to be FAT32.":
            "The USB drive can't be read. Plug it in again.";
