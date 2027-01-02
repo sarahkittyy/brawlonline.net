@@ -300,3 +300,92 @@ fn a_damaged_own_file_is_refused() {
         }
     }
 }
+
+/// A body of `parts`, by name: where each stands in Melee's and in Brawl's, and the one it is on. Then how `at` hangs on it.
+fn hung(parts: &[(&'static str, Option<usize>, [f32; 3], [f32; 3])], swing: &[usize], on: usize, at: [f32; 3]) -> hang::Hung {
+    let same = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+    let stands = |at| maths::Mat::about(same, [0.0; 3], at);
+    let mut fighter = fighters::by_code("Mt").unwrap();
+    fighter.joints = parts.iter().enumerate().map(|(i, p)| Some(p.0).filter(|_| !swing.contains(&i))).collect();
+    fighter.swings = vec![swing.iter().map(|&i| (i, parts[i].0)).collect()];
+    let joints = parts.iter().map(|p| dat::Joint { parent: p.1, world: stands(p.2), unbind: stands(p.2.map(|v| -v)) }).collect();
+    let body = dat::Body { joints, parts: Vec::new(), objects: 0, notes: Vec::new() };
+    // (Melee has no chest here; Brawl does.)
+    fighter.joints.iter_mut().filter(|p| **p == Some("BustN")).for_each(|p| *p = None);
+    let bones: Vec<hang::Bone> = parts.iter().map(|p| hang::Bone { name: p.0.into(), bind: stands(p.3) }).collect();
+    let hanger = hang::Hanger::new(&fighter, &body.joints, &bones).unwrap();
+    let point = dat::Point { uv: [[0.0; 2]; 2], colour: [255; 4], hangs: vec![(on, 1.0)], place: at, normal: [0.0, 1.0, 0.0], blended: true };
+    let part = Part { number: 0, material: Material::pictured([1, 1]), cull: 2, points: vec![point], triangles: Vec::new() };
+    hanger.hang(&body, &part).remove(0)
+}
+
+/// Hips, a spine, a leg and a tail. Brawl has a chest as well, and its ankle is higher up.
+const WITH_TAIL: [(&str, Option<usize>, [f32; 3], [f32; 3]); 10] = [
+    ("TopN", None, [0.0; 3], [0.0; 3]),
+    ("HipN", Some(0), [0.0, 5.0, 0.0], [0.0, 5.0, 0.0]),
+    ("WaistN", Some(1), [0.0, 6.0, 0.0], [0.0, 6.0, 0.0]),
+    ("NeckN", Some(2), [0.0, 9.0, 0.0], [0.0, 9.0, 0.0]),
+    ("HeadN", Some(3), [0.0, 10.0, 0.0], [0.0, 10.0, 0.0]),
+    ("LKneeJ", Some(1), [1.0, 3.0, 0.0], [1.0, 3.0, 0.0]),
+    ("LFootJ", Some(5), [1.0, 1.0, 0.0], [1.0, 2.0, 0.0]),
+    ("TailJ1", Some(1), [0.0, 5.0, -2.0], [0.0, 5.0, -2.0]),
+    ("TailJ2", Some(7), [0.0, 5.0, -4.0], [0.0, 7.0, -2.0]),
+    ("BustN", Some(2), [0.0; 3], [0.0, 7.5, 0.0]),
+];
+
+#[test]
+fn a_tail_swings_by_its_own_bones() {
+    let end = hung(&WITH_TAIL, &[7, 8], 8, [0.0, 5.0, -5.0]);
+    assert_eq!(end.weights, [(8, 1.0)]);
+    // (Brawl's starts from another pose, so it is laid along that.)
+    let middle = hung(&WITH_TAIL, &[7, 8], 7, [0.0, 5.0, -3.0]);
+    assert!(maths::length(maths::minus(middle.place, [0.0, 6.0, -2.0])) < 0.01, "{:?}", middle.place);
+    assert!(maths::length(maths::minus(end.place, [0.0, 8.0, -2.0])) < 0.01, "{:?}", end.place);
+    // One that lies as Brawl's does keeps its shape.
+    let mut alike = WITH_TAIL;
+    alike[8].3 = [0.0, 5.2, -4.0];
+    assert_eq!(hung(&alike, &[7, 8], 8, [0.0, 5.0, -5.0]).place, [0.0, 5.0, -5.0]);
+}
+
+#[test]
+fn a_shoe_stays_on_the_ground() {
+    assert_eq!(hung(&WITH_TAIL, &[], 6, [1.0, 0.0, 0.5]).place, [1.0, 0.0, 0.5]);
+}
+
+#[test]
+fn the_chest_follows_a_bone_melee_hasnt() {
+    assert_eq!(hung(&WITH_TAIL, &[], 2, [0.0, 8.9, 1.0]).weights, [(9, 1.0)]);
+    assert_eq!(hung(&WITH_TAIL, &[], 2, [0.0, 6.0, 1.0]).weights, [(2, 1.0)]);
+}
+
+#[test]
+fn what_swings_isnt_a_part_of_the_body() {
+    let codes = include_str!("tables.txt").lines().filter_map(|l| l.strip_prefix("fighter ")?.split(' ').next());
+    let all: Vec<_> = codes.map(|c| fighters::by_code(c).unwrap()).collect();
+    let lines = include_str!("tables.txt").lines().filter(|l| l.starts_with("swing ")).count();
+    assert_eq!(all.iter().map(|f| f.swings.len()).sum::<usize>(), lines);
+    for f in &all {
+        let swings: Vec<_> = f.swings.iter().flatten().collect();
+        assert!(swings.iter().all(|s| f.joints.get(s.0).copied().flatten().is_none() && !f.joints.contains(&Some(s.1))), "{}", f.name);
+        assert!(f.swings.iter().all(|s| !s.is_empty() && s.is_sorted_by(|a, b| a.0 < b.0)), "{}", f.name);
+        assert_eq!(swings.iter().map(|s| s.0).collect::<std::collections::HashSet<_>>().len(), swings.len(), "{}", f.name);
+    }
+}
+
+#[test]
+fn what_is_flat_is_drawn_in_order() {
+    const DEPTH: u8 = 0x40;
+    let look = |in_order| {
+        let mut m = Material::pictured([1, 1]);
+        // (An eye that is seen through, and is over all there is.)
+        (m.mode, m.in_order) = (m.mode | 1 << 30 | material::OVER_ALL, in_order);
+        material::look(&m, 2, |_| Some(0))
+    };
+    let depth = |l: &material::Look| {
+        let record = l.record();
+        record.windows(5).find(|w| w[..4] == [0x61, DEPTH, 0, 0]).map(|w| w[4])
+    };
+    let (plain, ordered) = (look(false), look(true));
+    assert_eq!((plain.see_through, depth(&plain)), (true, Some(0x17)));
+    assert_eq!((ordered.see_through, depth(&ordered)), (false, Some(0x07)));
+}

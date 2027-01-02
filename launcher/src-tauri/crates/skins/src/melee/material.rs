@@ -51,6 +51,13 @@ pub struct Look {
     metal: bool,
 }
 
+impl Material {
+    /// What is behind it may show.
+    pub fn seen_through(&self) -> bool {
+        self.mode & SEE_THROUGH != 0 || self.pixels.is_some_and(|p| p[4] == 1)
+    }
+}
+
 /// The colour its points get: what the light falls on. (Half of full white, as Project+'s own: the shader takes it
 /// four times.)
 pub fn point_colour(m: &Material, painted: [u8; 4]) -> [u8; 4] {
@@ -271,7 +278,7 @@ pub fn look(m: &Material, cull: u32, texture: impl Fn(&Layer) -> Option<usize>) 
     }
     steps.extend(FLASHES);
 
-    let see_through = m.mode & SEE_THROUGH != 0 || m.pixels.is_some_and(|p| p[4] == 1);
+    let see_through = m.seen_through();
     let (mut alpha_test, mut depth, mut blend) = (0x3F_0000, 0x17, 0x34A0);
     if m.mode & NO_DEPTH != 0 {
         depth &= !0x10;
@@ -291,6 +298,10 @@ pub fn look(m: &Material, cull: u32, texture: impl Fn(&Layer) -> Option<usize>) 
             _ => 0x34A0,
         };
     }
+    if m.in_order {
+        // Behind what is nearer, and no depth of its own yet.
+        depth = 0x07;
+    }
     let depth_first = matches!(alpha_test >> 16 & 0x3F, 0 | 0x3F);
     Look {
         list: display_list(alpha_test, depth, blend, &refs),
@@ -299,7 +310,8 @@ pub fn look(m: &Material, cull: u32, texture: impl Fn(&Layer) -> Option<usize>) 
         channels: 1,
         refs,
         uvs,
-        see_through,
+        // (Those that are, the game draws last of all: no longer in order.)
+        see_through: see_through && !m.in_order,
         cull,
         depth_first,
         lit: m.mode & LIT != 0,

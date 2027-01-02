@@ -4,9 +4,9 @@
 pub const PARTS: [&str; 54] = [
     "TopN", "TransN", "XRotN", "YRotN", "HipN", "WaistN", "LLegJA", "LLegJ", "LKneeJ", "LFootJA", "LFootJ", "RLegJA", "RLegJ", "RKneeJ",
     "RFootJA", "RFootJ", "WaistNb", "BustN", "LShoulderN", "LShoulderJA", "LShoulderJ", "LArmJ", "LHandN", "L1stNa", "L1stNb", "L2ndNa",
-    "L2ndNb", "L3rdNa", "L3rdNb", "L4thNa", "L4thNb", "LThumbNa", "LThumbNb", "LHandNb", "NeckN", "HeadN", "RShoulderN", "RShoulderJA",
-    "RShoulderJ", "RArmJ", "RHandN", "R1stNa", "R1stNb", "R2ndNa", "R2ndNb", "R3rdNa", "R3rdNb", "R4thNa", "R4thNb", "RThumbNa", "RThumbNb",
-    "RHandNb", "ThrowN", "TransN2",
+    "L2ndNb", "L3rdNa", "L3rdNb", "L4thNa", "L4thNb", "LHaveN", "LThumbNa", "LThumbNb", "NeckN", "HeadN", "RShoulderN", "RShoulderJA",
+    "RShoulderJ", "RArmJ", "RHandN", "R1stNa", "R1stNb", "R2ndNa", "R2ndNb", "R3rdNa", "R3rdNb", "R4thNa", "R4thNb", "RHaveN", "RThumbNa",
+    "RThumbNb", "ThrowN", "TransN2",
 ];
 
 /// How an object is drawn that one of Brawl's bones shows.
@@ -51,6 +51,8 @@ pub struct MeleeFighter {
     pub name: &'static str,
     /// Each joint's part.
     pub joints: Vec<Option<&'static str>>,
+    /// Tails, capes, skirts, hair: each one's joints from the body out, and the bones that swing them.
+    pub swings: Vec<Vec<(usize, &'static str)>>,
     hidden: Vec<(&'static str, Vec<usize>)>,
     /// Objects shown with a bone of Brawl's.
     pub shown: Vec<(&'static str, As, Vec<usize>)>,
@@ -91,6 +93,11 @@ pub fn by_code(code: &str) -> Option<MeleeFighter> {
     // (A number of Melee's own, or Brawl's name where Melee's table says something else.)
     let joints = lines.next()?.strip_prefix("joints ")?.split_whitespace().map(|p| p.parse::<usize>().map_or(Some(p).filter(|p| *p != "-"), |n| PARTS.get(n).copied())).collect();
     let mut lines = lines.peekable();
+    let swings = std::iter::from_fn(|| lines.next_if(|l| l.starts_with("swing "))).map(|l| {
+        let words: Vec<&'static str> = l.split_whitespace().skip(1).collect();
+        words.chunks_exact(2).filter_map(|w| Some((w[0].parse().ok()?, w[1]))).collect()
+    });
+    let swings = swings.collect();
     let hidden = std::iter::from_fn(|| lines.next_if(|l| l.starts_with("hide "))).filter_map(|l| l.strip_prefix("hide ")?.split_once(" /")).map(|(c, v)| (c, numbers(v))).collect();
     let turns = std::iter::from_fn(|| lines.next_if(|l| l.starts_with("turn "))).flat_map(|l| {
         let v: Vec<&str> = l.split_whitespace().skip(1).collect();
@@ -121,5 +128,5 @@ pub fn by_code(code: &str) -> Option<MeleeFighter> {
             _ => break,
         }
     }
-    Some(MeleeFighter { code, name, joints, hidden, turns, shown, props })
+    Some(MeleeFighter { code, name, joints, swings, hidden, turns, shown, props })
 }

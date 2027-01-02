@@ -133,6 +133,8 @@ pub struct Material {
     pub alpha: f32,
     /// How it is put on the screen (`GXSetBlendMode` and the rest), where the file says.
     pub pixels: Option<[u8; 12]>,
+    /// What is drawn later is over it, in the one plane they share.
+    pub in_order: bool,
     pub layers: Vec<Layer>,
 }
 
@@ -143,7 +145,7 @@ impl Material {
         let texture = Texture { format: 0, width: 0, height: 0, at: 0, palette: None };
         // (Mixed with the light, its alpha its own: see `Layer`.)
         let layer = Layer { texture, wrap, repeat: [1.0; 2], scale: [1.0; 2], turn: 0.0, shift: [0.0; 2], flags: 0x35_0010, blending: 1.0, source: 4 };
-        Material { mode: LIT, diffuse: [255; 4], alpha: 1.0, pixels: None, layers: vec![layer] }
+        Material { mode: LIT, diffuse: [255; 4], alpha: 1.0, pixels: None, in_order: false, layers: vec![layer] }
     }
 }
 
@@ -360,6 +362,7 @@ impl Dat<'_> {
             diffuse: [255; 4],
             alpha: 1.0,
             pixels: self.pointer(at + 20)?.map(|p| self.bytes(p, 12)).transpose()?.and_then(|b| b.try_into().ok()),
+            in_order: false,
             layers: Vec::new(),
         };
         if let Some(c) = colours {

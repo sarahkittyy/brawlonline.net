@@ -22,7 +22,7 @@ animated again.
 | --- | --- |
 | `dat.rs` | Reads the `.dat`: joints, objects, materials, points. The file is a stranger's: every read is bounded. |
 | `fighters.rs`, `tables.txt` | Per fighter: each joint's part, and which objects are hidden or shown at times. Numbers alone, made by a script of the game's own files. |
-| `hang.rs` | Moves each joint's share of the mesh to the bone of its name, turned along the limb and stretched to its length. |
+| `hang.rs` | Moves each joint's share of the mesh to the bone of its name, turned along the limb and stretched to its length. See below. |
 | `material.rs` | Melee's layers of textures, light and see-through parts as Brawl's shaders; and each one's steel copy for the Metal Box. |
 | `props.rs` | What a fighter holds or throws, from the fighter's own file (`PlGw.dat`) a skin may bring. |
 | `model.rs` | Writes the model file around Project+'s bones. |
@@ -35,10 +35,27 @@ What the real skins needed beyond the plain case:
 - Parts Melee hides by a table: the far-away copy, the metal copy, Samus's ball, Yoshi's egg, Peach's racket and pan. Those that
   Brawl shows at times hang from the bone that shows them there.
 - Swords, shields and hammers hang from Project+'s own weapon bone, which its animations move, not from the hand.
-- Mr. Game & Watch: a flat figure over a larger line, drawn by order and without depth.
+- Mr. Game & Watch: a flat figure over a larger line, drawn by order and without depth. A figure with pictures is drawn that way
+  too: all its pieces lie in one plane, and what is over what (an eye over a face) is the order alone. The depth of all of it is
+  written last.
 - Jigglypuff's hat is a second skeleton beside her: the game puts it on joint 6, whatever place the file gives it.
 - A part that is wholly see-through is one the author hid: it is left out.
 - A costume with more textures than the game has memory for gets smaller ones (512, 256, then 128).
+
+### Where the two skeletons differ
+
+Bones of one name mostly stand in the same place of the body, but not all. A mesh moved to them blindly has gaps, most of all one
+made of hard pieces:
+
+- **Feet**: some of Brawl's ankles are higher up the leg (Mario, Luigi, the Ice Climbers). Feet and toes keep their height over
+  the ground.
+- **Pivots** (`XRotN`, `YRotN`) are lower in Brawl for some. They keep their place on the hips, and move with them.
+- **The spine**: Brawl has a chest or a waist bone that Melee lacks for many. What is above that bone follows it, or the chest
+  stays behind when the shoulders lean. A bone of the trunk that is far from where the body says keeps its place in the body.
+- **Hands** are turned along their fingers: Ganondorf's arms stand about 40 degrees another way.
+- **Tails, capes, skirts, hair, ears** have no part in Melee's table. `swing` lines in `tables.txt` name their joints and the bones
+  of Brawl's that move them. One that lies as Brawl's does keeps its shape; another is laid along Brawl's bones, as its
+  animations start from there. Young Link's cap is left out: Toon Link's stands straight back.
 
 ### What a fighter holds or throws
 
@@ -75,7 +92,8 @@ in the file by name (`Shd`: a shadow; `Wpn`: a weapon): a very plain body has fe
 - Things Project+ has in a file of the fighter's and not of the costume's: Dr. Mario's pills, Peach's turnips, Yoshi's eggs as
   he throws them, Sheik's needles. Such a file is the same for every player of that fighter.
 - Effects, sounds and moves.
-- Cloth and tails follow the part they hang from; they don't swing by themselves.
+- A body made as one stiff block over the head and the chest (SpongeBob on Popo) bends where the neck is: head and chest turn apart
+  in Project+'s animations.
 - Pichu: Project+ has none.
 - One with more triangles than fit in a costume (1 of 348 tried) is refused, with the reason in the log.
 
@@ -99,5 +117,10 @@ Falcon without a desync.
 
 The 50 skins of the site that bring a fighter's file make 126 costumes, all of which pass the online check. In the game: ten
 moves of Mr. Game & Watch with five of them, facing both ways, and the pistol, Uzi and sword of a Fox, a Falco and a Ness.
+
+With the differences of the skeletons taken into account, 266 costumes were made again (265 pass, the large one is refused) and
+Melee's own plain costumes were drawn next to Project+'s: the same poses, tails and capes included. In the game: a low-polygon Luigi,
+SpongeBob and Patrick, a banana of Mr. Game & Watch's, Mewtwo, Marth, Zelda, Ganondorf, Fox and Peach standing, moving and
+attacking, and an online match as Mewtwo without a desync.
 
 Not tried yet: the steel look of the Metal Box, a real Wii, and EmissaryRecomp.
