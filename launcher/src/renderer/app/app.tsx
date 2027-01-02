@@ -50,6 +50,15 @@ export type MainMenuItem =
 export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem[] }) => {
   const defaultRoute = menuItems.find((item) => item.default);
   const controllerMode = useControllerMode((s) => s.on);
+  const page = useLocation().pathname.split("/")[2] ?? "";
+  const selfScrolling =
+    page === "play" ||
+    page === "rulesets" ||
+    page === "spectate" ||
+    page === "replays" ||
+    page === "leaderboard" ||
+    page === "other-games" ||
+    page === "skins";
   const pages = React.useMemo(() => menuItems.filter((item) => !item.hidden), [menuItems]);
   // Which Project+ releases' replays can play here (the replay rows' version tags).
   React.useEffect(() => {
@@ -65,6 +74,7 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
         display: "flex",
         height: "100%",
         width: "100%",
+        overflow: "hidden",
       }}
     >
       <OnlineGameSync />
@@ -79,6 +89,8 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
             position: "relative",
             flex: 1,
             minWidth: 0,
+            minHeight: 0,
+            overflow: "hidden",
             display: "flex",
             flexDirection: "column",
             backgroundColor: "var(--backdrop)",
@@ -87,7 +99,16 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
         }
       >
         {controllerMode && <WindowButtonsRoom />}
-        <main style={{ flex: 1, minWidth: 0, minHeight: 0, overflow: "auto", display: "flex" }}>
+        <main
+          data-self-scroll={selfScrolling ? "" : undefined}
+          style={{
+            flex: 1,
+            minWidth: 0,
+            minHeight: 0,
+            overflow: selfScrolling ? "hidden" : "auto",
+            display: "flex",
+          }}
+        >
           <PageEnter>
             <Routes>
               {menuItems.map((item) => {

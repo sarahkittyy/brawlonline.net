@@ -155,6 +155,7 @@
   padding: 16px 58px 0 22px;
   box-sizing: border-box;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   container-type: inline-size;
 }
 
