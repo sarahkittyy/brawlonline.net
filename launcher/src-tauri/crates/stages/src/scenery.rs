@@ -10,28 +10,28 @@ use std::collections::HashMap;
 
 /// A point, or a bone's place: where its x, y and z axes and its middle are.
 type Point = [f32; 3];
-type Place = [Point; 4];
+pub(crate) type Place = [Point; 4];
 
-fn i32_at(b: &[u8], at: usize) -> Option<i32> {
+pub(crate) fn i32_at(b: &[u8], at: usize) -> Option<i32> {
     Some(i32::from_be_bytes(b.get(at..at + 4)?.try_into().ok()?))
 }
 
-fn u16_at(b: &[u8], at: usize) -> Option<u16> {
+pub(crate) fn u16_at(b: &[u8], at: usize) -> Option<u16> {
     Some(u16::from_be_bytes(b.get(at..at + 2)?.try_into().ok()?))
 }
 
-fn shifted(at: usize, by: i32) -> Option<usize> {
+pub(crate) fn shifted(at: usize, by: i32) -> Option<usize> {
     at.checked_add_signed(by as isize)
 }
 
 /// What the resource group at `at` lists: names, and where each is.
-fn group(b: &[u8], at: usize) -> Option<Vec<(String, usize)>> {
+pub(crate) fn group(b: &[u8], at: usize) -> Option<Vec<(String, usize)>> {
     let entries = read_resource_group(b, i64::try_from(at).ok()?).ok()?;
     entries.into_iter().map(|e| Some((e.name, usize::try_from(e.data_offset).ok()?))).collect()
 }
 
 /// Where the MDL0s of the BRRES `b` are.
-fn models_of(b: &[u8]) -> Option<Vec<usize>> {
+pub(crate) fn models_of(b: &[u8]) -> Option<Vec<usize>> {
     let folders = group(b, usize::from(u16_at(b, 0x0C)?) + 8)?;
     let models = folders.into_iter().find(|(name, _)| name == "3DModels(NW4R)");
     Some(models.map_or_else(|| Some(Vec::new()), |(_, at)| group(b, at))?.into_iter().map(|(_, at)| at).collect())
@@ -52,13 +52,13 @@ fn f32_at(b: &[u8], at: usize) -> Option<f32> {
     Some(f32::from_bits(i32_at(b, at)? as u32))
 }
 
-fn put(place: &Place, p: Point) -> Point {
+pub(crate) fn put(place: &Place, p: Point) -> Point {
     std::array::from_fn(|k| place[0][k] * p[0] + place[1][k] * p[1] + place[2][k] * p[2] + place[3][k])
 }
 
 /// Where each matrix of the MDL0 at `model` puts its vertices, every bone at rest. (One that several bones share has them
 /// where they are at rest already.)
-fn places(b: &[u8], model: usize) -> Option<HashMap<u32, Place>> {
+pub(crate) fn places(b: &[u8], model: usize) -> Option<HashMap<u32, Place>> {
     let bones = group(b, shifted(model, i32_at(b, model + 0x14)?)?)?;
     let mut by_record: HashMap<usize, Place> = HashMap::new();
     let mut out = HashMap::new();
@@ -92,7 +92,7 @@ fn places(b: &[u8], model: usize) -> Option<HashMap<u32, Place>> {
 }
 
 /// The points of the vertex list at `at`.
-fn points(b: &[u8], at: usize) -> Option<Vec<Point>> {
+pub(crate) fn points(b: &[u8], at: usize) -> Option<Vec<Point>> {
     let data = shifted(at, i32_at(b, at + 8)?)?;
     let axes = if i32_at(b, at + 0x14)? == 0 { 2 } else { 3 };
     let kind = i32_at(b, at + 0x18)?;

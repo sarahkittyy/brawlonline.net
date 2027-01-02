@@ -1,10 +1,11 @@
 //! The Stages tab's endpoints, and the files a game's start puts on its card ([`Stages::card_files`]).
 
 use crate::art::{Art, ArtFrom};
-use crate::check::{self, dressed, instead, stages_in};
+use crate::check::{self, instead, stages_in};
 use crate::fit::Finding;
 use crate::layouts::{self, Layout, Stock};
 use crate::library::{stages_dir, Added, For, From, Library, StageSkin};
+use crate::platforms::dressed;
 use ppo_core::Scope;
 use ppo_ipc::{Events, IpcError, Registry, Success};
 use ppo_mod_pack::sources::OnBytes;

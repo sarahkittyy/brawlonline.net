@@ -34,6 +34,7 @@ mod texture;
 mod vec3;
 
 pub use costume::own_name;
+pub use motion::bones_at_start;
 use costume::Costume;
 use draw::{draw, Box};
 use material::Projection;

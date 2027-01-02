@@ -2,8 +2,9 @@
 //! was in its mod (`files/<sha256>.pac`), and in `made/` the files that go on the card ([`Library::card_files`]).
 
 use crate::art::{is_picture, Chosen};
-use crate::check::{self, check, dressed, named_layout, stage_name, Checks};
+use crate::check::{self, check, named_layout, stage_name, Checks};
 use crate::layouts::{self, Layout, Stock};
+use crate::platforms::dressed;
 use crate::scenery;
 use ppo_core::Scope;
 use ppo_skins::card_overlay::VirtualFile;
@@ -19,7 +20,7 @@ pub mod choices;
 const LOG: Scope = Scope::new("stages/library");
 
 /// Bumped when the files made for the card change and the checks don't ([`check::CHECK_RULES`]).
-const MADE_RULES: u32 = 1;
+const MADE_RULES: u32 = 2;
 
 /// What the names of the files made by these rules start with.
 fn made_by() -> String {

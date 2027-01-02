@@ -247,6 +247,67 @@ pub fn swinging(file: &[u8], far: f32) -> Vec<u8> {
     out
 }
 
+/// A model file whose model is drawn in full, as the game's own are (version 9): a board on `bone`, `half` to each side of it and
+/// two high, with a material of the texture `texture`. The bone swings `far` each way.
+pub fn board(name: &str, bone: &str, half: f32, texture: &str, far: f32) -> Vec<u8> {
+    let mut b = vec![0u8; 0x80];
+    b[..4].copy_from_slice(b"MDL0");
+    (b[0x0B], b[0x43], b[0x5F], b[0x67]) = (9, 0x40, 1, 0x40);
+    b[0x44..0x48].copy_from_slice(&(-0x40i32).to_be_bytes());
+    // (Which bone its one matrix is of.)
+    b.extend([0, 0, 0, 1, 0, 0, 0, 0]);
+    let word = |b: &mut Vec<u8>, at: usize, v: u32| b[at..at + 4].copy_from_slice(&v.to_be_bytes());
+    let text = |b: &mut Vec<u8>, from: usize, at: usize, name: &str| {
+        let to = (b.len() - from) as u32;
+        b.extend(name.as_bytes());
+        b.resize((b.len() + 1).next_multiple_of(4), 0);
+        b[at..at + 4].copy_from_slice(&to.to_be_bytes());
+    };
+    let list = |b: &mut Vec<u8>, n: usize, name: &str, data: Vec<u8>| {
+        b.resize(b.len().next_multiple_of(4), 0);
+        let (at, size) = (b.len(), data.len());
+        b[0x10 + n * 4..0x14 + n * 4].copy_from_slice(&(at as u32).to_be_bytes());
+        b.extend(group(&[(name, data)]));
+        b.len() - size
+    };
+    let tree = b.len() as u32;
+    word(&mut b, 0x10, tree);
+    b.extend(group(&[("NodeTree", vec![2, 0, 0, 0, 0, 1]), ("DrawOpa", vec![4, 0, 0, 0, 0, 0, 0, 7, 1])]));
+    let mut record = vec![0u8; 0xD0];
+    // (Its flag for being seen.)
+    record[0x16] = 1;
+    for k in [0x20, 0x24, 0x28] {
+        record[k..k + 4].copy_from_slice(&1.0f32.to_be_bytes());
+    }
+    list(&mut b, 1, bone, record);
+    let mut points = vec![0u8; 0x40];
+    points[..4].copy_from_slice(&0x70u32.to_be_bytes());
+    (points[0x0B], points[0x17], points[0x1B], points[0x1D], points[0x1F]) = (0x40, 1, 4, 12, 4);
+    for (x, y) in [(-half, -2.0), (half, -2.0), (half, 0.0), (-half, 0.0f32)] {
+        [x, y, 0.0].iter().for_each(|v| points.extend(v.to_be_bytes()));
+    }
+    list(&mut b, 2, "points", points);
+    let mut shader = vec![0u8; 0x20];
+    shader[3] = 0x20;
+    let shader_at = list(&mut b, 7, "paint", shader);
+    let mut material = vec![0u8; 0x80];
+    (material[3], material[0x2F], material[0x33]) = (0x80, 1, 0x40);
+    let at = list(&mut b, 6, "paint", material);
+    word(&mut b, at + 0x28, (shader_at as u32).wrapping_sub(at as u32));
+    text(&mut b, at + 0x40, at + 0x40, texture);
+    let mut object = vec![0u8; 0x78];
+    object[3] = 0x78;
+    (object[0x1B], object[0x23], object[0x27], object[0x2F]) = (6, 0x68 - 0x18, 8, 0x70 - 0x24);
+    object[0x4A..0x60].fill(0xFF);
+    object[0x68..0x6E].copy_from_slice(&[0x08, 0x50, 0, 0, 4, 0]);
+    object[0x70..0x78].copy_from_slice(&[0x80, 0, 4, 0, 1, 2, 3, 0]);
+    list(&mut b, 8, "board", object);
+    let uses = list(&mut b, 9, texture, vec![0u8; 12]);
+    word(&mut b, uses, 1);
+    text(&mut b, 0, 0x3C, name);
+    swinging(&bres(&[("3DModels(NW4R)", group(&[(name, b)])), ("AnmChr(NW4R)", group(&[(name, chr0(bone, 600, 5.0))]))]), far)
+}
+
 /// Collisions: a floor from -`half` to `half`, and a platform that hangs on `on` (model, bone).
 pub fn collisions(half: f32, on: Option<(&str, &str)>) -> Vec<u8> {
     let objects = 1 + usize::from(on.is_some());

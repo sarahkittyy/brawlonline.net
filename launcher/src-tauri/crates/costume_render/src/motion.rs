@@ -81,6 +81,46 @@ fn animation(b: Bytes, folder: &[u8], tag: &[u8; 4], name: &[u8]) -> Option<i64>
     named.map(|(_, at)| *at)
 }
 
+/// Where each bone of `model` is at the first frame of the CHR0 at `chr`.
+fn started(b: Bytes, chr: i64, model: &Model) -> Vec<Matrix> {
+    let tracks: Vec<(&[u8], i64)> = b.group(chr + b.offset(chr + 0x10)).collect();
+    let mut now: Vec<Matrix> = Vec::with_capacity(model.bones.len());
+    for (i, bone) in model.bones.iter().enumerate() {
+        let parent = bone.parent.filter(|p| *p < i);
+        let over = parent.map_or(UNMOVED, |p| now[p]);
+        let track = tracks.iter().find(|(n, _)| *n == bone.name);
+        let own = [bone.scale, bone.turned, [bone.place.x, bone.place.y, bone.place.z]];
+        let on_parent = track.map(|(_, at)| moved(b, *at, own));
+        let at_rest = || parent.map_or(Some(bone.bind), |p| Some(after(&undone(&model.bones[p].bind)?, &bone.bind)));
+        now.push(on_parent.or_else(at_rest).map_or(bone.bind, |m| after(&over, &m)));
+    }
+    now
+}
+
+/// Where each bone of the MDL0 at `model` of the BRRES `file` is in the stage, in the model's order, at the first frame of its
+/// animation: the one of its name, or the file's first that moves one of its bones. Rows of x, y and z axis and middle.
+pub fn bones_at_start(file: &[u8], model: usize) -> Option<Vec<[f32; 12]>> {
+    let b = Bytes(file);
+    let at = i64::try_from(model).ok()?;
+    let name = b.text(at + b.offset(at + if b.i32(at + 8) >= 10 { 0x48 } else { 0x3C }));
+    let mut model = Model::read(b, at)?;
+    model.name = name;
+    // (The game goes by a bone's own numbers, not by the matrix its maker left.)
+    for i in 0..model.bones.len() {
+        let bone = &model.bones[i];
+        let own = placed(bone.scale, bone.turned, [bone.place.x, bone.place.y, bone.place.z]);
+        model.bones[i].bind = bone.parent.filter(|p| *p < i).map_or(own, |p| after(&model.bones[p].bind, &own));
+    }
+    let moves_it = |chr: &i64| b.group(chr + b.offset(chr + 0x10)).any(|(n, _)| model.bones.iter().any(|bone| bone.name == n));
+    let any = || {
+        let root = i64::from(b.u16(12)) + 8;
+        let all: Vec<i64> = b.group(root).filter(|(kind, _)| kind.starts_with(b"AnmChr")).flat_map(|(_, g)| b.group(g)).map(|(_, at)| at).filter(|at| b.has_tag(*at, b"CHR0")).collect();
+        all.into_iter().find(moves_it)
+    };
+    let chr = animation(b, b"AnmChr", b"CHR0", name).filter(moves_it).or_else(any);
+    Some(chr.map_or_else(|| model.bones.iter().map(|bone| bone.bind).collect(), |chr| started(b, chr, &model)))
+}
+
 /// A model at the first frame of its animation.
 pub struct Stance {
     /// What each bone does to the points that go by the bind pose; None: as they are.
@@ -101,18 +141,8 @@ impl Stance {
         }
         let mut by_bone = vec![None; model.bones.len()];
         if let Some(chr) = animation(b, b"AnmChr", b"CHR0", model.name) {
-            let tracks: Vec<(&[u8], i64)> = b.group(chr + b.offset(chr + 0x10)).collect();
-            let mut now: Vec<Matrix> = Vec::with_capacity(model.bones.len());
-            for (i, bone) in model.bones.iter().enumerate() {
-                let parent = bone.parent.filter(|p| *p < i);
-                let over = parent.map_or(UNMOVED, |p| now[p]);
-                let track = tracks.iter().find(|(n, _)| *n == bone.name);
-                let own = [bone.scale, bone.turned, [bone.place.x, bone.place.y, bone.place.z]];
-                let on_parent = track.map(|(_, at)| moved(b, *at, own));
-                let at_rest = || parent.map_or(Some(bone.bind), |p| Some(after(&undone(&model.bones[p].bind)?, &bone.bind)));
-                let is = on_parent.or_else(at_rest).map_or(bone.bind, |m| after(&over, &m));
-                now.push(is);
-                by_bone[i] = undone(&bone.bind).map(|back| after(&is, &back));
+            for ((by, is), bone) in by_bone.iter_mut().zip(started(b, chr, model)).zip(&model.bones) {
+                *by = undone(&bone.bind).map(|back| after(&is, &back));
             }
         }
         Stance { by_bone, shows }

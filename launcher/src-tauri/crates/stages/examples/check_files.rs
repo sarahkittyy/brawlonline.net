@@ -5,8 +5,9 @@
 //! One JSON object a line: the file, its checks, and for the first stage it fits the card's files with what was made
 //! for them. (harness/tests/test_stages.py plays them.)
 
-use ppo_stages::check::{card_path, check, dressed, instead};
+use ppo_stages::check::{card_path, check, instead};
 use ppo_stages::layouts::{open, Stock};
+use ppo_stages::platforms::dressed;
 use serde_json::json;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
